@@ -102,7 +102,8 @@ test('공통 헤더: 로그인 / 이름(→그 사이트 마이페이지) · 로
   assert.match(source, /link\.textContent=(?:'로그인'|T\('로그인','Log in'\))/);
   assert.match(source, /out\.textContent=T\('로그아웃','Log out'\)/);
   // 모든 항목을 링크로 그려 사이트 헤더 메뉴와 같은 글꼴·크기를 따른다(2026-12-05 실화면 확인 후 보완).
-  assert.match(source, /const label=document\.createElement\('a'\);\n    label\.href=siteMyHref\(access\)/);
+  assert.match(source, /const label=document\.createElement\('a'\);\n    label\.href=myHref/);
+  assert.match(source, /const myHref=ownMyUrl\|\|siteMyHref\(access\);/);
   assert.match(source, /if\(!siteSubject\(\)\)return '\/my\/';/, '사이트 밖에서는 통합 마이페이지');
   assert.match(source, /if\(OWN_MY\[first\]\)return OWN_MY\[first\];/, '확인된 자체 마이페이지 우선');
   assert.match(source, /return server\|\|\(\['stats','trend','history','hub','trade','promotion'\]\.includes\(first\)\?'\/'\+first\+'\?view=my':'\/'\+first\+'\/\?view=my'\);/, '자체 마이페이지가 없으면 서버 주소, 없으면 그 사이트 주소 + ?view=my');

@@ -1102,8 +1102,11 @@ html[data-ekodi-user-ui] .ekodi-standard-header__row :is(a,button):focus-visible
 /* HEADER-ACTIONS-NO-SQUEEZE-001 (2026-12-19 운영 화면 개선): 사이트 머리글 메뉴가 휴대폰에서 한 줄로 넘칠 때 공통 계정 영역(이름·로그아웃)이
    폭 0으로 눌려 사라지거나 「AI 자동」 칩 글자가 세로로 쪼개지지 않는다. 칸이 모자라면 메뉴 줄이 다음 줄로 넘어가거나 옆으로 밀린다. */
 .ekodi-unified-auth{flex-shrink:0}
-/* MYPAGE-HEADER-SIMPLE-001: 사이트 머리글은 공통 메뉴 + 「로그인」 또는 「마이페이지」·「로그아웃」. 휴대폰에서도 「마이페이지」가 보인다. */
-.ekodi-unified-auth[data-ekodi-site-header="1"]:has([data-ekodi-auth-action]) .ekodi-unified-auth__name{display:inline-block;max-width:none}
+/* HEADER-NAME-MYPAGE-001 (2026-12-23): 머리글은 공통 메뉴 + 「로그인」 또는 「사용자명(→마이페이지)」·「로그아웃」. 이름이 마이페이지로 가는 유일한 링크이므로 휴대폰에서도 보인다. */
+.ekodi-unified-auth[data-ekodi-unified-auth]:has([data-ekodi-auth-action]) .ekodi-unified-auth__name{display:inline-block;max-width:16ch;font-weight:700}
+.ekodi-unified-auth .ekodi-unified-auth__name:hover{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:600px){.ekodi-unified-auth[data-ekodi-unified-auth]:has([data-ekodi-auth-action]) .ekodi-unified-auth__name{max-width:12ch}}
+a[data-ekodi-hidden-by-session="1"][data-ekodi-hidden-by-session][hidden]{display:none!important}
 
 /* LANG-KO-EN-001 (2026-12-19 소유자 지시): 모든 사이트 언어 전환은 KO·EN 두 버튼 */
 .ekodi-user-language--toggle{gap:0;padding:2px;border:1px solid var(--ekodi-user-chrome-line,rgba(37,82,61,.22));border-radius:999px;background:color-mix(in srgb,var(--ekodi-user-chrome-bg,#fbfcfa) 92%,transparent)}
@@ -1111,6 +1114,3 @@ html[data-ekodi-user-ui] .ekodi-standard-header__row :is(a,button):focus-visible
 .ekodi-user-language__option[aria-pressed="true"]{opacity:1;background:var(--ekodi-user-lang-active,#20362b);color:#fff}
 .ekodi-user-language__option:focus-visible{outline:2px solid var(--ekodi-user-chrome-link,#315d48);outline-offset:1px}
 @media(max-width:480px){.ekodi-user-language__option{min-width:30px;padding:0 7px}}
-/* SITE-HEADER-USER-001 (2026-12-20): 사이트 머리글 = 사용자명(링크 없음) · 마이페이지 · 로그아웃 */
-.ekodi-unified-auth .ekodi-unified-auth__who{display:inline-block;max-width:10ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;cursor:default;text-decoration:none!important}
-@media(max-width:600px){.ekodi-unified-auth .ekodi-unified-auth__who{max-width:6ch}}
