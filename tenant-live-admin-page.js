@@ -71,5 +71,5 @@ function client(){
 }
 
 export function tenantLiveAdminScript(){
-  return new Response(`(${client.toString()})();`,{headers:{'content-type':'text/javascript; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});
+  return new Response(`/* 배포 번들러가 함수에 붙이는 __name 도우미(없으면 화면이 멈춘다) */var __name=function(f){return f};(${client.toString()})();`,{headers:{'content-type':'text/javascript; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});
 }
