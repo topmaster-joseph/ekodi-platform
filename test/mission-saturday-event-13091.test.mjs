@@ -138,6 +138,22 @@ test('phone numbers are normalized and foreign numbers need a country code',()=>
     assert.equal(eventPhone(input),output,input);
 });
 
+test('the sharing guide stays a manager-only draft until it is opened, and quotes the platform Bible exactly',async t=>{
+  const {call}=setup(t);
+  assert.deepEqual([(await call('GET',{path:'/share'})).data.error,(await call('GET',{path:'/share',as:'member'})).data.error,(await call()).data.event.shareOpen],['share_not_open','share_not_open',false]);
+  const draft=(await call('GET',{path:'/share',as:'boss'})).data.share;
+  assert.equal(draft.open,false);
+  const acts=JSON.parse(await read('bible/data/krv/ACT.json')),verses=JSON.stringify(acts),text=draft.sections.map(s=>s.body).join('\n');
+  for(const number of ['46','47'])assert.ok(verses.includes(new RegExp('^'+number+' (.+)$','m').exec(text)[1]),number);
+  assert.equal((await call('PUT',{path:'/share',body:{open:true,sections:draft.sections}})).status,401);
+  assert.equal((await call('PUT',{path:'/share',as:'member',body:{open:true,sections:draft.sections}})).status,403);
+  assert.equal((await call('PUT',{path:'/share',as:'boss',body:{open:true,sections:[{title:'',time:'',body:'x'}]}})).data.error,'invalid_share');
+  const edited=draft.sections.map((s,i)=>i?s:{...s,title:'환영'});
+  assert.equal((await call('PUT',{path:'/share',as:'boss',body:{open:true,sections:edited}})).status,200);
+  const open=await call('GET',{path:'/share'});
+  assert.equal(open.data.share.sections[0].title,'환영');assert.equal((await call()).data.event.shareOpen,true);
+});
+
 test('closing stops new and changed applications but still allows withdrawal; start time closes by itself',async t=>{
   const {call}=setup(t);
   await call('POST',{code:CODE_A,body:form('이새벽')});

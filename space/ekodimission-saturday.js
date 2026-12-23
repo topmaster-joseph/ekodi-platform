@@ -213,6 +213,11 @@
         if(!data?.ok)return;
         const content=root.querySelectorAll('.facts dd')[2]?.querySelector('span');
         if(content&&data.event.program)content.textContent=data.event.program;
+        // 이 날은 매일묵상 공통본문이 아니라 모임에서 함께 읽는 말씀을 보인다.
+        if(scriptureLink&&data.event.scripture){
+          scriptureLink.href=data.event.shareOpen?special.href+'/share':special.href;scriptureLink.textContent=data.event.scripture;
+          scriptureLink.hidden=false;if(scriptureStatus)scriptureStatus.hidden=true;
+        }
         if(!data.event.registrationOpen){
           const label='행사 안내 (신청 마감)';
           if(strip)strip.querySelector('a').textContent=label;
@@ -222,6 +227,7 @@
   }
   async function loadScripture(date, current){
     if(!scriptureStatus||!scriptureLink)return;
+    if(JOINT_SATURDAYS[date]?.event){if(scriptureLink.hidden)scriptureStatus.textContent='행사 안내에서 확인';return;}
     scriptureStatus.hidden=false;
     scriptureStatus.textContent='확인 중';
     scriptureLink.hidden=true;

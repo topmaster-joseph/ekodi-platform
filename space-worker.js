@@ -468,6 +468,9 @@ const MISSION_SATURDAY_EVENT_PATH='/ekodimission/saturday/2026-12-26',MISSION_SA
 EKODIMISSION_PAGES.set(MISSION_SATURDAY_EVENT_PATH,'/ekodimission-saturday-event.page').set(MISSION_SATURDAY_EVENT_MANAGE_PATH,'/ekodimission-saturday-event-admin.page');
 for(const name of ['saturday-event.js','saturday-event-admin.js','saturday-event.css'])EKODIMISSION_ASSETS.set('/ekodimission/assets/'+name,'/ekodimission-'+name);
 MISSION_NOINDEX_PATHS.add(MISSION_SATURDAY_EVENT_MANAGE_PATH);
+// Sharing guide of the same Saturday: scripture, meditation, questions, activity and prayer.
+EKODIMISSION_PAGES.set(MISSION_SATURDAY_EVENT_PATH+'/share','/ekodimission-saturday-event-share.page');
+EKODIMISSION_ASSETS.set('/ekodimission/assets/saturday-event-share.js','/ekodimission-saturday-event-share.js');
 async function routeEkodiMission(request,env){
   const url=new URL(request.url);
   const invitation=invitationImageResponse(request);if(invitation)return invitation;

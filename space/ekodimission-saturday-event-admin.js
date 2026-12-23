@@ -82,7 +82,7 @@
     if(!token()){$('[data-sa-login]').hidden=false;$('[data-sa-body]').hidden=true;say('선교회 운영관리자로 로그인해 주세요.');return}
     try{
       const next=await call('/admin'+query);if(mine!==run)return;
-      data=next;$('[data-sa-login]').hidden=true;paint({keepForm});
+      data=next;$('[data-sa-login]').hidden=true;paint({keepForm});if(!share)void loadShare();
       say(data.event.registrationOpen?'신청을 받고 있습니다.':data.event.upcoming?'신청을 마감한 상태입니다.':'지난 모임입니다.');
     }catch(error){
       if(mine!==run)return;
@@ -123,6 +123,33 @@
     e.target.value='';
   });
   $('[data-sa-photo-remove]').addEventListener('click',async()=>{try{await call('/photo'+query,{method:'DELETE'});await load(true);say('식당 사진을 내렸습니다.')}catch{say('사진을 내리지 못했습니다.','error')}});
+  // 말씀 · 나눔 순서지: 초안을 검토해 고치고, 공개해야 참석자에게 보인다.
+  let share=null;
+  const shareForm=$('[data-sa-share-form]'),shareState=$('[data-sa-share-state]'),shareToggle=$('[data-sa-share-toggle]');
+  function paintShare(message=''){
+    shareState.textContent=message||(share.open?'공개 중입니다. 신청 화면에서도 열 수 있습니다.':'검토 전 초안입니다. 공개해야 참석자에게 보입니다.');
+    shareToggle.hidden=false;shareToggle.textContent=share.open?'공개 중지':'검토 완료 · 공개';
+    shareForm.replaceChildren(...share.sections.map((section,i)=>{
+      const box=el('fieldset',undefined,'se-share-edit'),legend=el('legend',(i+1)+'. '+section.title);box.append(legend);
+      for(const [key,label,tag] of [['title','제목','input'],['time','시각','input'],['body','내용 (줄 앞에 - 를 붙이면 목록이 됩니다)','textarea']]){
+        const field=el('label',label,'se-field'),input=document.createElement(tag);input.name=key+i;
+        if(key==='time')input.type='time';if(tag==='textarea')input.rows=8;
+        input.value=section[key];field.append(input);box.append(field);
+      }
+      return box;
+    }));
+    const save=el('button','순서지 저장','button primary');save.type='submit';shareForm.append(save);
+  }
+  async function loadShare(){try{share=(await call('/share'+query)).share;paintShare()}catch{shareState.textContent='나눔 순서지를 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요.'}}
+  async function saveShare(open,message){
+    // 고치던 내용도 함께 저장한다. 제목과 내용을 모두 비운 순서는 뺀다.
+    const sections=share.sections.map((_,i)=>({title:shareForm.elements['title'+i].value,time:shareForm.elements['time'+i].value,body:shareForm.elements['body'+i].value})).filter(s=>s.title.trim()||s.body.trim());
+    try{share=(await call('/share'+query,{method:'PUT',body:JSON.stringify({open,sections})})).share;paintShare(message)}
+    catch(error){shareState.textContent=error.message==='invalid_share'?'제목이 비었거나 내용이 2,000자를 넘는 순서가 있습니다.':'저장하지 못했습니다. 다시 시도해 주세요.'}
+    shareState.scrollIntoView({block:'center'});
+  }
+  shareForm.addEventListener('submit',e=>{e.preventDefault();void saveShare(share.open,'저장했습니다.'+(share.open?' 공개 화면에 바로 반영됩니다.':' 아직 공개 전입니다.'))});
+  shareToggle.addEventListener('click',()=>void saveShare(!share.open));
   let seen=null;
   const authChanged=()=>{const now=token();if(now===seen)return;seen=now;void load(Boolean(data))};
   window.addEventListener('ekodi:mission-auth-changed',authChanged);
