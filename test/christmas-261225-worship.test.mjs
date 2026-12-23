@@ -69,11 +69,19 @@ test('pages: valid scripts, one shared live viewer, no message text; the room is
  for(const p of [CHAPEL_LIVE_PATH,CHRISTMAS_LIVE_PATH])await connectChapelRoom(new Request('https://ekodi.kr'+p,{headers:{upgrade:'websocket'}}),env);
  await pushChapelRoom(env,{});await pushChapelRoom(env,{},CHRISTMAS_LIVE_PATH);
  assert.deepEqual(names,['261224','261225-christmas','261224','261225-christmas']);
- for(const f of ['platform-router-entry-worker.js','site-worker.js'])assert.match(readFileSync(new URL('../'+f,import.meta.url),'utf8'),/christmasWorshipPage\(url\.pathname\)/);
+ for(const f of ['platform-router-entry-worker.js','site-worker.js'])assert.match(readFileSync(new URL('../'+f,import.meta.url),'utf8'),/christmasWorshipPage\(url\.pathname,url\.search\)/);
  assert.match(readFileSync(new URL('../wrangler.site.toml',import.meta.url),'utf8'),/pattern = "ekodi\.kr\/ekodichurch\/christmas\/261225\*"/);
  assert.match(renderLivePanel(),/data-christmas-order-admin hidden href="\/ekodichurch\/christmas\/261225\/presenter\/"/);
 });
 test('a viewer who arrives early or hits a failed room keeps waiting and joins the next broadcast',()=>{
  const js=readFileSync(new URL('../tenant-live.js',import.meta.url),'utf8');
  assert.match(js,/throw lastError\}catch\(error\)\{[^}]*waitNextBroadcast\(\)\}/);assert.equal(js.split("waitNextBroadcast();return}").length>=5,true);
+});
+test('a misspelled or short address reaches the same screen and keeps ?screen=1',()=>{
+ const to=(path,search='')=>{const r=christmasWorshipPage(path,search);return r&&[r.status,r.headers.get('location')]};
+ for(const p of ['/ekodichurch/chrismas/261225/','/ekodichurch/chrismas/261225','/church/chrismas/261225/','/church/christmas/261225/'])assert.deepEqual(to(p,'?screen=1'),[302,CHRISTMAS_WORSHIP_PATH+'?screen=1']);
+ assert.deepEqual(to('/ekodichurch/chrismas/261225/presenter/'),[302,CHRISTMAS_WORSHIP_PATH+'presenter/']);
+ assert.deepEqual(to('/ekodichurch/christmas/261225','?screen=1'),[308,CHRISTMAS_WORSHIP_PATH+'?screen=1']);
+ for(const p of ['/church/christmas/2026','/ekodichurch/chrismas/2612259','/ekodichurch/chrismas/'])assert.equal(to(p),null);
+ assert.match(readFileSync(new URL('../wrangler.site.toml',import.meta.url),'utf8'),/pattern = "ekodi\.kr\/ekodichurch\/chrismas\/261225\*"/);
 });

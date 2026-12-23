@@ -2,10 +2,31 @@
 const API='/api/realtime',SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co',PUBLISHABLE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_',cfg=document.body.dataset,$=id=>document.getElementById(id),params=new URLSearchParams(location.search),LANDSCAPE={width:1280,height:720},PORTRAIT={width:720,height:1280};
 const state={room:null,pc:null,session:null,local:null,screen:null,program:null,canvas:null,ctx:null,canvasStream:null,animationFrame:null,remote:new MediaStream(),hosting:false,isLive:false,closing:false,viewerMutedFallback:false,viewerTracks:[],viewerLanguage:'original',recording:null,studioPrepared:false,destinationCatalogLoaded:false,overlayDrag:null,overlays:new Map(),extraCameras:new Map(),participantPulls:new Map(),participantPublish:null,presenterHidden:false,chatMessages:[],chatTimer:null,participantTimer:null,participantWatchMode:'',managementCameraTimer:null,managementCameraPair:null,managementDeviceKey:'',managementDeviceStream:null,managementDevicePc:null,managementDeviceSession:null,managementFacing:'environment',orientation:'landscape',cameraFit:'contain',liveTimer:null,liveStartedAt:0};
 const LANGUAGE_LABELS=Object.freeze({original:'원음',ko:'한국어',en:'English',zh:'中文',ja:'日本語',vi:'Tiếng Việt',mn:'Монгол'});
-function token(){try{return sessionStorage.getItem('ekodi-auth-token')||''}catch{return''}}
+// 교회 마이페이지 안(같은 출처 프레임)에서 열면 교회 사이트의 로그인(Supabase 저장 세션)을 그대로 쓴다.
+// 이전에는 플랫폼 로그인 표식만 보아, 마이페이지로 로그인한 진행자도 「방송 시작」이 권한 확인에서 멈췄다(2026-12-24).
+function siteSessionToken(){try{const raw=localStorage.getItem('sb-renzehysxirjilvdxacv-auth-token');const s=raw&&JSON.parse(raw);const v=s&&(s.currentSession||s.session||s);return v&&v.access_token&&Number(v.expires_at||0)>Date.now()/1000+30?v.access_token:''}catch{return''}}
+function token(){try{return sessionStorage.getItem('ekodi-auth-token')||siteSessionToken()}catch{return siteSessionToken()}}
 const REFRESH_KEY='ekodi-auth-refresh-token';let refreshing=null;
 function jwtExp(value){try{const part=String(value||'').split('.')[1];if(!part)return 0;return Number(JSON.parse(atob(part.replace(/-/g,'+').replace(/_/g,'/'))).exp)||0}catch{return 0}}
 function storeSession(data){const access=data?.access_token||data?.session?.access_token||'',refresh=data?.refresh_token||data?.session?.refresh_token||'';try{if(access)sessionStorage.setItem('ekodi-auth-token',access);if(refresh)sessionStorage.setItem(REFRESH_KEY,refresh)}catch{}return access}
+// 비공개 테스트 녹화본은 옆 패널 안 작은 화면이 아니라 화면 가운데 큰 창으로 먼저 보여 준다(2026-12-24 소유자 요청).
+function openRehearsalReview(video){
+  let shade=document.getElementById('rehearsalReview');
+  if(!shade){
+    shade=document.createElement('div');shade.id='rehearsalReview';shade.className='rehearsal-review';shade.setAttribute('role','dialog');shade.setAttribute('aria-modal','true');shade.setAttribute('aria-label','테스트 녹화 확인');
+    shade.innerHTML='<div class="rehearsal-review-box"><div class="rehearsal-review-head"><strong>테스트 녹화 확인</strong><button type="button" class="rehearsal-review-close">닫기</button></div><div class="rehearsal-review-slot"></div><p>이 녹화본은 이 기기에만 있고 어디에도 송출되지 않았습니다.</p></div>';
+    document.body.append(shade);
+    const close=()=>{const v=shade.querySelector('video');if(v){v.pause();shade.dataset.home&&document.getElementById(shade.dataset.home)?.after(v)}shade.hidden=true};
+    shade.querySelector('.rehearsal-review-close').addEventListener('click',close);
+    shade.addEventListener('click',e=>{if(e.target===shade)close()});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!shade.hidden)close()});
+  }
+  const marker=video.previousElementSibling;
+  if(marker){if(!marker.id)marker.id='rehearsalPlaybackAnchor';shade.dataset.home=marker.id}
+  shade.querySelector('.rehearsal-review-slot').append(video);
+  shade.hidden=false;
+  video.play().catch(()=>{});
+}
 async function ensureFreshToken(){const current=token();if(!current)return '';const exp=jwtExp(current);if(!exp||exp-600>Date.now()/1000)return current;let refresh='';try{refresh=sessionStorage.getItem(REFRESH_KEY)||''}catch{}if(!refresh)return current;refreshing??=fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`,{method:'POST',headers:{apikey:PUBLISHABLE_KEY,'content-type':'application/json'},body:JSON.stringify({refresh_token:refresh})}).then(async response=>{const data=await response.json().catch(()=>({}));if(response.ok)storeSession(data)}).catch(()=>{}).finally(()=>{refreshing=null});await refreshing;return token()}
 window.EKODI_LIVE_AUTH=ensureFreshToken;
 // Keep the host signed in for the whole broadcast: refresh well before the 1h access token expires.
@@ -346,8 +367,8 @@ async function startLocalRehearsal(){
       if(!localRehearsalPieces.length)return localRehearsalStatus('녹화 데이터가 없습니다. 장비 상태를 확인하세요.');
       const blob=new Blob(localRehearsalPieces,{type:recorder.mimeType||'video/webm'});
       localRehearsalObjectUrl=URL.createObjectURL(blob);
-      if(playback){playback.src=localRehearsalObjectUrl;playback.classList.remove('hidden')}
-      localRehearsalStatus('비공개 녹화 완료. 아래에서 영상·음성을 직접 재생해 확인하세요. 서버 수신은 아직 테스트하지 않았습니다.');
+      if(playback){playback.src=localRehearsalObjectUrl;playback.classList.remove('hidden');openRehearsalReview(playback)}
+      localRehearsalStatus('비공개 녹화 완료. 큰 화면에서 영상·음성을 확인하세요(닫은 뒤에는 아래 작은 화면에서 다시 볼 수 있습니다). 서버 수신은 아직 테스트하지 않았습니다.');
     };
     recorder.start(1000);
     localRehearsalRecorder=recorder;stop.disabled=false;
@@ -506,7 +527,10 @@ function showLiveShare(on){const box=document.getElementById('liveShare');if(!bo
   for(const d of sections)d.querySelector(':scope>summary')?.addEventListener('click',e=>e.preventDefault());
   const start=Math.max(0,buttons.findIndex(b=>b.dataset.tab===saved));
   const worshipTab=document.body.dataset.tenant==='ekodichurch'?buttons.findIndex(b=>b.dataset.tab==='예배'):-1;
-  select(saved?Math.max(0,start):(worshipTab>=0?worshipTab:0));
+  // ?studioTab=delivery: 교회 마이페이지 「채널설정」 버튼이 송출(채널) 탭을 바로 연다(2026-12-24).
+  const wantTab={delivery:'송출',worship:'예배',chat:'채팅'}[new URLSearchParams(location.search).get('studioTab')||''];
+  const wanted=wantTab?buttons.findIndex(b=>b.dataset.tab===wantTab):-1;
+  select(wanted>=0?wanted:saved?Math.max(0,start):(worshipTab>=0?worshipTab:0));
 })();
 
 
