@@ -25,7 +25,7 @@
       // HEADER-NAME-MYPAGE-001 (소유자 2026-12-23): 이름을 누르면 마이페이지로 간다.
       const account = document.createElement('a');
       account.className = 'mall-account-id';
-      account.href = '/my/';
+      account.href = 'https://ekodi.kr/my/';
       account.setAttribute('data-mall-id', '');
       const logout = document.createElement('button');
       logout.type = 'button';
