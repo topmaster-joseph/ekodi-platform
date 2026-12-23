@@ -16,7 +16,6 @@ export function renderPreregCard(english=false){
    '<li><span aria-hidden="true">📅</span> '+t('12월 23일(수)까지 접수','Register by Wed, Dec 23')+'</li>'+
   '</ul>'+
   '<div class="xmas-prereg-bring"><strong>'+t('챙겨 오면 좋아요','Nice to bring')+'</strong>'+
-   '<p><span aria-hidden="true">🎭</span> '+t('가면무도회 가면 — 다 함께 쓰면 더 즐거워요!','A masquerade mask — more fun together!')+'</p>'+
    '<p><span aria-hidden="true">🍪</span> '+t('함께 나눌 다과나 음식 (없어도 괜찮아요)','Snacks or food to share (optional)')+'</p></div>'+
   '<p class="xmas-prereg-foot">'+t('에코디선교회 · 목포 언약교회 연합','EKODI Mission · Mokpo Covenant Church')+'</p></aside>';
 }

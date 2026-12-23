@@ -25,8 +25,7 @@ export const ORDER_SHEETS=Object.freeze([
   notes:['예배 후 오후 3시, 에코디선교회 주관 「성탄 축하모임 · 기념식사」가 이어집니다 (비비큐 무안청계점).','누구나 환영 · 무료 | 사전등록 12월 23일(수)까지 ekodi.kr/mission/christmas/2026'],
   foot:'에코디교회 · 문의 010-3501-8542'}),
  Object.freeze({id:'order-meal',org:'에코디선교회 · 목포 언약교회 연합',title:'성탄 축하모임 · 기념식사',sub:'Christmas Celebration & Meal · 2026. 12. 25. (금) 15:00–17:00',
-  info:[['일시','2026년 12월 25일(금) 오후 3시 – 5시'],['장소','비비큐 무안청계점'],['대상','누구나 환영 · 무료 · 준비 인원 포함 총 50명 (12월 23일까지 사전등록)'],['주관','에코디선교회 · 목포 언약교회 연합'],
-   ['준비','치킨 · 피자 — 에코디선교회 / 식사 준비 — 목포 언약교회'],['협조','장소 제공 — 비비큐치킨 & 피자마루']],
+  info:[['일시','2026년 12월 25일(금) 오후 3시 – 5시'],['장소','비비큐 무안청계점'],['대상','누구나 환영 · 무료 · 준비 인원 포함 총 50명 (12월 23일까지 사전등록)']], // 2026-12-23 소유자 지시: 주관·준비·협조 줄 삭제
   head:['시간','내용','담당'],rows:[
    // 2026-12-21 소유자 지시: 공동체 나눔(나에게 성탄은?) → 성탄기념 공동체 게임 → 16:00 기념식사, 마침 기도 생략.
    ['14:30','두 공동체 준비팀 도착 — 자리 배치 · 음식과 게임 준비','연합 준비팀'],['15:00','접수 · 환영 — 사전등록 확인, 명찰','접수팀'],
@@ -35,7 +34,7 @@ export const ORDER_SHEETS=Object.freeze([
    ['16:00','함께 기념식사 — 치킨 · 피자, 샐러드 · 다과','다같이'],
    ['16:55','기념사진 · 마침 — 함께 정리','연합 준비팀']],
   confession:[],
-  notes:['에코디선교회와 목포 언약교회가 함께 준비하는 연합 모임입니다.','준비물: 가면무도회 가면, 함께 나눌 다과나 음식 (없어도 괜찮아요).','식사 인원은 사전등록 인원을 기준으로 준비합니다.','사전등록: 12월 23일(수)까지 ekodi.kr/mission/christmas/2026'],
+  notes:['에코디선교회와 목포 언약교회가 함께 준비하는 연합 모임입니다.','준비물: 함께 나눌 다과나 음식 (없어도 괜찮아요).','식사 인원은 사전등록 인원을 기준으로 준비합니다.','사전등록: 12월 23일(수)까지 ekodi.kr/mission/christmas/2026'],
   foot:'에코디선교회 · 문의 010-3501-8542'})
 ]);
 const INFO_KEYS=/^(일시|장소|인도|대상|협조|주관|주최|준비)\s+(.+)$/;
@@ -78,9 +77,9 @@ export function parseOrderDocHtml(html,base){
 // 옛 원본으로 보고 이 파일의 순서를 쓰고, 원본에서 모두 고쳐지면 배포 없이 원본을 그대로 따라간다.
 export const ORDER_DOC_STALE=Object.freeze({
  'order-worship':Object.freeze(['ㅇㅇㅇ','(담당자)','사도신경','성탄 감사 봉헌','촛불을 들고']),
- 'order-meal':Object.freeze(['(담당자)','젠가','성탄 기쁨 나눔','마침 기도','게임 · 다과 · 샐러드 · 선물'])
+ 'order-meal':Object.freeze(['(담당자)','젠가','성탄 기쁨 나눔','마침 기도','게임 · 다과 · 샐러드 · 선물','장소 제공','가면무도회'])
 });
-export const isStaleOrderDoc=sheet=>(ORDER_DOC_STALE[sheet?.id]||[]).some(t=>JSON.stringify([sheet.info,sheet.rows]).includes(t));
+export const isStaleOrderDoc=sheet=>(ORDER_DOC_STALE[sheet?.id]||[]).some(t=>JSON.stringify([sheet.info,sheet.rows,sheet.notes]).includes(t));
 export async function loadOrderSheets(fetchImpl=fetch){
  return Promise.all(ORDER_SHEETS.map(async base=>{
   try{const r=await fetchImpl('https://docs.google.com/document/d/'+ORDER_DOCS[base.id]+'/export?format=html',{redirect:'manual',signal:AbortSignal.timeout(3500),cf:{cacheTtl:60,cacheEverything:true}});
