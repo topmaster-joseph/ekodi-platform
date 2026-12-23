@@ -50,6 +50,7 @@ test('subscription billing flow only opens a Toss TEST billing window (never a l
   assert.match(client, /\^test_ck_/);
   assert.match(client, /requestBillingAuth/);
   assert.doesNotMatch(client, /live_ck_/);
+  assert.match(client, /src = asset\(p\.image\)/);
   for (const page of ['subscribe/cart/index.html', 'subscribe/order/index.html', 'subscribe/billing/success/index.html']) assert.ok(builder.includes(page), page);
   assert.ok(builder.includes('비회원 구매'));
 });

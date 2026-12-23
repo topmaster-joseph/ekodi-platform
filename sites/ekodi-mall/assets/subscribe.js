@@ -13,6 +13,8 @@
   const KEY = 'ekodi-mall-subscribe-cart';
   let plans = {};
   try { plans = JSON.parse($('sbPlans')?.textContent || '{}'); } catch {}
+  // 정적 자산 경로는 공용 게이트웨이(/ekodimall) 아래에 있다 — JS에서 넣는 주소는 직접 접두어를 붙인다.
+  const asset = src => (String(src || '').startsWith('/') ? base + src : String(src || ''));
   const won = n => `${new Intl.NumberFormat('ko-KR').format(Number(n) || 0)}원`;
   const store = {
     get() { try { return JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch { return null; } },
@@ -40,7 +42,7 @@
       $('sbEmpty').hidden = Boolean(has); $('sbCart').hidden = !has;
       if (!has) return;
       const p = plans[item.plan];
-      $('sbImg').src = p.image; $('sbImg').alt = `${p.name} 대표 이미지`;
+      $('sbImg').src = asset(p.image); $('sbImg').alt = `${p.name} 대표 이미지`;
       $('sbName').textContent = `에코디 홈페이지 구독 ${p.name}`;
       $('sbScope').textContent = p.scope;
       for (const r of document.querySelectorAll('input[name="sbContract"]')) r.checked = r.value === item.contract;
@@ -64,7 +66,7 @@
     if (!item || !plans[item.plan]) { $('sbOrderEmpty').hidden = false; $('sbOrder').hidden = true; return; }
     const p = plans[item.plan];
     const amount = amountOf(item);
-    $('sbOImg').src = p.image; $('sbOImg').alt = `${p.name} 대표 이미지`;
+    $('sbOImg').src = asset(p.image); $('sbOImg').alt = `${p.name} 대표 이미지`;
     $('sbOName').textContent = `에코디 홈페이지 구독 ${p.name}`;
     $('sbOOption').textContent = item.contract === 'annual' ? '연납 · 12개월마다 자동결제' : '월납 · 매월 같은 날 자동결제';
     $('sbOPrice').textContent = won(amount);
