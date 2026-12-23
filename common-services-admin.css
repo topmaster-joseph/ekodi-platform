@@ -184,4 +184,4 @@
 .mwb button:focus-visible,.mwb select:focus-visible{outline:3px solid #0f766e66;outline-offset:1px}
 .mwb-site{padding:10px 0 0;font-weight:700;color:#24384b}.mwb-site select{min-height:38px;max-width:100%;margin-left:4px;padding:5px 10px;border-radius:9px;border:1px solid #9fb0c0;background:#fff;color:#16283a;font:inherit}
 .mwb-note{margin:10px 0 0;color:#4d6276}.mwb-own{padding-top:12px}.mwb-frame{display:block;width:100%;height:520px;margin-top:10px;border:0;background:#fff}.mwb-frame[hidden]{display:none}.mwb-frame.loading{visibility:hidden}
-@media(max-width:760px){.mwb-top,.mwb-sub{gap:5px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.mwb-top>*,.mwb-sub>*{flex:none}#commonServicesPanel#commonServicesPanel .mwb-top button,#commonServicesPanel#commonServicesPanel .mwb-sub button{padding:5px 10px!important;font-size:14px!important;min-height:36px!important}.mwb-sub{padding:6px}}
+@media(max-width:760px){.mwb-top,.mwb-sub{gap:4px}#commonServicesPanel#commonServicesPanel .mwb-top button,#commonServicesPanel#commonServicesPanel .mwb-sub button{padding:3px 8px!important;font-size:13px!important;min-height:34px!important}.mwb-sub{padding:6px}}
