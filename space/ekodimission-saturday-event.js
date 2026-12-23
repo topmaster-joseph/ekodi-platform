@@ -59,7 +59,7 @@
     $('[data-se-cancel]').hidden=!own;
     $('[data-se-find]').hidden=Boolean(own)||!event.upcoming;
     if(fill&&own){
-      form.elements.name.value=own.name;form.elements.attendance.value=own.attendance;form.elements.companions.value=String(own.companions);
+      form.elements.name.value=own.name;form.elements.phone.value=own.phone||'';form.elements.attendance.value=own.attendance;form.elements.companions.value=String(own.companions);
       form.elements.mealNote.value=own.mealNote;form.elements.mealConsent.checked=Boolean(own.mealNote);form.elements.privacyConsent.checked=true;
     }
     syncFields();
@@ -74,7 +74,7 @@
       $('[data-se-retention]').textContent=String(data.retentionDays||30);
       paintEvent();paintForm({fill:true});
       if(!own&&data.me?.displayName&&!form.elements.name.value)form.elements.name.value=data.me.displayName;
-      if(own)say(ownText()+(event.registrationOpen?'':' (신청이 마감되어 수정은 할 수 없습니다.)'));
+      if(own)say(ownText()+(event.registrationOpen?own.phone?'':' · 연락처를 추가로 입력하고 저장해 주세요.':' (신청이 마감되어 수정은 할 수 없습니다.)'));
       else if(!event.upcoming)say(event.status==='cancelled'?'이번 모임은 취소되었습니다.':'지난 모임입니다.');
       else if(!event.registrationOpen)say('온라인 신청을 마감했습니다. 문의처로 연락해 주세요.');
       else if(data.codeFound===false&&location.hash.startsWith('#code='))say('이 확인코드의 신청을 찾지 못했습니다. 코드를 확인하거나 새로 신청해 주세요.','error');
@@ -88,9 +88,10 @@
     }
   }
   const MESSAGES={
-    invalid_name:'이름을 완성된 글자로 입력해 주세요. 전화번호나 이메일은 적지 않습니다.',invalid_attendance:'참석 여부를 골라 주세요.',
+    invalid_name:'이름을 완성된 글자로 입력해 주세요. 전화번호나 이메일은 적지 않습니다.',invalid_phone:'연락처를 확인해 주세요. 예: 010-1234-5678 (해외 번호는 +국가번호부터)',invalid_attendance:'참석 여부를 골라 주세요.',
     invalid_companions:'동반 인원은 0명부터 10명까지 입력할 수 있습니다.',invalid_meal_note:'식사 요청사항은 200자까지 적을 수 있습니다.',
     privacy_consent_required:'개인정보 수집·이용에 동의해 주세요.',meal_consent_required:'식사 요청사항 이용에 동의하거나 요청사항을 비워 주세요.',
+    duplicate_application:'같은 이름과 연락처로 이미 신청하셨습니다. 아래에서 확인코드로 내 신청을 열어 고칠 수 있습니다. 코드를 모르시면 문의처로 연락해 주세요.',
     duplicate_name:'같은 이름의 신청이 이미 있습니다. 이미 신청하셨다면 아래에서 확인코드로 내 신청을 열어 주세요. 이름이 같은 다른 분이면 아래 칸에 표시하고 다시 눌러 주세요.',
     registration_closed:'온라인 신청이 마감되었습니다.',submission_limit:'신청이 한꺼번에 몰리고 있습니다. 10분 뒤 다시 시도해 주세요.',
     login_required_for_application:'에코디 계정에 연결된 신청입니다. 로그인한 뒤 수정해 주세요.',application_not_found:'신청을 찾지 못했습니다. 새로고침해 확인해 주세요.'
@@ -111,12 +112,12 @@
     if(busy)return;
     errorBox.textContent='';
     const f=form.elements,away=attendance()==='cancel';
-    const local=!f.name.value.trim()?['name','이름을 입력해 주세요.']:!attendance()?['attendance','참석 여부를 골라 주세요.']:
+    const local=!f.name.value.trim()?['name','이름을 입력해 주세요.']:!f.phone.value.trim()?['phone','연락처를 입력해 주세요.']:!attendance()?['attendance','참석 여부를 골라 주세요.']:
       !f.privacyConsent.checked?['privacyConsent',MESSAGES.privacy_consent_required]:!away&&f.mealNote.value.trim()&&!f.mealConsent.checked?['mealConsent',MESSAGES.meal_consent_required]:null;
     if(local){errorBox.textContent=local[1];(local[0]==='attendance'?form.querySelector('[name=attendance]'):f[local[0]]).focus();return}
     // 확인코드를 먼저 이 기기에 저장한다. 응답을 못 받아도 같은 코드로 다시 보내 한 건만 남는다.
     if(!code&&!token()){code=newCode();writeStore(code)}
-    const body={name:f.name.value.normalize('NFC').trim(),attendance:attendance(),companions:away?0:Number(f.companions.value||0),mealNote:away?'':f.mealNote.value.normalize('NFC').trim(),
+    const body={name:f.name.value.normalize('NFC').trim(),phone:f.phone.value.trim(),attendance:attendance(),companions:away?0:Number(f.companions.value||0),mealNote:away?'':f.mealNote.value.normalize('NFC').trim(),
       mealConsent:!away&&f.mealConsent.checked,privacyConsent:f.privacyConsent.checked,sameNameConfirmed:!$('[data-se-same]').hidden&&f.sameNameConfirmed.checked,website:f.website.value};
     setBusy(true);
     try{
@@ -131,6 +132,8 @@
       done.scrollIntoView({block:'center'});done.focus({preventScroll:true});
     }catch(error){
       errorBox.textContent=explain(error);
+      if(error.message==='duplicate_application')$('[data-se-find]').open=true;
+      if(error.message==='invalid_phone')f.phone.focus();
       if(error.message==='duplicate_name'){$('[data-se-same]').hidden=false;$('[data-se-find]').open=true}
       if(error.message==='registration_closed')void load();
     }finally{setBusy(false)}

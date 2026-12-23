@@ -70,10 +70,11 @@
 .se-stats dd{margin:.1rem 0 0;font-size:1.2rem;font-weight:800;font-variant-numeric:tabular-nums}
 .se-stats small{display:block;color:var(--muted);font-size:.8rem;font-weight:500}
 .se-table{overflow-x:auto;margin-top:.6rem}
-.se-table table{width:100%;min-width:640px;border-collapse:collapse;background:var(--card);font-size:.92rem}
+.se-table table{width:100%;min-width:760px;border-collapse:collapse;background:var(--card);font-size:.92rem}
 .se-table th,.se-table td{padding:.6rem .55rem;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .se-table th{color:var(--muted);font-size:.82rem;white-space:nowrap}
 .se-table td small{display:block;color:var(--warm)}
+.se-table a{color:var(--accent);white-space:nowrap}
 .se-table button{min-height:36px;padding:.25rem .7rem;border:1px solid #bdb8a8;border-radius:.5rem;background:#fff;color:var(--ink);font:inherit;font-size:.86rem;cursor:pointer}
 .se-notice{line-height:1.6}
 .se-edit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 .9rem;margin-top:.7rem}
