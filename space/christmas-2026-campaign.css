@@ -351,7 +351,7 @@ main.christmas-page,.christmas-page main{padding-top:.5rem}
 .christmas-page .christmas-order-points small{color:#a3261b}
 .christmas-page .christmas-order-word ul{margin:0;padding-left:1.05rem}
 @media print{
- html[data-christmas-print] .christmas-order-word{break-before:page;border-top:0;padding-top:0;margin-top:0;font-size:10pt;line-height:1.45}
+ html[data-christmas-print] .christmas-order-word{border-top:0;padding-top:0;margin-top:0;font-size:10pt;line-height:1.45}
  html[data-christmas-print] .christmas-order-word h4{margin:.55rem 0 .25rem}
  html[data-christmas-print] .christmas-order-scripture{padding:.35rem .55rem;margin-bottom:.35rem}
  html[data-christmas-print] .christmas-order-apply{display:grid;grid-template-columns:1fr 1fr;gap:0 1.2rem}
@@ -390,4 +390,62 @@ main.christmas-page,.christmas-page main{padding-top:.5rem}
  html[data-christmas-print="christmas-message"] .christmas-message-body{max-width:none!important;border:0!important;padding:0!important;font-size:11pt;line-height:1.5}
  html[data-christmas-print="christmas-message"] #christmas-message{outline:0!important}
  html[data-christmas-print="christmas-message"] .christmas-message-body h4{margin-top:.7rem;padding-top:.45rem}
+}
+
+/* 2026-12-23 owner: printed sheets fill the paper — each sheet = exactly one full A4 page.
+   In print, 100vh is the printable page height, so type and rows scale with the paper; Safari uses A4 millimetres. */
+.christmas-page .christmas-order-confession li{margin:0;max-width:none;font-size:inherit;line-height:inherit}
+@media print{
+ @page{size:A4;margin:12mm}
+ html[data-christmas-print^="order-"]{--sheet-h:calc(100vh - 2mm)}
+ @supports (font:-apple-system-body){html[data-christmas-print^="order-"]{--sheet-h:268mm}}
+ html[data-christmas-print^="order-"] .christmas-order-sheet{--u:calc(var(--sheet-h) / 100);break-inside:auto;font-size:calc(var(--u) * 1.7)}
+ html[data-christmas-print^="order-"] .christmas-order-front{box-sizing:border-box;display:flex;flex-direction:column;min-height:var(--sheet-h);margin:0}
+ html[data-christmas-print^="order-"] .christmas-order-front{break-inside:avoid}
+ html[data-christmas-print^="order-"] .christmas-order-org{font-size:calc(var(--u) * 1.6)}
+ html[data-christmas-print^="order-"] .christmas-order-sheet h3{font-size:calc(var(--u) * 3.4);line-height:1.25}
+ html[data-christmas-print^="order-"] .christmas-order-sub{font-size:calc(var(--u) * 1.5)}
+ html[data-christmas-print^="order-"] .christmas-order-sheet header{padding-bottom:calc(var(--u) * .8);margin-bottom:calc(var(--u) * 1)}
+ html[data-christmas-print^="order-"] .christmas-order-info{gap:calc(var(--u) * .3);margin-bottom:calc(var(--u) * 1)}
+ html[data-christmas-print^="order-"] .christmas-order-info div{font-size:calc(var(--u) * 1.65);line-height:1.35}
+ html[data-christmas-print^="order-"] .christmas-order-table{flex:1 1 auto;font-size:calc(var(--u) * 1.7)}
+ html[data-christmas-print^="order-"] .christmas-order-table th,html[data-christmas-print^="order-"] .christmas-order-table td{vertical-align:middle;padding:calc(var(--u) * .35) .35rem}
+ html[data-christmas-print^="order-"] .christmas-order-table thead th:first-child{width:21%}
+ html[data-christmas-print="order-meal"] .christmas-order-table thead th:first-child{width:12%}
+ html[data-christmas-print^="order-"] .christmas-order-table td:last-child,html[data-christmas-print^="order-"] .christmas-order-table thead th:last-child{width:26%}
+ html[data-christmas-print^="order-"] .christmas-order-confession{margin:calc(var(--u) * 1.4) 0 0}
+ html[data-christmas-print^="order-"] .christmas-order-confession h4{font-size:calc(var(--u) * 1.8);margin-bottom:calc(var(--u) * .5)}
+ html[data-christmas-print^="order-"] .christmas-order-confession ol{font-size:calc(var(--u) * 1.65);line-height:1.55}
+ html[data-christmas-print^="order-"] .christmas-order-notes{margin:calc(var(--u) * 1.1) 0 calc(var(--u) * .6);font-size:calc(var(--u) * 1.4);line-height:1.5}
+ html[data-christmas-print^="order-"] .christmas-order-foot{font-size:calc(var(--u) * 1.4)}
+ html[data-christmas-print="order-meal"] .christmas-order-table,html[data-christmas-print="order-meal"] .christmas-order-info div{font-size:calc(var(--u) * 1.85)}
+ html[data-christmas-print="order-meal"] .christmas-order-notes{font-size:calc(var(--u) * 1.6);line-height:1.7}
+ /* Worship: order table on top; below it confession + hymns (left) beside the Scripture (right). */
+ html[data-christmas-print="order-worship"] #order-worship{box-sizing:border-box;display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);grid-template-rows:auto auto 1fr auto auto auto auto;column-gap:calc(var(--u) * 1.6);min-height:var(--sheet-h);break-inside:avoid}
+ html[data-christmas-print="order-worship"] #order-worship .christmas-order-front,html[data-christmas-print="order-worship"] #order-worship .christmas-order-word{display:contents}
+ html[data-christmas-print="order-worship"] #order-worship header,html[data-christmas-print="order-worship"] #order-worship .christmas-order-info,html[data-christmas-print="order-worship"] #order-worship .christmas-order-table,html[data-christmas-print="order-worship"] #order-worship .christmas-order-notes,html[data-christmas-print="order-worship"] #order-worship .christmas-order-foot{grid-column:1/-1}
+ html[data-christmas-print="order-worship"] #order-worship header{grid-row:1;padding-bottom:calc(var(--u) * .5);margin-bottom:calc(var(--u) * .6)}
+ html[data-christmas-print="order-worship"] #order-worship h3{font-size:calc(var(--u) * 2.7);margin:0;line-height:1.2}
+ html[data-christmas-print="order-worship"] #order-worship .christmas-order-org,html[data-christmas-print="order-worship"] #order-worship .christmas-order-sub{font-size:calc(var(--u) * 1.35)}
+ html[data-christmas-print="order-worship"] #order-worship .christmas-order-info{grid-row:2;grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);gap:calc(var(--u) * .2) 1rem;margin-bottom:calc(var(--u) * .6)}
+ html[data-christmas-print="order-worship"] #order-worship .christmas-order-info div{font-size:calc(var(--u) * 1.4)}
+ html[data-christmas-print="order-worship"] #order-worship .christmas-order-table{grid-row:3;height:100%;font-size:calc(var(--u) * 1.5)}
+ html[data-christmas-print="order-worship"] #order-worship .christmas-order-table th,html[data-christmas-print="order-worship"] #order-worship .christmas-order-table td{padding:calc(var(--u) * .12) .35rem}
+ html[data-christmas-print="order-worship"] #order-worship .christmas-order-confession{grid-column:1;grid-row:4;margin:calc(var(--u) * 1) 0 0}
+ html[data-christmas-print="order-worship"] #order-worship .christmas-order-songs{grid-column:1;grid-row:5;align-self:end;margin:calc(var(--u) * .8) 0 calc(var(--u) * .5)}
+ html[data-christmas-print="order-worship"] #order-worship .christmas-order-readings{grid-column:2;grid-row:4/span 2;margin-top:calc(var(--u) * 1)}
+ html[data-christmas-print="order-worship"] #order-worship h4{margin:0 0 calc(var(--u) * .35);font-size:calc(var(--u) * 1.55)}
+ html[data-christmas-print="order-worship"] #order-worship .christmas-order-confession ol,html[data-christmas-print="order-worship"] #order-worship .christmas-order-readings,html[data-christmas-print="order-worship"] #order-worship .christmas-order-songs{font-size:calc(var(--u) * 1.32);line-height:1.4;word-break:keep-all}
+ html[data-christmas-print="order-worship"] #order-worship .christmas-order-confession ol{gap:calc(var(--u) * 1.1)}
+ html[data-christmas-print="order-worship"] #order-worship .christmas-order-confession li{display:grid;grid-template-columns:3.2em minmax(0,1fr);column-gap:.3em}
+ html[data-christmas-print="order-worship"] #order-worship .christmas-order-confession b{min-width:0}
+ html[data-christmas-print="order-worship"] #order-worship .christmas-order-scripture{margin:0 0 calc(var(--u) * .5);padding:calc(var(--u) * .5) calc(var(--u) * .8)}
+ html[data-christmas-print="order-worship"] #order-worship .christmas-order-scripture p{font-size:inherit;line-height:inherit;max-width:none}
+ html[data-christmas-print="order-worship"] #order-worship .christmas-order-scripture .verse{display:block}
+ html[data-christmas-print="order-worship"] #order-worship .christmas-order-scripture sup{margin-left:0;line-height:0}
+ html[data-christmas-print="order-worship"] #order-worship .christmas-order-hymns li{margin:0;font-size:inherit;line-height:inherit}
+ html[data-christmas-print="order-worship"] #order-worship .christmas-order-hymns small{display:block;margin:0;font-size:.85em}
+ html[data-christmas-print="order-worship"] #order-worship .christmas-order-hymn-note{margin:.15rem 0 0;font-size:.85em}
+ html[data-christmas-print="order-worship"] #order-worship .christmas-order-notes{grid-row:6;margin:calc(var(--u) * .7) 0 calc(var(--u) * .3);font-size:calc(var(--u) * 1.22);line-height:1.4}
+ html[data-christmas-print="order-worship"] #order-worship .christmas-order-foot{grid-row:7;font-size:calc(var(--u) * 1.22)}
 }
