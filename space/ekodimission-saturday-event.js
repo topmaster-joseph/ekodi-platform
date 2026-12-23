@@ -38,6 +38,7 @@
     put('theme',event.theme);put('title',event.title);put('when',day(event.date)+' '+clock(event.time)+(event.endsAt?'~'+clock(event.endsAt):''));put('venue',event.venue);
     put('intro',event.intro);put('place',event.venue+(event.address?' · '+event.address:''));put('venueNote',event.venueNote);
     for(const key of ['afterPlace','program','scripture','contact']){put(key,event[key]);$('[data-se-row="'+key+'"]').hidden=!event[key]}
+    if('shareOpen' in event)$('[data-se-share]').hidden=!event.shareOpen;
     $('[data-se-info]').hidden=false;
     document.title=event.title+' 참석 신청 · 에코디선교회';
     const map=$('[data-se-map]');map.hidden=!event.mapUrl;if(event.mapUrl)map.href=event.mapUrl;
