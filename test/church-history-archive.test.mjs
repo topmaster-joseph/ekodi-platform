@@ -85,3 +85,7 @@ test('weekly recurring schedules sit at the top of their year as "M월 ~ 현재"
   assert.match(html, /<li class="history-recurring"><time class="history-day">1월 ~ 현재<\/time><span>토요모임<\/span><\/li>/);
   assert.ok(html.indexOf('토요모임') < html.indexOf('가을행사'));
 });
+
+test('배포 번들러의 __name 도우미가 관리 화면 스크립트보다 먼저 정의된다', () => {
+  assert.match(renderAdminHistory(), /<script>[^<]*?var __name=function\(f\)\{return f\};\(function adminClient/);
+});

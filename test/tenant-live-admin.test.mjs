@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { realtimeTenantAdminFromPath, realtimeTenantList } from '../realtime-tenant-registry.js';
-import { tenantLiveAdminPage } from '../tenant-live-admin-page.js';
+import { tenantLiveAdminPage, tenantLiveAdminScript } from '../tenant-live-admin-page.js';
 
 const root=new URL('../',import.meta.url);
 const read=name=>readFile(new URL(name,root),'utf8');
@@ -34,4 +34,10 @@ test('shared tenant admin shell injects the canonical live manager link',async()
   assert.match(shell,/base\+'\/live\/admin'/);
   assert.match(shell,/방송 · 녹화/);
   assert.match(shell,/ekodiLiveAdminLink/);
+});
+
+test('배포 번들러의 __name 도우미가 방송·녹화 관리 스크립트보다 먼저 정의된다',async()=>{
+  const js=await tenantLiveAdminScript().text();
+  assert.match(js,/var __name=function\(f\)\{return f\};\(function client/);
+  assert.doesNotThrow(()=>new Function(js));
 });

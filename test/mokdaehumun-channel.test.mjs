@@ -130,7 +130,9 @@ test('every tab opens exactly one existing panel, only the first is open at star
   const html = await renderMokdaeHumunPublicPage(new Request('https://ekodi.kr/mokdaehumun')).text();
   assert.match(html, /<html[^>]*data-ekodi-progressive-home="off"/); assert.match(html, /<header>.*data-ekodi-header-actions/);
   const panels = [...html.matchAll(/<section class="tab-panel" id="([a-z]+)"( hidden)?>/g)];
-  assert.deepEqual(panels.map((m) => m[1]).sort(), MOKDAEHUMUN_TABS.map(([id]) => id).sort()); assert.deepEqual(panels.filter((m) => !m[2]).map((m) => m[1]), ['news']);
+  assert.deepEqual(panels.map((m) => m[1]).sort(), MOKDAEHUMUN_TABS.map(([id]) => id).filter((id) => id[0] !== '/').sort()); assert.deepEqual(panels.filter((m) => !m[2]).map((m) => m[1]), ['news']);
   for (const [, id] of html.matchAll(/href="#([^"]+)"/g)) assert.equal(html.split(`id="${id}"`).length, 2, id);
+  const bar = html.slice(html.indexOf('id="mk-tabs"'), html.indexOf('</nav>'));
+  assert.deepEqual([...bar.matchAll(/<a [^>]*>([^<]+)<\/a>/g)].map((m) => m[1]), ['새 소식', '행사 일정', '회의록', '사업현황', '사업예산', '라이브 방송', '조합 소개', '조합원 공간']);
   for (const id of ['news-list', 'minutes-list', 'event-list']) assert.equal(html.split(`id="${id}"`).length, 2, id);
 });
