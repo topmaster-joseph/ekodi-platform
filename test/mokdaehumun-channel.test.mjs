@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { CHANNEL_API_PREFIX as P, OPINION_DAILY_LIMIT, cleanPost, handleMokdaehumunChannel, personalDataIn, publicPart } from '../mokdaehumun-channel-api.js';
-import { mokdaehumunAssetPath, renderMokdaehumunMyPage } from '../mokdaehumun-public-page.js';
+import { mokdaehumunAssetPath, renderMokdaehumunMyPage, renderMokdaeHumunPublicPage } from '../mokdaehumun-public-page.js';
 
 const read = (p) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const U = { chair: '00000000-0000-4000-8000-000000000001', kim: '00000000-0000-4000-8000-000000000002', lee: '00000000-0000-4000-8000-000000000003', out: '00000000-0000-4000-8000-000000000004' };
@@ -125,4 +125,8 @@ test('page shell carries no data or inline script and its assets are mapped', as
   for (const m of html.matchAll(/\/mokdaehumun\/assets\/[a-z.]+/g)) assert.ok(fs.existsSync(new URL('../space' + mokdaehumunAssetPath(m[0]), import.meta.url)), m[0]);
   assert.equal(mokdaehumunAssetPath('constructor'), ''); assert.doesNotMatch(read('space/mokdaehumun/my.js') + read('space/mokdaehumun/news.js'), /innerHTML|insertAdjacentHTML/);
   assert.match(read('customer-entry-worker.js'), /handleMokdaehumunChannel\(request, env, \{ ctx \}\)/);
+});
+test('news stays inside the first section, the only one the shared mobile home leaves open', async () => {
+  const html = await renderMokdaeHumunPublicPage(new Request('https://ekodi.kr/mokdaehumun')).text(), first = html.slice(html.indexOf('<main>'), html.indexOf('</section>'));
+  assert.match(first, /id="news"/); assert.match(first, /id="news-list"/); assert.equal(html.split('<section').length, html.split('</section>').length);
 });
