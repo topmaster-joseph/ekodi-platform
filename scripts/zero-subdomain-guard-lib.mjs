@@ -8,6 +8,8 @@ export const ignoredFiles = new Set([
   'scripts/zero-subdomain-guard.mjs',
   'scripts/zero-subdomain-guard-lib.mjs',
   'supabase/migrations/20260920154500_retire_api_subdomain_mcp_resource.sql',
+  // 2026-12-23 최고관리자 승인: 옛 메일 하위도메인 은퇴 전 읽기 전용 확인(GET 만). 은퇴 근거 수집 전용.
+  'scripts/retire-mail-host-inspect.mjs',
 ]);
 
 export const hostPattern = /(?<!@)\b(?:[a-z0-9-]+\.)+ekodi\.kr\b|\*\.ekodi\.kr\b/ig;
