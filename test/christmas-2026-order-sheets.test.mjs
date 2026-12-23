@@ -104,3 +104,9 @@ test('2026-12-23: 기쁨의 응답 no longer mentions holding candles, and an or
  assert.doesNotMatch(renderOrderSheets(false),/촛불을 들고/);
  assert.equal(isStaleOrderDoc({id:'order-worship',info:[],rows:[['기쁨의 응답','새찬송가 109장 (촛불을 들고)','다같이']]}),true);
 });
+test('responsive reading alternates 인도 · 회중 on the sheet and the screen, ending in unison',async()=>{
+ const {buildSlides,worshipSheet}=await import('../christmas-261225-deck.js');
+ assert.deepEqual(ORDER_SHEETS[0].confession.map(([w])=>w),['인도','회중','인도','회중','인도','회중','다같이']);
+ const lines=buildSlides({sheet:worshipSheet()}).flatMap(s=>s.lines);
+ assert.equal(lines.filter(l=>l.startsWith('회중  ')).length,3);assert.equal(lines.filter(l=>l.startsWith('다같이  ')).length,1);
+});
