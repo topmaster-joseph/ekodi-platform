@@ -121,7 +121,6 @@ export function mountModuleWorkbench(host, { functions, services, selected, onSe
     const target = visibleModules(group).includes(id) ? id : visibleModules(group)[0];
     top.replaceChildren(...groups.map((g) => tab(g.label, g === group, () => select(g === group ? target : visibleModules(g)[0], { force: g === group }))));
     sub.replaceChildren(...visibleModules(group).map((m) => tab(nameOf(m), m === target, () => select(m, { force: true }))));
-    for (const row of [top, sub]) { const on = row.querySelector('[aria-selected="true"]'); if (on) row.scrollLeft = on.offsetLeft - row.offsetLeft - 24; }
     if (target === current && !force) return;
     onSelect(target); void show(target);
   }
