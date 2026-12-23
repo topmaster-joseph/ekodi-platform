@@ -4,12 +4,12 @@
 // 만들고 그 문서와 양방향으로 맞춘다. 구글이 응답하지 않으면 비공개 예비본(R2)으로 연다.
 // No manuscript, account address, document ID or credential in this public repository or in public state.
 import {chapelDeck} from './chapel-261224-page.js';
-const owners=['617c4884914e3b0cf6daf086efcbb6c50212f949e5480642c417853e4a2447dc','c36638897664ace566dd30af3612ec7fa5a0731d063be350b7a62be3487134ca'];
+export const CHAPEL_OWNERS=['617c4884914e3b0cf6daf086efcbb6c50212f949e5480642c417853e4a2447dc','c36638897664ace566dd30af3612ec7fa5a0731d063be350b7a62be3487134ca'];
 const root='church/chapel/20261224/';
 export const CHAPEL_RECORD='church-chapel-261224-manuscript';
 export const CHAPEL_TITLE='261224 정명여고 성탄 채플 원고 (정찬균 목사) — 에코디 연동 원본';
 const COUNT=12;
-const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,'0')).join('');
+export const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,'0')).join('');
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'cache-control':'private,no-store'}});
 export const normalize=t=>String(t??'').replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').replace(/[\u000b\u2028\u2029]/g,'\n').replace(/\u00a0/g,' ').replace(/[ \t]+$/gm,'').replace(/\n{3,}/g,'\n\n').trim();
 const HEAD=/^\d{2}[ \t]+\d+:\d\d(?=[ \t])[^\n]*$/gm;
@@ -47,7 +47,7 @@ export async function chapel(req,path,env,auth,docs,live=async()=>null){
    if(e?.status===401||e?.status===403)return reply({error:'로그인이 만료되었습니다. 다시 로그인해 주세요.',code:'LOGIN_REQUIRED'},401);
    return reply({error:'로그인 확인 서버가 응답하지 않습니다. 잠시 후 다시 시도해 주세요.',code:'AUTH_UNAVAILABLE'},503);
   }
-  if(!user?.email_confirmed_at||!user.id||!owners.includes(await digest(String(user.email||'').toLowerCase())))return reply({error:'설교자 계정이 아닙니다. 목사님 계정으로 다시 로그인해 주세요.',code:'PREACHER_ONLY'},403);
+  if(!user?.email_confirmed_at||!user.id||!CHAPEL_OWNERS.includes(await digest(String(user.email||'').toLowerCase())))return reply({error:'설교자 계정이 아닙니다. 목사님 계정으로 다시 로그인해 주세요.',code:'PREACHER_ONLY'},403);
   if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json'))return reply({},405);
   const input=await req.json();
   if(path==='session')return reply({ok:true});
