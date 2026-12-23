@@ -90,6 +90,7 @@ await Promise.all([
   cp(`${root}prototypes/cgmurrc-booth-board.html`,`${output}cgmurrc/booth/board/index.html`),
   cp(`${root}prototypes/cgmurrc-booth-board.js`,`${output}cgmurrc/booth/board/app.js`),
   cp(`${root}prototypes/cgmurrc-og.png`,`${output}cgmurrc/og.png`),
+  cp(`${root}prototypes/cgmurrc-img`,`${output}cgmurrc/img`,{recursive:true}),
   ...['index.html','app.js','style.css','plan-map.jpg','street380-a.jpg','street380-b.jpg'].map(f=>cp(`${root}prototypes/cgmurrc-opinion/${f}`,`${output}cgmurrc/opinion/${f}`)),
   cp(`${root}prototypes/cgmurrc-opinion/admin.html`,`${output}cgmurrc/opinion/admin/index.html`),
   cp(`${root}prototypes/cgmurrc-opinion/admin.js`,`${output}cgmurrc/opinion/admin/app.js`),

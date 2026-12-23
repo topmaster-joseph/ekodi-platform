@@ -92,12 +92,12 @@ export async function loadOrderSheets(fetchImpl=fetch){
 const cell=v=>{const t=String(v||'');const i=t.indexOf(' — ');return i<0?esc(t):esc(t.slice(0,i))+'<span class="christmas-order-detail">'+esc(t.slice(i+3))+'</span>';};
 const infoVal=v=>String(v||'').split(' / ').map(esc).join('<br>');
 function sheet(s){
- return '<article class="christmas-order-sheet" id="'+esc(s.id)+'" data-christmas-order="'+esc(s.id)+'" data-order-source="'+(s.source==='google-doc'?'google-doc':'builtin')+'"><header><p class="christmas-order-org">'+esc(s.org)+'</p><h3>'+esc(s.title)+'</h3><p class="christmas-order-sub">'+esc(s.sub)+'</p></header>'+
+ return '<article class="christmas-order-sheet" id="'+esc(s.id)+'" data-christmas-order="'+esc(s.id)+'" data-order-source="'+(s.source==='google-doc'?'google-doc':'builtin')+'"><div class="christmas-order-front"><header><p class="christmas-order-org">'+esc(s.org)+'</p><h3>'+esc(s.title)+'</h3><p class="christmas-order-sub">'+esc(s.sub)+'</p></header>'+
   '<dl class="christmas-order-info">'+s.info.map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+infoVal(v)+'</dd></div>').join('')+'</dl>'+
   '<table class="christmas-order-table"><thead><tr>'+s.head.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+
   s.rows.map(r=>'<tr><th scope="row">'+esc(r[0])+'</th><td>'+cell(r[1])+'</td><td>'+esc(r[2]||'')+'</td></tr>').join('')+'</tbody></table>'+
   ((s.confession||[]).length?'<section class="christmas-order-confession"><h4>함께 드리는 성탄의 고백</h4><ol>'+s.confession.map(([w,l])=>'<li class="'+(w==='인도'||w==='인도자'?'lead':'all')+'"><b>'+esc(w)+'</b> '+esc(l)+'</li>').join('')+'</ol></section>':'')+
-  '<ul class="christmas-order-notes">'+s.notes.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul><p class="christmas-order-foot">'+esc(s.foot)+'</p>'+renderOrderWord(s.id)+
+  '<ul class="christmas-order-notes">'+s.notes.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul><p class="christmas-order-foot">'+esc(s.foot)+'</p></div>'+renderOrderWord(s.id)+
   '<div class="christmas-order-actions"><button type="button" class="button primary" data-christmas-print="'+esc(s.id)+'">이 순서지 인쇄</button><button type="button" class="button secondary" data-christmas-live-open="'+esc(s.id)+'">라이브 방송 보기</button><a class="button secondary" href="/live/church/" target="_blank" rel="noopener">새 창에서 방송 보기</a>'+
   '<a class="button secondary" data-christmas-order-admin hidden href="https://docs.google.com/document/d/'+ORDER_DOCS[s.id]+'/edit" target="_blank" rel="noopener">원본 수정 (구글 문서)</a></div>'+
   '<div class="christmas-order-live" data-christmas-live="'+esc(s.id)+'" hidden><p>에코디 라이브 방송 — 방송 시간이 아니면 대기 화면이 보입니다.</p></div></article>';
