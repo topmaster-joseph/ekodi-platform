@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
 import {renderMissionChristmas2026} from '../mission-christmas-2026-page.js';
+import {CHRISTMAS_STUDIO_SRC} from '../christmas-261225-page.js';
 import {renderLivePanel,CHRISTMAS_LIVE_STUDIO_URL} from '../christmas-2026-live-panel.js';
 const catalog={activities:[{activity_key:'261225-christmas-worship',title:'성탄기념예배',starts_at:'2099-12-25T02:00:00Z',registration_open:true}]};
 test('Christmas page has one live tab and an embedded EKODI Live viewer on church and mission, ko and en',()=>{
@@ -14,8 +15,8 @@ test('Christmas page has one live tab and an embedded EKODI Live viewer on churc
 });
 test('studio shortcut is admin-gated and titled for the Christmas broadcast',()=>{
  const html=renderLivePanel(false);
- assert.match(html,/class="button secondary christmas-live-studio" data-christmas-order-admin hidden href="\/ekodichurch\/my\/\?tab=live&amp;activity=event&amp;title=/);
- assert.equal(decodeURIComponent(CHRISTMAS_LIVE_STUDIO_URL.split('title=')[1]),'2026 성탄축하예배 및 행사');
+ assert.match(html,/class="button secondary christmas-live-studio" data-christmas-order-admin hidden href="\/ekodichurch\/christmas\/261225\/presenter\/\?live=1"/);
+ assert.equal(new URLSearchParams(CHRISTMAS_STUDIO_SRC.split('?')[1]).get('title'),'2026 성탄축하예배 및 행사');assert.equal(CHRISTMAS_LIVE_STUDIO_URL,'/ekodichurch/christmas/261225/presenter/?live=1');
 });
 test('client opens live tab by default on 2026-12-25 KST and offers link sharing',()=>{
  const js=readFileSync(new URL('../space/ekodimission-christmas-2026.js',import.meta.url),'utf8');

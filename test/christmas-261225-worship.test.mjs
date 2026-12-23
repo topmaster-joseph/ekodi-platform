@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs';
 import {ORDER_SHEETS} from '../christmas-2026-order-sheets.js';
 import {buildSlides,openingState,worshipSheet} from '../christmas-261225-deck.js';
 import {christmasWorship} from '../christmas-261225-api.js';
-import {christmasWorshipPage,CHRISTMAS_WORSHIP_PATH} from '../christmas-261225-page.js';
+import {christmasWorshipPage,CHRISTMAS_WORSHIP_PATH,CHRISTMAS_STUDIO_SRC} from '../christmas-261225-page.js';
+import {isFirstPartyChurchStudioFrame} from '../platform-security-policy.js';
 import {connectChapelRoom,pushChapelRoom,CHAPEL_LIVE_PATH,CHRISTMAS_LIVE_PATH} from '../chapel-261224-room.js';
 import {messageBlocks} from '../christmas-2026-message.js';
 import {renderLivePanel} from '../christmas-2026-live-panel.js';
@@ -64,6 +65,10 @@ test('pages: valid scripts, one shared live viewer, no message text; the room is
   assert.match(html,/<script>var __name=f=>f;\(function start/,'functions sent as text must survive the bundler');
   assert.equal(html.includes('/live/church/?mode=viewer&amp;embed=church-online'),!suffix);assert.equal(html.includes('id="broadcast"'),!!suffix);
  }
+ // The studio is framed inside the presenter; only that page may lend camera and microphone to it.
+ const host=christmasWorshipPage(CHRISTMAS_WORSHIP_PATH+'presenter/');assert.match(host.headers.get('permissions-policy'),/camera=\(self\)/);assert.equal(christmasWorshipPage(CHRISTMAS_WORSHIP_PATH).headers.get('permissions-policy'),null);
+ const studio=new URL('https://ekodi.kr'+CHRISTMAS_STUDIO_SRC),asked=new Request(studio,{headers:{'sec-fetch-dest':'iframe','sec-fetch-site':'same-origin'}});
+ assert.equal(isFirstPartyChurchStudioFrame(studio,asked,new Headers({'content-type':'text/html'})),true);
  assert.equal(christmasWorshipPage(CHRISTMAS_WORSHIP_PATH.slice(0,-1)).status,308);assert.equal(christmasWorshipPage('/ekodichurch/christmas/'),null);
  const names=[],env={CHAPEL_ROOM:{idFromName:n=>{names.push(n);return n},get:()=>({fetch:async()=>Response.json({count:1})})}};
  for(const p of [CHAPEL_LIVE_PATH,CHRISTMAS_LIVE_PATH])await connectChapelRoom(new Request('https://ekodi.kr'+p,{headers:{upgrade:'websocket'}}),env);
