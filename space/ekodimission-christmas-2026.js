@@ -187,9 +187,14 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
   // Phones re-render the preview whenever paper or copies change, so keep the choice (print-only CSS) until the page is touched again.
   const done=()=>{delete document.documentElement.dataset.christmasPrint;for(const t of ['pointerdown','keydown'])removeEventListener(t,done,true);};
   window.print();setTimeout(()=>{for(const t of ['pointerdown','keydown'])addEventListener(t,done,true);},300);return;}
-  const l=e.target.closest('[data-christmas-live-open]');if(!l)return;const box=root.querySelector('[data-christmas-live="'+l.dataset.christmasLiveOpen+'"]');if(!box)return;
-  if(!box.querySelector('iframe')){const f=document.createElement('iframe');f.src='/live/church/?mode=viewer&embed=church-online';f.title='에코디 라이브 방송';f.loading='lazy';f.allow='autoplay; fullscreen; picture-in-picture';f.allowFullscreen=true;box.append(f);}
-  box.hidden=!box.hidden;l.textContent=box.hidden?'라이브 방송 보기':'라이브 방송 닫기';});
+  const l=e.target.closest('[data-christmas-live-open]');if(!l)return;
+  // One full-screen window holds the whole viewer; closing it removes the frame so sound stops too.
+  let box=root.querySelector('.christmas-live-dialog');
+  if(!box){box=document.createElement('dialog');box.className='christmas-live-dialog';box.setAttribute('aria-label','에코디 라이브 방송');
+   const bar=document.createElement('div'),name=document.createElement('strong'),x=document.createElement('button');bar.className='christmas-live-dialog-bar';name.textContent='에코디 라이브 방송';x.type='button';x.textContent='닫기';x.addEventListener('click',()=>box.close());bar.append(name,x);
+   box.append(bar);box.addEventListener('close',()=>{box.querySelector('iframe')?.remove();document.documentElement.classList.remove('christmas-live-open');});root.append(box);}
+  if(!box.querySelector('iframe')){const f=document.createElement('iframe');f.src=l.dataset.christmasLiveOpen;f.title='에코디 라이브 방송';f.allow='autoplay; fullscreen; picture-in-picture; camera; microphone';f.allowFullscreen=true;box.append(f);}
+  document.documentElement.classList.add('christmas-live-open');box.showModal();});
 })();
 
 // Photo step tabs: each step shows only its own photos. Without JS every step stays visible.

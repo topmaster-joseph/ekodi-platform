@@ -62,13 +62,15 @@ test('worship and celebration-meal order sheets render in the worship tab with p
   for(const id of ['order-worship','order-meal']){
     assert.match(guide,new RegExp('id="'+id+'" data-christmas-order'));
     assert.match(guide,new RegExp('data-christmas-print="'+id+'"'));
-    assert.match(guide,new RegExp('data-christmas-live-open="'+id+'"'));
   }
   assert.doesNotMatch(html,/거리홍보활동 순서/);
+  // 2026-12-23: one broadcast button per sheet, opening the whole viewer in one window.
+  assert.equal(guide.split('data-christmas-live-open="/live/church/?mode=viewer&amp;embed=church-online&amp;view=full"').length,3);
+  assert.doesNotMatch(guide,/새 창에서 방송 보기/);
   const css=await readFile(new URL('../space/christmas-2026-campaign.css',import.meta.url),'utf8');
   assert.match(css,/html\[data-christmas-print="order-worship"\] body \*:not\(:has\(#order-worship\)\)/);
   const js=await readFile(new URL('../space/ekodimission-christmas-2026.js',import.meta.url),'utf8');
-  assert.match(js,/\/live\/church\/\?mode=viewer&embed=church-online/);
+  assert.match(js,/christmas-live-dialog/);assert.match(js,/showModal\(\)/);
 });
 
 test('photos tab uses step buttons with one short line per step and no repeated captions',async()=>{
