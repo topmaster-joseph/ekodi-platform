@@ -177,14 +177,15 @@ test('daily 08:00 KST reminder pushes once per event occurrence to the operator 
   assert.equal(sent.length, 1, 'no reminder outside the 08:00 slot');
 });
 
-test('contacts page paints its own dark colors so phone dark modes keep text readable', () => {
+test('contacts stays in the same light workspace as mail even when the phone is in dark mode', () => {
   const html = read('my/contacts/index.html');
   const css = read('my/contacts/styles.css');
-  assert.match(html, /<meta name="color-scheme" content="light dark">/);
+  assert.match(html, /<meta name="color-scheme" content="only light">/);
   assert.match(html, /data-ekodi-feature="contacts-book"/);
-  assert.match(html, /contacts\/styles\.css\?v=20261223-mail-hub-2/);
-  assert.match(css, /@media \(prefers-color-scheme:dark\)\{\s*html:has\(body\[data-ekodi-feature="contacts-book"\]\)\{background:#0f1512!important;color-scheme:dark\}/);
-  assert.match(css, /\.ct-tabs button\{background:#16211b!important;color:#e9f1eb!important/);
+  assert.match(html, /contacts\/styles\.css\?v=20261223-mail-hub-3/);
+  // 2026-12-23 소유자 지시(업무함 화면 설정 동일하게): 주소록만 어두워지지 않게 하고, 브라우저의 강제 어둡게도 막는다.
+  assert.doesNotMatch(css, /prefers-color-scheme:dark/);
+  assert.match(css, /html\[data-mhub-frame\]\[lang\]\{color-scheme:only light!important\}/);
 });
 
 test('contacts page lets the operator register the Google client secret in place when it is missing', () => {
@@ -318,8 +319,7 @@ test('care notes: targets by group, days since last contact, prayer kept separat
 test('light mode paints its own paper so the shared navy workspace shell cannot hide the text', () => {
   const css = read('my/contacts/styles.css');
   const light = css.indexOf('html:has(body[data-ekodi-feature="contacts-book"]){background:#f3f6fb!important;color-scheme:light}');
-  const dark = css.indexOf('@media (prefers-color-scheme:dark)');
-  assert.ok(light > 0 && dark > light, 'light paint comes before the dark override');
+  assert.ok(light > 0);
   assert.match(css, /body\.my-subpage\[data-ekodi-feature="contacts-book"\]\{background:#f3f6fb!important;color:#172033!important\}/);
 });
 
@@ -344,10 +344,9 @@ test('blessing drafts address people by name and title from the dotted contact n
   assert.match(app, /kind:'text'/);
 });
 
-test('editor dialogs paint their own light and dark colors and keep checkboxes small', () => {
+test('editor dialogs paint their own light colors and keep checkboxes small', () => {
   const css = read('my/contacts/styles.css');
   assert.match(css, /\.ct-editor\{background:#fff;color:#172033;color-scheme:light\}/);
-  assert.match(css, /\.ct-editor\{background:#16211b;color:#e9f1eb;color-scheme:dark\}/);
   assert.match(css, /\.ct-editor input\[type=checkbox\],\.ct-main input\[type=checkbox\]\{width:auto/);
 });
 
