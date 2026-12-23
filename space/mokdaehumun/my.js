@@ -49,8 +49,8 @@ const list=(kinds,none)=>{const l=me.posts.filter(p=>kinds.includes(p.kind));ret
 
 /* 화면 */
 const VIEWS={
-  news:['소식',()=>[el('h2',{},'공지·사업 안내'),list(['notice','project'],'아직 올라온 소식이 없습니다.')]],
-  minutes:['회의록',()=>[el('h2',{},'회의록'),list(['minutes'],'확정된 회의록이 아직 없습니다.')]],
+  news:['소식',()=>[el('h2',{class:'sr-only'},'공지·사업 안내'),list(['notice','project'],'아직 올라온 소식이 없습니다.')]],
+  minutes:['회의록',()=>[el('h2',{class:'sr-only'},'회의록'),list(['minutes'],'확정된 회의록이 아직 없습니다.')]],
   events:['일정·참석',()=>{const l=me.posts.filter(p=>p.kind==='event').sort((a,b)=>a.on.localeCompare(b.on)),next=l.filter(p=>p.on>=today()),past=l.filter(p=>p.on<today()).reverse();return [el('h2',{},'다가오는 일정'),next.length?next.map(p=>postCard(p,rsvpRow(p))):empty('예정된 일정이 없습니다.'),past.length>0&&el('details',{},el('summary',{},'지난 일정 '+past.length+'건'),past.map(p=>postCard(p,rsvpRow(p))))]}],
   opinions:['의견·질문',opinions],
   mine:['내 정보·알림',mine],
@@ -139,7 +139,7 @@ function render(){
   if(!me)return;
   const inside=me.role!=='none',views=inside?{...VIEWS,...(me.canManage?{manage:['사이트관리',manageView]}:{})}:{};
   tabs.hidden=!inside;if(inside&&!views[tab])tab='news';
-  tabs.replaceChildren(...Object.entries(views).map(([k,[t]])=>el('button',{type:'button','aria-current':k===tab?'page':false,onclick:()=>{if(!leave())return;dirty=false;tab=k;say('');history.replaceState(null,'',location.pathname+location.search+'#'+k);render()}},t)));
+  tabs.replaceChildren(...Object.entries(views).map(([k,[t]])=>el('button',{type:'button','aria-current':k===tab?'page':false,onclick:()=>{if(!leave())return;dirty=false;tab=k;say('');history.replaceState(null,'',location.pathname+location.search+'#'+k);render();scrollTo(0,0)}},t)),...(me.canManage?[el('a',{href:'/admin/',target:'_blank',rel:'noopener'},'플랫폼관리')]:[]));
   root.replaceChildren(...(inside?views[tab][1]():joinView()).flat(3).filter(Boolean));
 }
 function fromHash(){
