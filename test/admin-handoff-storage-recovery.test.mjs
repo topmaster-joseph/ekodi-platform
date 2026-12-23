@@ -64,7 +64,7 @@ test('session failure text is visible in the pre-auth login screen',()=>{
   const app={hidden:false,style:{visibility:'visible'}};
   const state={app,loginScreen:screen,apiState:{textContent:''},
     safeSession:{remove:()=>{}},EK:'ekodi-admin-email',TOKEN_KEY:'ekodi-auth-token',
-    resetPreAuthSurface:()=>{},ensureCentralLoginFallback:()=>{},syncLoginLink:()=>{},
+    resetPreAuthSurface:()=>{},ensureCentralLoginFallback:()=>{},syncLoginLink:()=>{},resolveAuthSurface:()=>{},
     document:{createElement:()=>({id:'',className:'',setAttribute(k,v){this[k]=v;},textContent:''})}
   };
   vm.runInNewContext(showLoginSrc+';showLogin("인증 정보를 저장할 수 없습니다")',state);

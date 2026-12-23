@@ -13,3 +13,8 @@ run_worker_first = true
 [observability.logs]
 enabled = true
 invocation_logs = true
+
+# 마을공동체: 등록된 마을인지 Control API 공개 목록으로만 확인한다(쓰기·비밀값 없음).
+[[services]]
+binding = "CONTROL_API"
+service = "ekodi-auth-api"

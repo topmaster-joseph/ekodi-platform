@@ -3,6 +3,8 @@
 [data-ekodi-admin-booting]:not([data-ekodi-admin-ready=true]){
 body::before{content:'관리자 화면을 여는 중입니다';position:fixed;inset:0;z-index:2147482900;display:grid;place-items:center;background:#f6f8fb;color:#42526b}
 #ekodiAssistBootstrap,#ekodiAssistDock{visibility:hidden!important}}
-/* 로그인 여부를 확인하기 전에는 로그인 카드를 보이지 않는다(확인이 늦어도 0.6초 뒤에는 보인다). */
-@keyframes ekodi-login{0%{visibility:hidden}}
-#loginScreen{animation:ekodi-login .6s step-end}
+/* ADMIN-LOGIN-REVEAL-001: 인증 확인 전에는 로그인 카드를 감춘다.
+   고정 시간이 아니라 상태로 푼다 — showApp(로그인됨)과 showLogin(로그아웃 확정)이
+   data-ekodi-auth-pending 를 지운다. 확인이 끝내 오지 않을 때만 안전망 시한이 푼다.
+   (고정 0.6초는 확인이 더 늦으면 카드가 떴다 사라졌고, 더 빠르면 괜히 기다리게 했다.) */
+html[data-ekodi-auth-pending] #loginScreen{visibility:hidden}

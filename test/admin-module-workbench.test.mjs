@@ -97,7 +97,9 @@ test('a late administrator panel reopens the requested menu, and the login card 
   const access = read('google-admin-auth.js');
   assert.match(access, /updateBulkState\(\);\s*\/\/[^\n]*\n\s*window\.dispatchEvent\(new CustomEvent\('ekodi-feature-installed', \{ detail: \{ section: 'admins' \} \}\)\)/);
   assert.match(read('admin-menu-layout.js'), /addEventListener\('ekodi-feature-installed',scheduleNav\)/);
-  assert.match(read('admin-shell.css'), /#loginScreen\{animation:ekodi-login \.6s step-end\}/);
+  // 로그인 카드가 세션 확인을 기다리는 방식은 test/admin-boot-reveal.test.mjs 가 동작으로 검사한다.
+  // 여기서 고정 시간(.6s)을 글자로 못 박아 두었더니 상태 기반으로 고치려면 이 줄을 지워야 했다.
+  assert.match(read('admin-shell.css'), /html\[data-ekodi-auth-pending\] #loginScreen\{visibility:hidden\}/);
 });
 
 test('ADMIN-MINIMAL-VIEW-001: copy and counters collapse by default, alerts never do', () => {
