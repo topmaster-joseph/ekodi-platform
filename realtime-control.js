@@ -386,11 +386,13 @@ async function recoverStaleLiveRoom(env,row){
       const state=await providerCall(env,`/sessions/${encodeURIComponent(providerId)}`,{method:'GET'});
       if((state?.tracks||[]).some(track=>track?.location==='local'&&track?.status==='active')){active=true;break;}
     }catch(error){
-      if(Number(error?.providerStatus)===404)continue;
+      if([404,410].includes(Number(error?.providerStatus)))continue;
       uncertain=true;break;
     }
   }
-  if(active||uncertain)return row;
+  // 2026-12-23: 12월 13일 기도회 방이 열흘째 「방송 중」으로 남아 새 시청자가 그 방에 붙다 실패했다.
+  // 송출 확인이 안 되는 방은 하루가 지나면 끝난 방송으로 본다(방송 한 번은 최대 몇 시간).
+  if(active||(uncertain&&Date.now()-updatedAt<24*60*60*1000))return row;
   const stamp=new Date().toISOString();
   await env.DB.prepare(`UPDATE realtime_rooms SET status='ended',updated_at=?,ended_at=COALESCE(ended_at,?) WHERE id=? AND status='live'`).bind(stamp,stamp,row.id).run();
   await env.DB.prepare(`UPDATE realtime_media_sessions SET status='closed',updated_at=? WHERE room_id=? AND status='active'`).bind(stamp,row.id).run().catch(()=>{});
