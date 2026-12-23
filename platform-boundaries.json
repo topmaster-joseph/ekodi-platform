@@ -254,9 +254,10 @@
       "sharedDependencies": [
         "Supabase Auth",
         "community-api",
-        "ekodi-shell"
+        "ekodi-shell",
+        "Control API village-space (public village registry read)"
       ],
-      "database": "Supabase community_* table namespace"
+      "database": "Supabase community_* table namespace; village_* tables are owned by the Control API"
     },
     "work": {
       "kind": "independent-platform",

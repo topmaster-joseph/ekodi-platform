@@ -37,10 +37,10 @@ export function authorizeVillageOperation({village,binding,principal,membership,
  if(rule.consent&&record?.recipientConsent!==true)return deny('consent_required');
  return Object.freeze({allowed:true,workspaceId:binding.workspaceId,actorId:principal.id});
 }
-export function villageOperationStatus(){return {villageId:VILLAGE.id,slug:VILLAGE.slug,name:VILLAGE.name,mode:'preparation',officialApproval:false,workspaceLinked:false,privateWrites:false,publicPreparation:true,features:FEATURES.map(f=>({...f,status:'not_connected'}))}}
+export function villageOperationStatus(){return {villageId:VILLAGE.id,slug:VILLAGE.slug,name:VILLAGE.name,mode:'preparation',officialApproval:false,workspaceLinked:false,privateWrites:false,pilotSpace:'EKODI-VILLAGE-SPACE-001',publicPreparation:true,features:FEATURES.map(f=>({...f,status:'not_connected'}))}}
 export function villageOperationStatusResponse(request){
  if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{allow:'GET, HEAD','cache-control':'no-store','x-content-type-options':'nosniff'}});
  return new Response(request.method==='HEAD'?null:JSON.stringify(villageOperationStatus()),{headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','x-robots-tag':'noindex, nofollow'}});
 }
-export function villageReadinessMarkup(){return '<section class="panel"><h2>공식 운영 기능별 연결 상태</h2><p class="notice">공식 운영 승인·마을별 권한 연결 전에는 아래 기능을 사용할 수 없습니다. 현재 주민 개인정보·회계 자료를 받지 않습니다.</p><div class="cards">'+FEATURES.map(f=>'<div><h4>'+f.label+'</h4><p><strong>미연동</strong> · '+f.requirement+'</p></div>').join('')+'</div><p>권한은 기존 에코디 인증과 마을별 권한 원장으로 확인합니다. 플랫폼 최고관리자라는 이유만으로 마을 자료 접근권을 얻지 않습니다. 작성·게시 승인 및 회계 작성·감사는 구분합니다.</p><a class="action" href="/village/dorim3/operation-status">서버 연결 상태 확인</a></section>'}
+export function villageReadinessMarkup(){return '<section class="panel"><h2>공식 운영 기능별 연결 상태</h2><p class="notice">공식 운영 승인·마을별 권한 연결 전에는 아래 기능을 사용할 수 없습니다. 시범 홈페이지의 글·사진·제안 관리는 마이페이지의 「사이트관리」에서 하며 공식 운영과 구분합니다.</p><div class="cards">'+FEATURES.map(f=>'<div><h4>'+f.label+'</h4><p><strong>미연동</strong> · '+f.requirement+'</p></div>').join('')+'</div><p>권한은 기존 에코디 인증과 마을별 권한 원장으로 확인합니다. 플랫폼 최고관리자라는 이유만으로 마을 자료 접근권을 얻지 않습니다. 작성·게시 승인 및 회계 작성·감사는 구분합니다.</p><a class="action" href="/village/dorim3/operation-status">서버 연결 상태 확인</a></section>'}
 export {VILLAGE,FEATURES};
