@@ -11,7 +11,8 @@ window.EKODI_LIVE_AUTH=ensureFreshToken;
 // Keep the host signed in for the whole broadcast: refresh well before the 1h access token expires.
 setInterval(()=>{if(token())void ensureFreshToken()},4*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&token())void ensureFreshToken()});
 const churchInlineViewer=cfg.tenant==='ekodichurch'&&location.pathname==='/live/church/'&&params.get('mode')==='viewer'&&params.get('embed')==='church-online';
-if(churchInlineViewer)document.documentElement.dataset.churchLiveInline='true';
+// view=full keeps the guide and participation panel beside the video (one-screen window on event pages).
+if(churchInlineViewer)document.documentElement.dataset[params.get('view')==='full'?'churchLiveFull':'churchLiveInline']='true';
 // 에코디교회 마이페이지 「방송설정」 안에 열린 방송 준비실: 교회 머리글·바닥글은 바깥 페이지가 이미 보여 준다.
 const churchStudioEmbed=cfg.tenant==='ekodichurch'&&location.pathname==='/live/church/'&&params.get('mode')==='studio'&&params.get('embed')==='church-mypage'&&window.top!==window;
 if(churchStudioEmbed)document.documentElement.dataset.churchStudioEmbed='true';

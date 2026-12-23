@@ -37,7 +37,7 @@ test('built-in worship order carries the Christmas confessions, 언약교회 rol
  assert.doesNotMatch(JSON.stringify(ORDER_SHEETS),/ㅇㅇㅇ|담당자/);
  assert.ok(w.rows.some(r=>r[0]==='송영 · 축도'&&r[2]==='언약교회 정상록 목사'));
  assert.ok(w.rows.some(r=>r[0]==='성탄의 고백')&&w.rows.some(r=>r[0]==='파송의 고백')&&w.confession.length>=6);
- assert.ok(w.info.some(([k,v])=>k==='주관'&&v==='에코디교회 · 목포 언약교회 연합'));
+ assert.deepEqual(w.info.map(r=>r[0]),['일시','장소']);assert.deepEqual(m.info[2],['대상','누구나 환영 · 무료']);
  // 2026-12-23: 축하모임 순서지는 일시·장소·대상만, 가면 문구 삭제
  assert.deepEqual(m.info.map(r=>r[0]),['일시','장소','대상']);
  assert.doesNotMatch(JSON.stringify(ORDER_SHEETS),/가면/);

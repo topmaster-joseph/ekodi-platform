@@ -32,7 +32,7 @@ test('header links switch tabs in place so header and tab menu stay', async()=>{
   assert.match(js,/SUB_ALIASES=\{live:'live',prep:'word',word:'word'\}/);
   assert.match(js,/live\.removeAttribute\('href'\);live\.setAttribute\('aria-disabled','true'\)/);
   const shell=await read('space/ekodimission-shell.js');
-  assert.match(shell,/const my=document\.createElement\('a'\);my\.href='\/ekodimission\/my\/';/,'머리글 「마이페이지」 버튼이 선교회 마이페이지로(2026-12-20)');
+  assert.match(shell,/const state=document\.createElement\('a'\);state\.href='\/ekodimission\/my\/';/,'머리글 사용자명이 선교회 마이페이지로(2026-12-23)');
   const sat=await read('space/ekodimission-saturday.js');
   assert.ok(sat.indexOf('window.EKODI_MISSION_SATURDAY_DETAILS=DETAIL_SATURDAYS')<sat.indexOf('if(!root)return;'));
 });

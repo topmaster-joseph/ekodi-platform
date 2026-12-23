@@ -178,10 +178,7 @@ a.christmas-campaign-link.mission-events-christmas{margin:.6rem 0 1rem;box-sizin
 .christmas-page .christmas-order-foot{margin:.3rem 0 0;text-align:center;font-size:.82rem;color:#6a706c}
 .christmas-page .christmas-order-actions{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.9rem}
 .christmas-page .christmas-order-actions .button{min-height:42px}
-.christmas-page .christmas-order-live{margin-top:.8rem}
-.christmas-page .christmas-order-live p{margin:0 0 .4rem;font-size:.85rem;color:#5b625e}
-.christmas-page .christmas-order-live iframe{display:block;width:100%;aspect-ratio:16/9;min-height:220px;border:0;border-radius:10px;background:#111}
-@media(max-width:860px){.christmas-page .christmas-order-grid{grid-template-columns:1fr}}
+@media(max-width:1100px){.christmas-page .christmas-order-grid{grid-template-columns:minmax(0,1fr)}}
 @media print{
  @page{size:A4;margin:14mm}
  html[data-christmas-print],html[data-christmas-print] body{background:#fff!important}
@@ -190,7 +187,7 @@ a.christmas-campaign-link.mission-events-christmas{margin:.6rem 0 1rem;box-sizin
  html[data-christmas-print] body *:has(.christmas-order-sheet){margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;display:block!important;max-width:none!important;min-height:0!important;outline:0!important}
  html[data-christmas-print] body *:has(.christmas-order-sheet)::before,html[data-christmas-print] body *:has(.christmas-order-sheet)::after{display:none!important}
  html[data-christmas-print] .christmas-order-sheet{width:100%;border:0!important;padding:0!important;box-shadow:none!important;font-size:12pt;break-inside:avoid}
- html[data-christmas-print] .christmas-order-actions,html[data-christmas-print] .christmas-order-live{display:none!important}
+ html[data-christmas-print] .christmas-order-actions,html[data-christmas-print] .christmas-live-dialog{display:none!important}
  html[data-christmas-print] .christmas-order-sheet h3{font-size:22pt}
  html[data-christmas-print] .christmas-order-table{font-size:11.5pt}
  html[data-christmas-print] .christmas-order-table thead th{background:#1c3a2e!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -399,7 +396,7 @@ main.christmas-page,.christmas-page main{padding-top:.5rem}
  @page{size:A4;margin:12mm}
  html[data-christmas-print^="order-"]{--sheet-h:calc(100vh - 2mm)}
  @supports (font:-apple-system-body){html[data-christmas-print^="order-"]{--sheet-h:268mm}}
- html[data-christmas-print^="order-"] .christmas-order-sheet{--u:calc(var(--sheet-h) / 100);break-inside:auto;font-size:calc(var(--u) * 1.7)}
+ html[data-christmas-print^="order-"] .christmas-order-sheet{--u:calc(var(--sheet-h) / 107);break-inside:auto;font-size:calc(var(--u) * 1.7)}
  html[data-christmas-print^="order-"] .christmas-order-front{box-sizing:border-box;display:flex;flex-direction:column;min-height:var(--sheet-h);margin:0}
  html[data-christmas-print^="order-"] .christmas-order-front{break-inside:avoid}
  html[data-christmas-print^="order-"] .christmas-order-org{font-size:calc(var(--u) * 1.6)}
@@ -433,3 +430,39 @@ main.christmas-page,.christmas-page main{padding-top:.5rem}
  html[data-christmas-print="order-worship"] .christmas-order-hymns small{display:block;margin:0;font-size:.78em}
  html[data-christmas-print="order-worship"] .christmas-order-hymn-note{margin:calc(var(--u) * .6) 0 0;font-size:.78em}
 }
+
+/* 2026-12-23 owner: order content and people each stay on one line, type slightly smaller, columns follow their content. */
+.christmas-page .christmas-order-sheet h3{font-size:1.25rem}
+.christmas-page .christmas-order-info div,.christmas-page .christmas-order-table,.christmas-page .christmas-order-confession ol{font-size:.86rem}
+.christmas-page .christmas-order-word{font-size:.84rem}
+.christmas-page .christmas-order-notes{font-size:.8rem}
+.christmas-page .christmas-order-table{table-layout:auto}
+.christmas-page .christmas-order-table th,.christmas-page .christmas-order-table td{white-space:nowrap}
+.christmas-page .christmas-order-table thead th:first-child,.christmas-page [data-christmas-order="order-meal"] .christmas-order-table thead th:first-child,.christmas-page .christmas-order-table td:last-child,.christmas-page .christmas-order-table thead th:last-child{width:1%}
+.christmas-page .christmas-order-detail{display:inline;margin:0 0 0 .5em;font-size:.82em}
+@media screen and (max-width:640px){
+ .christmas-page .christmas-order-info div{font-size:min(.84rem,3.3vw)}
+ .christmas-page .christmas-order-sub{font-size:min(.78rem,3.1vw);white-space:nowrap}
+ .christmas-page .christmas-order-table tbody th{font-size:.9rem}
+ .christmas-page .christmas-order-table tbody td:nth-child(2){font-size:min(.84rem,3.35vw)}
+ .christmas-page .christmas-order-table tbody td:last-child{font-size:.78rem}
+}
+@media print{
+ html[data-christmas-print^="order-"] .christmas-order-table th:first-child{padding-right:calc(var(--u) * 1.6)!important}
+ html[data-christmas-print^="order-"] .christmas-order-table td:last-child{padding-left:calc(var(--u) * 1.2)!important}
+ html[data-christmas-print^="order-"] .christmas-order-table thead th:first-child,html[data-christmas-print^="order-"] .christmas-order-table thead th:last-child,html[data-christmas-print^="order-"] .christmas-order-table td:last-child{width:1%!important}
+ html[data-christmas-print="order-worship"] .christmas-order-word{line-height:1.78}
+}
+@media screen and (min-width:1101px){
+ .christmas-page .christmas-order-grid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+ .christmas-page .christmas-order-table{font-size:.8rem}
+ .christmas-page .christmas-order-table th,.christmas-page .christmas-order-table td{padding:.42rem .25rem}
+}
+/* Live broadcast: one button opens the whole viewer on one screen. */
+html.christmas-live-open{overflow:hidden}
+.christmas-live-dialog{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#f5f6f4}
+.christmas-live-dialog[open]{display:flex;flex-direction:column}
+.christmas-live-dialog::backdrop{background:#07120e}
+.christmas-live-dialog-bar{flex:none;display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.4rem .9rem;background:#0b2722;color:#fff}
+.christmas-live-dialog-bar button{min-height:44px;padding:0 1.1rem;border:1px solid rgba(255,255,255,.5);border-radius:999px;background:transparent;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.christmas-live-dialog iframe{flex:1 1 auto;width:100%;min-height:0;border:0}
