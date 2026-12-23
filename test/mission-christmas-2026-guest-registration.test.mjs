@@ -15,10 +15,11 @@ test('guest form is capability-gated, existing authenticated flow retained',()=>
  assert.doesNotMatch(html,/주최 에코디선교회 · 협력 에코디교회/);
 });
 test('anonymous intake accepts consented new applications only and does not project identity data',async()=>{
- const original=globalThis.fetch;try{
+ // 2026-12-24: 본행사 접수 마감(CHRISTMAS_MAIN_REGISTRATION_DEADLINE) 이후에도 이 접수 흐름 검사가 돌도록 시각을 마감 전으로 고정한다.
+ const original=globalThis.fetch,realNow=Date.now;Date.now=()=>Date.parse('2026-12-20T12:00:00+09:00');try{
  globalThis.fetch=async(url,init)=>{assert.match(String(url),/mission_christmas_2026_guest_apply$/);assert.equal(init.headers.authorization,undefined);assert.equal(JSON.parse(init.body).p_email,payload.email);return Response.json({ok:true,receipt:'a'.repeat(48),applications:[{activity_key:activity.activity_key,status:'applied',party_size:2,person_id:'private'}]})};
  const response=await spaceWorker.fetch(req('guest',payload),env);assert.equal(response.status,200);assert.match(response.headers.get('cache-control'),/no-store/);assert.deepEqual(await response.json(),{ok:true,receipt:'a'.repeat(48),applications:[{activity_key:activity.activity_key,status:'applied',party_size:2}]});
- }finally{globalThis.fetch=original}
+ }finally{globalThis.fetch=original;Date.now=realNow}
 });
 test('guest endpoint rejects cancel, missing consent, cross-origin; claim requires authenticated token',async()=>{
  assert.equal((await spaceWorker.fetch(req('guest',{...payload,cancel:true}),env)).status,400);
