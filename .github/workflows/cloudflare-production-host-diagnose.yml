@@ -35,6 +35,9 @@ jobs:
           test -n "$zone_id" && test "$zone_id" != null
           echo "ZONE_ID=$zone_id" >> "$GITHUB_ENV"
       # EKODI-MAIL-SUBDOMAIN-RETIRE-001 (2026-12-23): 옛 메일 하위도메인 은퇴 전 읽기 전용 확인(소유자 승인). GET 만 보낸다.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Inspect the legacy mail host before retirement (read-only)
         run: node scripts/retire-mail-host-inspect.mjs
       - name: Inspect 429 policy layers and live response fingerprints

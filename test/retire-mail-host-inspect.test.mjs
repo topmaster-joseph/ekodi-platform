@@ -19,5 +19,5 @@ test('the inspector only reads (GET) and is the single guard exemption added for
   assert.doesNotMatch(src, /method: '(DELETE|PUT|POST|PATCH)'/);
   assert.ok(ignoredFiles.has('scripts/retire-mail-host-inspect.mjs'));
   const wf = readFileSync(new URL('../.github/workflows/cloudflare-production-host-diagnose.yml', import.meta.url), 'utf8');
-  assert.match(wf, /run: node scripts\/retire-mail-host-inspect\.mjs/);
+  assert.match(wf, /- uses: actions\/checkout@v7\n        with:\n          persist-credentials: false\n      - name: Inspect the legacy mail host before retirement \(read-only\)\n        run: node scripts\/retire-mail-host-inspect\.mjs/);
 });
