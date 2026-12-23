@@ -696,7 +696,7 @@ async function routePlatform(request,env,ctx){
     if(host===PUBLIC_HOST){const guro=await routeGuroApex(request,env);if(guro)return guro;}
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)){
       const chapel261224=url.hostname==='ekodi.kr'&&chapelPage(url.pathname); if(chapel261224)return chapel261224;
-      const christmas261225=url.hostname==='ekodi.kr'&&christmasWorshipPage(url.pathname); if(christmas261225)return christmas261225;
+      const christmas261225=url.hostname==='ekodi.kr'&&christmasWorshipPage(url.pathname,url.search); if(christmas261225)return christmas261225;
       const moved=missionPrepRedirect(url.pathname);if(moved)return moved;
       if(isMissionPrepPath(url.pathname))return missionPrepRoom(request);
       if(isMissionPraisePath(url.pathname))return missionPraisePage(request);
