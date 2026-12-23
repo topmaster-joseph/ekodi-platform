@@ -665,6 +665,8 @@ button.dynamic-intent-card{
      and AI selector have a separate row, and long localized labels can wrap. */
   html body:has(>main#platform)>.site-header .nav:has([data-ekodi-home-login="signed-in"],[data-ekodi-personal-ai-chip]){display:contents!important}
   html body:has(>main#platform)>.site-header .nav:has([data-ekodi-home-login="signed-in"],[data-ekodi-personal-ai-chip])>.login{grid-column:2;grid-row:1}
+  html body:has(>main#platform)>.site-header .nav:has(>.login[hidden])>[data-ekodi-unified-auth]:not([hidden]){grid-column:2!important;grid-row:1!important;flex-wrap:nowrap!important;justify-content:flex-end!important}
+  html body:has(>main#platform)>.site-header .nav>[data-ekodi-unified-auth] .ekodi-unified-auth__name:not([hidden]){display:inline-flex!important;align-items:center!important}
   html body:has(>main#platform)>.site-header .nav>[data-ekodi-unified-auth]:not([hidden]){
     grid-column:1;grid-row:2;display:flex!important;flex-wrap:wrap!important;
     justify-content:flex-start!important;gap:0 10px!important;max-width:100%!important;
