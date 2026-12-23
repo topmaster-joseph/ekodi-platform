@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { mailUserPage } from '../mail-user-page.js';
 import { mailAdminPage } from '../mail-admin-page.js';
-import { mailHubBar } from '../mail-hub-ui.js';
+import { mailHubBar, mailHubFooter } from '../mail-hub-ui.js';
 import { mailReadFailure, mailReadStatus } from '../mail-control.js';
 import { listGoogleMailMessages } from '../mail-google-adapter.js';
 
@@ -73,4 +73,26 @@ test('주소록만 연결된 계정은 관리 화면에서 「메일 읽기 권�
 test('메일 관리(PC)는 안쪽 스크롤 대신 페이지 스크롤 — 아래가 잘리거나 스크롤 막대로 폭이 줄지 않는다', async () => {
   assert.match(await mailAdminPage().text(), /<div class="ma" data-ekodi-page-scroll>/);
   assert.match(read('shell/ui-surface-governor.js'), /!sidebar&&document\.querySelector\('\[data-ekodi-page-scroll\]'\)/);
+});
+
+test('EKODI-MAIL-HUB-FRAME-001: 세 화면의 머리글·바닥글이 같고 한 화면 틀을 쓴다', async () => {
+  const foot = mailHubFooter();
+  for (const word of ['개인정보처리방침', '이용약관', '환불정책', '문의', 'EKODI (에코디)']) assert.ok(foot.includes(word));
+  const contacts = read('my/contacts/index.html');
+  const plain = (h) => h.replace(/© \d{4}/g, '©');
+  for (const html of [await mailUserPage().text(), await mailAdminPage().text(), contacts]) {
+    assert.match(html, /<html lang="ko" data-mhub-frame/);
+    assert.ok(plain(html).includes(plain(foot)));
+    assert.equal((html.match(/<footer/g) || []).length, 1);
+    assert.match(html, /mhub-scroll/);
+  }
+  const css = read('my/contacts/styles.css');
+  const { MAIL_HUB_CSS } = await import('../mail-hub-ui.js');
+  assert.ok(css.includes(MAIL_HUB_CSS), '주소록 스타일 사본 = 공통 머리글·바닥글 스타일');
+  assert.match(MAIL_HUB_CSS, /height:100dvh!important[^}]*overflow:hidden!important/);
+});
+
+test('메일 관리 세부 항목은 탭으로 나뉜다(아래로 길게 이어지지 않는다)', async () => {
+  const html = await mailAdminPage().text();
+  for (const label of ['계정', '계정 등록', '연결 설정', 'AI 사용 승인']) assert.ok(html.includes(`label:'${label}'`));
 });
