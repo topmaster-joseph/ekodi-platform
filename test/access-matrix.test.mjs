@@ -84,7 +84,7 @@ test('document API asks the matrix with the action it is about to perform', asyn
 });
 
 test('every editable item has a server gate, and platform scope is decided before the matrix', () => {
-  const gates = { members: 'customer-google-prereg.js', documents: 'workspace-documents-api.js', edocs: 'cgma-edoc-api.js', minutes: 'workspace-minutes-api.js', booths: 'cgmurrc-booth-api.js', festival: 'motor-festival-registration-api.js', confirmations: 'payment-receipt-confirmation-control.js', finance: 'finance-banking-worker.js' };
+  const gates = { members: 'customer-google-prereg.js', documents: 'workspace-documents-api.js', edocs: 'cgma-edoc-api.js', minutes: 'workspace-minutes-api.js', booths: 'cgmurrc-booth-api.js', opinions: 'cgmurrc-opinion-api.js', festival: 'motor-festival-registration-api.js', confirmations: 'payment-receipt-confirmation-control.js', finance: 'finance-banking-worker.js' };
   assert.deepEqual(Object.keys(gates).sort(), Object.keys(ACCESS_ITEMS).sort());
   for (const [item, file] of Object.entries(gates)) assert.match(read(file), new RegExp(`(?:accessItem|item): ?'${item}'`), file);
   assert.match(read('tenant-access-authority.js'), /authority\.scope==='platform'\)return authority;\n  const decision=await accessMatrixDecision/);
