@@ -111,6 +111,11 @@ zone_name = "ekodi.kr"
 pattern = "ekodi.kr/ekodichurch/christmas/261225*"
 zone_name = "ekodi.kr"
 
+# 철자가 빠진 주소(chrismas)도 성탄예배 화면으로 보낸다.
+[[routes]]
+pattern = "ekodi.kr/ekodichurch/chrismas/261225*"
+zone_name = "ekodi.kr"
+
 # Canonical Church board must outrank the public /ekodichurch/* path gateway.
 [[routes]]
 pattern = "ekodi.kr/ekodichurch/board*"

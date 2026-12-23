@@ -1022,7 +1022,7 @@ export default {
       if (['GET','HEAD'].includes(request.method) && (url.pathname==='/admin/site-admins'||url.pathname==='/admin/site-admins/')) return siteAdminBootstrapPage();
       if (['GET','HEAD'].includes(request.method)) { const moved = churchWorshipEditorRedirect(url.pathname); if (moved) return moved; }
       if (['GET','HEAD'].includes(request.method)) { const chapel261224=url.hostname==='ekodi.kr'&&chapelPage(url.pathname); if(chapel261224)return chapel261224;
-      const christmas261225=url.hostname==='ekodi.kr'&&christmasWorshipPage(url.pathname); if(christmas261225)return christmas261225;
+      const christmas261225=url.hostname==='ekodi.kr'&&christmasWorshipPage(url.pathname,url.search); if(christmas261225)return christmas261225;
       const moved = missionPrepRedirect(url.pathname); if (moved) return moved; if (isMissionPrepPath(url.pathname)) return missionPrepRoom(request); if (isMissionPraisePath(url.pathname)) return missionPraisePage(request); }
       if (['GET','HEAD'].includes(request.method) && isChurchPastorAdminPath(url.pathname)) return injectEkodiShell(churchPastorAdminPage(), 'church', 'admin');
       if (['GET','HEAD'].includes(request.method) && url.pathname.startsWith('/cgma/admin/')) { const cg = cgmaAdminHandoff(url); if (cg?.response) return cg.response; if (cg?.embed) return workspaceAdminPage(url.pathname, { embed: true }); }
