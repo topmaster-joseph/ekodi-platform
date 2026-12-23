@@ -3,6 +3,9 @@
 // WebSocket hibernation keeps an idle room free; the platform's daily Worker request budget (CF-QUOTA-001)
 // is spent once per viewer instead of once every few seconds.
 export const CHAPEL_LIVE_PATH='/ekodichurch/chapel/261224/live';
+// 2026-12-23: 같은 방식을 성탄축하예배(12/25)에도 쓴다. 주소마다 방이 따로라 서로 섞이지 않는다.
+export const CHRISTMAS_LIVE_PATH='/ekodichurch/christmas/261225/live';
+export const LIVE_ROOMS=Object.freeze({[CHAPEL_LIVE_PATH]:'261224',[CHRISTMAS_LIVE_PATH]:'261225-christmas'});
 export const MAX_VIEWERS=1500;
 const wants=request=>request.method==='GET'&&request.headers.get('upgrade')?.toLowerCase()==='websocket';
 export class ChapelRoom{
@@ -33,24 +36,24 @@ export class ChapelRoom{
  webSocketClose(ws){try{ws.close()}catch{}}
  webSocketError(){}
 }
-const room=env=>env.CHAPEL_ROOM.get(env.CHAPEL_ROOM.idFromName('261224'));
+const room=(env,path)=>env.CHAPEL_ROOM.get(env.CHAPEL_ROOM.idFromName(LIVE_ROOMS[path]));
 // Storage Worker side: same-origin upgrade only.
 export async function connectChapelRoom(request,env){
  if(!wants(request))return new Response(null,{status:426,headers:{'cache-control':'no-store'}});
  const origin=request.headers.get('origin');
  if(origin&&origin!=='https://ekodi.kr')return new Response(null,{status:403});
  if(!env.CHAPEL_ROOM)return new Response(null,{status:503});
- return room(env).fetch(new Request('https://room/connect',request));
+ return room(env,new URL(request.url).pathname).fetch(new Request('https://room/connect',request));
 }
-export async function pushChapelRoom(env,state){
+export async function pushChapelRoom(env,state,path=CHAPEL_LIVE_PATH){
  if(!env.CHAPEL_ROOM)return null;
- const r=await room(env).fetch('https://room/push',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(state)});
+ const r=await room(env,path).fetch('https://room/push',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(state)});
  return r.ok?(await r.json()).count:null;
 }
 // Shared Site side: the upgrade must reach the Storage Worker before any layer that rewrites responses.
 export const withChapelLive=entry=>({...entry,async fetch(request,env,ctx){
  const url=new URL(request.url);
- if(url.pathname===CHAPEL_LIVE_PATH&&url.hostname==='ekodi.kr'){
+ if(Object.hasOwn(LIVE_ROOMS,url.pathname)&&url.hostname==='ekodi.kr'){
   try{if(env.STORAGE?.fetch)return await env.STORAGE.fetch(request)}catch(error){console.error('chapel live unavailable',error)}
   return new Response(null,{status:503});
  }

@@ -1,0 +1,261 @@
+// 2026 성탄축하예배(12/25 11:00) 화면 세 가지 — 채플(chapel-261224-page.js)과 같은 방식.
+//  /ekodichurch/christmas/261225/            함께 보기: 라이브방송 영상 + 지금 순서 화면 + 순서지 (로그인 없음)
+//  /ekodichurch/christmas/261225/?screen=1   예배당 스크린: 지금 순서 화면만
+//  /ekodichurch/christmas/261225/presenter/  진행자(목사님 계정): 원고 + 넘기기 + 라이브방송 시작
+// 방송 영상은 하나뿐인 EKODI Live 시청 화면을 그대로 넣는다(2026-12-12 소유자 원칙: 방송 모듈 하나).
+import {LIVE_VIEWER_SRC} from './christmas-2026-order-sheets.js';
+import {CHRISTMAS_LIVE_STUDIO_URL} from './christmas-2026-live-panel.js';
+import {readingLines} from './chapel-261224-page.js';
+import {openingState} from './christmas-261225-deck.js';
+export const CHRISTMAS_WORSHIP_PATH='/ekodichurch/christmas/261225/';
+const qrSvg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 37 37" class="segno"><path fill="#fff" d="M0 0h37v37h-37z"/><path class="qrline" stroke="#000" d="M2 2.5h7m2 0h2m1 0h2m3 0h2m2 0h2m1 0h1m1 0h7m-33 1h1m5 0h1m1 0h5m1 0h3m2 0h2m5 0h1m5 0h1m-33 1h1m1 0h3m1 0h1m2 0h1m1 0h1m3 0h1m3 0h3m2 0h1m1 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m1 0h1m2 0h2m1 0h1m1 0h3m2 0h1m1 0h2m1 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m1 0h2m1 0h3m1 0h1m2 0h3m1 0h1m3 0h1m1 0h3m1 0h1m-33 1h1m5 0h1m2 0h3m5 0h2m2 0h1m1 0h1m2 0h1m5 0h1m-33 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-25 1h1m1 0h5m1 0h1m3 0h1m-20 1h1m1 0h4m1 0h1m3 0h1m1 0h1m1 0h2m1 0h1m3 0h4m1 0h2m1 0h1m-32 1h4m3 0h1m1 0h3m1 0h1m1 0h1m1 0h3m2 0h2m4 0h4m-32 1h3m1 0h4m1 0h2m2 0h2m1 0h1m6 0h2m3 0h5m-32 1h3m1 0h1m2 0h3m1 0h1m1 0h1m1 0h2m1 0h2m2 0h1m3 0h1m2 0h2m-30 1h1m2 0h3m2 0h1m1 0h1m1 0h1m2 0h2m3 0h3m1 0h2m4 0h1m-32 1h2m1 0h1m2 0h2m3 0h2m4 0h1m1 0h2m1 0h1m3 0h1m2 0h1m-30 1h1m1 0h1m1 0h2m1 0h4m2 0h2m1 0h1m1 0h1m2 0h1m1 0h1m1 0h1m-27 1h1m7 0h1m2 0h4m4 0h2m4 0h1m2 0h3m1 0h1m-30 1h2m1 0h1m3 0h4m4 0h1m1 0h1m1 0h8m-30 1h6m1 0h1m2 0h1m1 0h10m4 0h1m1 0h1m1 0h3m-31 1h1m2 0h4m1 0h1m3 0h1m2 0h1m1 0h1m3 0h1m1 0h3m1 0h2m1 0h1m-33 1h2m1 0h3m1 0h3m3 0h2m1 0h1m3 0h1m1 0h2m1 0h1m2 0h5m-32 1h1m1 0h1m2 0h1m1 0h1m1 0h1m3 0h5m1 0h1m1 0h2m3 0h1m1 0h1m1 0h2m-33 1h1m1 0h1m1 0h2m1 0h1m2 0h1m1 0h2m1 0h2m1 0h3m2 0h1m3 0h2m1 0h1m-31 1h1m2 0h1m1 0h2m3 0h3m3 0h2m5 0h1m1 0h2m1 0h1m2 0h2m-33 1h1m2 0h3m3 0h1m2 0h1m4 0h2m3 0h1m1 0h2m1 0h1m2 0h1m1 0h1m-33 1h2m2 0h1m1 0h3m1 0h2m3 0h1m1 0h1m1 0h2m1 0h8m-22 1h1m8 0h1m6 0h1m3 0h1m1 0h2m-32 1h7m4 0h1m6 0h3m1 0h3m1 0h1m1 0h1m1 0h1m-31 1h1m5 0h1m1 0h1m1 0h1m1 0h4m1 0h2m3 0h3m3 0h4m-32 1h1m1 0h3m1 0h1m1 0h1m1 0h1m4 0h2m1 0h1m4 0h6m3 0h1m-33 1h1m1 0h3m1 0h1m1 0h2m4 0h2m1 0h1m1 0h1m1 0h1m3 0h1m1 0h1m1 0h1m2 0h1m-33 1h1m1 0h3m1 0h1m2 0h1m1 0h1m1 0h3m1 0h1m1 0h2m2 0h1m1 0h1m1 0h6m-33 1h1m5 0h1m1 0h2m4 0h1m1 0h1m5 0h2m1 0h1m1 0h2m1 0h3m-33 1h7m4 0h2m5 0h2m3 0h2m2 0h2"/></svg>';
+// 화면 그리기: 진행자 미리보기·회중·스크린·인쇄가 같은 모양을 쓴다.
+function drawSlide(box,s){
+ const make=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e};
+ const size=s.lines.join('').length,lines=s.lines.map(t=>{
+  const p=make('p',''),who=t.match(/^(인도|다같이|회중|인도자)\s\s(.+)$/),verse=t.match(/^(\d{1,3}) (.+)$/);
+  if(who){p.className=/^인도/.test(who[1])?'lead':'all';p.append(make('b',who[1]),make('span',who[2]))}
+  else if(verse)p.append(make('sup',verse[1]),verse[2]);
+  else p.textContent=t;
+  return p;
+ });
+ box.className='slide'+(size>12?' text':'')+(size>110?' long':'');
+ box.replaceChildren(...(s.kicker?[make('small',s.kicker)]:[]),make('h1',s.title),...(lines.length?[make('div','','lines')]:[]),...(s.foot?[make('small',s.foot,'foot')]:[]));
+ if(lines.length)box.querySelector('.lines').append(...lines);
+ // 글이 많으면 화면 안에 들어올 때까지 글자를 줄인다.
+ let k=1;box.style.setProperty('--k',k);
+ while(k>.5&&box.scrollHeight>box.clientHeight+1)box.style.setProperty('--k',k=Math.round((k-.05)*100)/100);
+}
+const audience=String.raw`function start(first,drawSlide){
+ const $=id=>document.getElementById(id),api='/storage/api/control/storage/google/christmas-261225/public';
+ const screenMode=new URLSearchParams(location.search).get('screen')==='1';
+ document.documentElement.classList.add(screenMode?'screen':'audience');
+ let rev=-1,local=0,socket=null,alive=0,retry=0,step=null;
+ const status=t=>$('status').textContent=t;
+ function show(s){
+  drawSlide($('slide'),s.slide);$('qr').hidden=!screenMode||!s.qr;
+  if(screenMode)return;
+  if(s.order)$('order').replaceChildren(...s.order.map(([name,content,who],i)=>{
+   const li=document.createElement('li'),b=document.createElement('b'),span=document.createElement('span');
+   b.textContent=name;span.textContent=[content.replace(/\s*\(아래 교독\)/,''),who].filter(Boolean).join(' · ');li.append(b,span);
+   if(i===s.step){li.className='now';li.setAttribute('aria-current','step')}else if(i<s.step)li.className='done';
+   return li;
+  }));
+  if(step!==s.step){step=s.step;const now=$('order').querySelector('.now');if(now)$('order').scrollTop=now.offsetTop-$('order').offsetTop-60}
+ }
+ function apply(s){
+  if(!s?.slide||!Number.isInteger(s.rev)||s.rev<rev||Date.now()<local+1500)return;
+  rev=s.rev;show(s);status('');
+ }
+ show(first);
+ // 진행자와 같은 컴퓨터에서 연 스크린은 인터넷을 거치지 않고 바로 따라간다(연습 때도).
+ const channel=new BroadcastChannel('ekodi-christmas-261225');
+ channel.onmessage=({data})=>{if(data?.slide){local=Date.now();show(data);status('')}};
+ channel.postMessage({ready:true});
+ const open=()=>socket?.readyState===1;
+ function connect(){
+  if(socket&&socket.readyState<2)return;
+  let ws;try{ws=socket=new WebSocket(location.origin.replace(/^http/,'ws')+'/ekodichurch/christmas/261225/live')}catch{return}
+  ws.onopen=()=>{alive=Date.now();retry=0;status('')};
+  ws.onmessage=({data})=>{alive=Date.now();if(data==='pong')return;try{apply(JSON.parse(data))}catch{}};
+  ws.onclose=()=>{if(socket===ws)setTimeout(connect,Math.min(15000,1000*2**retry++)*(0.5+Math.random()))};
+ }
+ setInterval(()=>{if(!open())return;if(Date.now()-alive>75000)socket.close();else socket.send('ping')},30000);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(open()&&Date.now()-alive>45000)socket.close();connect()});
+ connect();
+ async function poll(force){
+  if((force||!open())&&!document.hidden){
+   try{const r=await fetch(api,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(15000)});if(!r.ok)throw 0;apply(await r.json())}
+   catch{if(!open())status('화면 연결을 기다리는 중입니다.')}
+  }
+  setTimeout(poll,screenMode?2000:10000+Math.random()*5000);
+ }
+ void poll(true);
+ const awake=()=>{if(!document.hidden)navigator.wakeLock?.request('screen').catch(()=>{})};
+ document.addEventListener('visibilitychange',awake);document.addEventListener('click',awake,{once:true});awake();
+ $('full').onclick=()=>document.documentElement.requestFullscreen?.();
+ $('share').onclick=async()=>{const url=location.origin+location.pathname;try{if(navigator.share)await navigator.share({title:document.title,url});else{await navigator.clipboard.writeText(url);status('링크를 복사했습니다.')}}catch{}};
+}`;
+const presenter=String.raw`function start(first,drawSlide,readingLines){
+ const $=id=>document.getElementById(id),api='/storage/api/control/storage/google/christmas-261225/';
+ const SESSION='sb-renzehysxirjilvdxacv-auth-token',AUTH='https://renzehysxirjilvdxacv.supabase.co/auth/v1/',KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
+ const PLACE='ekodi-christmas-261225-index',AIR='ekodi-christmas-261225-air',SIZE='ekodi-chapel-font';
+ let deck=null,index=0,air=false,qr=false,busy=false,editing=false;
+ const problem=(message,code)=>Object.assign(Error(message),{code}),status=t=>$('status').textContent=t;
+ // 로그인: 채플 진행 화면과 같은 에코디 통합 로그인 세션(저장된 로그인 → 자동 연장 → 로그인 버튼).
+ function saved(){try{const v=JSON.parse(localStorage.getItem(SESSION)||'null');const s=v?.currentSession||v?.session||v;return s?.access_token?s:null}catch{return null}}
+ async function exchange(path,data){
+  const res=await fetch(AUTH+path,{method:'POST',headers:{apikey:KEY,'content-type':'application/json'},body:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(15000)});
+  const s=await res.json().catch(()=>({}));
+  if(!res.ok||!s.access_token)throw problem('로그인이 만료되었습니다. 다시 로그인해 주세요.','LOGIN_REQUIRED');
+  s.expires_at=s.expires_at||Math.floor(Date.now()/1000)+Number(s.expires_in||3600);
+  try{localStorage.setItem(SESSION,JSON.stringify(s))}catch{}
+  return s;
+ }
+ let handoff=null,renewing=null;
+ const hash=new URLSearchParams(location.hash.slice(1)),token=hash.get('ekodi_token');
+ if(token){handoff={type:hash.get('ekodi_type')||'email',token_hash:token};history.replaceState(null,'',location.pathname+location.search)}
+ async function bearer(){
+  if(handoff){const h=handoff;handoff=null;try{return(await exchange('verify',h)).access_token}catch{/* 저장된 로그인으로 계속 */}}
+  const s=saved();
+  if(s&&Number(s.expires_at||0)>Date.now()/1000+60)return s.access_token;
+  if(s?.refresh_token){
+   renewing=renewing||exchange('token?grant_type=refresh_token',{refresh_token:s.refresh_token}).finally(()=>{renewing=null});
+   try{return(await renewing).access_token}catch(e){const n=saved();if(n&&Number(n.expires_at||0)>Date.now()/1000+60)return n.access_token;throw e}
+  }
+  let t='';try{t=sessionStorage.getItem('ekodi-auth-token')||''}catch{}
+  if(t)return t;
+  throw problem('목사님 계정으로 로그인하면 진행 화면이 열립니다.','LOGIN_REQUIRED');
+ }
+ async function call(name,data){
+  const res=await fetch(api+name,{method:'POST',cache:'no-store',credentials:'omit',headers:{'content-type':'application/json',authorization:'Bearer '+await bearer()},body:JSON.stringify(data),signal:AbortSignal.timeout(30000)});
+  const body=await res.json().catch(()=>({}));
+  if(!res.ok)throw problem(body.error||'연결을 확인해 주세요.',body.code||'');
+  return body;
+ }
+ function fail(e){
+  status(e.message+(e.code&&!/LOGIN_REQUIRED|PREACHER_ONLY/.test(e.code)?' ('+e.code+')':''));
+  if(e.code==='LOGIN_REQUIRED'||e.code==='PREACHER_ONLY')$('login').hidden=false;
+ }
+ $('login').href='/auth/?site=church&direct=1&return_to='+encodeURIComponent(location.origin+location.pathname);
+ const slide=()=>deck.slides[index],label=s=>s.title+(s.pages>1?' '+s.page+'/'+s.pages:'');
+ const channel=new BroadcastChannel('ekodi-christmas-261225');
+ const local=()=>{if(deck)channel.postMessage({slide:(({kicker,title,lines,foot})=>({kicker,title,lines,foot}))(slide()),step:slide().step,qr})};
+ channel.onmessage=e=>{if(e.data?.ready)local()};
+ function render(){
+  const s=slide(),next=deck.slides[index+1];
+  drawSlide($('slide'),s);
+  $('count').textContent=(index+1)+' / '+deck.slides.length;$('jump').value=index;
+  $('heading').textContent=label(s);$('after').textContent=next?'다음: '+label(next):'마지막 화면입니다.';
+  $('read').replaceChildren(...readingLines(s.script).map(paragraph=>{
+   const p=document.createElement('p');
+   p.append(...paragraph.map(chunks=>{const line=document.createElement('span');line.className='line';chunks.forEach((text,i)=>{const c=document.createElement('span');c.className='chunk';c.textContent=text;line.append(...(i?[' ',c]:[c]))});return line}));
+   return p;
+  }));
+  $('read').scrollTop=0;
+  $('prev').disabled=editing||index===0;$('next').disabled=editing||index===deck.slides.length-1;
+ }
+ function go(n){
+  if(!deck||editing)return;
+  index=Math.max(0,Math.min(deck.slides.length-1,n));render();local();if(innerWidth<=700)$('heading').scrollIntoView();
+  try{sessionStorage.setItem(PLACE,String(index))}catch{}
+  if(air){queued=true;void drain()}
+ }
+ let queued=false,moving=false;
+ async function drain(){
+  if(moving)return;moving=true;
+  try{while(queued&&air){
+   queued=false;const target=index;
+   try{const r=await call('move',{index:target,rev:deck.rev,qr});$('sent').textContent='송출 중 '+(target+1)+'번'+(Number.isInteger(r.viewers)?' · 화면 '+r.viewers+'개 연결':'')}
+   catch(e){
+    if(e.code==='DECK_CHANGED'){await open('');queued=air;continue}
+    $('sent').textContent=e.code==='LOGIN_REQUIRED'?'다른 기기 전송 안 됨 · 로그인 필요':'다른 기기 전송 실패 · 「다시 보내기」를 누르세요';if(e.code==='LOGIN_REQUIRED')fail(e);
+   }
+  }}finally{moving=false}
+ }
+ function setAir(on,send){
+  air=on;try{sessionStorage.setItem(AIR,on?'1':'')}catch{}
+  $('air').textContent=on?'송출 멈추기':'화면 송출 시작';$('air').setAttribute('aria-pressed',String(on));$('resend').hidden=!on;
+  document.documentElement.classList.toggle('onair',on);
+  if(!on)$('sent').textContent='연습 중 · 회중 화면은 바뀌지 않습니다';
+  else if(send)go(index);
+ }
+ $('air').onclick=()=>setAir(!air,true);$('resend').onclick=()=>go(index);
+ $('prev').onclick=()=>go(index-1);$('next').onclick=()=>go(index+1);$('jump').onchange=e=>go(Number(e.target.value));
+ document.onkeydown=e=>{
+  if(!deck||/TEXTAREA|SELECT|INPUT/.test(e.target.tagName))return;
+  const n={ArrowRight:index+1,PageDown:index+1,ArrowLeft:index-1,PageUp:index-1,Home:0,End:deck.slides.length-1}[e.key];
+  if(n!==undefined){e.preventDefault();go(n)}
+ };
+ function take(next,keep){
+  const at=keep&&deck?slide().key:'';deck=next;
+  if(at){const same=deck.slides.findIndex(s=>s.key===at);if(same>=0&&deck.slides[index]?.key!==at)index=same}
+  index=Math.min(index,deck.slides.length-1);
+  $('jump').replaceChildren(...deck.slides.map((s,i)=>new Option((i+1)+'. '+label(s),i)));
+  $('doc').hidden=!deck.docUrl;if(deck.docUrl)$('doc').href=deck.docUrl;
+  $('controls').hidden=false;$('login').hidden=true;render();local();
+ }
+ async function open(message){
+  if(busy)return;busy=true;
+  try{
+   status(message||'원본을 읽는 중…');const next=await call('open',{});take(next,true);
+   status(next.code?'성탄메시지 구글 원본이 응답하지 않아 마지막으로 읽은 내용으로 열었습니다. ('+next.code+')':'순서지와 성탄메시지 원본이 연결되었습니다.');
+  }catch(e){fail(e)}finally{busy=false}
+ }
+ $('reload').onclick=async()=>{if(editing)return;await open();if(air)go(index)};
+ // 화면 문구: 이 순서의 제목과 본문만 바꾼다. 원고(성탄메시지)는 구글 원본에서 고친다.
+ function edit(on){
+  editing=on;$('editbox').hidden=!on;$('edit').hidden=on;$('jump').disabled=on;
+  if(on){$('etitle').value=slide().title;$('ebody').value=slide().body;$('ereset').hidden=!slide().edited}
+  render();
+ }
+ $('edit').onclick=()=>edit(true);$('ecancel').onclick=()=>edit(false);
+ async function save(extra){
+  if(busy)return;busy=true;status('저장하는 중…');
+  try{const next=await call('save',{key:slide().key,rev:deck.rev,...extra});editing=false;take(next,true);edit(false);status('화면 문구를 저장했습니다.');if(air)go(index)}
+  catch(e){fail(e)}finally{busy=false}
+ }
+ $('esave').onclick=()=>save({title:$('etitle').value,body:$('ebody').value});$('ereset').onclick=()=>save({reset:true});
+ $('project').onclick=()=>window.open('../?screen=1','ekodi-christmas-screen');
+ $('showqr').onclick=()=>{qr=!qr;$('showqr').textContent=qr?'스크린 QR 내리기':'스크린에 QR 띄우기';go(index)};
+ $('share').onclick=async()=>{const url=location.origin+'/ekodichurch/christmas/261225/';try{if(navigator.share)await navigator.share({title:'2026 성탄축하예배 함께 보기',url});else{await navigator.clipboard.writeText(url);status('함께 보기 링크를 복사했습니다.')}}catch{}};
+ let size=24;try{size=Number(localStorage.getItem(SIZE))||24}catch{}
+ function setFont(n){size=Math.max(16,Math.min(56,n));$('read').style.fontSize=size+'px';try{localStorage.setItem(SIZE,String(size))}catch{}}
+ $('smaller').onclick=()=>setFont(size-3);$('bigger').onclick=()=>setFont(size+3);setFont(size);
+ // 라이브방송이 실제로 나가고 있는지 방송 서버에 물어 표시한다.
+ async function live(){
+  if(!document.hidden){
+   try{const r=await(await fetch('/api/realtime/live?tenant=ekodichurch',{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(10000)})).json();
+    $('onlive').textContent=r.live?'● 라이브방송 중 · '+(r.room?.title||''):'라이브방송 전';$('onlive').className=r.live?'on':''}
+   catch{$('onlive').textContent='라이브방송 상태 확인 안 됨'}
+  }
+  setTimeout(live,20000);
+ }
+ void live();
+ async function print(kind){
+  if(!deck){status('먼저 로그인해 주세요.');return}
+  const make=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e},paper=$('paper'),page=make('style',kind==='deck'?'@page{size:A4 landscape;margin:0}':'@page{size:A4 portrait;margin:16mm 17mm}');
+  paper.className=kind;
+  if(kind==='deck')paper.replaceChildren(...deck.slides.map(s=>{const box=document.createElement('div');drawSlide(box,s);return box}));
+  else paper.replaceChildren(make('h1','2026 성탄축하예배 진행 원고'),...deck.slides.map((s,i)=>{
+   const part=make('section','');part.append(make('h2',(i+1)+'. '+label(s)));
+   for(const paragraph of readingLines(s.script)){const p=make('p','');p.append(...paragraph.map(chunks=>make('span',chunks.join(' '),'line')));part.append(p)}
+   return part;
+  }));
+  document.head.append(page);paper.hidden=false;document.documentElement.dataset.print=kind;
+  const done=()=>{delete document.documentElement.dataset.print;paper.hidden=true;paper.replaceChildren();page.remove();removeEventListener('afterprint',done)};
+  addEventListener('afterprint',done);status('인쇄 창에서 프린터를 고르거나 PDF로 저장하세요.');window.print();
+ }
+ $('printscript').onclick=()=>print('script');$('printdeck').onclick=()=>print('deck');
+ const awake=()=>{if(!document.hidden)navigator.wakeLock?.request('screen').catch(()=>{})};
+ document.addEventListener('visibilitychange',awake);document.addEventListener('click',awake,{once:true});awake();
+ window.onbeforeunload=e=>{if(editing){e.preventDefault();e.returnValue=''}};
+ // 예배 중 새로고침해도 보던 순서와 송출 상태에서 이어진다(이 탭에서만).
+ let was=false;try{index=Math.max(0,Number(sessionStorage.getItem(PLACE))||0);was=sessionStorage.getItem(AIR)==='1'}catch{}
+ setAir(was,false);
+ void open();
+}`;
+const slideStyles='.slide{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2cqh;container-type:size;width:100%;aspect-ratio:16/9;padding:4%;background:#083438;color:#fff9eb;text-align:center;word-break:keep-all;overflow:hidden}.slide h1{margin:0;font-size:calc(8.4cqw*var(--k,1));line-height:1.25;white-space:pre-line}.slide small{color:#ffdfa3;font-size:3.2cqw}.slide .lines{display:flex;flex-direction:column;gap:2.2cqh;max-width:94cqw}.slide p{margin:0;font-size:calc(4.7cqw*var(--k,1));line-height:1.45}.slide.text h1{font-size:calc(4.6cqw*var(--k,1));color:#ffdfa3}.slide.long p{font-size:calc(3.7cqw*var(--k,1))}.slide sup{color:#ffdfa3;font-size:.6em;margin-right:.35em}.slide .lead,.slide .all{display:flex;text-align:left}.slide p b{flex:0 0 4em;color:#ffdfa3;font-weight:600}.slide .all span{font-weight:700}';
+const baseStyles='*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#052428;color:#fff9eb;font:18px/1.5 system-ui,"Noto Sans KR",sans-serif}button,select,a.btn{display:inline-block;min-height:44px;background:#ffdfa3;padding:9px 13px;border:0;border-radius:8px;color:#112f32;font:inherit;text-decoration:none;max-width:100%;cursor:pointer}button:disabled{opacity:.45}#status{color:#ffdfa3;padding:4px 12px;min-height:1.6em;text-align:center}';
+const audienceStyles='main{max-width:1180px;margin:auto;padding:12px}header{text-align:center;padding:14px 12px 4px}header h2{margin:0;font-size:24px}header p{margin:4px 0 0;color:#ffdfa3}.stage{display:grid;gap:14px;align-items:start}.video iframe{display:block;width:100%;aspect-ratio:16/10;min-height:300px;border:0;border-radius:12px;background:#02171a}.stage .slide{border-radius:12px;border:1px solid #28575b}.screen .slide{border:0}h3{margin:18px 0 8px;font-size:19px}#order{list-style:none;margin:0;padding:0}#order li{display:flex;gap:12px;padding:9px 12px;border-bottom:1px solid #1d474b}#order b{flex:0 0 8.2em}#order span{color:#d9e3d8}#order .now{background:#ffdfa3;border-radius:8px}#order .now b,#order .now span{color:#112f32}#order .done{opacity:.55}.bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:14px 0}#qr{position:fixed;inset:0;z-index:9;background:#083438;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:min(4vw,6vh)}#qr svg{height:64vh;max-width:90vw;border-radius:12px}#qr p{margin:1vh}@media(min-width:900px){.stage{grid-template-columns:1fr 1fr}}@media(max-width:520px){#order b{flex-basis:7em}.audience .slide{container-type:inline-size;aspect-ratio:auto;min-height:62vw;gap:12px;padding:20px 14px}.audience .slide h1{font-size:32px}.audience .slide small{font-size:16px}.audience .slide.text h1{font-size:21px}.audience .slide p,.audience .slide.long p{font-size:20px}}.screen body{overflow:hidden;background:#083438}.screen .part{display:none}.screen main{max-width:none;padding:0;margin:0}.screen .stage{display:block}.screen .slide{width:100vw;height:100dvh;aspect-ratio:auto;border-radius:0}.screen #status{position:fixed;left:0;right:0;top:0;z-index:3}.screen .bar{position:fixed;left:0;right:0;bottom:0;margin:0;padding:10px;opacity:0}.screen .bar:hover,.screen .bar:focus-within:has(:focus-visible){opacity:1}.screen #share{display:none}@media(max-aspect-ratio:1/1){.screen .slide h1{font-size:calc(11cqw*var(--k,1))}.screen .slide.text h1{font-size:calc(7cqw*var(--k,1))}.screen .slide p{font-size:calc(6cqw*var(--k,1))}.screen .slide.long p{font-size:calc(5.2cqw*var(--k,1))}.screen .slide small{font-size:4.6cqw}}';
+const presenterStyles='header,.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;padding:8px}#login,#air,#broadcast{background:#ffc04d;font-weight:700}.onair #air{background:#d8402f;color:#fff}#onlive.on{color:#ff8f7f;font-weight:700}#sent{color:#ffdfa3}main{max-width:1050px;margin:auto;padding:0 10px 40px}.turn{display:inline-flex;gap:8px;align-items:center}#count{min-width:4.2em;text-align:center}#heading{margin:12px 0 2px;font-size:22px}#after{margin:0 0 8px;color:#d9e3d8}#read{height:46dvh;overflow-y:auto;background:#fffaf0;color:#132e30;padding:14px 16px;border-radius:10px;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere}#read p{margin:0 0 .95em}#read .line{display:block;margin:0 0 .32em}#read .chunk{display:inline-block;max-width:100%}.preview{max-width:620px;margin:14px auto}.preview .slide{border:1px solid #28575b;border-radius:12px}#editbox{border:1px solid #28575b;border-radius:10px;margin:10px 0;padding:12px}#editbox label{display:block;margin:0 0 10px}#editbox input,#editbox textarea{display:block;width:100%;padding:10px;font:inherit;border-radius:8px;border:0;background:#fffaf0;color:#132e30}@media(max-width:700px){main .turn{position:fixed;left:0;right:0;bottom:0;z-index:8;padding:8px;padding-bottom:max(8px,env(safe-area-inset-bottom));background:#052428}main .turn button{flex:1;min-height:64px;font-size:22px;font-weight:700}main{padding-bottom:110px}#read{height:calc(100dvh - 230px)}#heading{scroll-margin-top:8px}}@media screen{#paper{display:none}}@media print{html[data-print],html[data-print] body{margin:0;padding:0;background:#fff}html[data-print] body>:not(#paper){display:none!important}#paper.script{color:#111;font:13pt/1.6 "Noto Sans KR","Malgun Gothic",system-ui,sans-serif;word-break:keep-all}#paper.script h1{margin:0 0 5mm;font-size:18pt}#paper.script h2{margin:6mm 0 2mm;padding-top:2.5mm;border-top:1px solid #999;font-size:14pt;break-after:avoid}#paper.script p{margin:0 0 3mm;orphans:2;widows:2}#paper .line{display:block}#paper.deck{-webkit-print-color-adjust:exact;print-color-adjust:exact}#paper .slide{width:297mm;height:209.5mm;aspect-ratio:auto;break-after:page;break-inside:avoid}#paper .slide:last-child{break-after:auto}}';
+export function christmasWorshipPage(path){
+ const host=path===CHRISTMAS_WORSHIP_PATH+'presenter/';
+ if(!host&&path!==CHRISTMAS_WORSHIP_PATH){
+  if(path+'/'===CHRISTMAS_WORSHIP_PATH||path+'/'===CHRISTMAS_WORSHIP_PATH+'presenter/')return new Response(null,{status:308,headers:{location:path+'/','cache-control':'no-store'}});
+  return null;
+ }
+ const first=openingState(),title=host?'성탄축하예배 진행 화면':'2026 성탄축하예배 · 함께 보기';
+ const body=host?
+  '<header><b>성탄축하예배 진행　12.25 11:00</b><a class="btn" id="login" hidden>로그인하고 열기</a><button id="reload">원본 다시 읽기</button><a class="btn" id="doc" target="_blank" rel="noopener" hidden>성탄메시지 원본</a><a class="btn" href="/ekodichurch/my/">마이페이지</a></header><div role="status" id="status"></div>'+
+  '<div class="bar"><a class="btn" id="broadcast" href="'+CHRISTMAS_LIVE_STUDIO_URL.replaceAll('&','&amp;')+'" target="_blank" rel="noopener">라이브방송 시작하기</a><span id="onlive">라이브방송 확인 중</span></div>'+
+  '<main id="controls" hidden><div class="bar"><button id="air" aria-pressed="false">화면 송출 시작</button><button id="resend" hidden>다시 보내기</button><span id="sent"></span></div><div class="bar"><span class="turn"><button id="prev">이전</button><span id="count"></span><button id="next">다음</button></span><select id="jump" aria-label="순서 선택"></select></div>'+
+  '<h2 id="heading"></h2><p id="after"></p><div id="read" tabindex="0" aria-label="진행 원고"></div><div class="bar"><button id="smaller" aria-label="글자 작게">가 −</button><button id="bigger" aria-label="글자 크게">가 +</button><button id="edit">화면 문구 고치기</button></div>'+
+  '<fieldset id="editbox" hidden><legend>회중에게 보이는 문구</legend><label>제목<input id="etitle" maxlength="120"></label><label>본문 (빈 줄을 넣으면 다음 화면으로 나뉩니다)<textarea id="ebody" rows="7" maxlength="4000"></textarea></label><button id="esave">저장</button> <button id="ecancel">취소</button> <button id="ereset">처음 문구로</button></fieldset>'+
+  '<div class="preview"><div id="slide"></div></div><div class="bar"><button id="project">예배당 스크린 열기</button><button id="showqr">스크린에 QR 띄우기</button><button id="share">함께 보기 링크 보내기</button><button id="printscript">원고 인쇄</button><button id="printdeck">PPT 인쇄</button></div></main><section id="paper" hidden></section>':
+  '<header class="part"><h2>2026 성탄축하예배</h2><p>12월 25일(금) 오전 11시 · 에코디교회</p></header><div role="status" id="status"></div><main><div class="stage"><div class="video part"><iframe data-src="'+LIVE_VIEWER_SRC.replaceAll('&','&amp;')+'" title="성탄축하예배 라이브방송" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe></div><div id="slide"></div></div><div class="bar"><button id="full">전체화면</button><button id="share">링크 보내기</button></div><section class="part"><h3>예배 순서</h3><ol id="order"></ol></section></main><aside id="qr" hidden><p>휴대폰으로 함께 보기</p>'+qrSvg+'<p>ekodi.kr/ekodichurch/christmas/261225</p></aside>'+
+  // 스크린은 방송 영상을 열지 않는다(소리 되울림과 불필요한 연결 방지).
+  '<script>if(new URLSearchParams(location.search).get("screen")!=="1"){const f=document.querySelector("iframe");f.src=f.dataset.src}</script>';
+ const json=JSON.stringify(first).replaceAll('<','\\u003c');
+ return new Response('<!doctype html><html lang="ko"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>'+baseStyles+slideStyles+(host?presenterStyles:audienceStyles)+'</style><body>'+body+'<script>('+(host?presenter:audience)+')('+json+','+drawSlide.toString()+(host?','+readingLines.toString():'')+')</script></body></html>',{headers:{'content-type':'text/html;charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex','referrer-policy':'same-origin'}});
+}

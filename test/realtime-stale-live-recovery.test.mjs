@@ -101,6 +101,7 @@ test('stale-looking live room is preserved when SFU publisher still has an activ
 
 test('provider uncertainty preserves live state instead of ending a room',async()=>{
   const db=fakeDb();
+  db.room.updated_at=new Date(Date.now()-2*60*60*1000).toISOString();
   await withFetch(async()=>new Response(JSON.stringify({errorCode:'provider_unavailable'}),{status:503,headers:{'content-type':'application/json'}}),async()=>{
     const response=await handleRealtimeControl(
       new Request('https://ekodi.kr/api/realtime/live?tenant=ekodi-lab'),
@@ -123,5 +124,13 @@ test('provider 404 is definitive stale evidence and ends the room',async()=>{
     const data=await response.json();
     assert.equal(data.live,false);
     assert.equal(db.room.status,'ended');
+  });
+});
+
+for(const [name,status] of [['provider 410 (expired session)',410],['a room nobody can confirm for over a day',503]])test(name+' ends the room',async()=>{
+  const db=fakeDb();
+  await withFetch(async()=>new Response(JSON.stringify({errorCode:'x'}),{status,headers:{'content-type':'application/json'}}),async()=>{
+    const data=await (await handleRealtimeControl(new Request('https://ekodi.kr/api/realtime/live?tenant=ekodi-lab'),{DB:db,REALTIME_SFU_APP_ID:'app',REALTIME_SFU_APP_SECRET:'secret'})).json();
+    assert.equal(data.live,false);assert.equal(db.room.status,'ended');
   });
 });
