@@ -73,6 +73,8 @@ if(marketing){
   $('requestNoteLabel').firstChild.textContent='신청 메모 ';
   show('marketingApplication',true);
 }
+// 2026-12-23 회장 지시: 청계면상인회 정회원 가입(신청)은 연락처 필수 — 이 화면에서 신청해도 같은 규칙(서버 access-api도 확인).
+if(site==='cgma'){show('cgmaContactField',true);$('requestAccess').textContent='정회원 가입 신청';}
 
 async function session(){const {data}=await sb.auth.getSession();return data.session}
 async function api(path,options={}){const s=await session();if(!s)throw new Error('login_required');const headers={apikey:PUBLISHABLE_KEY,Authorization:`Bearer ${s.access_token}`,...(options.headers||{})};if(options.body&&!headers['content-type'])headers['content-type']='application/json';const r=await fetch(`${SERVICE_API}${path}`,{...options,headers,cache:'no-store'});const text=await r.text();let data={};try{data=text?JSON.parse(text):{}}catch{data={}}if(!r.ok)throw Object.assign(new Error(data.error||`http_${r.status}`),{status:r.status,data});return data;}
@@ -458,6 +460,11 @@ $('requestAccess').addEventListener('click',async()=>{
   const btn=$('requestAccess');btn.disabled=true;
   try{
     const payload={site,tenant:config.tenant,role:config.role,note:$('requestNote').value.trim()};
+    if(site==='cgma'){
+      const phone=$('cgmaContactPhone').value.trim(),digits=phone.replace(/\D/g,'');
+      if(digits.length<10||digits.length>11){notice('requestStatus','연락처(휴대폰 번호)를 정확히 입력해 주세요. 정회원 가입에 꼭 필요합니다.','error');$('cgmaContactPhone').focus();return;}
+      payload.contact_phone=phone;
+    }
     if(marketing){
       payload.plan='pro';
       payload.business_name=$('businessName').value.trim();
@@ -467,7 +474,7 @@ $('requestAccess').addEventListener('click',async()=>{
     const d=await api('/request',{method:'POST',body:JSON.stringify(payload)});
     if(d.already_authorized){notice('requestStatus','이미 이 공간의 접근권한이 확인되어 있습니다.');return;}
     notice('requestStatus',d.already_pending?'이미 검수 중인 신청입니다. 승인되면 현재 EKODI 사용자에게 새 공간이 연결됩니다.':marketing?'Marketing AI Pro 사용신청이 접수되었습니다. 승인 후 새 사업장·단체 공간으로 추가됩니다.':'접근권한 신청이 접수되었습니다. 승인 후 현재 EKODI 사용자에게 권한이 연결됩니다.');
-  }catch(e){notice('requestStatus',e.message==='tenant_not_found'?'신청 대상 조직을 확인하지 못했습니다.':marketing?'Pro 사용신청을 처리하지 못했습니다.':'접근권한 신청을 처리하지 못했습니다.','error')}
+  }catch(e){notice('requestStatus',e.message==='contact_phone_required'?'연락처(휴대폰 번호)를 정확히 입력해 주세요. 정회원 가입에 꼭 필요합니다.':e.message==='tenant_not_found'?'신청 대상 조직을 확인하지 못했습니다.':marketing?'Pro 사용신청을 처리하지 못했습니다.':'접근권한 신청을 처리하지 못했습니다.','error')}
   finally{btn.disabled=false}
 });
 
