@@ -1,5 +1,6 @@
 import { mailHubDenied, mailHubSuperAdminOnly, isMailHubSuperAdmin, MAIL_HUB_DENIED_CODE, MAIL_HUB_DENIED_MESSAGE } from './mail-hub-access.js';
 import { GOOGLE_SECRET_PATTERN, clearGoogleSecret, saveGoogleSecret, storedGoogleSecretStatus, withStoredGoogleSecret } from './mail-google-secret-store.js';
+import { operatorSmsStatus, saveOperatorSms, clearOperatorSms, relayOperatorSms } from './operator-sms.js';
 import { operatorPushEmails, operatorPushReady, operatorDeviceCount, registerOperatorDevice, validOperatorSubscription, operatorPushDiagnostics, sendOperatorPush, operatorDeviceList } from './operator-push.js';
 import { decryptMailCredential, encryptMailCredential, mailCredentialReady, mailNonceHash, readMailState, signMailState } from './mail-credential-vault.js';
 import { MAIL_GOOGLE_REDIRECT_URI, emailFromGoogleIdToken, hasGoogleContactsScope, googleMailClientId, exchangeGoogleMailCode, getGoogleMailMessage, googleMailAuthorizeUrl, googleMailConfigured, googleMailProfile, hasGoogleReadScope, hasGoogleSendScope, listGoogleMailMessages, refreshGoogleMailToken, sendGoogleMailMessage } from './mail-google-adapter.js';
@@ -165,8 +166,11 @@ function publicAccount(r){return{id:Number(r.id),ownerType:r.owner_type,ownerKey
 async function accountsForActor(db,actor){const keys=personKeysOf(actor);const personal=await db.prepare(`SELECT * FROM mail_accounts WHERE owner_type='person' AND owner_key IN (${keys.map(()=>'?').join(',')}) ORDER BY display_name,email_address`).bind(...keys).all();const work=await Promise.all(actor.contexts.map(c=>db.prepare(`SELECT * FROM mail_accounts WHERE owner_type='workspace' AND owner_key=? ORDER BY display_name,email_address`).bind(c.workspaceId).all()));return[...personal.results.map(r=>({...publicAccount(r),ownerLabel:'개인'})),...work.flatMap((x,i)=>x.results.map(r=>({...publicAccount(r),ownerLabel:actor.contexts[i].workspaceName})))]}
 
 // 주소록 권한만 연결해도 계정은 '연결됨'이 되므로, 실제로 받은 Gmail 읽기·발송 권한을 따로 알린다(값이 아니라 여부만).
-async function withGrantedScopes(db,rows){let found=[];try{found=(await db.prepare(`SELECT account_id,scopes FROM mail_credentials`).all())?.results||[]}catch{return rows}const byId=new Map(found.map(r=>[Number(r.account_id),String(r.scopes||'')]));return rows.map(a=>a.provider!=='gmail'||!byId.has(a.id)?a:{...a,readScope:hasGoogleReadScope(byId.get(a.id)),sendScope:hasGoogleSendScope(byId.get(a.id))})}
-async function accountsVisibleForActor(db,actor){const rows=await withGrantedScopes(db,await accountsForActor(db,actor));return Promise.all(rows.map(async a=>{if(a.ownerType==='person')return{...a,permissions:{read:true,send:true,manage:true}};const grant=await db.prepare(`SELECT can_read,can_send,can_manage FROM mail_account_grants WHERE account_id=? AND principal_type='person' AND principal_key=?`).bind(a.id,actor.userId).first();const context=actor.contexts.find(c=>c.workspaceId===a.ownerKey);return{...a,permissions:{read:Boolean(grant?.can_read),send:Boolean(grant?.can_send),manage:Boolean(grant?.can_manage)||Boolean(context?.canManage)}}}))}
+async function withGrantedScopes(env,db,rows){let found=[];try{found=(await db.prepare(`SELECT account_id,scopes,credential_ciphertext,credential_iv FROM mail_credentials`).all())?.results||[]}catch{return rows}const byId=new Map(found.map(r=>[Number(r.account_id),String(r.scopes||'')]));
+  // 보관값이 지금 열쇠로 열리는지도 알려, '연결됨'인데 메일이 안 열리는 계정을 관리 화면에 드러낸다.
+  const locked=new Set();if(mailCredentialReady(env))await Promise.all(found.filter(r=>r.credential_ciphertext).map(async r=>{try{await decryptMailCredential(env,r)}catch(e){if(e?.code==='MAIL_CREDENTIAL_UNREADABLE')locked.add(Number(r.account_id))}}));
+  rows=rows.map(a=>locked.has(a.id)?{...a,credentialUnreadable:true}:a);return rows.map(a=>a.provider!=='gmail'||!byId.has(a.id)?a:{...a,readScope:hasGoogleReadScope(byId.get(a.id)),sendScope:hasGoogleSendScope(byId.get(a.id))})}
+async function accountsVisibleForActor(env,db,actor){const rows=await withGrantedScopes(env,db,await accountsForActor(db,actor));return Promise.all(rows.map(async a=>{if(a.ownerType==='person')return{...a,permissions:{read:true,send:true,manage:true}};const grant=await db.prepare(`SELECT can_read,can_send,can_manage FROM mail_account_grants WHERE account_id=? AND principal_type='person' AND principal_key=?`).bind(a.id,actor.userId).first();const context=actor.contexts.find(c=>c.workspaceId===a.ownerKey);return{...a,permissions:{read:Boolean(grant?.can_read),send:Boolean(grant?.can_send),manage:Boolean(grant?.can_manage)||Boolean(context?.canManage)}}}))}
 export async function accountAccess(db, actor, accountId) {
   const id=Number(accountId||0); if(!Number.isInteger(id)||id<1)return null;
   const row=await db.prepare('SELECT * FROM mail_accounts WHERE id=? AND enabled=1').bind(id).first(); if(!row)return null;
@@ -180,7 +184,12 @@ export async function googleAccessForAccount(env, db, account){
   env = await withStoredGoogleSecret(env);
   if(!googleMailConfigured(env)||!mailCredentialReady(env))throw Object.assign(new Error('Google Mail OAuth 구성이 아직 준비되지 않았습니다.'),{code:'MAIL_GOOGLE_NOT_CONFIGURED',status:503});
   const row=await credentialForAccount(db,account.id); if(!row)throw Object.assign(new Error('메일 계정 인증이 필요합니다.'),{code:'MAIL_ACCOUNT_NOT_CONNECTED',status:409});
-  const credential=await decryptMailCredential(env,row); if(!credential.refreshToken)throw Object.assign(new Error('메일 계정 재연결이 필요합니다.'),{code:'MAIL_REFRESH_TOKEN_MISSING',status:409});
+  let credential;
+  try{credential=await decryptMailCredential(env,row)}catch(error){
+    if(error?.code!=='MAIL_CREDENTIAL_UNREADABLE')throw error;
+    throw Object.assign(new Error('메일 연결 정보가 예전 암호화 열쇠로 보관되어 열 수 없습니다. Google 권한을 한 번 다시 연결해 주세요.'),{code:'MAIL_CREDENTIAL_REAUTH',status:409});
+  }
+  if(!credential.refreshToken)throw Object.assign(new Error('메일 계정 재연결이 필요합니다.'),{code:'MAIL_REFRESH_TOKEN_MISSING',status:409});
   let token;
   try{token=await refreshGoogleMailToken(env,credential.refreshToken)}catch(error){
     // EKODI-MAIL-REAUTH-DETECT-001: 갱신 열쇠가 만료·취소(invalid_grant)되면 계정을 '다시 연결 필요'로 표시해 화면·점검에 드러낸다.
@@ -480,7 +489,9 @@ export function mailReadFailure(error){
   if(status===403)return{error:'Google이 이 계정의 메일 읽기를 거부했습니다. 메일 관리에서 「권한 다시 연결」로 읽기 권한을 다시 승인해 주세요.',code:'GMAIL_403'};
   if(status===429)return{error:'Google 요청 한도에 잠시 걸렸습니다. 1~2분 뒤 다시 열어 주세요.',code:'GMAIL_429'};
   if(error?.message&&/^Google|^메일/.test(String(error.message)))return{error:String(error.message).slice(0,200),code};
-  return{error:'메일을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요. ('+code.slice(0,60)+')',code};
+  // 이름 없는 내부 오류는 종류(예: TimeoutError)만 덧붙여 다음에 바로 원인을 찾게 한다. 메시지 원문은 내보내지 않는다.
+  const kind=code==='MAIL_READ_FAILED'&&/^[A-Za-z]{3,40}$/.test(String(error?.name||''))?' · '+error.name:'';
+  return{error:'메일을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요. ('+code.slice(0,60)+kind+')',code};
 }
 // Google 이 준 401/403 을 그대로 보내면 화면이 '에코디 로그인 만료'로 오해해 메일함 전체를 닫는다 → 409(계정 연결 문제)로 바꾼다.
 export function mailReadStatus(error){const status=Number(error?.status);return status===401||status===403?409:status>=400&&status<600?status:502}
@@ -546,7 +557,7 @@ export async function handleMailControl(request, env) {
     const result=await sendOperatorPush(env,{
       title:'[에코디] 운영 알림 시험',
       body:'에코디 알림 전달 경로를 확인하세요. 이 표시는 휴대전화 수신 확인을 대신하지 않습니다.',
-      targetPath:'/mail/admin',operatorEmail:actor.email
+      targetPath:'/mail/admin',operatorEmail:actor.email,sms:false
     });
     const status=result.ok?200:503;
     // operator-push-test-reason-20261211: a failed probe always carries a readable reason.
@@ -569,6 +580,27 @@ export async function handleMailControl(request, env) {
     if(!isOperator||!actor.emailVerified)return json({error:'인증된 운영자만 등록할 수 있습니다.',code:'OPERATOR_ONLY'},403,request);
     if(request.method==='POST'){if(!ready)return json({error:'운영 알림 암호키가 아직 준비되지 않았습니다.',code:'OPERATOR_PUSH_NOT_CONFIGURED'},503,request);const body=await readJson(request);if(!validOperatorSubscription(body?.subscription))return json({error:'알림 구독 정보가 올바르지 않습니다.',code:'INVALID_SUBSCRIPTION'},400,request);await registerOperatorDevice(env.DB,actor.email,body.subscription,undefined,body?.deviceLabel);return json({ok:true,devices:await operatorDeviceCount(env.DB,actor.email)},201,request)}
     if(request.method==='DELETE'){await env.DB.prepare('UPDATE operator_push_devices SET disabled_at=? WHERE owner_email=? AND disabled_at IS NULL').bind(new Date().toISOString(),actor.email).run();return json({ok:true,devices:0},200,request)}
+    return json({error:'허용되지 않은 요청입니다.',code:'METHOD_NOT_ALLOWED'},405,request);
+  }
+
+  // EKODI-OPERATOR-SMS-001: 운영자 본인 휴대폰으로 문자 알림(무료) 설정·시험.
+  if(url.pathname==='/api/mail/control/operator-sms'||url.pathname==='/api/mail/control/operator-sms/test'){
+    const actor=await mailActor(request,env);if(!actor)return json({error:'로그인이 필요합니다.',code:'AUTH_REQUIRED'},401,request);
+    if(!actor.emailVerified||!operatorPushEmails(env).includes(actor.email))return json({error:'인증된 운영자만 설정할 수 있습니다.',code:'OPERATOR_ONLY'},403,request);
+    if(!mailCredentialReady(env))return json({error:'암호화 열쇠가 아직 준비되지 않았습니다.',code:'MAIL_CREDENTIAL_KEY_MISSING'},503,request);
+    if(request.method!=='GET'&&request.headers.get('origin')!=='https://ekodi.kr')return json({error:'같은 사이트에서 요청하세요.',code:'ORIGIN_REQUIRED'},403,request);
+    if(url.pathname.endsWith('/test')){
+      if(request.method!=='POST')return json({error:'허용되지 않은 요청입니다.',code:'METHOD_NOT_ALLOWED'},405,request);
+      const result=await relayOperatorSms(env,{title:'문자 알림 시험입니다',emails:[actor.email],test:true});const one=result.results[0];
+      if(!one)return json({error:'먼저 MacroDroid 웹훅 주소를 저장해 주세요.',code:'SMS_WEBHOOK_REQUIRED'},409,request);
+      if(one.ok)return json({ok:true,accepted:true,receiptVerified:false},200,request);
+      if(one.code==='SMS_LIMITED')return json({error:'1분 안에 다시 시험했거나 오늘 발송 한도를 채웠습니다.',code:one.code},429,request);
+      if(one.code)return json({error:'저장된 주소를 열 수 없습니다. 웹훅 주소를 다시 저장해 주세요.',code:one.code},409,request);
+      return json({error:'휴대폰 앱에 전달하지 못했습니다(응답 '+one.status+'). 웹훅 주소를 다시 확인해 주세요.',code:'SMS_RELAY_FAILED'},502,request);
+    }
+    if(request.method==='GET')return json(await operatorSmsStatus(env,actor.email),200,request);
+    if(request.method==='PUT'){const body=await readJson(request);try{await saveOperatorSms(env,actor.email,{webhookUrl:body?.webhookUrl,enabled:body?.enabled!==false,includeMail:body?.includeMail===true})}catch(e){if(!e.status)throw e;return json({error:e.message,code:e.code},e.status,request)}return json({ok:true,...await operatorSmsStatus(env,actor.email)},200,request)}
+    if(request.method==='DELETE'){await clearOperatorSms(env,actor.email);return json({ok:true,...await operatorSmsStatus(env,actor.email)},200,request)}
     return json({error:'허용되지 않은 요청입니다.',code:'METHOD_NOT_ALLOWED'},405,request);
   }
 
@@ -683,8 +715,8 @@ export async function handleMailControl(request, env) {
     await auditAccount(env.DB,actor,access.row.owner_type,access.row.owner_key,access.row.id,'mail.account.disconnect',access.row.email_address,'');
     return json({ok:true},200,request);
   }
-  if(request.method==='GET'&&url.pathname===`${MAIL_PREFIX}/contexts`){const actor=await mailActor(request,env);if(!actor)return json({error:'로그인이 필요합니다.',code:'AUTH_REQUIRED'},401,request);for(const c of actor.contexts)await bootstrapEkodiChurch(env.DB,{...c,userId:actor.userId,email:actor.email,workspaceName:c.workspaceName,workspaceKind:c.workspaceKind});return json({person:{id:actor.userId,email:actor.email,canManage:true},workspaces:actor.contexts,providers:ACCOUNT_PROVIDERS,accounts:await accountsVisibleForActor(env.DB,actor),authorityModel:'mail-admin-projects-existing-person-and-workspace-authority'},200,request)}
-  if(request.method==='GET'&&url.pathname===`${MAIL_PREFIX}/accounts`){const actor=await mailActor(request,env);if(!actor)return json({error:'로그인이 필요합니다.',code:'AUTH_REQUIRED'},401,request);return json({accounts:await accountsVisibleForActor(env.DB,actor),providers:ACCOUNT_PROVIDERS},200,request)}
+  if(request.method==='GET'&&url.pathname===`${MAIL_PREFIX}/contexts`){const actor=await mailActor(request,env);if(!actor)return json({error:'로그인이 필요합니다.',code:'AUTH_REQUIRED'},401,request);for(const c of actor.contexts)await bootstrapEkodiChurch(env.DB,{...c,userId:actor.userId,email:actor.email,workspaceName:c.workspaceName,workspaceKind:c.workspaceKind});return json({person:{id:actor.userId,email:actor.email,canManage:true},workspaces:actor.contexts,providers:ACCOUNT_PROVIDERS,accounts:await accountsVisibleForActor(env,env.DB,actor),authorityModel:'mail-admin-projects-existing-person-and-workspace-authority'},200,request)}
+  if(request.method==='GET'&&url.pathname===`${MAIL_PREFIX}/accounts`){const actor=await mailActor(request,env);if(!actor)return json({error:'로그인이 필요합니다.',code:'AUTH_REQUIRED'},401,request);return json({accounts:await accountsVisibleForActor(env,env.DB,actor),providers:ACCOUNT_PROVIDERS},200,request)}
   if(request.method==='POST'&&url.pathname===`${MAIL_PREFIX}/accounts`){
     const body=await readJson(request),actor=await mailActor(request,env);
     if(!actor)return json({error:'로그인이 필요합니다.',code:'AUTH_REQUIRED'},401,request);
@@ -696,7 +728,7 @@ export async function handleMailControl(request, env) {
     await env.DB.prepare(`INSERT INTO mail_accounts (owner_type,owner_key,workspace_slug,provider,email_address,display_name,connector_mode,connection_status,credential_ref,enabled,created_by_email,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,'',1,?,?,?) ON CONFLICT(owner_type,owner_key,email_address) DO UPDATE SET provider=excluded.provider,display_name=excluded.display_name,connector_mode=excluded.connector_mode,enabled=1,updated_at=excluded.updated_at`).bind(ownerType,ownerKey,workspaceSlug,provider,email,displayName,config.connectorMode,status,actor.email,now,now).run();
     const account=await env.DB.prepare('SELECT id FROM mail_accounts WHERE owner_type=? AND owner_key=? AND email_address=?').bind(ownerType,ownerKey,email).first();
     if(account?.id){const canRead=ownerType==='person'?1:(body?.grantSelfRead?1:0),canSend=ownerType==='person'?1:(body?.grantSelfSend?1:0);await env.DB.prepare(`INSERT INTO mail_account_grants (account_id,principal_type,principal_key,can_read,can_send,can_manage,created_by_email,created_at,updated_at) VALUES (?,'person',?,?,?,?,?,?,?) ON CONFLICT(account_id,principal_type,principal_key) DO UPDATE SET can_read=excluded.can_read,can_send=excluded.can_send,can_manage=excluded.can_manage,updated_at=excluded.updated_at`).bind(account.id,actor.userId,canRead,canSend,1,actor.email,now,now).run();await auditAccount(env.DB,actor,ownerType,ownerKey,account.id,'mail.account.register',email,JSON.stringify({provider,connectorMode:config.connectorMode,grantSelfRead:Boolean(canRead),grantSelfSend:Boolean(canSend)}))}
-    return json({ok:true,accounts:await accountsVisibleForActor(env.DB,actor)},200,request);
+    return json({ok:true,accounts:await accountsVisibleForActor(env,env.DB,actor)},200,request);
   }
 
   if (request.method === 'GET' && url.pathname === `${MAIL_PREFIX}/workspace`) {

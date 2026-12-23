@@ -511,6 +511,34 @@ async function requestActorKey(request,env,room,{allowAnonymous=false}={}){
   const agent=clean(request.headers.get('user-agent'),180)||'unknown';
   return {access,actorKey:`anon:${(await sha256(`${room.id}|${ip}|${agent}`)).slice(0,32)}`,authenticated:false};
 }
+// LIVE-GUIDE-CURSOR-001 (2026-12-24 소유자 지시): 교회·선교회 라이브의 순서지·PPT 진행 위치.
+// GET 은 시청자 누구나(익명 시청이 꺼진 방은 로그인), PUT 은 방 소유자·사이트 관리자만. 커서는 deckId·index·revision 뿐이다.
+const DECK_ID=/^[a-z0-9][a-z0-9-]{0,79}$/;
+function safeCursor(row){return row?{deckId:row.deck_id,index:Number(row.slide_index),revision:Number(row.revision),updatedAt:row.updated_at}:null}
+async function presentationRoute(request,env,url,input){
+  const match=url.pathname.match(/^\/api\/realtime\/rooms\/([^/]+)\/presentation$/);
+  if(!match)return null;
+  const room=await roomById(env,decodeURIComponent(match[1]));if(!room)return json(request,env,{ok:false,error:'room_not_found'},404);
+  if(request.method==='GET'){
+    if(!room.anonymous_viewers_enabled){const access=await entitlementFor(request,env,slug(room.tenant_id));if(!access.identity)return json(request,env,{ok:false,error:'authentication_required'},401)}
+    const row=await env.DB.prepare('SELECT * FROM realtime_presentation_cursors WHERE room_id=?').bind(room.id).first();
+    return json(request,env,{ok:true,roomId:room.id,presentation:safeCursor(row)});
+  }
+  if(request.method==='PUT'){
+    if(!['starting','live'].includes(room.status))return json(request,env,{ok:false,error:'room_not_live'},409);
+    const auth=await ownerAllowed(request,env,room);
+    if(!auth.allowed)return json(request,env,{ok:false,error:auth.access?.identity?'room_owner_permission_required':'authentication_required'},auth.access?.identity?403:401);
+    const deckId=clean(input?.deckId,80),index=Number(input?.index);
+    if(!DECK_ID.test(deckId))return json(request,env,{ok:false,error:'invalid_deck_id'},400);
+    if(!Number.isInteger(index)||index<0||index>=200)return json(request,env,{ok:false,error:'invalid_slide_index'},400);
+    const stamp=new Date().toISOString(),by=canonicalAiSubject(auth.access.identity);
+    await env.DB.prepare(`INSERT INTO realtime_presentation_cursors(room_id,tenant_id,deck_id,slide_index,revision,updated_by,updated_at) VALUES(?,?,?,?,1,?,?)
+      ON CONFLICT(room_id) DO UPDATE SET deck_id=excluded.deck_id,slide_index=excluded.slide_index,revision=realtime_presentation_cursors.revision+1,updated_by=excluded.updated_by,updated_at=excluded.updated_at`).bind(room.id,room.tenant_id,deckId,index,by,stamp).run();
+    const row=await env.DB.prepare('SELECT * FROM realtime_presentation_cursors WHERE room_id=?').bind(room.id).first();
+    return json(request,env,{ok:true,roomId:room.id,presentation:safeCursor(row)});
+  }
+  return json(request,env,{ok:false,error:'method_not_allowed'},405);
+}
 async function collaborationRoute(request,env,url,input){
   const chat=url.pathname.match(/^\/api\/realtime\/rooms\/([^/]+)\/chat$/);
   if(chat){
@@ -840,6 +868,7 @@ export async function handleRealtimeControl(request,env){
   }
   const recordings=await recordingRoutes(request,env,url,input);if(recordings)return recordings;
   const destinations=await destinationRoute(request,env,url);if(destinations)return destinations;
+  const presentation=await presentationRoute(request,env,url,input);if(presentation)return presentation;
   const collaboration=await collaborationRoute(request,env,url,input);if(collaboration)return collaboration;
   const managementCamera=await managementCameraPairRoute(request,env,url,input);if(managementCamera)return managementCamera;
   const mutation=await roomMutation(request,env,url,input);if(mutation)return mutation;
