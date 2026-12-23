@@ -284,6 +284,11 @@
   Cache-Control: no-store
   X-Robots-Tag: noindex, nofollow, noarchive
 
+# 청계면 도시재생 주민협의체 첫 화면: 같은 사이트의 사진만 추가로 허용한다.
+/cgmurrc
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; script-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'; object-src 'none'
+
 # 청계면 도시재생 주민협의체 사업 현황·주민 의견. 공개 화면은 짧게 캐시하고, 관리자 화면은 캐시하지 않는다.
 /cgmurrc/opinion/
   ! Content-Security-Policy
