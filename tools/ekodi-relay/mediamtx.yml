@@ -1,0 +1,54 @@
+# EKODI 중계서버 (EKODI-RELAY-001) — MediaMTX 설정
+# 브라우저 방송 준비실이 WHIP(WebRTC)로 보낸 방송을 받아, fanout.sh가 유튜브·페이스북·인스타그램 등
+# RTMP(S) 송출처로 동시에 보낸다. 외부에는 Caddy(HTTPS)를 거친 WHIP 주소만 열리고,
+# RTSP·API는 서버 안(127.0.0.1)에서만 쓴다.
+
+logLevel: info
+logDestinations: [stdout]
+
+api: yes
+apiAddress: 127.0.0.1:9997
+metrics: no
+pprof: no
+playback: no
+
+# 내부 재생(fanout.sh의 ffmpeg가 읽음)
+rtsp: yes
+rtspAddress: 127.0.0.1:8554
+rtspTransports: [tcp]
+rtmp: no
+hls: no
+srt: no
+
+# 브라우저 입력(WHIP). Caddy가 HTTPS로 앞에 선다. 영상·음성은 UDP 8189로 직접 들어온다.
+webrtc: yes
+webrtcAddress: 127.0.0.1:8889
+webrtcLocalUDPAddress: :8189
+webrtcLocalTCPAddress: :8189
+webrtcIPsFromInterfaces: yes
+webrtcAdditionalHosts: []
+
+# 송출 권한: 방송 비밀번호(설치 때 생성, /etc/ekodi-relay/publish.secret)를 가진 쪽만 보낼 수 있다.
+# 에코디 Control API가 진행자 권한을 확인한 방송 준비실에만 이 값을 건넨다. 시청(read)은 서버 안에서만.
+authMethod: internal
+authInternalUsers:
+  - user: ekodi
+    pass: __PUBLISH_SECRET__
+    ips: []
+    permissions:
+      - action: publish
+  - user: any
+    pass:
+    ips: ['127.0.0.1', '::1']
+    permissions:
+      - action: read
+      - action: api
+
+pathDefaults:
+  # 방송이 들어오면 송출을 시작하고, 끊기면 멈춘다. 송출 프로세스가 죽으면 다시 띄운다(자동 복구).
+  runOnReady: /opt/ekodi-relay/fanout.sh $MTX_PATH
+  runOnReadyRestart: yes
+
+paths:
+  # 교회·선교회 등 테넌트마다 하나의 경로 (예: church, mission)
+  "~^[a-z][a-z0-9-]{1,30}$":
