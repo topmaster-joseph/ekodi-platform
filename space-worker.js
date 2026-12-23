@@ -22,7 +22,7 @@ import { renderRestaurantStorefrontPage, restaurantStorefrontCss } from './resta
 import { renderStoreQrOrderPage, storeQrOrderCss, storeQrOrderScript, storeQrOrderQrScript, isStoreQrOrderSlug } from './store-qr-order.js';
 import { isOrganizationWorkspaceSlug, renderOrganizationPublicPage, organizationPublicCss } from './organization-public-page.js';
 import { renderBnslovePublicPage, bnslovePublicCss } from './bnslove-public-page.js';
-import { renderMokdaeHumunPublicPage } from './mokdaehumun-public-page.js';
+import { renderMokdaeHumunPublicPage, renderMokdaehumunMyPage, isMokdaehumunMyPath, mokdaehumunAssetPath } from './mokdaehumun-public-page.js';
 import { isMnuBizWorkspaceSlug, renderMnuBizPublicPage, mnubizPublicCss } from './mnubiz-public-page.js';
 import { isMnuBizSuncheonPath, renderMnuBizSuncheonPage } from './mnubiz-suncheon-page.js';
 import { isMnuBizYeosuPath, renderMnuBizYeosuPage, YEOSU_BASE } from './mnubiz-yeosu-page.js';
@@ -819,6 +819,15 @@ export default{
       const out=withHeaders(env,asset,'mnubiz-suncheon-asset');
       out.headers.set('x-content-type-options','nosniff');
       if(url.pathname.endsWith('/client.js'))out.headers.set('cache-control','no-store');
+      return out;
+    }
+
+    if(['GET','HEAD'].includes(request.method)&&isMokdaehumunMyPath(url.pathname))return withHeaders(env,renderMokdaehumunMyPage(),'space-organization');
+    if(['GET','HEAD'].includes(request.method)&&mokdaehumunAssetPath(url.pathname)){
+      if(!env?.ASSETS?.fetch)return new Response('Asset service unavailable',{status:503,headers:{'cache-control':'no-store'}});
+      const target=new URL(request.url);target.pathname=mokdaehumunAssetPath(url.pathname);
+      const out=withHeaders(env,await env.ASSETS.fetch(new Request(target,request)),'mokdaehumun-asset');
+      out.headers.set('x-content-type-options','nosniff');out.headers.set('cache-control','no-cache, must-revalidate');
       return out;
     }
 

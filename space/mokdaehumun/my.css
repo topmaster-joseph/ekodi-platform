@@ -1,0 +1,10 @@
+.ch{padding:18px 0 48px;max-width:860px}.ch h1{font-size:26px;letter-spacing:-.03em;line-height:1.3;margin:0 0 4px}.ch h2{font-size:20px;margin:22px 0 10px}.ch h3{font-size:17px;margin:4px 0 6px;word-break:keep-all}.ch h4{font-size:14px;margin:12px 0 4px}
+.ch p{line-height:1.6;margin:6px 0;overflow-wrap:anywhere}.ch .muted{color:var(--muted);font-size:13px}.ch .pre,.org-pre{white-space:pre-wrap}.ch ol{margin:4px 0;padding-left:22px;line-height:1.6}
+.ch-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.ch-tabs button,.ch-btn{font:inherit;font-size:14px;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.ch-tabs button[aria-current=page],.ch-btn.main{background:var(--accent);border-color:var(--accent);color:#fff}.ch-btn:disabled{opacity:.5;cursor:default}.ch :focus-visible{outline:3px solid #8fb8a2;outline-offset:2px}
+.ch-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 10px}.ch-card:target{border-color:var(--accent)}.ch-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.ch-say{min-height:24px;font-weight:700;color:var(--accent)}.ch-say.bad{color:#a12b1f}
+.ch label{display:block;font-size:14px;font-weight:700;margin:10px 0}.ch label.check{font-weight:400;display:flex;gap:8px;align-items:flex-start;line-height:1.5}.ch label.check input{width:20px;height:20px;flex:none;margin:1px 0 0}
+.ch input:not([type=checkbox]),.ch select,.ch textarea{display:block;width:100%;margin-top:4px;padding:10px;border:1px solid #b9c5bb;border-radius:9px;font:inherit;font-size:16px;font-weight:400;background:#fff;color:var(--ink)}
+.ch-two{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.ch [hidden]{display:none!important}.ch summary{cursor:pointer;min-height:32px;padding:4px 0}.ch-note{background:#eef3ec;border-radius:10px;padding:10px 12px;font-size:14px}
+@media(max-width:560px){.ch-two{grid-template-columns:1fr}.ch-tabs button{flex:1 1 30%;justify-content:center;padding:8px 6px}}
