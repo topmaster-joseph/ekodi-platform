@@ -875,6 +875,8 @@ export async function handleGoogleDriveStorageControl(request, env) {
       workspaceSlugs:CHEONGGYE_WORKSPACE_SLUGS, adminRoles:CHEONGGYE_WORKSPACE_ADMIN_ROLES,
       // 올해 탭 + 지난 연도 탭(읽기만, 명단 미러는 쓰지 않는다).
       rosterRows:async workerEnv => { const snapshot = await cheonggyeSnapshot(workerEnv); const archive = await cheonggyeArchive(snapshot).catch(() => []); return [...snapshot.members, ...archive.flatMap(tab => tab.members)]; },
+      // 최고관리자 정회원 수 판정용: 상가명부(상호·사업자번호) 읽기만.
+      storeDirectory:async workerEnv => cheonggyeStoreList((await cheonggyeSnapshot(workerEnv)).access),
     });
   }
   // 청계면상인회 회의록(2026-12-23): 임원 공동 작성·회장 승인, 승인된 결정 사항만 정회원 마이페이지 「회의록」 탭에 공개.
