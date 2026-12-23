@@ -8,7 +8,10 @@ test('Admin boot degradation preserves the base shell instead of replacing conte
   const shell = await read('admin-authenticated-shell.js');
   assert.match(shell, /ekodi-admin-runtime-degraded/);
   assert.match(shell, /preserving base shell/);
-  assert.match(shell, /dataset\.ekodiAdminDegraded='navigation'/);
+  // 이유별로 블록을 복제하는 대신 한 군데(enterDegradedBoot)로 모았다. 고정 문자열을
+  // 못 박으면 그 통합이 회귀로 보이므로, 규칙 자체를 검사한다.
+  assert.match(shell, /return enterDegradedBoot\('navigation'\)/);
+  assert.match(shell, /dataset\.ekodiAdminDegraded=reason/);
   assert.doesNotMatch(shell, /c\.innerHTML=.*관리자 메뉴 로딩 실패/);
 });
 
