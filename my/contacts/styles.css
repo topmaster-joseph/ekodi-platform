@@ -178,14 +178,14 @@ body.my-subpage[data-ekodi-feature="contacts-book"] .ct-setup{padding:8px 10px;g
 .mhub-tabs a[aria-current="page"]{background:#fff;color:#14306e!important;box-shadow:0 1px 3px rgba(20,48,110,.14)}
 .mhub-account{display:flex;align-items:center;gap:10px;margin-left:auto;font-size:13px;min-width:0}
 .mhub-account a{display:inline-flex!important;align-items:center;min-height:32px!important;padding:0!important;margin:0!important;border:0!important;background:none!important;color:#334155!important;text-decoration:none;font-weight:600;white-space:nowrap}.mhub-account a:hover{text-decoration:underline}
-.mhub-me{font-size:13px;color:#5b6577;white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
+.mhub-account .mhub-me{display:block!important;font-size:13px;line-height:32px;font-weight:700;white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
 .mhub>[data-ekodi-unified-auth]{display:none!important}
 .mhub a:focus-visible{outline:3px solid #6386d9;outline-offset:2px}
 .mhub-gate{max-width:560px;margin:48px auto;padding:28px 24px;background:#fff;border:1px solid #e3e8f0;border-radius:16px;text-align:center;color:#172033;font-family:Inter,Pretendard,"Noto Sans KR",system-ui,sans-serif}
 .mhub-gate h2{margin:0 0 8px;font-size:20px;color:#14306e}.mhub-gate p{margin:0 0 18px;color:#5b6577;line-height:1.6;font-size:14px}
 .mhub-gate a{display:inline-block;background:#1f3c88;color:#fff!important;text-decoration:none;border-radius:10px;padding:11px 18px;font-weight:700}
 @media(max-width:1020px){.mhub-tabs{order:3;flex-basis:100%}}
-@media(max-width:640px){header.mhub-head{position:static!important}.mhub,.mhub-page{width:calc(100% - 16px)!important}.mhub{padding:8px;border-radius:0 0 12px 12px}.mhub-brand{font-size:14px}.mhub-tabs{gap:2px;padding:3px}.mhub-tabs a{font-size:12.5px;padding:8px 3px;flex:1 1 0}.mhub-account{gap:9px;font-size:12px}.mhub-me{display:none}}
+@media(max-width:640px){header.mhub-head{position:static!important}.mhub,.mhub-page{width:calc(100% - 16px)!important}.mhub{padding:8px;border-radius:0 0 12px 12px}.mhub-brand{font-size:14px}.mhub-tabs{gap:2px;padding:3px}.mhub-tabs a{font-size:12.5px;padding:8px 3px;flex:1 1 0}.mhub-account{gap:9px;font-size:12px}.mhub-account .mhub-me{max-width:34vw}}
 .mhub-foot{flex:none;margin:0!important;padding:0!important;border:0!important;background:transparent!important;color:#5b6577!important;font-family:Inter,Pretendard,"Noto Sans KR",system-ui,sans-serif}
 .mhub-foot-in{width:min(var(--mhub-width),calc(100% - 24px));margin:0 auto;padding:7px 14px;box-sizing:border-box;display:flex!important;flex-direction:row!important;flex-wrap:wrap;align-items:center;justify-content:center!important;text-align:center;gap:2px 18px;font-size:12px;line-height:1.5;background:#fff;border:1px solid #e3e8f0;border-bottom:0;border-radius:14px 14px 0 0}
 html[data-mhub-frame][lang] body .mhub-foot>.ekodi-footer-traffic.ekodi-footer-traffic{display:none!important}.mhub-foot-in>*{order:0!important;margin:0!important;width:auto!important;flex:none!important}.mhub-foot-in nav{display:flex!important;flex-wrap:wrap;justify-content:center;gap:2px 14px}.mhub-foot-in a{color:#334155!important;text-decoration:none;font-weight:600}.mhub-foot-in a:hover{text-decoration:underline}

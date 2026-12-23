@@ -103,3 +103,7 @@
   .mall-header .mall-account-id{max-width:85px;font-size:10px}
   .mall-header .mall-account-login,.mall-header [data-mall-logout]{padding:5px 7px}
 }
+
+/* HEADER-NAME-MYPAGE-001: 이름 = 마이페이지 링크 */
+.header .mall-account a.mall-account-id{text-decoration:none}
+.header .mall-account a.mall-account-id:hover,.header .mall-account a.mall-account-id:focus-visible{text-decoration:underline;text-underline-offset:3px}

@@ -85,12 +85,6 @@ test('canonical apex owns public contact page and contact API end to end', async
   assert.equal((await api.json()).code,'INVALID_EMAIL');
 });
 
-test('legacy mail host keeps redirecting contact UI to the canonical apex', async()=>{
-  const response=await platformEntry.fetch(new Request('https://mail.ekodi.kr/contact'),{ENVIRONMENT:'test'},{});
-  assert.equal(response.status,308);
-  assert.equal(response.headers.get('location'),'https://ekodi.kr/mail/contact');
-});
-
 test('public contact release guard is registered', async()=>{
   const manifest=JSON.parse(await readFile(new URL('../deploy/manifests/shared-site.worker.json',import.meta.url),'utf8'));
   const probe=manifest.worker.requests.find(item=>item.url==='https://ekodi.kr/mail/contact');

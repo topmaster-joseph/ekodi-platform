@@ -107,6 +107,10 @@ zone_name = "ekodi.kr"
 pattern = "ekodi.kr/ekodichurch/chapel/261224/*"
 zone_name = "ekodi.kr"
 
+[[routes]]
+pattern = "ekodi.kr/ekodichurch/christmas/261225*"
+zone_name = "ekodi.kr"
+
 # Canonical Church board must outrank the public /ekodichurch/* path gateway.
 [[routes]]
 pattern = "ekodi.kr/ekodichurch/board*"

@@ -308,28 +308,25 @@
     const row=document.createElement('div');
     row.className='mission-auth-actions';
     row.dataset.autoI18nIgnore='';
-    // 선교회 머리글이 계정 표시를 직접 그린다 — 공통 로그인 표시가 같은 이름·마이페이지를 한 번 더 그리지 않게 한다.
+    // 선교회 머리글이 계정 표시를 직접 그린다 — 공통 로그인 표시가 같은 이름을 한 번 더 그리지 않게 한다.
     row.dataset.ekodiPageAccount='';
     row.setAttribute('aria-label',christmasT('로그인 상태','Sign-in status'));
-    // SITE-HEADER-USER-001 (소유자 2026-12-20, 교회 머리글과 같게): 「사용자명(링크 없음) · 마이페이지 · 로그아웃」.
-    const state=document.createElement('span');
+    // HEADER-NAME-MYPAGE-001 (소유자 2026-12-23): 「사용자명(누르면 마이페이지) · 로그아웃」. 별도 「마이페이지」 링크는 두지 않는다.
+    const state=document.createElement('a');state.href='/ekodimission/my/';
+    if(christmasChurch)state.href='/ekodichurch/my/';
     state.className='mission-auth-state';state.dataset.missionAuthState='';state.dataset.autoI18nIgnore='';
-    state.setAttribute('role','status');state.setAttribute('aria-live','polite');
     state.textContent='';
     state.hidden=true;
-    const my=document.createElement('a');my.href='/ekodimission/my/';my.hidden=true;
-    if(christmasChurch)my.href='/ekodichurch/my/';
-    my.className='mission-auth-button mission-auth-my';my.dataset.missionAuthMy='';my.textContent=christmasT('마이페이지','My page');
     const login=document.createElement('a');login.href=MISSION_LOGIN;
     login.className='mission-auth-button';login.textContent=christmasT('로그인','Sign in');
     const logout=document.createElement('button');logout.type='button';
     logout.className='mission-auth-button mission-auth-logout';logout.hidden=true;logout.textContent=christmasT('로그아웃','Sign out');
     // MISSION-HEADER-USER-001 (owner 2026-12-19): 머리글에는 공통 메뉴와 「로그인」 또는 「사용자명·로그아웃」만.
     // 사용자명은 선교회 마이페이지로 가고, 사이트관리·플랫폼관리는 마이페이지의 탭에서 연다(권한은 서버 확인).
-    row.append(state,my,login,logout);
+    row.append(state,login,logout);
     target.append(row);
     if(devotion)mountDevotionAuthNextToAdmin(row,devotion);
-    return {state,my,login,logout};
+    return {state,login,logout};
   }
   const missionAuthUi=mountMissionAuth();
   function missionAccountLabel(value){
@@ -355,9 +352,9 @@
     const authenticated=status==='in';
     const name=authenticated?missionDisplayName(account):'';
     missionAuthUi.state.textContent=name;
-    missionAuthUi.state.title=authenticated?name:'';
+    missionAuthUi.state.title=authenticated?name+' · '+christmasT('마이페이지','My page'):'';
+    missionAuthUi.state.setAttribute('aria-label',missionAuthUi.state.title);
     missionAuthUi.state.hidden=!authenticated;
-    missionAuthUi.my.hidden=!authenticated;
     missionAuthUi.login.hidden=authenticated;
     missionAuthUi.logout.hidden=!authenticated;
     // MISSION-HEADER-MEMBER-ROW-001: 로그인한 휴대폰 머리글은 계정 줄을 둘째 줄로 내린다(CSS).

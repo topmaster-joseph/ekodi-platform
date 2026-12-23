@@ -45,6 +45,7 @@ test('only explicitly embedded canonical viewer opts into same-origin framing',a
 test('church-specific assets are production MIME safe and compact mobile/iframe experience',async()=>{
  const css=await churchLiveCss().text(),js=await churchLiveScript().text();
  assert.match(css,/data-church-live-inline="true"/);
+ assert.match(css,/html\[data-church-live-full="true"\] #entryView\{display:none!important\}/);
  assert.match(css,/@media\(max-width:800px\)/);
  assert.match(css,/nav\{display:flex;flex:0 1 auto;align-items:center;justify-content:flex-end;margin-left:auto/);
  assert.match(css,/church-live-menu\{display:flex;grid-column:3;grid-row:1;justify-self:end/);

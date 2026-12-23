@@ -68,6 +68,7 @@ test('pages: valid scripts, one shared live viewer, no message text; the room is
  await pushChapelRoom(env,{});await pushChapelRoom(env,{},CHRISTMAS_LIVE_PATH);
  assert.deepEqual(names,['261224','261225-christmas','261224','261225-christmas']);
  for(const f of ['platform-router-entry-worker.js','site-worker.js'])assert.match(readFileSync(new URL('../'+f,import.meta.url),'utf8'),/christmasWorshipPage\(url\.pathname\)/);
+ assert.match(readFileSync(new URL('../wrangler.site.toml',import.meta.url),'utf8'),/pattern = "ekodi\.kr\/ekodichurch\/christmas\/261225\*"/);
  assert.match(renderLivePanel(),/data-christmas-order-admin hidden href="\/ekodichurch\/christmas\/261225\/presenter\/"/);
 });
 test('a viewer who arrives early or hits a failed room keeps waiting and joins the next broadcast',()=>{

@@ -22,8 +22,10 @@
       signed.className = 'mall-account-signed';
       signed.setAttribute('data-mall-signed', '');
       signed.hidden = true;
-      const account = document.createElement('span');
+      // HEADER-NAME-MYPAGE-001 (소유자 2026-12-23): 이름을 누르면 마이페이지로 간다.
+      const account = document.createElement('a');
       account.className = 'mall-account-id';
+      account.href = '/my/';
       account.setAttribute('data-mall-id', '');
       const logout = document.createElement('button');
       logout.type = 'button';
@@ -110,7 +112,8 @@
     displayedAccountEmail = String(user?.email || '').trim();
     for (const host of hosts) {
       host.querySelector('[data-mall-id]').textContent = id;
-      host.querySelector('[data-mall-id]').title = id;
+      host.querySelector('[data-mall-id]').title = id + ' · 마이페이지';
+      host.querySelector('[data-mall-id]').setAttribute?.('aria-label', id + ' · 마이페이지');
       host.querySelector('[data-mall-login]').hidden = true;
       host.querySelector('[data-mall-signed]').hidden = false;
     }

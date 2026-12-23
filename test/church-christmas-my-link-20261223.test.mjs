@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 const shell = readFileSync(new URL('../space/ekodimission-shell.js', import.meta.url), 'utf8');
 // 실제 셸의 판정식을 꺼내 화면별로 실행한다.
 const churchExpr = /const christmasChurch=(.+);/.exec(shell)[1];
-const myCode = /const my=document\.createElement\('a'\);([\s\S]+?)\n\s*my\.className=/.exec(shell)[1];
+const myCode = /const state=document\.createElement\('a'\);([\s\S]+?)\n\s*state\.className=/.exec(shell)[1];
 const loginExpr = /const MISSION_LOGIN=(.+);/.exec(shell)[1];
 function links({ christmas, coop, path }) {
   const document = { querySelector: (s) => s === '[data-christmas-page]' && christmas ? { dataset: { christmasSite: christmas } }
@@ -14,7 +14,7 @@ function links({ christmas, coop, path }) {
   const location = { origin: 'https://ekodi.kr', pathname: path, href: 'https://ekodi.kr' + path };
   const church = new Function('document', `return ${churchExpr}`)(document);
   return {
-    my: new Function('christmasChurch', `const my={};${myCode}\nreturn my.href;`)(church),
+    my: new Function('christmasChurch', `const state={};${myCode}\nreturn state.href;`)(church),
     login: new Function('christmasChurch', 'christmasLocale', 'location', `return ${loginExpr}`)(church, christmas ? 'ko-KR' : '', location),
   };
 }
@@ -41,7 +41,7 @@ test('성탄 화면은 셸이 판정에 쓰는 사이트 표시와 새 버전 �
   const page = readFileSync(new URL('../mission-christmas-2026-page.js', import.meta.url), 'utf8');
   const hub = readFileSync(new URL('../christmas-2026-cooperation-hub.js', import.meta.url), 'utf8');
   assert.match(page, /data-christmas-site="'\+site\+'"/);
-  assert.match(page, /shell\.js\?v=christmas-shared-v3/);
+  assert.match(page, /shell\.js\?v=christmas-shared-v4/);
   assert.match(hub, /data-coop-site="'\+site\+'"/);
-  assert.match(hub, /shell\.js\?v=christmas-shared-v3/);
+  assert.match(hub, /shell\.js\?v=christmas-shared-v4/);
 });
