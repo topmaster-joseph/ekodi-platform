@@ -1,6 +1,7 @@
 import {chapel} from './chapel-261224-api.js';
 import {chapelDocs} from './chapel-261224-docs.js';
-import {pushChapelRoom} from './chapel-261224-room.js';
+import {CHRISTMAS_LIVE_PATH,pushChapelRoom} from './chapel-261224-room.js';
+import {christmasSources,christmasWorship} from './christmas-261225-api.js';
 import { handleSheetLedgerAdmin, SHEET_LEDGER_PATH } from './sheet-ledger-admin.js';
 import { superviseConnection } from './integration-connection-supervisor.js';
 import { marketingYouTubeOAuthErrorCode } from './marketing-youtube-oauth-error.js';
@@ -847,6 +848,12 @@ export async function handleGoogleDriveStorageControl(request, env) {
       ()=>cheonggyeSupabaseJson('/auth/v1/user',cheonggyeBearerToken(request),env),
       chapelDocs(env),state=>pushChapelRoom(env,state));
   }
+  const christmasBase=BASE+'/christmas-261225/';
+  if(url.pathname.startsWith(christmasBase)){
+    return christmasWorship(request,url.pathname.slice(christmasBase.length),env,
+      ()=>cheonggyeSupabaseJson('/auth/v1/user',cheonggyeBearerToken(request),env),
+      christmasSources(env),state=>pushChapelRoom(env,state,CHRISTMAS_LIVE_PATH));
+  }
   // 에코디교회·에코디선교회 원장(후원·재정 공개원장, 교인·회원명부) — 원본 구글시트를 사이트 관리자가 웹에서 등록·수정·삭제.
   if (url.pathname.startsWith(`${BASE}${SHEET_LEDGER_PATH}/`)) {
     const handled = await handleSheetLedgerAdmin(request, url.pathname.slice(BASE.length), {
@@ -875,6 +882,8 @@ export async function handleGoogleDriveStorageControl(request, env) {
       workspaceSlugs:CHEONGGYE_WORKSPACE_SLUGS, adminRoles:CHEONGGYE_WORKSPACE_ADMIN_ROLES,
       // 올해 탭 + 지난 연도 탭(읽기만, 명단 미러는 쓰지 않는다).
       rosterRows:async workerEnv => { const snapshot = await cheonggyeSnapshot(workerEnv); const archive = await cheonggyeArchive(snapshot).catch(() => []); return [...snapshot.members, ...archive.flatMap(tab => tab.members)]; },
+      // 최고관리자 정회원 수 판정용: 상가명부(상호·사업자번호) 읽기만.
+      storeDirectory:async workerEnv => cheonggyeStoreList((await cheonggyeSnapshot(workerEnv)).access),
     });
   }
   // 청계면상인회 회의록(2026-12-23): 임원 공동 작성·회장 승인, 승인된 결정 사항만 정회원 마이페이지 「회의록」 탭에 공개.

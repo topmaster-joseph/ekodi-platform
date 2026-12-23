@@ -8,7 +8,7 @@ import { handleCgmaMemberStatus, applicationIdentity, matchDues, membershipYearO
 const BASE = '/api/control/storage/google';
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers:{ 'content-type':'application/json' } });
 const JWT = 'a.b.c';
-function deps({ member = false, role = 'member', requests = [], superAdmin = false, roster = [] } = {}) {
+function deps({ member = false, role = 'member', requests = [], superAdmin = false, roster = [], stores = [], directory = [] } = {}) {
   const calls = [];
   return { calls, base:BASE, json, workspaceSlugs:new Set(['cgma', 'cheonggye']), adminRoles:new Set(['tenant_admin', 'manager']),
     adminSession:async () => superAdmin ? { session:{ email:'chair@x.kr' } } : { response:json({}, 403) },
@@ -16,8 +16,9 @@ function deps({ member = false, role = 'member', requests = [], superAdmin = fal
       if (path === '/auth/v1/user') return { id:'u1', email:'Me@X.kr', user_metadata:{ full_name:'홍길동' } };
       if (path.startsWith('/rest/v1/rpc/current_site_activity_contexts')) return member ? [{ tenant:'cheonggye', tenant_id:'t1', authorization_role:role }] : [];
       if (path.startsWith('/rest/v1/site_access_requests')) return requests;
+      if (path === '/rest/v1/rpc/current_site_workspaces') return stores;
       throw new Error('unexpected ' + path); },
-    rosterRows:async () => roster };
+    rosterRows:async () => roster, storeDirectory:async () => directory };
 }
 const get = (d, token = JWT) => handleCgmaMemberStatus(new Request(`https://ekodi.kr${BASE}${CGMA_MEMBER_STATUS_PATH}`, { headers:token ? { authorization:'Bearer ' + token } : {} }), {}, d);
 
@@ -69,8 +70,37 @@ test('신청 접수(승인 전) = 회비 납부 확인 중, 탭 잠김 · 신청
   assert.equal(pending.status, 'pending'); assert.equal(pending.unlocked, false); assert.equal(pending.application.status, 'pending');
   const none = await (await get(deps())).json();
   assert.equal(none.status, 'none'); assert.equal(none.unlocked, false); assert.equal(none.application, null);
-  const admin = await (await get(deps({ superAdmin:true }))).json();
-  assert.equal(admin.unlocked, true, '최고관리자는 관리 목적상 열람'); assert.equal(admin.member, false);
+});
+
+// 2026-12-23(22:00) 회장 지시: 최고관리자는 정회원 여부와 관계없이 정회원으로 등록, 정회원 수는 사업자번호 있는 내 가게가 연결된 때만.
+const STORE = '0f3c1a2b-1111-4222-8333-444455556666';
+test('최고관리자 = 정회원 등록(탭 열림) · 내 가게 연결 없으면 정회원 수 제외', async () => {
+  const d = deps({ superAdmin:true });
+  const body = await (await get(d)).json();
+  assert.equal(body.member, true); assert.equal(body.status, 'approved'); assert.equal(body.unlocked, true);
+  assert.equal(body.memberVia, 'super_admin');
+  assert.deepEqual(body.count, { included:false, storeLinked:false, bizNo:false, stores:[], reason:'no_store' });
+  assert.ok(d.calls.includes('/rest/v1/rpc/current_site_workspaces'));
+});
+
+test('최고관리자: 내 가게는 있지만 상가명부 사업자번호가 없으면 제외, 둘 다 있으면 정회원 수 포함', async () => {
+  const stores = [{ store_id:STORE, workspace_key:`store:${STORE}`, store_name:'에코디비즈' }, { store_id:'x', workspace_key:'tenant:x', store_name:'가짜' }];
+  const noBiz = await (await get(deps({ superAdmin:true, stores, directory:[{ store:'에코디 비즈', bizNo:'' }] }))).json();
+  assert.equal(noBiz.count.included, false); assert.equal(noBiz.count.storeLinked, true); assert.equal(noBiz.count.reason, 'no_biz_no');
+  const other = await (await get(deps({ superAdmin:true, stores, directory:[{ store:'가짜', bizNo:'213-13-01959' }] }))).json();
+  assert.equal(other.count.included, false, '본인 계정 가게가 아닌 줄의 사업자번호는 쓰지 않는다');
+  const ok = await (await get(deps({ superAdmin:true, stores, directory:[{ store:'에코디비즈', bizNo:'213-13-01959' }] }))).json();
+  assert.equal(ok.count.included, true); assert.deepEqual(ok.count.stores, ['에코디비즈']); assert.equal(ok.member, true);
+});
+
+test('최고관리자 수 판정이 실패해도 정회원 등록은 그대로, 정회원 수에서는 뺀다 · 일반 정회원은 그대로 포함', async () => {
+  const d = deps({ superAdmin:true }); d.storeDirectory = async () => { throw new Error('sheet down'); };
+  const body = await (await get(d)).json();
+  assert.equal(body.member, true); assert.equal(body.count.included, false); assert.equal(body.count.reason, 'unchecked');
+  const plain = await (await get(deps({ member:true }))).json();
+  assert.equal(plain.memberVia, 'membership'); assert.deepEqual(plain.count, { included:true, reason:'' });
+  const none = await (await get(deps())).json();
+  assert.equal(none.memberVia, ''); assert.equal(none.count.included, false);
 });
 
 test('로그인 없거나 만료면 401, GET 만', async () => {
@@ -103,6 +133,11 @@ test('회원상태 문구: 납부 확인 중 / 납부 확인 완료 / 신청 전
   assert.equal(memberStatusCopy({ status:'none' }).title, '아직 정회원이 아닙니다');
   assert.equal(memberStatusCopy({ status:'rejected' }).badge, '반려');
   assert.equal(memberStatusCopy({ error:true }).tone, 'warn');
+  const sa = memberStatusCopy({ member:true, memberVia:'super_admin', count:{ included:false, reason:'no_store' } });
+  assert.equal(sa.badge, '정회원'); assert.equal(sa.title, '정회원 · 최고관리자 등록');
+  assert.match(sa.lead, /사업자번호가 있는 내 가게가 연결되지 않아 정회원 수에서는 제외됩니다/);
+  assert.match(memberStatusCopy({ member:true, memberVia:'super_admin', count:{ included:false, reason:'no_biz_no' } }).lead, /상가명부에 사업자번호가 없어 정회원 수에서는 제외/);
+  assert.match(memberStatusCopy({ member:true, memberVia:'super_admin', count:{ included:true, stores:['에코디비즈'] } }).lead, /정회원 수에 포함됩니다\(내 가게 에코디비즈 · 사업자번호 확인\)/);
 });
 
 test('연도별 회비 줄: 12월에는 올해와 다음 해(다음 해는 「납부 전」 안내), 기록이 있으면 납부일·금액', () => {
@@ -116,6 +151,7 @@ test('연도별 회비 줄: 12월에는 올해와 다음 해(다음 해는 「�
   // 명단에서 본인 줄을 못 찾은 정회원: 승인 때 확인했다는 안내(추정해 미납이라 하지 않는다).
   assert.match(duesLines({ member:true, today:{ year:2026, month:6 }, dues:[] })[0].text, /정회원 승인 때 총무가 납부를 확인했습니다/);
   assert.equal(duesLines({ status:'pending' }).length, 0);
+  assert.equal(duesLines({ member:true, memberVia:'super_admin', today:{ year:2026, month:12 }, dues:[] }).length, 0, '최고관리자 등록은 회비 승인을 거치지 않았다 — 「총무가 확인」 문구를 쓰지 않는다');
 });
 
 test('정회원 승인 전에는 회원상태 말고 다른 마이페이지 탭을 잠그고, 누르면 회원상태로 안내', () => {
@@ -126,8 +162,9 @@ test('정회원 승인 전에는 회원상태 말고 다른 마이페이지 탭�
   assert.equal(tabLocked(budget, { member:false }), true);
   assert.equal(tabLocked(status, { member:false }), false, '회원상태는 늘 열림');
   assert.equal(tabLocked(budget, { member:true }), false);
-  // 2026-12-23 회장 지시: 관리자도 마이페이지는 무조건 회원권한 — 최고관리자라도 정회원이 아니면 잠근다.
+  // 2026-12-23 회장 지시: 마이페이지는 회원권한으로 — 잠금은 서버의 member(최고관리자는 서버가 정회원으로 등록해 member:true)만 본다.
   assert.equal(tabLocked(budget, { member:false, superAdmin:true, unlocked:true }), true);
+  assert.equal(tabLocked(budget, { member:true, memberVia:'super_admin', superAdmin:true }), false, '최고관리자 = 정회원 등록 → 열림');
   assert.equal(tabLocked(budget, { error:true }), false, '확인 실패 때는 잠그지 않는다(서버가 각 화면에서 다시 확인)');
   assert.equal(tabLocked(site, { member:false }), false, '사이트관리 탭은 이 잠금과 무관');
   assert.match(src, /if\(tabLocked\(item,memberState\)\)\{lockedFrom=item\.label;item=items\.find\(i=>i\.key==='my-member'\)\|\|item\}else lockedFrom='';/);
