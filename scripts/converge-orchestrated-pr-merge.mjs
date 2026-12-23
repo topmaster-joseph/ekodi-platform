@@ -734,7 +734,7 @@ const sharedSiteTouched=changedFiles.some(file=>
   file==='factchat-portal-route.js'||
   (file.startsWith('prototypes/cgma-')&&/\.(html|js)$/.test(file))||
   // cgmurrc booth member/admin pages are compiled into Site Core by scripts/build.mjs.
-  (file.startsWith('prototypes/cgmurrc-')&&/\.(html|js|css|jpg|webp)$/.test(file))||
+  (file.startsWith('prototypes/cgmurrc-')&&/\.(html|js|css|jpg|webp|pdf)$/.test(file))||
   // The EKODI public homepage is compiled into the shared Site Core. GITHUB_TOKEN
   // merges do not trigger main push workflows: dispatch its guarded release here.
   ['index.html','homepage-ambient.js','homepage-ambient.css'].includes(file)||
