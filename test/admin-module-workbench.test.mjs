@@ -92,3 +92,10 @@ test('a module frame stays covered until the chosen admin menu is the one on vie
   assert.equal(frameSettled(frame(['finance'], { login: false })), true);
   assert.equal(frameSettled({ contentDocument: { querySelector: () => null } }), true);
 });
+
+test('a late administrator panel reopens the requested menu, and the login card waits for the session check', () => {
+  const access = read('google-admin-auth.js');
+  assert.match(access, /updateBulkState\(\);\s*\/\/[^\n]*\n\s*window\.dispatchEvent\(new CustomEvent\('ekodi-feature-installed', \{ detail: \{ section: 'admins' \} \}\)\)/);
+  assert.match(read('admin-menu-layout.js'), /addEventListener\('ekodi-feature-installed',scheduleNav\)/);
+  assert.match(read('admin-shell.css'), /#loginScreen\{animation:ekodi-login \.6s step-end\}/);
+});
