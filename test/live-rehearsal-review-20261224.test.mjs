@@ -12,3 +12,9 @@ test('private test recording opens in a large centered viewer', () => {
   assert.match(css, /max-height:calc\(100dvh - 150px\)/);
   assert.match(read('tenant-live-page.js'), /20261224-rehearsal-review/);
 });
+test('studio uses the church site session and can open the 송출 tab directly', () => {
+  const js = read('tenant-live.js');
+  assert.match(js, /function siteSessionToken\(\)/);
+  assert.match(js, /sessionStorage\.getItem\('ekodi-auth-token'\)\|\|siteSessionToken\(\)/);
+  assert.match(js, /\{delivery:'송출',worship:'예배',chat:'채팅'\}\[new URLSearchParams\(location\.search\)\.get\('studioTab'\)/);
+});
