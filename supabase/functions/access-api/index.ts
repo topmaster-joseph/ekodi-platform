@@ -603,6 +603,8 @@ Deno.serve(async(req)=>{
       // already a member: "목록에 없는 점포 → 신규 점포 가입신청" (2026-12-08). Plain member requests keep the old rule.
       const storeRequest=site!=="marketing"&&requestedRole!=="member"&&!!businessName;
       if(site!=="marketing"&&!storeRequest&&(access?.status==="active"||access?.status==="pre_registered"))return json(req,{ok:true,already_authorized:true,access});
+      // 2026-12-23 회장 지시: 청계면상인회 정회원 가입(신청)은 연락처 필수 — 상인회 회원 화면이든 EKODI 로그인 화면이든 같은 규칙.
+      if(site==="cgma"){const digits=String(contactPhone||"").replace(/\D/g,"");if(digits.length<10||digits.length>11)return json(req,{error:"contact_phone_required"},400);}
       const tenant=tenantSlug?await tenantBySlug(tenantSlug):null;
       if(tenantSlug&&!tenant)return json(req,{error:"tenant_not_found"},404);
       // Record the EKODI account's verified email so reviewers see the real person,
