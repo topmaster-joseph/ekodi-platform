@@ -29,9 +29,13 @@
     const control = document.createElement('div');
     control.className = 'ekc-account';
     control.setAttribute('aria-label', '내 계정');
-    const member = document.createElement('span');
+    // HEADER-NAME-MYPAGE-001 (소유자 2026-12-23): 이름을 누르면 마이페이지로 간다.
+    const member = document.createElement('a');
+    member.href = '/my/';
     member.className = 'ekc-account-name';
     member.textContent = accountLabel(profile);
+    member.title = member.textContent + ' · 마이페이지';
+    member.setAttribute('aria-label', member.title);
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'ekc-account-logout';
