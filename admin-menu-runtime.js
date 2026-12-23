@@ -371,6 +371,33 @@ function ensureWorkspaceConnectionNav() {
   button.querySelector('span').textContent=t('연결설정','Connections');
 }
 
+// ADMIN-MINIMAL-VIEW-001: 설명·현황은 기본으로 숨긴다(admin-design-engine.css). 고른 상태는 이 브라우저에 기억하고, 안쪽 화면(iframe)에도 함께 적용한다.
+const DETAIL_KEY = 'ekodi-admin-detail';
+function applyAdminDetail() {
+  let on = false;
+  try { on = localStorage.getItem(DETAIL_KEY) === '1'; } catch {}
+  document.documentElement.toggleAttribute('data-admin-detail', on);
+  const button = document.querySelector('[data-admin-detail-toggle]');
+  if (button) { button.textContent = on ? '설명·현황 숨기기' : '설명·현황 보기'; button.setAttribute('aria-pressed', String(on)); }
+}
+function installAdminDetailToggle() {
+  const logout = document.querySelector('#logoutButton');
+  if (logout && !document.querySelector('[data-admin-detail-toggle]')) {
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'admin-detail-toggle'; button.dataset.adminDetailToggle = '';
+    button.addEventListener('click', () => {
+      const on = !document.documentElement.hasAttribute('data-admin-detail');
+      try { localStorage.setItem(DETAIL_KEY, on ? '1' : '0'); } catch {}
+      applyAdminDetail();
+      if (on !== document.documentElement.hasAttribute('data-admin-detail')) document.documentElement.toggleAttribute('data-admin-detail', on);
+    });
+    logout.before(button);
+  }
+  applyAdminDetail();
+  window.addEventListener('storage', event => { if (event.key === DETAIL_KEY) applyAdminDetail(); });
+}
+installAdminDetailToggle();
+
 const ADMIN_ACCESS_VIEWS = Object.freeze(['overview', 'platform', 'space']);
 function setAdminMetric(name, value) {
   const node = document.querySelector('[data-admin-metric="' + name + '"]');

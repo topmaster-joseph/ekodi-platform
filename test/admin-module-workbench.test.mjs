@@ -99,3 +99,15 @@ test('a late administrator panel reopens the requested menu, and the login card 
   assert.match(read('admin-menu-layout.js'), /addEventListener\('ekodi-feature-installed',scheduleNav\)/);
   assert.match(read('admin-shell.css'), /#loginScreen\{animation:ekodi-login \.6s step-end\}/);
 });
+
+test('ADMIN-MINIMAL-VIEW-001: copy and counters collapse by default, alerts never do', () => {
+  const css = read('admin-design-engine.css').split('ADMIN-MINIMAL-VIEW-001')[1];
+  assert.ok(css, 'minimal view block');
+  assert.match(css, /html:not\(\[data-admin-detail\]\) \.content h2\+p:not\(\[role\],\[class\*="error"\]/);
+  assert.match(css, /:not\(:has\(a,button,input,select\)\)/);
+  assert.match(css, /\.ekodi-access-metrics/);
+  for (const keep of ['finance-note', 'storage-banner', 'devotional-note', 'ekodi-sf-note']) assert.ok(!css.includes(keep), `${keep} stays visible`);
+  const runtime = read('admin-menu-runtime.js');
+  assert.match(runtime, /설명·현황 보기/); assert.match(runtime, /addEventListener\('storage'/);
+  assert.match(read('admin-module-workbench.js'), /const HIDE = \['\.ekodi-cg-watermark'/);
+});
