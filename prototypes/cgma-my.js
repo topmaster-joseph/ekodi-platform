@@ -434,6 +434,11 @@ const ymd=v=>String(v||'').slice(0,10).replaceAll('-','. ');
 // 화면 문구(테스트로 고정): 상태 → [배지, 제목, 설명]
 export function memberStatusCopy(state){
   if(!state||state.error)return {tone:'warn',badge:'확인 필요',title:'회원 상태를 확인하지 못했습니다',lead:'잠시 후 다시 열어 주세요. 계속되면 임원에게 알려 주세요.'};
+  // 2026-12-23(22:00) 회장 지시: 최고관리자는 정회원 여부와 관계없이 정회원으로 등록(마이페이지·사이트관리 제한 없음).
+  // 정회원 수에는 사업자번호가 있는 「내 가게」가 연결된 때만 넣는다 — 그 여부를 함께 알린다.
+  if(state.member&&state.memberVia==='super_admin'){const c=state.count||{};
+    const note=c.included?'정회원 수에 포함됩니다(내 가게 '+(c.stores||[]).join(', ')+' · 사업자번호 확인).':c.reason==='no_biz_no'?'내 가게는 연결되어 있지만 상가명부에 사업자번호가 없어 정회원 수에서는 제외됩니다.':c.reason==='unchecked'?'정회원 수 포함 여부를 지금 확인하지 못했습니다(포함되지 않은 것으로 봅니다).':'사업자번호가 있는 내 가게가 연결되지 않아 정회원 수에서는 제외됩니다.';
+    return {tone:'ok',badge:'정회원',title:'정회원 · 최고관리자 등록',lead:'회원공지 · 정관 · 예산안 · 회의록 · 소식지 · 자료실을 모두 볼 수 있습니다. '+note}}
   if(state.member)return {tone:'ok',badge:'정회원',title:'정회원 승인 완료 · 회비 납부 확인 완료',lead:'회원공지 · 정관 · 예산안 · 회의록 · 소식지 · 자료실을 모두 볼 수 있습니다.'};
   if(state.status==='pending')return {tone:'wait',badge:'납부 확인 중',title:'회비 납부 확인 중',lead:'정회원 신청이 접수되었습니다'+(state.application?.requestedAt?'('+ymd(state.application.requestedAt)+'.)':'')+'. 회비 입금을 확인하는 중입니다. 임원이 납부를 확인하고 승인하면 나머지 메뉴가 열립니다.'};
   if(state.status==='rejected')return {tone:'warn',badge:'반려',title:'정회원 신청이 반려되었습니다',lead:'자세한 사유는 임원에게 문의해 주세요. 내용을 고쳐 아래에서 다시 신청할 수 있습니다.'};
@@ -442,6 +447,8 @@ export function memberStatusCopy(state){
 // 연도별 회비 줄: 올해(1~11월), 12월에는 올해와 다음 해. 명단에서 본인 줄을 찾은 때만 납부일·금액을 보인다.
 export function duesLines(state){
   if(!state?.member)return [];
+  // 최고관리자 등록으로 정회원인 계정은 회비 승인 절차를 거치지 않았으니, 명단 기록이 없으면 회비 줄을 만들지 않는다.
+  if(state.memberVia==='super_admin'&&!(Array.isArray(state.dues)&&state.dues.length))return [];
   const today=state.today||{},year=Number(today.year)||new Date().getFullYear(),dec=Number(today.month)===12;
   const dues=Array.isArray(state.dues)?state.dues:[];const by=new Map(dues.map(d=>[String(d.year),d]));
   const years=dec?[year,year+1]:[year];

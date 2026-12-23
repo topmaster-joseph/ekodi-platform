@@ -30,6 +30,16 @@ const PLAN = new Map(STORE_AI_PLANS.map(p => [p.id, p]));
 const rankOf = id => PLAN.get(id)?.rank ?? 0;
 
 // 구독이 '이용 중'(active)일 때만 그 요금제 혜택을 연다. 해지·연체 등은 기본(무료) 기준으로 보여준다.
+// 본인 계정에 연결된 점포 행만(workspace_key='store:<id>'). 같은 점포가 여러 줄이면 하나로.
+// 회원상태(cgma-member-status)의 최고관리자 정회원 수 판정도 같은 기준으로 「내 가게 연결」을 본다.
+export function ownStoreRows(rows) {
+  const seen = new Set();
+  return (Array.isArray(rows) ? rows : []).filter(row => {
+    const id = String(row?.store_id || '').toLowerCase();
+    if (!/^[0-9a-f-]{8,64}$/.test(id) || String(row?.workspace_key || '') !== `store:${id}` || seen.has(id)) return false;
+    seen.add(id); return true;
+  }).slice(0, 10);
+}
 export function storeAiView(store, subscription, workspace) {
   const base = String(store.plan || '').toLowerCase() === 'basic' ? 'basic' : 'free';
   const subPlan = String(subscription?.plan_id || '').toLowerCase();
@@ -68,13 +78,7 @@ export async function handleCgmaMyStore(request, env, deps) {
     return reply({ error:'가게 정보를 확인할 수 없습니다.', code:'CGMA_MY_STORE_UNAVAILABLE' }, 503);
   }
   if (!user?.id) return reply({ error:'로그인이 필요합니다.', code:'CGMA_MY_STORE_LOGIN_REQUIRED' }, 401);
-  // 본인 계정에 연결된 점포 행만(workspace_key='store:<id>'). 같은 점포가 여러 줄이면 하나로.
-  const seen = new Set();
-  const stores = (Array.isArray(rows) ? rows : []).filter(row => {
-    const id = String(row?.store_id || '').toLowerCase();
-    if (!/^[0-9a-f-]{8,64}$/.test(id) || String(row?.workspace_key || '') !== `store:${id}` || seen.has(id)) return false;
-    seen.add(id); return true;
-  }).slice(0, 10);
+  const stores = ownStoreRows(rows);
   const items = [];
   for (const store of stores) {
     const id = String(store.store_id).toLowerCase();
