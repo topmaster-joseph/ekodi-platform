@@ -59,10 +59,11 @@
       if(a.sameName)name.append(el('small','같은 이름 있음'));
       const manage=el('td',undefined,'se-noprint'),button=el('button','삭제');button.type='button';button.setAttribute('aria-label',a.name+' 신청 삭제');
       button.addEventListener('click',()=>removeRow(button,a));manage.append(button);
-      tr.append(el('td',String(i+1)),name,el('td',LABEL[a.attendance]),el('td',a.companions?a.companions+'명':'-'),el('td',a.mealNote||'-'),el('td',when(a.createdAt)),manage);
+      const phone=el('td');if(a.phone){const link=el('a',a.phone);link.href='tel:'+a.phone.replace(/[^+\d]/g,'');phone.append(link)}else phone.append(el('small','연락처 없음'));
+      tr.append(el('td',String(i+1)),name,phone,el('td',LABEL[a.attendance]),el('td',a.companions?a.companions+'명':'-'),el('td',a.mealNote||'-'),el('td',when(a.createdAt)),manage);
       return tr;
     });
-    if(!rows.length){const tr=el('tr'),td=el('td','아직 신청이 없습니다.');td.colSpan=7;tr.append(td);rows.push(tr)}
+    if(!rows.length){const tr=el('tr'),td=el('td','아직 신청이 없습니다.');td.colSpan=8;tr.append(td);rows.push(tr)}
     $('[data-sa-rows]').replaceChildren(...rows);
     $('[data-sa-notice]').value=notice();
     const photo=$('[data-sa-photo]');photo.hidden=!data.event.photoUrl;if(data.event.photoUrl)photo.src=data.event.photoUrl;
@@ -105,7 +106,7 @@
   $('[data-sa-csv]').addEventListener('click',()=>{
     // 엑셀이 수식으로 읽지 않도록 =,+,-,@ 로 시작하는 값은 앞에 작은따옴표를 붙인다.
     const cell=v=>'"'+String(v??'').replace(/^[=+\-@\t\r]/,"'$&").replaceAll('"','""')+'"';
-    const lines=[['번호','이름','참석 여부','동반 인원','식사 요청','신청 시각'],...data.applicants.map((a,i)=>[i+1,a.name,LABEL[a.attendance],a.companions,a.mealNote,when(a.createdAt)])];
+    const lines=[['번호','이름','연락처','참석 여부','동반 인원','식사 요청','신청 시각'],...data.applicants.map((a,i)=>[i+1,a.name,a.phone,LABEL[a.attendance],a.companions,a.mealNote,when(a.createdAt)])];
     const a=el('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+lines.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='토요모임-신청자-'+date+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
   });
   $('[data-sa-photo-file]').addEventListener('change',async e=>{
