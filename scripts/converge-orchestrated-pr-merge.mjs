@@ -381,7 +381,7 @@ const controlApiTouched=changedFiles.some(file=>
   'mokpo-mission-policy-council-api.js',
   'mokpo-presbytery-roster-api.js',
   // cgmurrc booth shifts API (Control API, D1 ekodi-auth).
-  'cgmurrc-booth-api.js',
+  'cgmurrc-booth-api.js','cgmurrc-opinion-api.js',
   // CGMA e-documents · sequential signing API (Control API, D1 ekodi-auth + private R2).
   'cgma-edoc-api.js','test/cgma-edoc-api.test.mjs',
 
@@ -734,7 +734,7 @@ const sharedSiteTouched=changedFiles.some(file=>
   file==='factchat-portal-route.js'||
   (file.startsWith('prototypes/cgma-')&&/\.(html|js)$/.test(file))||
   // cgmurrc booth member/admin pages are compiled into Site Core by scripts/build.mjs.
-  (file.startsWith('prototypes/cgmurrc-')&&/\.(html|js)$/.test(file))||
+  (file.startsWith('prototypes/cgmurrc-')&&/\.(html|js|css|jpg)$/.test(file))||
   // The EKODI public homepage is compiled into the shared Site Core. GITHUB_TOKEN
   // merges do not trigger main push workflows: dispatch its guarded release here.
   ['index.html','homepage-ambient.js','homepage-ambient.css'].includes(file)||

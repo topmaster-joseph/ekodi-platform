@@ -46,7 +46,8 @@ test('compact list remains responsive and accessible',()=>{
 });
 
 test('service engine stylesheet uses a root-absolute canonical URL on nested admin paths',()=>{
-  assert.match(js,/style\.href='\/common-services-admin\.css'/);
+  // /admin/ 주소는 no-store다. 루트 주소는 브라우저가 옛 디자인을 다시 써서 새 화면이 깨졌다(ADMIN-BOOT-SCREEN-001).
+  assert.match(js,/style\.href='\/admin\/common-services-admin\.css'/);
   assert.doesNotMatch(js,/style\.href='common-services-admin\.css'/);
   assert.match(read('site-worker.js'),/'\/common-services-admin\.css'/);
   const e2e=read('scripts/verify-admin-production-ui-e2e.mjs');

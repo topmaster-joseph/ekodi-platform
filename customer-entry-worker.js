@@ -10,6 +10,7 @@ import { MOTOR_FESTIVAL_API_PATH, handleMotorFestivalApplications, purgeExpiredM
 import { isMokpoPolicyApiPath, handleMokpoMissionPolicyRegistrations, purgeExpiredMokpoMissionRegistrations } from './mokpo-mission-policy-council-api.js';
 import { isRosterApiPath, handleRosterApi } from './mokpo-presbytery-roster-api.js';
 import { isBoothApiPath, handleCgmurrcBooth } from './cgmurrc-booth-api.js';
+import { isOpinionApiPath, handleCgmurrcOpinions } from './cgmurrc-opinion-api.js';
 import { isEdocApiPath, handleCgmaEdocs } from './cgma-edoc-api.js';
 import { isWorkspaceDocumentsPath, handleWorkspaceDocuments } from './workspace-documents-api.js';
 import { isWorkspaceMinutesPath, handleWorkspaceMinutes } from './workspace-minutes-api.js';
@@ -295,6 +296,9 @@ export default {
     }
     if (isRosterApiPath(path)) {
       return handleRosterApi(request, env);
+    }
+    if (isOpinionApiPath(path)) {
+      return handleCgmurrcOpinions(request, env, { ctx });
     }
     if (isBoothApiPath(path)) {
       return handleCgmurrcBooth(request, env);

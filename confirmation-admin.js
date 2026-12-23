@@ -21,7 +21,7 @@ async function api(path='',options={}){
 }
 function installStyle(){
   if(document.querySelector('link[data-ekodi-confirmation-admin]'))return;
-  const link=document.createElement('link');link.rel='stylesheet';link.href='/confirmation-admin.css';link.dataset.ekodiConfirmationAdmin='true';document.head.append(link);
+  const link=document.createElement('link');link.rel='stylesheet';link.href='/admin/confirmation-admin.css';link.dataset.ekodiConfirmationAdmin='true';document.head.append(link);
 }
 function panel(){
   let host=document.querySelector('[data-panel~="confirmations"]');

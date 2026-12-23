@@ -15,7 +15,7 @@ export const ORDER_SHEETS=Object.freeze([
    // 2026-12-22 소유자 지시: 신앙고백·특별찬양·감사의 예물 삭제, 대표기도·성경봉독 담당 확정.
    ['대표기도','','언약교회 배인석 집사'],['성경봉독','누가복음 2:8–14','정성 자매'],
    ['성탄 찬양','새찬송가 122장 「참 반가운 성도여」','다같이'],['말씀','「우리에게 오신 예수님」','정찬균 목사'],
-   ['기쁨의 응답','새찬송가 109장 「고요한 밤 거룩한 밤」 (촛불을 들고)','다같이'],
+   ['기쁨의 응답','새찬송가 109장 「고요한 밤 거룩한 밤」','다같이'],
    ['파송의 고백','“이 기쁜 소식을 이웃과 함께 나누겠습니다.”','다같이'],['성탄 인사 · 광고','오후 축하모임 · 기념식사 안내','인도자'],
    ['송영 · 축도','','언약교회 정상록 목사']],
   confession:[['인도','어둠 속을 걷던 우리에게 큰 빛이 비치었습니다.'],['다같이','우리가 그 빛, 예수 그리스도를 보았습니다.'],
@@ -77,7 +77,7 @@ export function parseOrderDocHtml(html,base){
 // 2026-12-22 소유자 지시(원본과 연동): 고정 대신 자동 연동. 원본에 아래 옛 문구가 하나라도 남아 있으면
 // 옛 원본으로 보고 이 파일의 순서를 쓰고, 원본에서 모두 고쳐지면 배포 없이 원본을 그대로 따라간다.
 export const ORDER_DOC_STALE=Object.freeze({
- 'order-worship':Object.freeze(['ㅇㅇㅇ','(담당자)','사도신경','성탄 감사 봉헌']),
+ 'order-worship':Object.freeze(['ㅇㅇㅇ','(담당자)','사도신경','성탄 감사 봉헌','촛불을 들고']),
  'order-meal':Object.freeze(['(담당자)','젠가','성탄 기쁨 나눔','마침 기도','게임 · 다과 · 샐러드 · 선물'])
 });
 export const isStaleOrderDoc=sheet=>(ORDER_DOC_STALE[sheet?.id]||[]).some(t=>JSON.stringify([sheet.info,sheet.rows]).includes(t));
@@ -92,12 +92,12 @@ export async function loadOrderSheets(fetchImpl=fetch){
 const cell=v=>{const t=String(v||'');const i=t.indexOf(' — ');return i<0?esc(t):esc(t.slice(0,i))+'<span class="christmas-order-detail">'+esc(t.slice(i+3))+'</span>';};
 const infoVal=v=>String(v||'').split(' / ').map(esc).join('<br>');
 function sheet(s){
- return '<article class="christmas-order-sheet" id="'+esc(s.id)+'" data-christmas-order="'+esc(s.id)+'" data-order-source="'+(s.source==='google-doc'?'google-doc':'builtin')+'"><header><p class="christmas-order-org">'+esc(s.org)+'</p><h3>'+esc(s.title)+'</h3><p class="christmas-order-sub">'+esc(s.sub)+'</p></header>'+
+ return '<article class="christmas-order-sheet" id="'+esc(s.id)+'" data-christmas-order="'+esc(s.id)+'" data-order-source="'+(s.source==='google-doc'?'google-doc':'builtin')+'"><div class="christmas-order-front"><header><p class="christmas-order-org">'+esc(s.org)+'</p><h3>'+esc(s.title)+'</h3><p class="christmas-order-sub">'+esc(s.sub)+'</p></header>'+
   '<dl class="christmas-order-info">'+s.info.map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+infoVal(v)+'</dd></div>').join('')+'</dl>'+
   '<table class="christmas-order-table"><thead><tr>'+s.head.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+
   s.rows.map(r=>'<tr><th scope="row">'+esc(r[0])+'</th><td>'+cell(r[1])+'</td><td>'+esc(r[2]||'')+'</td></tr>').join('')+'</tbody></table>'+
   ((s.confession||[]).length?'<section class="christmas-order-confession"><h4>함께 드리는 성탄의 고백</h4><ol>'+s.confession.map(([w,l])=>'<li class="'+(w==='인도'||w==='인도자'?'lead':'all')+'"><b>'+esc(w)+'</b> '+esc(l)+'</li>').join('')+'</ol></section>':'')+
-  '<ul class="christmas-order-notes">'+s.notes.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul><p class="christmas-order-foot">'+esc(s.foot)+'</p>'+renderOrderWord(s.id)+
+  '<ul class="christmas-order-notes">'+s.notes.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul><p class="christmas-order-foot">'+esc(s.foot)+'</p></div>'+renderOrderWord(s.id)+
   '<div class="christmas-order-actions"><button type="button" class="button primary" data-christmas-print="'+esc(s.id)+'">이 순서지 인쇄</button><button type="button" class="button secondary" data-christmas-live-open="'+esc(s.id)+'">라이브 방송 보기</button><a class="button secondary" href="/live/church/" target="_blank" rel="noopener">새 창에서 방송 보기</a>'+
   '<a class="button secondary" data-christmas-order-admin hidden href="https://docs.google.com/document/d/'+ORDER_DOCS[s.id]+'/edit" target="_blank" rel="noopener">원본 수정 (구글 문서)</a></div>'+
   '<div class="christmas-order-live" data-christmas-live="'+esc(s.id)+'" hidden><p>에코디 라이브 방송 — 방송 시간이 아니면 대기 화면이 보입니다.</p></div></article>';

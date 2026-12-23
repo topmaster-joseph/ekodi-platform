@@ -256,7 +256,8 @@
     "highImpactExecution": "human-gated"
   },
   "digitalGoods": {
-    "subscriptionsListed": false,
-    "note": "2026-12-10 운영자 결정: 구독(정기결제) 상품은 별도 심사 신청 — 심사 준비가 끝나면 true로 바꿔 다시 진열"
+    "subscriptionsListed": true,
+    "billingTestClientKey": "",
+    "note": "2026-12-23: 정기결제 심사 준비로 구독 재진열. billingTestClientKey 에는 토스 개발자센터의 API 개별 연동 테스트 클라이언트 키(test_ck_…)만 넣는다(라이브 키 금지)."
   }
 }

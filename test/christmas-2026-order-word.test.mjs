@@ -20,3 +20,14 @@ test('printing the worship sheet puts the word section on page 2',()=>{
  const css=readFileSync(new URL('../space/christmas-2026-campaign.css',import.meta.url),'utf8');
  assert.match(css,/html\[data-christmas-print\] \.christmas-order-word\{break-before:page/);
 });
+test('2026-12-23: printed sheets fill the page — worship front/back and one meal page, choice survives phone preview re-renders',()=>{
+ const css=readFileSync(new URL('../space/christmas-2026-campaign.css',import.meta.url),'utf8');
+ assert.match(css,/--sheet-h:calc\(100vh - 2mm\)/);
+ assert.match(css,/\.christmas-order-front,html\[data-christmas-print\^="order-"\] \.christmas-order-word\{[^}]*min-height:var\(--sheet-h\)/);
+ const html=renderOrderSheets(false);
+ assert.equal(html.split('<div class="christmas-order-front">').length,3);
+ assert.match(html,/christmas-order-foot">[^<]*<\/p><\/div><section class="christmas-order-word"/);
+ const js=readFileSync(new URL('../space/ekodimission-christmas-2026.js',import.meta.url),'utf8');
+ const handler=js.slice(js.indexOf('const p=e.target.closest(\'[data-christmas-print]\')'),js.indexOf('data-christmas-live-open'));
+ assert.doesNotMatch(handler,/afterprint/);assert.match(handler,/pointerdown/);
+});

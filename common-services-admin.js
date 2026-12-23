@@ -24,7 +24,9 @@ const ENGINE_CATEGORY_LABELS=Object.freeze({
   'service-modules':'공통·전문 모듈',
 });
 const PANEL_TARGETS=[SECTION,...Object.keys(ENGINE_SECTION_FILTER)].join(' ');
-const style=document.createElement('link');style.rel='stylesheet';style.href='/common-services-admin.css';style.dataset.ekodiCommonServicesStyle='1';document.head.append(style);
+const style=document.createElement('link');style.rel='stylesheet';style.href='/admin/common-services-admin.css';style.dataset.ekodiCommonServicesStyle='1';
+// 주소는 /admin/(저장 안 함)으로: 루트 주소는 브라우저가 옛 디자인을 며칠간 다시 쓴다. 디자인이 오기 전에는 화면을 보이지 않는다.
+const styleReady=new Promise(resolve=>{style.addEventListener('load',resolve,{once:true});style.addEventListener('error',resolve,{once:true});setTimeout(resolve,4000)});document.head.append(style);
 const SERVICES=Object.freeze([
   {id:'auth',name:'인증 엔진',domain:'ekodi.kr/auth',category:'core',kind:'engine',layer:'Core',role:'통합인증 · SSO · 계정',manage:'admins',availability:'기본제공',applyRule:'필수',cost:'기본 제공',critical:true,operatorOnly:true},
   {id:'permission',name:'권한 엔진',domain:'ekodi.kr/api',category:'core',kind:'engine',layer:'Core',role:'역할 · 등급 · Capability 권한',manage:'admins',availability:'기본제공',applyRule:'필수',cost:'기본 제공',critical:true,operatorOnly:true},
@@ -186,6 +188,7 @@ function installPanel(){
     '<label class="common-services-filter"><span class="sr-only">상태 필터</span><select id="commonServicesStatusFilter" aria-label="상태 필터"><option value="all">전체 상태</option><option value="healthy">정상</option><option value="attention">주의·장애</option><option value="standby">미점검</option><option value="approval">승인형</option></select></label></div>'+
     '<div class="common-services-layout"><div class="common-services-list-wrap"><div class="common-services-list-head" aria-hidden="true"><span>서비스 엔진</span><span>점검 상태</span><span>상세</span></div><div id="commonServicesGrid" class="common-services-grid"></div></div>'+
     '<section id="commonServiceDetail" class="common-service-detail" aria-live="polite" hidden></section></div>';
+  section.style.visibility='hidden';styleReady.then(()=>{section.style.visibility=''});
   content.prepend(section);
   section.querySelector('#commonServicesRefresh')?.addEventListener('click',()=>refresh(true));
   section.querySelector('#commonServicesSearch')?.addEventListener('input',event=>{state.query=event.target.value||'';renderGrid()});
