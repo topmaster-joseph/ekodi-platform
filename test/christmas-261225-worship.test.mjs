@@ -60,6 +60,8 @@ test('pages: valid scripts, one shared live viewer, no message text; the room is
  for(const suffix of ['','presenter/']){
   const html=await christmasWorshipPage(CHRISTMAS_WORSHIP_PATH+suffix).text();
   for(const part of html.split('<script>').slice(1))new Function(part.split('</script>')[0]);
+  if(!suffix)assert.match(html,/\.screen body>:not\(main\)/);
+  assert.match(html,/<script>var __name=f=>f;\(function start/,'functions sent as text must survive the bundler');
   assert.equal(html.includes('/live/church/?mode=viewer&amp;embed=church-online'),!suffix);assert.equal(html.includes('id="broadcast"'),!!suffix);
  }
  assert.equal(christmasWorshipPage(CHRISTMAS_WORSHIP_PATH.slice(0,-1)).status,308);assert.equal(christmasWorshipPage('/ekodichurch/christmas/'),null);
