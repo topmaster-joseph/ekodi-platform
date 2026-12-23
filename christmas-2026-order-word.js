@@ -32,9 +32,9 @@ export const ORDER_WORD=Object.freeze({
 export function renderOrderWord(id){
  const w=ORDER_WORD[id];if(!w)return '';
  return '<section class="christmas-order-word" aria-label="본문말씀 · 찬양">'+
-  '<h4>본문말씀 <small>('+esc(w.version)+')</small></h4>'+
-  w.scripture.map(s=>'<div class="christmas-order-scripture"><p class="ref">'+esc(s.ref)+'</p><p>'+s.verses.map(([n,t])=>'<sup>'+esc(n)+'</sup>'+esc(t)).join(' ')+'</p></div>').join('')+
-  '<h4>찬양</h4><ul class="christmas-order-hymns">'+w.hymns.map(([when,title,orig])=>'<li><b>'+esc(when)+'</b> '+esc(title)+'<small>'+esc(orig)+'</small></li>').join('')+'</ul>'+
-  '<p class="christmas-order-hymn-note">가사는 찬송가와 예배 화면(PPT)으로 함께 부릅니다.</p>'+
+  '<div class="christmas-order-readings"><h4>본문말씀 <small>('+esc(w.version)+')</small></h4>'+
+  w.scripture.map(s=>'<div class="christmas-order-scripture"><p class="ref">'+esc(s.ref)+'</p><p>'+s.verses.map(([n,t])=>'<span class="verse"><sup>'+esc(n)+'</sup>'+esc(t)+'</span>').join(' ')+'</p></div>').join('')+
+  '</div><div class="christmas-order-songs"><h4>찬양</h4><ul class="christmas-order-hymns">'+w.hymns.map(([when,title,orig])=>'<li><b>'+esc(when)+'</b> '+esc(title)+'<small>'+esc(orig)+'</small></li>').join('')+'</ul>'+
+  '<p class="christmas-order-hymn-note">가사는 찬송가와 예배 화면(PPT)으로 함께 부릅니다.</p></div>'+
   '</section>';
 }
