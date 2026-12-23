@@ -33,7 +33,7 @@ export function sitesForView(sites = [], keys = []) {
 // 안쪽 화면의 중복 머리글·메뉴·바닥글·대화창을 숨기고 본문만 보인다.
 // UP: 기존 관리자 스타일(!important)보다 우선하게 하는 선택자 가중치.
 const UP = ':not(#mwb-a):not(#mwb-b):not(#mwb-c)';
-const HIDE = ['.sidebar', '.topbar', '.admin-work-strip', '[data-admin-drawer-scrim]', '#ekodiAssistDock', '#ekodiAssistBootstrap', '.ekodi-assist-bootstrap', '.ekodi-assist', '[data-ekodi-admin-view-tabs]', '.admin-view-tabs', 'header[data-ekodi-user-header-root]', 'footer[data-ekodi-user-footer-root]', '.ekodi-user-ui-fallback-header', '.ekodi-user-footer', '.site-footer'];
+const HIDE = ['.ekodi-cg-watermark', 'nav:has([data-admin-mobile-group])', '.sidebar', '.topbar', '.admin-work-strip', '[data-admin-drawer-scrim]', '#ekodiAssistDock', '#ekodiAssistBootstrap', '.ekodi-assist-bootstrap', '.ekodi-assist', '[data-ekodi-admin-view-tabs]', '.admin-view-tabs', 'header[data-ekodi-user-header-root]', 'footer[data-ekodi-user-footer-root]', '.ekodi-user-ui-fallback-header', '.ekodi-user-footer', '.site-footer'];
 export const FRAME_CSS = `html${UP},body${UP}{background:#fff!important;padding:0!important;margin:0!important;height:auto!important;min-height:0!important;overflow-y:hidden!important}
 ${HIDE.map((s) => s + UP).join(',')}{display:none!important;position:absolute!important;width:0!important;height:0!important;min-height:0!important;padding:0!important;border:0!important;overflow:hidden!important;visibility:hidden!important}
 .app${UP},.app>main${UP},.app>main>.content${UP}{display:block!important;position:static!important;width:auto!important;max-width:none!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;overflow:visible!important;inset:auto!important}`;
@@ -121,6 +121,7 @@ export function mountModuleWorkbench(host, { functions, services, selected, onSe
     const target = visibleModules(group).includes(id) ? id : visibleModules(group)[0];
     top.replaceChildren(...groups.map((g) => tab(g.label, g === group, () => select(g === group ? target : visibleModules(g)[0], { force: g === group }))));
     sub.replaceChildren(...visibleModules(group).map((m) => tab(nameOf(m), m === target, () => select(m, { force: true }))));
+    for (const row of [top, sub]) { const on = row.querySelector('[aria-selected="true"]'); if (on) row.scrollLeft = on.offsetLeft - row.offsetLeft - 24; }
     if (target === current && !force) return;
     onSelect(target); void show(target);
   }
