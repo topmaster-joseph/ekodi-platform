@@ -17,6 +17,8 @@ export const DIGITAL_POLICY_PATH = '/pages/digital-goods/';
 export const SELLER = '에코디비즈(EKODIBIZ) · 대표 정찬균 · 사업자등록번호 213-13-01959 · 통신판매업 2023-전남무안-0153 · 전남광주통합특별시 무안군 청계면 백련동1길 17-4, 건물 1층 · 010-3501-8542 · ekodibiz@gmail.com';
 
 const BOOKS_BASE = 'https://ekodi.kr/books';
+// 2026-12-23 운영자 결정: 정기결제 환불은 월납·연납 모두 남은 기간을 날짜로 계산한다(토스 정기결제 심사 기준).
+export const SUBSCRIPTION_REFUND = '이용 시작(홈페이지 공개) 전 취소는 전액 환불합니다. 이용 시작 후 해지하면 남은 기간을 날짜로 계산해 환불합니다: 환불액 = 결제금액 × 남은 일수 ÷ 이용기간 전체 일수(월납은 그달 일수, 연납은 365일) − 이미 진행된 추가 작업 비용. 해지 신청일까지는 이용할 수 있고, 요금 변경은 30일 전에 안내합니다.';
 const absolute = value => {
   const v = String(value || '').trim();
   return /^https:\/\//i.test(v) ? v : v.startsWith('/') ? `${BOOKS_BASE}${v}` : '';
@@ -59,15 +61,16 @@ function homepageItems() {
     name: `에코디 홈페이지 구독 ${plan.name}`,
     price: plan.monthly,
     priceUnit: '월',
-    image: '',
+    image: `/assets/digital/homepage-${plan.id.toLowerCase()}.svg`,
     summary: plan.scope,
     provides: `${plan.scope}${edits[plan.id] ? ` (월 ${edits[plan.id]}회 수정 포함)` : ''}`,
     delivery: '결제 확인 후 홈페이지 주소(ekodi.kr/…)를 자동 개설·공개하고, 신청 계정으로 관리 화면을 제공합니다. 별도 배송은 없습니다.',
     period: '1개월 단위 정기 이용(공개일부터 1개월). 연납 선택 시 12개월. 해지 신청 전까지 매월 같은 날 자동 갱신되며, 해지하면 남은 기간까지 이용합니다.',
-    refund: '이용 시작(홈페이지 공개) 전 취소는 전액 환불, 이용 시작 후에는 이용일수와 진행된 추가 작업을 뺀 금액을 환불합니다. 요금 변경은 30일 전에 안내합니다.',
+    refund: SUBSCRIPTION_REFUND,
     detailUrl: `https://ekodi.kr/homepage?plan=${plan.id}`,
-    checkoutPath: '',
+    checkoutPath: `/subscribe/cart/?plan=${plan.id}`,
     sourceId: plan.id,
+    annual: plan.monthly * 10,
   }));
 }
 

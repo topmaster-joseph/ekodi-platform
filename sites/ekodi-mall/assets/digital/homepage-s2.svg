@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 340" role="img" aria-label="에코디 홈페이지 구독 S2 소식형">
+<rect width="480" height="340" rx="22" fill="#f6efe6"/>
+<rect x="24" y="24" width="432" height="292" rx="14" fill="#fff" stroke="#e2d6c6"/>
+<rect x="24" y="24" width="432" height="34" rx="14" fill="#efe6da"/><circle cx="46" cy="41" r="5" fill="#e07a5f"/><circle cx="64" cy="41" r="5" fill="#f2cc8f"/><circle cx="82" cy="41" r="5" fill="#81b29a"/>
+<rect x="104" y="33" width="250" height="16" rx="8" fill="#fff"/><text x="114" y="45" font-family="sans-serif" font-size="10" fill="#6b6b6b">ekodi.kr/…</text>
+<rect x="24" y="70" width="432" height="48" fill="#1f6f8b"/><rect x="40" y="96" width="44" height="10" rx="5" fill="#fff" opacity=".75"/><rect x="92" y="96" width="44" height="10" rx="5" fill="#fff" opacity=".75"/><rect x="144" y="96" width="44" height="10" rx="5" fill="#fff" opacity=".75"/><rect x="196" y="96" width="44" height="10" rx="5" fill="#fff" opacity=".75"/><rect x="248" y="96" width="44" height="10" rx="5" fill="#fff" opacity=".75"/>
+<text x="40" y="88" font-family="sans-serif" font-size="13" font-weight="700" fill="#fff">EKODI HOMEPAGE</text>
+<rect x="40" y="134" width="190" height="110" rx="10" fill="#1f6f8b" opacity=".16"/>
+<rect x="246" y="138" width="190" height="12" rx="6" fill="#d9cfc2"/><rect x="246" y="160" width="160" height="10" rx="5" fill="#e8e0d5"/><rect x="246" y="178" width="175" height="10" rx="5" fill="#e8e0d5"/><rect x="246" y="206" width="90" height="26" rx="13" fill="#1f6f8b"/>
+<text x="40" y="282" font-family="sans-serif" font-size="30" font-weight="800" fill="#1f6f8b">S2</text>
+<text x="92" y="282" font-family="sans-serif" font-size="22" font-weight="700" fill="#3b3b3b">소식형</text>
+<text x="40" y="302" font-family="sans-serif" font-size="12" fill="#7a6f62">모바일 최적화 · SSL · 호스팅 포함 월 구독</text>
+</svg>
