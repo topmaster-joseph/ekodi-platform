@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="ko" data-ekodi-global-nav="off" data-ekodi-character="off" data-ekodi-footer-profile="inherit" data-ekodi-user-ai-entry="off" data-ekodi-progressive-home="off">
+<html lang="ko" data-mhub-frame data-ekodi-global-nav="off" data-ekodi-character="off" data-ekodi-footer-profile="inherit" data-ekodi-user-ai-entry="off" data-ekodi-progressive-home="off">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="only light">
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="ekodi-ui-type" content="USER">
   <meta name="description" content="본인만 보는 에코디 주소록 — 연락처와 생일·결혼기념일·기일(양력/음력)을 관리하고 Google 주소록과 동기화">
@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="/my/user-ui.css?v=20260822-user-ai-1">
   <link rel="stylesheet" href="/my/comfort-ui.css?v=20260906-context-home-v1">
   <link rel="stylesheet" href="/my/hub-shell.css?v=20261114-unified-my-width-v1">
-  <link rel="stylesheet" href="/my/contacts/styles.css?v=20261223-mail-hub-2">
+  <link rel="stylesheet" href="/my/contacts/styles.css?v=20261223-mail-hub-3">
 </head>
 <body data-ekodi-ui="USER" data-auth-state="member" data-active-tab="activity" class="my-subpage" data-ekodi-feature="contacts-book">
   <header class="topbar my-comfort-header">
@@ -34,7 +34,7 @@
       <button type="button" role="tab" data-tab="command" aria-selected="false">에코디 명령</button>
     </nav>
 
-    <section id="upcoming" class="ct-panel" data-panel="upcoming" hidden>
+    <section id="upcoming" class="ct-panel mhub-scroll" data-panel="upcoming" hidden>
       <div class="ct-subtabs" role="tablist" aria-label="기념일 구분">
         <button type="button" role="tab" data-when="past">이전(6일) <b id="cntPast"></b></button>
         <button type="button" role="tab" data-when="today" aria-selected="true">오늘 <b id="cntToday"></b></button>
@@ -46,7 +46,7 @@
       <div id="historyBox" class="ct-setup" hidden><strong>축복 문자 보낸 이력</strong><ul id="historyList" class="ct-notes"></ul></div>
     </section>
 
-    <section id="list" class="ct-panel" data-panel="list" hidden>
+    <section id="list" class="ct-panel mhub-scroll" data-panel="list" hidden>
       <div class="ct-bar">
         <input id="search" type="search" placeholder="이름·전화·분류 검색" aria-label="검색">
         <button id="addButton" type="button" class="primary">+ 새 연락처</button>
@@ -85,14 +85,14 @@
       <p id="listMore" class="ct-muted" hidden></p>
     </section>
 
-    <section id="care" class="ct-panel" data-panel="care" hidden>
+    <section id="care" class="ct-panel mhub-scroll" data-panel="care" hidden>
       <div class="ct-row"><label>연락한 지 <select id="careDays"><option value="30">30일</option><option value="60">60일</option><option value="90" selected>90일</option><option value="180">180일</option></select> 넘은 분</label>
         <label class="ct-check"><input id="careAll" type="checkbox"> 돌봄 대상 전체 보기</label></div>
       <p class="ct-muted">돌봄 기록은 본인만 보며 Google 주소록으로 보내지 않습니다. 매주 주일 08:00에 연락할 분을 휴대폰으로 알려 드립니다.</p>
       <ol id="careList" class="ct-upcoming"></ol>
     </section>
 
-    <section id="google" class="ct-panel" data-panel="google" hidden>
+    <section id="google" class="ct-panel mhub-scroll" data-panel="google" hidden>
       <p class="ct-muted">Google 주소록의 이름·전화·이메일·소속·메모·생일·기념일을 양방향으로 맞춥니다. 음력 기념일은 Google에 「음력 생일」처럼 이름표를 붙여 저장합니다. 자동 동기화는 매시간 1회입니다.</p>
       <div id="gSetup" class="ct-setup" hidden>
         <strong>처음 한 번만: Google 연결 열쇠 등록(최고관리자)</strong>
@@ -119,7 +119,7 @@
       <button id="unlinkGoogle" type="button" class="ghost danger">모든 구글 연동 끊기(주소록은 남김)</button>
     </section>
 
-    <section id="command" class="ct-panel" data-panel="command" hidden>
+    <section id="command" class="ct-panel mhub-scroll" data-panel="command" hidden>
       <div class="ct-setup"><strong>내 등록 규칙</strong>
         <p id="cmdRule" class="ct-muted">…</p>
         <div class="ct-row"><button id="cmdRuleOn" type="button" class="primary" hidden>규칙 켜기 (국가명.이름.참고사항)</button><button id="cmdRuleOff" type="button" class="ghost" hidden>규칙 끄기</button></div>
@@ -215,7 +215,8 @@
       </form>
     </dialog>
   </main>
+  <footer class="mhub-foot" data-ekodi-service-footer="true" aria-label="사이트 운영 및 법적 고지"><div class="mhub-foot-in"><span>© 2026 EKODI (에코디). All rights reserved.</span><nav aria-label="법적 고지"><a href="https://ekodi.kr/privacy" target="_top">개인정보처리방침</a><a href="https://ekodi.kr/terms" target="_top">이용약관</a><a href="https://ekodi.kr/ekodibiz/refund" target="_top">환불정책</a><a href="mailto:ekodibiz@gmail.com">문의</a></nav></div></footer>
   <script src="/my/config.js"></script>
-  <script type="module" src="/my/contacts/app.js?v=20261223-mail-hub-2"></script>
+  <script type="module" src="/my/contacts/app.js?v=20261223-mail-hub-3"></script>
 </body>
 </html>
