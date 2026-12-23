@@ -16,6 +16,7 @@ export const ACCESS_ITEMS = Object.freeze({
   confirmations: entry('지급 · 수령 확인', ['read', 'write', 'delete'], '삭제 = 확인서 취소'),
   finance: entry('재무(계좌·거래)', ['read', 'write', 'pay'], '결제 = 이체 승인·실행'),
   booths: entry('축제 참여부스', ['read', 'write'], '', 'cgmurrc'),
+  opinions: entry('주민 의견', ['read', 'write', 'delete'], '수정 = 공개·답변', 'cgmurrc'),
   festival: entry('모터페스티벌 신청', ['read'], '', 'cgma'),
 });
 // 사이트마다 이름이 다른 같은 메뉴.
