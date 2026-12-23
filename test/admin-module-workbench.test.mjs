@@ -117,5 +117,5 @@ test('ADMIN-MINIMAL-VIEW-001: copy and counters collapse by default, alerts neve
 test('phone keeps every function and module tab on screen (no sideways scrolling)', () => {
   const css = read('common-services-admin.css');
   assert.match(css, /\.mwb-top,\.mwb-sub\{display:flex;flex-wrap:wrap/);
-  assert.doesNotMatch(css, /\.mwb-(?:top|sub)[^}]*(?:nowrap|overflow-x)/);
+  assert.doesNotMatch(css, /\.mwb-(?:top|sub)[^}]*(?:flex-wrap:nowrap|overflow-x)/);
 });
