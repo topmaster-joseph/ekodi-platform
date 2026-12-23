@@ -64,6 +64,8 @@ test('shared Mall header has verified account controls on home, catalog, weekly 
     assert.match(html,/data-mall-account/);
     assert.match(html,/data-mall-login/);
     assert.match(html,/data-mall-id/);
+    // HEADER-NAME-MYPAGE-001: 첫 화면 빌드가 /로 시작하는 주소에 /ekodimall 을 붙이므로 절대 주소를 쓴다.
+    assert.match(html,/data-mall-id href="https:\/\/ekodi\.kr\/my\/"/);
     assert.match(html,/data-mall-logout/);
     assert.match(html,/\/ekodimall\/assets\/mall-account-header\.js/);
     assert.match(html,/\/ekodimall\/assets\/mall-account-header\.css/);
