@@ -10,6 +10,8 @@ import {withNewsletterLink} from '../newsletter-link-guarantee.js';
 import {withSiteMenuClose} from '../site-menu-close-guarantee.js';
 import {withLinkPreview} from '../link-preview-guarantee.js';
 import {withSiteMemberMenu} from '../site-member-menu-guarantee.js';
+import {BOOKS} from '../bible/books.js';
+import {scriptureRefs,cleanVerse} from '../chapel-scripture.js';
 const sample='채플 원고\n\n'+Array.from({length:12},(_,i)=>`${String(i+1).padStart(2,'0')}   ${i}:00   장 ${i+1}\n비공개 내용 ${i+1}\n둘째 줄`).join('\n\n')+'\n\n설교자 참고 자료\n01   0:00   출처';
 const preacher={id:'u',email_confirmed_at:'t',email:'Topmaster.Joseph@gmail.com'};
 // Drive double: drive.file semantics — only what EKODI created, found by record type or id. export adds CRLF like Google.
@@ -73,7 +75,7 @@ test('only the preacher accounts open it, and login problems are told apart',asy
 test('public state carries the cursor and slide words only',async()=>{
  const w=world();await w.call('import',{text:sample});await w.call('move',{index:5});
  const r=await w.call('public',undefined,{});
- assert.deepEqual(Object.keys(r.data),['index','rev','qr','deck']);assert.equal(r.data.index,5);assert.deepEqual(r.data.deck,chapelDeck);
+ assert.deepEqual(Object.keys(r.data),['index','rev','qr','verse','deck']);assert.equal(r.data.index,5);assert.deepEqual(r.data.deck,chapelDeck);
  assert.ok(!JSON.stringify(r.data).includes('비공개 내용'));
 });
 test('pages ship no manuscript; the storage route uses the EKODI-created document',async()=>{
@@ -91,7 +93,7 @@ test('pages ship no manuscript; the storage route uses the EKODI-created documen
 test('a page turn reaches the live room with public fields only, and a room outage never blocks it',async()=>{
  const w=world();await w.call('import',{text:sample});
  const a=await w.call('move',{index:2,qr:true});assert.deepEqual(a.data,{ok:true,viewers:7});
- assert.deepEqual(Object.keys(w.pushed),['index','rev','qr','deck']);assert.equal(w.pushed.qr,true);assert.ok(!JSON.stringify(w.pushed).includes('비공개 내용'));
+ assert.deepEqual(Object.keys(w.pushed),['index','rev','qr','verse','deck']);assert.equal(w.pushed.qr,true);assert.ok(!JSON.stringify(w.pushed).includes('비공개 내용'));
  w.liveDown=true;const b=await w.call('move',{index:3});assert.deepEqual(b.data,{ok:true,viewers:null});assert.equal((await w.call('public',undefined,{})).data.index,3);
 });
 test('live room broadcasts, stays listen-only, and upgrades bypass response-rewriting layers',async()=>{
@@ -126,4 +128,27 @@ test('print buttons exist only on the preacher page; print view never reaches th
  assert.ok(host.includes('html[data-print] body>:not(#paper){display:none!important}'));
  assert.ok(host.includes('size:A4 landscape')&&host.includes('size:A4 portrait'));
  assert.ok(!open.includes('id="paper"')&&!open.includes('@media print')&&!open.includes('원고 인쇄'));
+});
+
+const scriptureBooks=BOOKS.map(b=>[b.id,b.ko,b.abbr]);
+test('scripture references are found in the ways a manuscript writes them',()=>{
+ const labels=(line,previous)=>scriptureRefs(line,scriptureBooks,previous).refs.map(r=>r.label);
+ assert.deepEqual(labels('[성경을 펴고 누가복음 2장 8~10절을 봉독한다.]'),['누가복음 2장 8~10절']);
+ assert.deepEqual(labels('누가복음 2장 8절부터 14절까지와 고린도전서 15장 3-4절, (눅 2:11), 요한1서 4:9'),['누가복음 2장 8~14절','고린도전서 15장 3~4절','누가복음 2장 11절','요한일서 4장 9절']);
+ assert.deepEqual(labels('시편 23편 1절'),['시편 23편 1절']);
+ for(const plain of ['1919년 4월 8일, 선배들은 거리로 나갔습니다.','오후 1:10에 만나요','3장의 사진','2장 11절'])assert.deepEqual(labels(plain),[]);
+ const {previous}=scriptureRefs('누가복음 2장 8~10절',scriptureBooks,null);
+ assert.deepEqual(labels('[11절을 봉독한다.]',previous),['누가복음 2장 11절']);assert.deepEqual(labels('[12~14절을 읽는다.]',previous),['누가복음 2장 12~14절']);
+ assert.deepEqual(labels('11절을 보면',previous),[]);assert.deepEqual(labels('[잠시 멈춘다. 3초]',previous),[]);
+ // 화면에 실어 보낼 함수는 이름 붙은 안쪽 함수를 갖지 않는다(번들러 __name 오류 방지).
+ assert.doesNotMatch(scriptureRefs.toString(),/(?:const|let)\s+\w+\s*=\s*(?:\([^)]*\)|\w+)\s*=>|function \w+\(.*function/s);
+ const luke=JSON.parse(readFileSync(new URL('../bible/data/krv/LUK.json',import.meta.url),'utf8'));
+ assert.equal(luke.chapters[1].verses.filter(v=>v.verse>=8&&v.verse<=10).length,3);
+});
+test('a passage goes to every screen with the page turn, leaves with the next, and is checked by the server',async()=>{
+ const w=world();await w.call('import',{text:sample});
+ const verse={label:'누가복음 2장 8~10절',version:'개역한글',lines:[[8,'본문 하나'],[9,'본문 둘']]};
+ await w.call('move',{index:4,verse});assert.deepEqual(w.pushed.verse,verse);assert.deepEqual((await w.call('public',undefined,{})).data.verse,verse);
+ await w.call('move',{index:5});assert.equal(w.pushed.verse,null);assert.equal((await w.call('public',undefined,{})).data.verse,null);
+ for(const bad of [{...verse,label:'비공개 메모'},{...verse,lines:[]},{...verse,lines:[[8,'가'.repeat(601)]]},{...verse,lines:Array.from({length:31},(_,i)=>[i,'가'])},{...verse,lines:['글']},'글'])assert.equal(cleanVerse(bad),null);
 });

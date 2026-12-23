@@ -4,6 +4,7 @@
 // 만들고 그 문서와 양방향으로 맞춘다. 구글이 응답하지 않으면 비공개 예비본(R2)으로 연다.
 // No manuscript, account address, document ID or credential in this public repository or in public state.
 import {chapelDeck} from './chapel-261224-page.js';
+import {cleanVerse} from './chapel-scripture.js';
 export const CHAPEL_OWNERS=['617c4884914e3b0cf6daf086efcbb6c50212f949e5480642c417853e4a2447dc','c36638897664ace566dd30af3612ec7fa5a0731d063be350b7a62be3487134ca'];
 const root='church/chapel/20261224/';
 export const CHAPEL_RECORD='church-chapel-261224-manuscript';
@@ -39,7 +40,7 @@ export async function chapel(req,path,env,auth,docs,live=async()=>null){
  try{
   if(path==='public'&&req.method==='GET'){
    const cursor=await read('cursor')||{index:0,rev:0};
-   return reply({index:cursor.index,rev:cursor.rev,qr:cursor.qr===true,deck:await read('deck')||null});
+   return reply({index:cursor.index,rev:cursor.rev,qr:cursor.qr===true,verse:cursor.verse||null,deck:await read('deck')||null});
   }
   if(!req.headers.get('authorization')?.startsWith('Bearer '))return reply({error:'로그인이 필요합니다.',code:'LOGIN_REQUIRED'},401);
   let user;
@@ -54,7 +55,7 @@ export async function chapel(req,path,env,auth,docs,live=async()=>null){
   const i=input.index;
   if(path!=='import'&&(!Number.isInteger(i)||i<0||i>=COUNT))return reply({},400);
   if(path==='move'){
-   const cursor={index:i,rev:Date.now(),qr:input.qr===true};
+   const cursor={index:i,rev:Date.now(),qr:input.qr===true,verse:cleanVerse(input.verse)};
    await put('cursor',cursor);
    // 실시간 방이 응답하지 않아도 저장은 끝났으므로 화면들은 느린 확인 방식으로 따라온다.
    let viewers=null;
