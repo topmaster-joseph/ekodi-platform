@@ -3,6 +3,7 @@
 //   이 모듈은 그 행에 딸린 상세(주제·순서·신청 접수 여부)와 신청 명단만 더한다. 일정표·알림·홈은 같은 행을 읽는다.
 // - 비로그인 신청자는 기기에서 만든 확인코드(약 50비트)로만 자기 신청을 열고 고친다. 서버에는 해시만 남긴다.
 // - 명단·식사 요청·예산은 선교회 게시판 운영권한(manage)이 있는 계정에만 준다. 이 저장소는 공개이므로 예산 금액은 코드에 두지 않는다.
+import { readShare, shareSchema, shareSections, shareSeeds } from './mission-saturday-event-share.js';
 import { sendOperatorPush, operatorPushReady } from './operator-push.js';
 
 const ROOT='/api/saturday/event';
@@ -35,7 +36,7 @@ const reply=(data,status=200,headers={})=>new Response(JSON.stringify(data),{sta
 const fail=(error,status,extra={})=>reply({ok:false,error,...extra},status);
 const parseJson=value=>{try{const v=JSON.parse(value||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch{return {};}};
 
-export function isMissionSaturdayEventPath(sub){return sub===ROOT||sub===ROOT+'/admin'||sub===ROOT+'/photo';}
+export function isMissionSaturdayEventPath(sub){return sub===ROOT||sub===ROOT+'/admin'||sub===ROOT+'/photo'||sub===ROOT+'/share';}
 // 자모 분리(NFD)로 들어온 한글도 완성형으로 저장하고, 비교용 이름은 공백·대소문자를 무시한다.
 export function eventName(value){
   if(typeof value!=='string')return '';
@@ -96,6 +97,7 @@ async function ensure(env,boardId){
       CHECK(person_id IS NOT NULL OR code_hash IS NOT NULL),
       UNIQUE(board_id,meeting_date,person_id), UNIQUE(board_id,meeting_date,code_hash))`),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_mission_event_rsvps_name ON ekodi_mission_saturday_event_rsvps(board_id,meeting_date,name_key)'),
+    shareSchema(env),...shareSeeds(env,boardId,stampNow()),
     ...Object.entries(SEEDS).map(([date,seed])=>env.DB.prepare(`INSERT OR IGNORE INTO ekodi_mission_saturday_event_details
       (board_id,meeting_date,public_json,private_json,registration_open,created_at,updated_at) VALUES (?,?,?,?,?,?,?)`)
       .bind(boardId,date,JSON.stringify(seed.public),JSON.stringify(seed.private),seed.open,stampNow(),stampNow()))
@@ -157,10 +159,11 @@ export async function handleMissionSaturdayEvent(request,env,{sub,who,instance,a
   await ensure(env,boardId);
   const row=await env.DB.prepare(EVENT_SQL).bind(boardId,date).first();
   if(!row)return fail('event_not_found',404);
+  if(sub===ROOT+'/share')return eventShare(request,env,{method,who,instance,audit,date,row});
   if(sub===ROOT+'/photo')return eventPhoto(request,env,{method,who,instance,audit,date});
   if(sub===ROOT+'/admin')return eventAdmin(request,env,{method,who,instance,audit,date,row});
 
-  const event=publicEvent(row),personId=who?.authenticated?who.personId:'';
+  const event={...publicEvent(row),shareOpen:Boolean((await readShare(env,boardId,date))?.open)},personId=who?.authenticated?who.personId:'';
   const code=eventCode(request.headers.get('x-ekodi-rsvp-code'));
   const hash=code?await codeHash(date,code):'';
   const mine=await rowBy(env,boardId,date,'person_id',personId);
@@ -243,6 +246,24 @@ export async function handleMissionSaturdayEvent(request,env,{sub,who,instance,a
   await audit(created?'saturday.event.apply':'saturday.event.update',date,{attendance:body.attendance,companions,member:Boolean(personId)});
   if(created)await notifyOperator(env,event,({join:'참석',cancel:'불참',maybe:'미정'})[body.attendance]+(companions?' · 동반 '+companions+'명':''));
   return reply({ok:true,created,event,own:ownView(saved)},created?201:200);
+}
+
+// 나눔 순서지: 공개 전에는 운영관리자만 읽고, 검토 뒤 공개하면 누구나 읽는다.
+async function eventShare(request,env,{method,who,instance,audit,date,row}){
+  const manager=Boolean(who?.authenticated&&who.manage===true);
+  if(method==='PUT'){
+    if(!who?.authenticated)return fail('authentication_required',401);
+    if(!manager)return fail('forbidden',403);
+    const body=await readBody(request,60000),sections=shareSections(body?.sections);
+    if(!sections||typeof body.open!=='boolean')return fail('invalid_share',400);
+    await env.DB.prepare('UPDATE ekodi_mission_saturday_event_share SET sections_json=?,is_open=?,updated_at=? WHERE board_id=? AND meeting_date=?')
+      .bind(JSON.stringify(sections),body.open?1:0,stampNow(),instance.board_id,date).run();
+    await audit('saturday.event.share',date,{open:body.open});
+  }else if(method!=='GET')return fail('method_not_allowed',405);
+  const share=await readShare(env,instance.board_id,date);
+  if(!share)return fail('share_not_found',404);
+  if(!share.open&&!manager)return fail('share_not_open',403);
+  return reply({ok:true,event:publicEvent(row),share,manager});
 }
 
 async function eventPhoto(request,env,{method,who,instance,audit,date}){
