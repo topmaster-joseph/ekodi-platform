@@ -704,6 +704,24 @@ async function siteAdminRosterAuthority(request, env, tenant) {
   return { ok: true, canManage: false, scope: 'tenant-readonly', email, role: normalizeRole(grant.role) };
 }
 
+// SUPER-ADMIN-ROSTER-001 (소유자 요청 2026-12-24): 최고관리자는 모든 사이트에 자동 권한이 있으므로 모든 사이트 명단에
+// 「최고관리자」로 표시한다. 기준은 권한 판정(tenant-access-authority.js platformSuperAdminRow)과 같다. 사이트별 등록 행은 만들지 않는다.
+async function listPlatformSuperAdmins(env) {
+  const rows = await env.DB.prepare(`SELECT lower(trim(g.email)) AS email, COALESCE(NULLIF(u.display_name, ''), g.display_name, '') AS display_name
+    FROM admins a JOIN admin_google_accounts g ON lower(trim(g.email)) = lower(trim(a.email))
+    LEFT JOIN customer_users u ON lower(trim(u.email)) = lower(trim(g.email))
+    WHERE a.role = 'super_admin' AND g.role = 'super_admin' AND g.status = 'active'
+    ORDER BY g.email`).all().catch(() => ({ results: [] }));
+  return (rows?.results || []).map(row => ({
+    email: row.email, displayName: row.display_name || '', role: 'super_admin', roleLabel: '최고관리자',
+    status: 'active', visibility: 'private', platform: true,
+  }));
+}
+function withSuperAdmins(superAdmins, admins) {
+  const emails = new Set(superAdmins.map(item => item.email));
+  return [...superAdmins, ...admins.filter(item => !emails.has(item.email))];
+}
+
 async function listSiteAdminRoster(request, env, slug) {
   const tenant = await tenantBySlug(env.DB, slug);
   if (!tenant) return json({ error: '등록된 사이트가 아닙니다.' }, 404, request, env);
@@ -724,11 +742,12 @@ async function listSiteAdminRoster(request, env, slug) {
       if (!access.canManage) { delete item.githubUsername; }
       return item;
     });
+  const superAdmins = await listPlatformSuperAdmins(env);
   return json({
     tenant: { slug: tenant.slug, name: tenant.name, domain: tenant.domain },
     viewer: { email: access.email, role: access.role, scope: access.scope, canManage: access.canManage },
     roles: SITE_ADMIN_ROSTER_ROLES.filter(role => ROLE_SET.has(role)).map(role => ({ role, label: ROLE_LABELS[role] || role })),
-    admins,
+    admins: withSuperAdmins(superAdmins, admins),
   }, 200, request, env);
 }
 
@@ -783,7 +802,9 @@ async function listDirectory(request, env) {
     googlePending: Number(row.google_pending || 0),
   }));
 
+  const superAdmins = await listPlatformSuperAdmins(env);
   return json({
+    superAdmins,
     summary: {
       uniqueGoogleAccounts: new Set(members.map(member => member.email)).size,
       memberships: members.length,

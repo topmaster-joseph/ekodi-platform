@@ -67,6 +67,12 @@ export function mountSiteAdminRoster({ container, tenant, request, heading = '�
       const row = el('article', { className: canManage ? 'sar-row' : 'sar-row readonly', 'data-admin-email': admin.email });
       const id = el('div', { className: 'sar-id' });
       id.append(el('strong', {}, admin.displayName || admin.email), el('small', {}, admin.email));
+      if (admin.platform) {
+        row.className = 'sar-row readonly';
+        row.append(id, el('span', {}, admin.roleLabel || '최고관리자'), el('span', {}, '모든 사이트'), el('span', {}, '활성'));
+        list.append(row);
+        continue;
+      }
       if (!canManage) {
         row.append(id, el('span', {}, admin.roleLabel || admin.role), el('span', {}, admin.visibility === 'public' ? '공개' : '비공개'), el('span', {}, STATUS_LABELS[admin.status] || admin.status));
         list.append(row);
