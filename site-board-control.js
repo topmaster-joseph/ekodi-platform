@@ -531,9 +531,9 @@ async function missionEnsureWeeklyDates(env,boardId,today,nextSaturday){
     (SELECT COUNT(*) FROM ekodi_mission_saturday_events WHERE board_id=? AND meeting_date=?) AS has_until,
     (SELECT COUNT(*) FROM ekodi_mission_saturday_events WHERE board_id=? AND meeting_date<? AND status='scheduled') AS stale,
     (SELECT COUNT(*) FROM ekodi_mission_saturday_events WHERE board_id=? AND (
-       (meeting_date='2026-11-07' AND starts_at='11:00' AND ${DEF}) OR
+       (meeting_date IN ('2026-11-07','2026-12-26') AND starts_at='11:00' AND ${DEF}) OR
        (meeting_date='2026-12-05' AND starts_at='11:00' AND ${DEF}) OR
-       (meeting_date>'2026-11-07' AND meeting_date>=? AND starts_at='17:00' AND ${DEF}))) AS fix`)
+       (meeting_date>'2026-11-07' AND meeting_date<>'2026-12-26' AND meeting_date>=? AND starts_at='17:00' AND ${DEF}))) AS fix`)
     .bind(boardId,until,boardId,today,boardId,today).first().catch(()=>null);
   if(need&&Number(need.has_until)>0&&Number(need.stale)===0&&Number(need.fix)===0)return;
   await missionEnsureWeeklyDatesOnce(env,boardId,today,nextSaturday);
@@ -550,14 +550,15 @@ async function missionEnsureWeeklyDatesOnce(env,boardId,today,nextSaturday){
   )
   INSERT OR IGNORE INTO ekodi_mission_saturday_events
    (board_id,meeting_date,starts_at,venue,title,status,created_at)
-  SELECT ?,meeting_date,CASE WHEN meeting_date='2026-11-07' THEN '17:00' ELSE '11:00' END,'에코디교회','토요 성경토론과 함께하는 식사',
+  SELECT ?,meeting_date,CASE WHEN meeting_date IN ('2026-11-07','2026-12-26') THEN '17:00' ELSE '11:00' END,'에코디교회','토요 성경토론과 함께하는 식사',
     CASE WHEN meeting_date < ? THEN 'completed' ELSE 'scheduled' END,?
   FROM weekly WHERE meeting_date <= ?`)
     .bind(MISSION_SATURDAY_STARTED,until,boardId,today,now(),until).run();
-  // 2026-11-07 was a one-day 17:00 exception. Every other Saturday defaults
+  // 2026-11-07 and 2026-12-26 (owner instruction 2026-12-23) are one-day 17:00
+  // exceptions. Every other Saturday defaults
   // to 11:00 KST. Preserve an older exception row without rewriting history.
   await env.DB.prepare(`UPDATE ekodi_mission_saturday_events SET starts_at='17:00'
-    WHERE board_id=? AND meeting_date='2026-11-07' AND starts_at='11:00'
+    WHERE board_id=? AND meeting_date IN ('2026-11-07','2026-12-26') AND starts_at='11:00'
       AND venue='에코디교회' AND title='토요 성경토론과 함께하는 식사'
       AND status='scheduled'`)
     .bind(boardId).run();
@@ -574,7 +575,7 @@ async function missionEnsureWeeklyDatesOnce(env,boardId,today,nextSaturday){
   // upcoming scheduled rows with the unchanged default event metadata.
   // Explicitly customized venue, title, time and cancelled/history stay intact.
   await env.DB.prepare(`UPDATE ekodi_mission_saturday_events SET starts_at='11:00'
-    WHERE board_id=? AND meeting_date>'2026-11-07' AND meeting_date>=?
+    WHERE board_id=? AND meeting_date>'2026-11-07' AND meeting_date<>'2026-12-26' AND meeting_date>=?
       AND starts_at='17:00' AND status='scheduled' AND venue='에코디교회'
       AND title='토요 성경토론과 함께하는 식사'`)
     .bind(boardId,today).run();

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseOrderDocHtml,loadOrderSheets,ORDER_SHEETS,renderOrderSheets} from '../christmas-2026-order-sheets.js';
+import {isStaleOrderDoc,parseOrderDocHtml,loadOrderSheets,ORDER_SHEETS,renderOrderSheets} from '../christmas-2026-order-sheets.js';
 const p=t=>'<p class="c1"><span class="c2">'+t+'</span></p>';
 const gdoc=(title,extra='')=>'<html><head><style>.c1{x}</style></head><body class="doc">'+p('에코디교회 · EKODI CHURCH')+p(title)+p('Christmas Worship · 2026. 12. 25. (금) 오전 11:00')+
  '<p class="c1"><span class="c3">일시&nbsp;&nbsp;</span><span>2026년 12월 25일(금) 오전 11시</span></p>'+p('협조  목포 언약교회')+p('')+
@@ -97,4 +97,9 @@ test('2026-12-22: originals link automatically — an outdated original keeps th
  const html=renderOrderSheets(false);
  assert.match(html,/공동체 나눔<span class="christmas-order-detail">나에게 성탄은\?<\/span>/);
  assert.match(html,/치킨 · 피자 — 에코디선교회<br>식사 준비 — 목포 언약교회/);
+});
+test('2026-12-23: 기쁨의 응답 no longer mentions holding candles, and an original that still does is not followed',()=>{
+ assert.deepEqual(ORDER_SHEETS[0].rows.find(r=>r[0]==='기쁨의 응답'),['기쁨의 응답','새찬송가 109장 「고요한 밤 거룩한 밤」','다같이']);
+ assert.doesNotMatch(renderOrderSheets(false),/촛불을 들고/);
+ assert.equal(isStaleOrderDoc({id:'order-worship',info:[],rows:[['기쁨의 응답','새찬송가 109장 (촛불을 들고)','다같이']]}),true);
 });
