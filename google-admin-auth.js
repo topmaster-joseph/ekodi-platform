@@ -503,6 +503,8 @@
     });
 
     updateBulkState();
+    // 이 파일이 늦게 도착하면 메뉴가 먼저 열기를 포기한다. 설치를 알려 고른 메뉴를 다시 열게 한다(ADMIN-BOOT-SCREEN-001).
+    window.dispatchEvent(new CustomEvent('ekodi-feature-installed', { detail: { section: 'admins' } }));
   }
 
   installGoogleLogin();
