@@ -595,3 +595,12 @@ p{line-height:1.6}
 .mission-saturday-live.is-waiting{border:1px solid var(--line);background:rgba(49,92,70,.05);color:var(--muted);cursor:not-allowed;pointer-events:none;user-select:none}
 @media(prefers-reduced-motion:no-preference){.mission-saturday-live.is-live{animation:mission-live-pulse 2s ease-in-out infinite}}
 @keyframes mission-live-pulse{50%{box-shadow:0 4px 18px rgba(192,57,43,.5)}}
+
+/* Special Saturday event (#13091): notice strip on the first screen, one application form for that week. */
+.mission-event-strip{display:flex;align-items:center;justify-content:space-between;gap:.8rem 1.2rem;flex-wrap:wrap;margin:1rem 0 .4rem;padding:.9rem 1.1rem;border-radius:1rem;background:#24483a;color:#fffdf6}
+.mission-event-strip p{margin:0;min-width:0}
+.mission-event-strip strong,.mission-event-strip span{display:block}
+.mission-event-strip strong{color:#f0d9a6;font-size:1.08rem}
+.mission-event-strip .button{background:#f0d9a6;border-color:#f0d9a6;color:#1d3329}
+.mission-saturday-card.is-event .mission-saturday-feedback{display:none}
+@media(max-width:520px){.mission-event-strip .button{flex:1 1 100%}}

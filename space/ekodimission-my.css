@@ -78,3 +78,6 @@
 .my-panel .ekodi-member-menu{margin:0 0 .9rem}
 .my-panel .ekodi-member-menu[hidden]{display:none!important}
 .my-panel .ekodi-member-menu__participation>.ekodi-member-menu__title{display:none}
+
+.my-action[hidden]{display:none}
+.my-action[data-my-event]{border-color:var(--accent);background:#f2f6ef}

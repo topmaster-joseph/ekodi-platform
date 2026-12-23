@@ -1,6 +1,7 @@
 import { principalFromSupabaseRequest } from './ekodi-principal.js';
 import { isChristmasMessagePath, handleChristmasMessages } from './christmas-2026-message-board.js';
 import { syncApprovedChurchWeeklyNotices } from './church-monthly-official-news.js';
+import { MISSION_YEAREND_SATURDAY, handleMissionSaturdayEvent, isMissionSaturdayEventPath, purgeMissionEventRsvps } from './mission-saturday-event.js';
 
 const CENTRAL_SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const CENTRAL_PUBLISHABLE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
@@ -533,6 +534,7 @@ async function missionEnsureWeeklyDates(env,boardId,today,nextSaturday){
     (SELECT COUNT(*) FROM ekodi_mission_saturday_events WHERE board_id=? AND (
        (meeting_date IN ('2026-11-07','2026-12-26') AND starts_at='11:00' AND ${DEF}) OR
        (meeting_date='2026-12-05' AND starts_at='11:00' AND ${DEF}) OR
+       (meeting_date='2026-12-26' AND ${DEF}) OR
        (meeting_date>'2026-11-07' AND meeting_date<>'2026-12-26' AND meeting_date>=? AND starts_at='17:00' AND ${DEF}))) AS fix`)
     .bind(boardId,until,boardId,today,boardId,today).first().catch(()=>null);
   if(need&&Number(need.has_until)>0&&Number(need.stale)===0&&Number(need.fix)===0)return;
@@ -571,6 +573,12 @@ async function missionEnsureWeeklyDatesOnce(env,boardId,today,nextSaturday){
       AND venue='에코디교회' AND title='토요 성경토론과 함께하는 식사'
       AND status='scheduled'`)
     .bind(MISSION_COAL_SATURDAY.venue,MISSION_COAL_SATURDAY.title,boardId).run();
+  // 2026-12-26 is the Christmas/year-end Saturday (#13091). Only an untouched default
+  // row is converted; edits made on the event admin screen are never overwritten.
+  await env.DB.prepare(`UPDATE ekodi_mission_saturday_events SET starts_at='17:00',venue=?,title=?
+    WHERE board_id=? AND meeting_date='2026-12-26' AND venue='에코디교회'
+      AND title='토요 성경토론과 함께하는 식사' AND status='scheduled'`)
+    .bind(MISSION_YEAREND_SATURDAY.venue,MISSION_YEAREND_SATURDAY.title,boardId).run();
   // Roll back the earlier mistaken weekly-17:00 auto-conversion, bounded to
   // upcoming scheduled rows with the unchanged default event metadata.
   // Explicitly customized venue, title, time and cancelled/history stay intact.
@@ -811,7 +819,7 @@ async function readSharedPublicSchedules(env,instance,{includeMission=true}={}){
     items.push({id:0,source:'ekodimission',sourceLabel:'에코디선교회',date,
       time:String(event.starts_at||'11:00'),venue:String(event.venue||'에코디교회'),
       title:String(event.title||'토요 성경토론과 식사'),
-      url:'/ekodimission?meeting='+encodeURIComponent(date)+'#saturday',kind:'recurring-meeting'});
+      url:date===MISSION_YEAREND_SATURDAY.date?'/ekodimission/saturday/'+date:'/ekodimission?meeting='+encodeURIComponent(date)+'#saturday',kind:'recurring-meeting'});
   }
   const [churchAdminEvents,christmasEvents]=await Promise.all([readChurchAdminEvents(),readChristmasPublicSchedules(today)]);
   for(const event of [...churchAdminEvents,...churchKeyEvents(today)]){
@@ -1104,7 +1112,16 @@ export async function handleSiteBoardRequest(request,env){
   if(route.siteId==='ekodimission'&&sub==='/api/saturday/history'){
     return missionSaturdayHistory(request,env,instance,method);
   }
+  if(route.siteId==='ekodimission'&&isMissionSaturdayEventPath(sub)){
+    // Public application form: the module itself decides what a guest, an account and a manager may do.
+    const today=missionKstToday();
+    await missionEnsureWeeklyDates(env,instance.board_id,today,missionSaturdayFor(today));
+    return handleMissionSaturdayEvent(request,env,{sub,who,instance,
+      audit:(action,target,detail)=>audit(env,instance,who,action,'saturday',target,detail),
+      displayName:()=>displayNameOf(env,instance,who.personId)});
+  }
   if(route.siteId==='ekodimission'&&sub==='/api/saturday'){
+    await purgeMissionEventRsvps(env,missionKstToday());
     // The meeting itself (date, time, place) stays public: Friday notifications and the
     // Church home read it anonymously. Names, replies and counts are for logged-in accounts.
     if(isMutation(method)){const gate=tierGate(instance,who,method,{sub});if(gate)return gate;}

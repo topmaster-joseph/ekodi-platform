@@ -50,8 +50,9 @@ test('mission hub uses mission admin pages and the prep room', () => {
   // SITE-ADMIN-HUB-FLAT-002 (2026-12-20): 토요모임은 바로 아래 프레임(?embed=my)에서 열리고, 「운영 홈」 대신 세부 메뉴가 같은 줄에 있다.
   assert.equal(sat.label, '토요모임'); assert.equal(sat.href, '/ekodimission/prep/?embed=my'); assert.equal(sat.top, false);
   assert.ok(!keys(m).includes('overview') && ['christmas', 'edocs', 'work'].every((k) => keys(m).includes(k)));
+  assert.equal(m.groups[0].items.find((i) => i.key === 'yearend').href, '/ekodimission/saturday/2026-12-26/manage?embed=my');
   assert.equal(m.groups[0].items.find((i) => i.key === 'christmas').href, '/ekodimission/admin/activities?activity=261225-christmas-open-table&embed=my');
-  assert.ok(m.groups.flatMap((g) => g.items).filter((i) => !i.top && !['sosik', 'saturday', 'christmas'].includes(i.key)).every((i) => /^\/ekodimission\/(?:admin\/[a-z-]+|ledger|roster)\?embed=my$/.test(i.href)));
+  assert.ok(m.groups.flatMap((g) => g.items).filter((i) => !i.top && !['sosik', 'saturday', 'christmas', 'yearend'].includes(i.key)).every((i) => /^\/ekodimission\/(?:admin\/[a-z-]+|ledger|roster)\?embed=my$/.test(i.href)));
   assert.equal(m.groups.find((g) => g.id === 'newsletter').items[0].href, '/sosik/ekodimission/admin?embed=my');
   assert.deepEqual(Object.keys(SITE_ADMIN_HUB_MENUS).sort(), ['ekodi-church', 'ekodimission']);
 });
