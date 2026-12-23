@@ -14,7 +14,9 @@ test('guest form is capability-gated, existing authenticated flow retained',()=>
  assert.match(html,/data-christmas-guest="event"/);assert.match(html,/data-christmas-claim/);
  assert.doesNotMatch(html,/주최 에코디선교회 · 협력 에코디교회/);
 });
-test('anonymous intake accepts consented new applications only and does not project identity data',async()=>{
+test('anonymous intake accepts consented new applications only and does not project identity data',async t=>{
+ // 본행사 사전등록은 2026-12-23에 마감된다. 접수 기간 안의 동작을 보는 검사라 시각을 고정한다.
+ t.mock.timers.enable({apis:['Date'],now:new Date('2026-12-20T03:00:00Z')});
  const original=globalThis.fetch;try{
  globalThis.fetch=async(url,init)=>{assert.match(String(url),/mission_christmas_2026_guest_apply$/);assert.equal(init.headers.authorization,undefined);assert.equal(JSON.parse(init.body).p_email,payload.email);return Response.json({ok:true,receipt:'a'.repeat(48),applications:[{activity_key:activity.activity_key,status:'applied',party_size:2,person_id:'private'}]})};
  const response=await spaceWorker.fetch(req('guest',payload),env);assert.equal(response.status,200);assert.match(response.headers.get('cache-control'),/no-store/);assert.deepEqual(await response.json(),{ok:true,receipt:'a'.repeat(48),applications:[{activity_key:activity.activity_key,status:'applied',party_size:2}]});
