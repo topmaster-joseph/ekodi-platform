@@ -25,4 +25,5 @@ test('project data separates estimates, verified records, unknowns and proposals
   assert.match(html,/href="\/cgmurrc\/admin"/);
   assert.match(html,/\.project-nav\{position:sticky;top:69px/,'tabs stay visible while reading a panel');
   assert.match(html,/html body\{overflow:visible!important\}/,'shared overflow must not disable the sticky header and tabs');
+  assert.match(html,/html:root\{scroll-padding-top:84px!important\}/,'shared scroll padding must not hide panel titles behind the tabs');
 });
