@@ -17,7 +17,7 @@ test('canonical Church uses actual two-pane LIVE order/PPT + A/V layout, other t
   assert.match(html,/data-church-view="split"/);
   assert.match(html,/data-church-view="video"/);
   assert.match(html,/data-church-view="guide"/);
-  assert.match(html,/v=20261223-one-screen/);
+  assert.match(html,/v=20261224-live-guide/);
   for(const tenant of [make('/live/biz/','ekodibiz'),make('/ekodichurch/live/','ekodichurch')]){
     const other=await responseBody(tenant);
     assert.doesNotMatch(other,/id="churchLiveGuide"|id="churchHostGuide"/);
@@ -35,7 +35,8 @@ test('church-only split layout preserves embedded video-only public viewer',asyn
 });
 
 test('church guide reads only official public materials and validates schema and date',()=>{
-  assert.match(js,/document\.body\?\.dataset\.tenant!=='ekodichurch'/);
+  // LIVE-GUIDE-MISSION-001 (2026-12-24): 교회(/live/church/)와 선교회(/ekodimission/live)만 안내를 연다.
+  assert.match(js,/if\(!MISSION&&\(TENANT!=='ekodichurch'\|\|location\.pathname!=='\/live\/church\/'\)\)return;/);
   assert.match(js,/location\.pathname!=='\/live\/church\/'/);
   assert.match(js,/\/ekodichurch\/worship\/weekly\.json/);
   assert.match(js,/\/materials\.json/);
