@@ -8,3 +8,4 @@
 .ch input:not([type=checkbox]),.ch select,.ch textarea{display:block;width:100%;margin-top:4px;padding:10px;border:1px solid #b9c5bb;border-radius:9px;font:inherit;font-size:16px;font-weight:400;background:#fff;color:var(--ink)}
 .ch-two{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.ch [hidden]{display:none!important}.ch summary{cursor:pointer;min-height:32px;padding:4px 0}.ch-note{background:#eef3ec;border-radius:10px;padding:10px 12px;font-size:14px}
 @media(max-width:560px){.ch-two{grid-template-columns:1fr}.ch-tabs button{flex:1 1 30%;justify-content:center;padding:8px 6px}}
+.ch-news{margin-top:34px}.ch-news .org-head{margin-bottom:12px}@media(max-width:700px){.org-hero:has(.ch-news){padding:28px 0 24px}}
