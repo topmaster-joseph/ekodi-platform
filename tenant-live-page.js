@@ -6,8 +6,12 @@ export function tenantLivePage(tenant){
   const name=esc(tenant.name),title=esc(tenant.title),home=esc(tenant.home),path=esc(tenant.path),robots=esc(tenant.robots||'index,follow');
   const missionShell=tenant.workspace==='ekodimission';
   const churchShell=tenant.apiTenant==='ekodichurch'&&tenant.path==='/live/church/';
-  const assetVersion=churchShell?'20261223-live-retry':'20261223-live-retry';
-  const shellHead=churchShell?'<link rel="stylesheet" href="/tenant-live-church.css">':missionShell?'<link rel="stylesheet" href="/ekodimission/assets/shell.css">':'';
+  // LIVE-GUIDE-MISSION-001 (2026-12-24 소유자 지시): 에코디선교회 토요모임도 교회 주일모임처럼 라이브에 순서지·PPT·나눔원고를 붙이고,
+  // 진행자가 넘기는 위치를 시청자가 따라가며, 방송 화면에 PPT·순서지를 겹쳐 내보낼 수 있다(같은 엔진, 자료만 사이트별).
+  const guideShell=churchShell||missionShell;
+  const guideOrg=churchShell?'에코디교회':'에코디선교회';
+  const assetVersion='20261224-live-guide';
+  const shellHead=churchShell?'<link rel="stylesheet" href="/tenant-live-church.css">':missionShell?'<link rel="stylesheet" href="/ekodimission/assets/shell.css"><link rel="stylesheet" href="/tenant-live-church.css">':'';
   const header=churchShell?"<header class=\"church-live-site-header site-header\" id=\"top\">\n    <a class=\"church-live-brand\" href=\"/ekodichurch/\" aria-label=\"에코디교회 홈\"><span class=\"brand-mark\" aria-hidden=\"true\">E</span><span><strong>에코디교회</strong><small>EKODI CHURCH</small></span></a>\n    <button type=\"button\" id=\"churchLiveMenu\" class=\"church-live-menu\" aria-controls=\"churchLiveNav\" aria-expanded=\"false\" aria-label=\"메뉴 열기\"><span></span><span></span></button>\n    <nav id=\"churchLiveNav\" aria-label=\"에코디교회 주요 메뉴\">\n      <a href=\"/ekodichurch/#worship\">예배안내</a>\n      <a href=\"/ekodichurch/#online\" aria-current=\"page\">온라인</a>\n      <a href=\"/ekodichurch/#location\">오시는 길</a>\n      <a href=\"/qtin/church\">큐티인 신청</a>\n      <a href=\"/ekodichurch/my/\">마이페이지</a>\n    </nav>\n    <div class=\"church-live-actions\"><span id=\"liveState\">방송 확인 중</span><a href=\"/ekodichurch/#online\">교회 홈</a></div>\n  </header>"
     :missionShell
     ?`<header class="mission-site-header"><a class="mission-brand" href="${home}"><span class="mission-brand-mark">E</span><span><strong>${name}</strong><small>EKODI MISSION</small></span></a><nav aria-label="주요 메뉴" data-mission-nav></nav></header><div class="mission-live-state"><span id="liveState">확인 중</span></div>`
@@ -25,8 +29,8 @@ export function tenantLivePage(tenant){
   </section>`:'';
 
   // Church-only companion: one media engine, separate published worship materials.
-  const churchViewerGuide=churchShell?`<section id="churchLiveGuide" class="church-live-guide" aria-label="예배와 모임 진행 안내">
-    <div class="church-guide-heading"><div><small>ORDER OF SERVICE · LIVE</small><h2 id="churchGuideHeading">예배·모임 진행 안내</h2></div><span id="churchGuideDate">자료 확인 중</span></div>
+  const churchViewerGuide=guideShell?`<section id="churchLiveGuide" class="church-live-guide" aria-label="예배와 모임 진행 안내">
+    <div class="church-guide-heading"><div><small>ORDER OF SERVICE · LIVE</small><h2 id="churchGuideHeading">${churchShell?'예배·모임 진행 안내':'토요모임 진행 안내'}</h2></div><span id="churchGuideDate">자료 확인 중</span></div>
     <div class="church-guide-language">
       <label for="churchGuideLanguage" id="churchGuideLanguageLabel">안내 언어</label>
       <select id="churchGuideLanguage" aria-label="안내 자료 표시 언어">
@@ -42,20 +46,22 @@ export function tenantLivePage(tenant){
     <div class="church-guide-tabs" role="tablist" aria-label="안내 자료 유형">
       <button id="churchGuideOrderTab" type="button" role="tab" aria-controls="churchGuideOrder" aria-selected="true" data-church-material="order">순서지</button>
       <button id="churchGuideSlidesTab" type="button" role="tab" aria-controls="churchGuideSlides" aria-selected="false" data-church-material="slides">안내 PPT</button>
+      ${missionShell?'<button id="churchGuideScriptTab" type="button" role="tab" aria-controls="churchGuideScript" aria-selected="false" data-church-material="script" disabled>나눔원고</button>':''}
     </div>
     <section id="churchGuideOrder" role="tabpanel" aria-labelledby="churchGuideOrderTab"><p class="church-guide-current" id="churchGuideCurrent">진행 순서를 확인하고 있습니다.</p><ol class="church-guide-order" id="churchGuideOrderList"></ol></section>
     <section id="churchGuideSlides" role="tabpanel" aria-labelledby="churchGuideSlidesTab" hidden>
       <div class="church-guide-slide" aria-live="polite"><small id="churchGuideSlideKicker"></small><h3 id="churchGuideSlideTitle">발표자료 준비 중</h3><div id="churchGuideSlideLines"></div></div>
     </section>
+    ${missionShell?'<section id="churchGuideScript" class="church-guide-script" role="tabpanel" aria-labelledby="churchGuideScriptTab" hidden><div id="churchGuideScriptBody"></div></section>':''}
     <div class="church-guide-bottom"><span id="churchGuideCount" aria-live="polite">안내 준비 중</span><div><button type="button" id="churchGuideFollow" aria-pressed="true">진행자 따라가기</button><button type="button" id="churchGuidePrev" aria-label="이전 자료">이전</button><button type="button" id="churchGuideNext" aria-label="다음 자료">다음</button></div></div>
-    <p class="church-guide-sync" id="churchGuideStatus" role="status" aria-live="polite">공개된 예배자료를 연결하고 있습니다.</p>
-    <a class="church-guide-source" id="churchGuideSource" href="/ekodichurch/#worship">공식 예배자료 열기</a>
+    <p class="church-guide-sync" id="churchGuideStatus" role="status" aria-live="polite">${churchShell?'공개된 예배자료를 연결하고 있습니다.':'공개된 토요모임 순서지를 연결하고 있습니다.'}</p>
+    <a class="church-guide-source" id="churchGuideSource" href="${churchShell?'/ekodichurch/#worship':'/ekodimission/'}">${churchShell?'공식 예배자료 열기':'에코디선교회 홈'}</a>
   </section>`:'';
-  const churchHostGuide=churchShell?`<details class="church-host-guide" id="churchHostGuide"><summary>순서지 · PPT 진행 제어</summary>
-    <p>로그인 권한을 확인한 방송 진행자만 서버에 현재 순서를 공유할 수 있습니다. 자료는 교회에서 발행한 원본을 사용합니다.</p>
+  const churchHostGuide=guideShell?`<details class="church-host-guide" id="churchHostGuide" open><summary>순서지 · PPT 진행 제어</summary>
+    <p>로그인 권한을 확인한 방송 진행자만 서버에 현재 순서를 공유할 수 있습니다. 자료는 ${guideOrg}에서 검토·공개한 원본을 사용합니다. 아래 「장면 · 소스」에서 PPT·순서지를 방송 화면에 겹칠 수 있습니다.</p>
     <div class="church-host-guide-actions"><button type="button" id="churchHostPrev" disabled>← 이전</button><strong id="churchHostProgress">자료 준비 중</strong><button type="button" id="churchHostNext" disabled>다음 →</button></div>
     <p id="churchHostGuideStatus" role="status">방송 시작 뒤 진행자 조작이 활성화됩니다.</p>
-    <a href="/ekodichurch/mypage/">교회 마이페이지 · 예배자료 검토·공개</a>
+    <a href="${churchShell?'/ekodichurch/mypage/':'/ekodimission/my/?tab=site&admin=saturday'}">${churchShell?'교회 마이페이지 · 예배자료 검토·공개':'선교회 모임준비실 · 순서지 검토·공개'}</a>
   </details>`:'';
   const shellScript=churchShell?'<script src="/tenant-live-church.js" defer></script>':missionShell?'<script src="/ekodimission/assets/shell.js" defer></script>':'';
   const body=`<!doctype html><html lang="ko-KR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="${robots}"><title>${title}</title><meta name="description" content="${name} 실시간 방송"><link rel="stylesheet" href="/tenant-live.css?v=${assetVersion}"><link rel="stylesheet" href="/live-interpretation.css?v=20261107-1">${shellHead}</head>
@@ -78,7 +84,9 @@ ${header}
     <details class="source-manager compact-section" open><summary>장면 · 소스</summary>
       <div class="source-subhead"><strong>방송 화면</strong><span>클릭하거나 미리보기에 끌어놓기</span></div>
       <button id="presenterOverlaySource" class="source-card" type="button" draggable="true"><b>발표자</b><span>화면에 추가</span></button>
-      <button id="chatOverlaySource" class="source-card" type="button" draggable="true"><b>채팅</b><span>화면에 추가</span></button>
+      <button id="chatOverlaySource" class="source-card" type="button" draggable="true"><b>채팅</b><span>화면에 추가</span></button>${guideShell?`
+      <button id="slidesOverlaySource" class="source-card" type="button" draggable="true"><b>PPT</b><span>화면에 추가</span></button>
+      <button id="orderOverlaySource" class="source-card" type="button" draggable="true"><b>순서지</b><span>화면에 추가</span></button>`:''}
       <div class="camera-connect"><select id="extraCameraSelect" aria-label="이 기기 추가 카메라"><option value="">이 기기 카메라</option></select><button id="connectExtraCameraButton" type="button">연결</button></div>
       <div id="extraCameraSources" class="source-list"></div>
     </details>

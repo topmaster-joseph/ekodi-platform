@@ -157,7 +157,7 @@ function setSourceVideo(id,stream){const video=$(id);if(!video)return;video.srcO
 function drawContained(ctx,video,x,y,w,h){ctx.fillStyle='#090b0a';ctx.fillRect(x,y,w,h);if(!video?.videoWidth||!video?.videoHeight)return;const scale=Math.min(w/video.videoWidth,h/video.videoHeight),dw=video.videoWidth*scale,dh=video.videoHeight*scale;ctx.drawImage(video,x+(w-dw)/2,y+(h-dh)/2,dw,dh)}
 function drawCovered(ctx,video,x,y,w,h){if(!video?.videoWidth||!video?.videoHeight){ctx.fillStyle='#142019';ctx.fillRect(x,y,w,h);return}const scale=Math.max(w/video.videoWidth,h/video.videoHeight),sw=w/scale,sh=h/scale,sx=(video.videoWidth-sw)/2,sy=(video.videoHeight-sh)/2;ctx.drawImage(video,sx,sy,sw,sh,x,y,w,h)}
 function programBox(){const stage=$('programStage');if(!stage)return null;const rect=stage.getBoundingClientRect();if(!rect.width||!rect.height)return null;const target=state.canvas?state.canvas.width/state.canvas.height:16/9;let width=rect.width,height=rect.height,left=0,top=0;if(width/height>target){width=height*target;left=(rect.width-width)/2}else if(width/height<target){height=width/target;top=(rect.height-height)/2}return {rect,left,top,width,height}}
-function overlayDefaults(type,index=0){const video=type!=='chat';return {x:Math.min(.72,.04+(index%3)*.29),y:Math.min(.72,.08+Math.floor(index/3)*.22),w:video ? .26 : .34,h:video ? .146 : .38}}
+function overlayDefaults(type,index=0){if(type==='slides')return {x:.04,y:.62,w:.92,h:.32};if(type==='order')return {x:.7,y:.06,w:.27,h:.62};const video=type!=='chat';return {x:Math.min(.72,.04+(index%3)*.29),y:Math.min(.72,.08+Math.floor(index/3)*.22),w:video ? .26 : .34,h:video ? .146 : .38}}
 function createOverlayVideo(stream,id){const video=document.createElement('video');video.className='source-video';video.autoplay=true;video.playsInline=true;video.muted=true;video.srcObject=stream;video.dataset.overlayVideo=id;$('programStage')?.append(video);video.play?.().catch(()=>{});return video}
 function ensureOverlay(id,{type='video',label='소스',stream=null}={}){let overlay=state.overlays.get(id);if(!overlay){overlay={id,type,label,visible:false,...overlayDefaults(type,state.overlays.size),stream:null,video:null};state.overlays.set(id,overlay)}overlay.label=label||overlay.label;overlay.type=type;if(stream&&overlay.stream!==stream){overlay.stream=stream;overlay.video?.remove?.();overlay.video=createOverlayVideo(stream,id)}syncOverlayHandles();return overlay}
 function overlayHandle(id){const layer=$('programOverlayLayer');if(!layer)return null;let h=[...layer.querySelectorAll('[data-program-overlay]')].find(node=>node.dataset.programOverlay===id);if(h)return h;const overlay=state.overlays.get(id);if(!overlay)return null;h=document.createElement('div');h.className='program-drag-handle';h.dataset.programOverlay=id;const label=document.createElement('span');label.textContent=overlay.label;const close=document.createElement('button');close.type='button';close.className='overlay-remove';close.textContent='×';close.addEventListener('click',event=>{event.stopPropagation();removeOverlay(id)});const grip=document.createElement('i');grip.className='overlay-resize';grip.dataset.overlayResize='true';grip.title='끌어서 크기 조절';grip.setAttribute('aria-hidden','true');h.title='끌어서 이동 · 모서리로 자유 크기 조절(Shift: 비율 유지) · 휠로 확대/축소';h.tabIndex=0;h.setAttribute('role','group');h.setAttribute('aria-label',`${overlay.label} 소스 (방향키 이동, +/- 크기)`);h.append(label,close,grip);layer.append(h);h.addEventListener('wheel',event=>{event.preventDefault();scaleOverlay(id,event.deltaY<0?1.06:1/1.06)},{passive:false});h.addEventListener('keydown',event=>overlayKey(event,id));h.addEventListener('pointerdown',beginOverlayDrag);h.addEventListener('pointermove',moveOverlayDrag);h.addEventListener('pointerup',endOverlayDrag);h.addEventListener('pointercancel',endOverlayDrag);return h}
@@ -172,7 +172,12 @@ function beginOverlayDrag(event){if(event.target.closest('.overlay-remove'))retu
 function moveOverlayDrag(event){const drag=state.overlayDrag;if(!drag||drag.pointerId!==event.pointerId)return;const overlay=state.overlays.get(drag.id),box=programBox();if(!overlay||!box)return;if(drag.mode==='resize'){let w=drag.startW+(event.clientX-drag.startX)/box.width,h=drag.startH+(event.clientY-drag.startY)/box.height;if(drag.keepRatio||event.shiftKey){const ratio=drag.startW/drag.startH;h=w/ratio}overlay.w=Math.max(OVERLAY_MIN,Math.min(1-overlay.x,w));overlay.h=Math.max(OVERLAY_MIN,Math.min(1-overlay.y,h));syncOverlayHandles();return}const left=box.rect.left+box.left,top=box.rect.top+box.top;overlay.x=Math.max(0,Math.min(1-overlay.w,(event.clientX-left-drag.offsetX)/box.width));overlay.y=Math.max(0,Math.min(1-overlay.h,(event.clientY-top-drag.offsetY)/box.height));syncOverlayHandles()}
 function endOverlayDrag(event){if(!state.overlayDrag||state.overlayDrag.pointerId!==event.pointerId)return;event.currentTarget.classList.remove('dragging','resizing');try{event.currentTarget.releasePointerCapture?.(event.pointerId)}catch{}state.overlayDrag=null}
 function drawChatOverlay(ctx,overlay,w,h){const x=Math.round(overlay.x*w),y=Math.round(overlay.y*h),ow=Math.round(overlay.w*w),oh=Math.round(overlay.h*h);ctx.save();ctx.fillStyle='rgba(16,21,18,.82)';ctx.fillRect(x,y,ow,oh);ctx.fillStyle='#fff';ctx.font='700 20px sans-serif';ctx.fillText('실시간 채팅',x+16,y+28);let line=y+58;for(const row of state.chatMessages.slice(-6)){ctx.fillStyle='#b9d1c1';ctx.font='700 14px sans-serif';ctx.fillText(String(row.displayName||'참여자').slice(0,16),x+16,line);ctx.fillStyle='#fff';ctx.font='500 16px sans-serif';let text=String(row.message||'').slice(0,70);while(ctx.measureText(text).width>ow-32&&text.length>4)text=text.slice(0,-2);ctx.fillText(text,x+16,line+20);line+=46;if(line>y+oh-18)break}ctx.restore()}
-function drawOverlays(ctx,w,h){for(const overlay of state.overlays.values()){if(!overlay.visible)continue;if(overlay.type==='chat'){drawChatOverlay(ctx,overlay,w,h);continue}if(!overlay.video?.videoWidth)continue;const x=Math.round(overlay.x*w),y=Math.round(overlay.y*h),ow=Math.round(overlay.w*w),oh=Math.round(overlay.h*h);ctx.fillStyle='#f6f1e8';ctx.fillRect(x-3,y-3,ow+6,oh+6);drawCovered(ctx,overlay.video,x,y,ow,oh)}}
+// LIVE-GUIDE-MISSION-001 (2026-12-24): 방송 화면에 겹치는 PPT·순서지(안내 패널과 같은 현재 장을 그린다).
+function wrapText(ctx,text,maxWidth){const out=[];let line='';for(const ch of String(text||'')){const next=line+ch;if(ctx.measureText(next).width>maxWidth&&line){out.push(line);line=ch.trim()?ch:''}else line=next}if(line)out.push(line);return out}
+function drawGuideOverlay(ctx,overlay,w,h){const g=state.guide;if(!g)return;const x=Math.round(overlay.x*w),y=Math.round(overlay.y*h),ow=Math.round(overlay.w*w),oh=Math.round(overlay.h*h);ctx.save();ctx.beginPath();ctx.rect(x,y,ow,oh);ctx.clip();ctx.fillStyle='rgba(13,33,27,.86)';ctx.fillRect(x,y,ow,oh);const pad=Math.max(12,Math.round(oh*.07));
+  if(overlay.type==='order'){const size=Math.max(14,Math.min(26,Math.round(oh/16)));ctx.fillStyle='#cfe3d6';ctx.font=`700 ${Math.round(size*.8)}px sans-serif`;ctx.fillText(g.kicker||'',x+pad,y+pad+size*.8);let line=y+pad+size*2.2;(g.steps||[]).forEach((row,i)=>{if(line>y+oh-pad)return;const on=i===g.current;ctx.fillStyle=on?'#ffe08a':'#ffffff';ctx.font=`${on?800:600} ${size}px sans-serif`;let t=String(i+1).padStart(2,'0')+'  '+row[0];while(ctx.measureText(t).width>ow-pad*2&&t.length>4)t=t.slice(0,-2);ctx.fillText(t,x+pad,line);line+=size*1.25;if(row[1]){ctx.fillStyle='#b9d1c1';ctx.font=`500 ${Math.round(size*.72)}px sans-serif`;let d=row[1];while(ctx.measureText(d).width>ow-pad*2-size*1.6&&d.length>4)d=d.slice(0,-2);ctx.fillText(d,x+pad+size*1.6,line);line+=size*1.05}line+=size*.35});ctx.restore();return}
+  const title=Math.max(18,Math.min(54,Math.round(oh/5.2))),body=Math.round(title*.62);ctx.fillStyle='#cfe3d6';ctx.font=`700 ${Math.round(body*.8)}px sans-serif`;ctx.fillText(g.kicker||'',x+pad,y+pad+body*.8);ctx.fillStyle='#ffffff';ctx.font=`800 ${title}px sans-serif`;let line=y+pad+body*.8+title*1.15;for(const t of wrapText(ctx,g.title||'',ow-pad*2).slice(0,2)){ctx.fillText(t,x+pad,line);line+=title*1.15}ctx.font=`500 ${body}px sans-serif`;ctx.fillStyle='#eef5f0';for(const row of g.lines||[]){for(const t of wrapText(ctx,row,ow-pad*2)){if(line>y+oh-pad)break;ctx.fillText(t,x+pad,line);line+=body*1.35}}ctx.restore()}
+function drawOverlays(ctx,w,h){for(const overlay of state.overlays.values()){if(!overlay.visible)continue;if(overlay.type==='chat'){drawChatOverlay(ctx,overlay,w,h);continue}if(overlay.type==='slides'||overlay.type==='order'){drawGuideOverlay(ctx,overlay,w,h);continue}if(!overlay.video?.videoWidth)continue;const x=Math.round(overlay.x*w),y=Math.round(overlay.y*h),ow=Math.round(overlay.w*w),oh=Math.round(overlay.h*h);ctx.fillStyle='#f6f1e8';ctx.fillRect(x-3,y-3,ow+6,oh+6);drawCovered(ctx,overlay.video,x,y,ow,oh)}}
 function drawProgram(){if(!state.ctx||!state.canvas)return;const ctx=state.ctx,w=state.canvas.width,h=state.canvas.height,camera=$('cameraSource'),screen=$('screenSource');ctx.fillStyle='#090b0a';ctx.fillRect(0,0,w,h);if(state.screen&&screen?.videoWidth){drawContained(ctx,screen,0,0,w,h);const presenter=ensureOverlay('presenter',{type:'video',label:'발표자',stream:state.local});presenter.visible=!state.presenterHidden}else{(state.cameraFit==='cover'?drawCovered:drawContained)(ctx,camera,0,0,w,h);const presenter=state.overlays.get('presenter');if(presenter)presenter.visible=false}drawOverlays(ctx,w,h);syncOverlayHandles();scheduleDraw()}
 // requestAnimationFrame stops while the studio tab is hidden, which froze the
 // published program for every viewer; fall back to a timer when hidden.
@@ -194,6 +199,7 @@ function sourceCard(id,label,{subtitle='화면에 추가',onDelete=null}={}){
 function renderSourceCards(){
   const presenter=$('presenterOverlaySource');if(presenter){const active=state.overlays.get('presenter')?.visible;presenter.querySelector('span').textContent=active?'빼기':'추가';presenter.classList.toggle('active',Boolean(active))}
   const chat=$('chatOverlaySource');if(chat){const active=state.overlays.get('chat')?.visible;chat.querySelector('span').textContent=active?'빼기':'추가';chat.classList.toggle('active',Boolean(active))}
+  for(const [id,el] of [['slides','slidesOverlaySource'],['order','orderOverlaySource']]){const card=$(el);if(card){const active=state.overlays.get(id)?.visible;card.querySelector('span').textContent=active?'빼기':'추가';card.classList.toggle('active',Boolean(active))}}
   const cameras=$('extraCameraSources');if(cameras){cameras.replaceChildren();for(const [id,item] of state.extraCameras)cameras.append(sourceCard(id,item.label,{onDelete:()=>disconnectExtraCamera(id)}))}
   const managed=$('managementCameraSources'),participants=$('participantSources');if(managed)managed.replaceChildren();if(participants)participants.replaceChildren();
   for(const [id,item] of state.participantPulls){const card=sourceCard(id,item.label,{subtitle:item.ready?'추가':'연결 중'});if(item.kind==='management_camera')managed?.append(card);else participants?.append(card)}
@@ -242,7 +248,7 @@ async function publishManagementDeviceCamera(pairCode){if(state.managementDevice
 function pollManagementDeviceApproval(pairCode){clearTimeout(state.managementCameraTimer);const poll=async()=>{try{const data=await managementCameraApi(pairCode,'status');const status=data.pair?.status||'';note(managementPairLabel(status),'managementCameraDeviceStatus');if(['approved','connected'].includes(status)){await publishManagementDeviceCamera(pairCode);return}if(['revoked','expired'].includes(status))return}catch(error){note(error.status===410?'만료됨':'승인 확인 실패','managementCameraDeviceStatus');return}state.managementCameraTimer=setTimeout(poll,1800)};void poll()}
 async function connectManagementDeviceCamera(){const pairCode=cfg.cameraPair;if(!pairCode)return;try{state.managementDeviceKey=managementDeviceKey(pairCode);await acquireManagementDeviceCamera();await managementCameraApi(pairCode,'request',{method:'POST',body:JSON.stringify({deviceKey:state.managementDeviceKey,label:'관리 카메라'})});note('승인 대기','managementCameraDeviceStatus');pollManagementDeviceApproval(pairCode)}catch(error){note(`연결 실패: ${error.message}`,'managementCameraDeviceStatus')}}
 async function switchManagementDeviceCamera(){state.managementFacing=state.managementFacing==='environment'?'user':'environment';try{await acquireManagementDeviceCamera();note(state.managementFacing==='environment'?'후면 카메라':'전면 카메라','managementCameraDeviceStatus')}catch(error){note(`전환 실패: ${error.message}`,'managementCameraDeviceStatus')}}
-function setupProgramDrop(){const stage=$('programStage');if(!stage)return;stage.addEventListener('dragover',event=>{if(event.dataTransfer?.types?.includes('text/ekodi-overlay')){event.preventDefault();stage.classList.add('drop-ready')}});stage.addEventListener('dragleave',()=>stage.classList.remove('drop-ready'));stage.addEventListener('drop',event=>{event.preventDefault();stage.classList.remove('drop-ready');const id=event.dataTransfer?.getData('text/ekodi-overlay');if(id)addOverlay(id)})}
+function setupProgramDrop(){const stage=$('programStage');if(!stage)return;stage.addEventListener('dragover',event=>{if(event.dataTransfer?.types?.includes('text/ekodi-overlay')){event.preventDefault();stage.classList.add('drop-ready')}});stage.addEventListener('dragleave',()=>stage.classList.remove('drop-ready'));stage.addEventListener('drop',event=>{event.preventDefault();stage.classList.remove('drop-ready');const id=event.dataTransfer?.getData('text/ekodi-overlay');if((id==='slides'||id==='order')&&state.guide)ensureOverlay(id,{type:id,label:id==='slides'?'PPT':'순서지'});if(id)addOverlay(id)})}
 function trackPayload(pc,stream,source='camera',languageCode=''){return pc.getTransceivers().filter(t=>t.sender?.track&&stream.getTracks().includes(t.sender.track)).map((t,index)=>({mid:t.mid,trackName:`${source}-${t.sender.track.kind}-${Date.now()}-${index}`,kind:t.sender.track.kind,sourceType:t.sender.track.kind==='audio'?'microphone':source,languageCode:languageCode||null}))}
 async function publishStream(stream,source='camera'){for(const track of stream.getTracks())state.pc.addTrack(track,stream);const offer=await state.pc.createOffer();await state.pc.setLocalDescription(offer);await waitIce(state.pc);const tracks=trackPayload(state.pc,stream,source);if(tracks.some(t=>!t.mid))throw new Error('media_negotiation_not_ready');const data=await api(`/rooms/${state.room.id}/sessions/${state.session.id}/publish`,{method:'POST',session:true,body:JSON.stringify({sessionDescription:state.pc.localDescription,tracks})});const answer=providerDescription(data);if(!answer?.sdp)throw new Error('media_server_answer_missing');await state.pc.setRemoteDescription(answer)}
 
@@ -445,6 +451,9 @@ $('presenterOverlaySource')?.addEventListener('dragstart',event=>event.dataTrans
 $('presenterOverlaySource')?.addEventListener('click',()=>state.overlays.get('presenter')?.visible?removeOverlay('presenter'):addOverlay('presenter'));
 $('chatOverlaySource')?.addEventListener('dragstart',event=>event.dataTransfer?.setData('text/ekodi-overlay','chat'));
 $('chatOverlaySource')?.addEventListener('click',()=>state.overlays.get('chat')?.visible?removeOverlay('chat'):addOverlay('chat'));
+// LIVE-GUIDE-MISSION-001: PPT·순서지 겹치기 소스(교회·선교회 라이브). 안내 패널의 현재 장을 받아 그린다.
+for(const [id,el,label] of [['slides','slidesOverlaySource','PPT'],['order','orderOverlaySource','순서지']]){const card=$(el);if(!card)continue;card.addEventListener('dragstart',event=>event.dataTransfer?.setData('text/ekodi-overlay',id));card.addEventListener('click',()=>{if(state.overlays.get(id)?.visible)return removeOverlay(id);if(!state.guide)return note('공개된 순서지·PPT를 불러온 뒤 방송 화면에 추가할 수 있습니다.');ensureOverlay(id,{type:id,label});addOverlay(id)})}
+addEventListener('ekodi:live:guide',event=>{state.guide=event.detail||null});
 $('connectExtraCameraButton')?.addEventListener('click',connectExtraCamera);
 $('landscapeButton')?.addEventListener('click',()=>setProgramOrientation('landscape'));
 $('portraitButton')?.addEventListener('click',()=>setProgramOrientation('portrait'));
@@ -500,16 +509,42 @@ function showLiveShare(on){const box=document.getElementById('liveShare');if(!bo
 })();
 
 
+/* LIVE-GUIDE-MISSION-001: 선교회 토요모임 행(church_worship_materials, saturday) → 라이브 순서지·PPT·나눔원고.
+ * 순서는 모임준비실 기본 순서(여는찬양·말씀 읽기·하브루타 나눔·결단찬양·마침기도)와 같다. 성경 원문은 싣지 않는다(요약 원고만). */
+function missionGuidePacket(row){
+  const text=v=>String(v||'').trim();
+  const songsFor=slot=>text(row?.songs).split(/\r?\n/).map(l=>l.trim().match(/^([^:：]{1,20})[:：]\s*(.*)$/)).filter(m=>m&&m[1].trim()===slot).map(m=>m[2].trim()).join(', ');
+  const script=(Array.isArray(row?.sermon?.sections)?row.sermon.sections:[]).map(x=>({title:text(x?.title).slice(0,80),paras:(Array.isArray(x?.paras)?x.paras:[]).map(text).filter(Boolean).map(v=>v.slice(0,1200)).slice(0,12)})).filter(x=>x.title&&x.paras.length).slice(0,10);
+  const questions=(script.find(x=>/질문/.test(x.title))||{paras:[]}).paras;
+  const opening=songsFor('여는찬양')||'곡 미정',closing=songsFor('결단찬양')||'곡 미정',title=text(row?.title),scripture=text(row?.scripture)||'공통본문 확인필요',preacher=text(row?.preacher);
+  const steps=[['여는찬양',opening],['말씀 읽기',scripture],['하브루타 나눔',[title&&'「'+title+'」',preacher].filter(Boolean).join(' · ')],['결단찬양',closing],['마침기도','인도자']];
+  const K='EKODI MISSION';
+  const slides=[{kicker:K,title:'에코디선교회 토요모임',lines:[[text(row?.service_date),text(row?.service_time)].filter(Boolean).join(' · '),title].filter(Boolean)},
+    {kicker:K,title:'여는찬양',lines:opening.split(/\s*,\s*/)},
+    {kicker:K,title:'말씀 읽기',lines:[scripture,title].filter(Boolean)},
+    {kicker:K,title:'하브루타 나눔',lines:[title,preacher].filter(Boolean)},
+    ...questions.slice(0,8).map((q,i)=>({kicker:K,title:'하브루타 나눔 · 질문 '+(i+1),lines:[q]})),
+    {kicker:K,title:'결단찬양',lines:closing.split(/\s*,\s*/)},
+    {kicker:K,title:'마침기도',lines:[text(row?.prayer)||'인도자']},
+    ...(text(row?.notice)?[{kicker:K,title:'모임 소식',lines:[text(row.notice)]}]:[])];
+  return {steps,slides,script};
+}
 /* Church-only guide: official public worship packet + server-owned presentation cursor.
  * A viewer can navigate locally; only the authorized broadcast host can publish changes.
  */
 (()=>{
   'use strict';
-  if(document.body?.dataset.tenant!=='ekodichurch'||location.pathname!=='/live/church/')return;
+  // LIVE-GUIDE-MISSION-001 (2026-12-24 소유자 지시): 에코디선교회 토요모임도 같은 안내(순서지·PPT·나눔원고, 진행자 따라가기).
+  const TENANT=document.body?.dataset.tenant||'';
+  const MISSION=TENANT==='ekodimission'&&/^\/(?:ekodimission\/live\/?|mission\/live\/)$/.test(location.pathname);
+  if(!MISSION&&(TENANT!=='ekodichurch'||location.pathname!=='/live/church/'))return;
+  const KICKER=MISSION?'EKODI MISSION':'EKODI CHURCH';
+  // 공개 승인 확인(익명·읽기 전용). 이 값들은 위 방송 모듈 안쪽 상수라 여기서 다시 둔다(없으면 ReferenceError 로 안내가 늘 '확인 불가'였다).
+  const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co',PUBLISHABLE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
   const $=id=>document.getElementById(id), guide=$('churchLiveGuide');
   if(!guide||!$('churchHostGuide'))return;
   const params=new URLSearchParams(location.search);
-  const activity=['sunday','prayer','fellowship','event','mission'].includes(params.get('activity'))?params.get('activity'):'sunday';
+  const activity=MISSION?'saturday':['sunday','prayer','fellowship','event','mission'].includes(params.get('activity'))?params.get('activity'):'sunday';
   const ISO=/^20\d{2}-\d{2}-\d{2}$/;
   const meeting={
     prayer:['모임 시작','말씀 읽기','기도 제목 나눔','함께 기도','마침'],
@@ -553,13 +588,15 @@ function showLiveShare(on){const box=document.getElementById('liveShare');if(!bo
     guideLanguage=value;if(manual)guideLanguageManual=true;
     const t=GUIDE_UI[value],ids=['churchGuideHeading','churchGuideLanguageLabel',null,null,null,'churchGuideOrderTab','churchGuideSlidesTab','churchGuideFollow','churchGuidePrev','churchGuideNext','churchGuideSource',null,'churchGuideLanguageNote'];
     ids.forEach((id,i)=>{if(id&&$(id))$(id).textContent=t[i]});
+    // 선교회 토요모임: 제목·바로가기는 선교회 표기(다른 언어는 안내 표기 그대로, 바로가기만 선교회 홈).
+    if(MISSION){if(value==='ko')$('churchGuideHeading').textContent='토요모임 진행 안내';$('churchGuideSource').textContent=value==='ko'?'에코디선교회 홈':'EKODI Mission'}
     document.querySelectorAll('button[data-church-view]').forEach((button,i)=>{if(t[i+2])button.textContent=t[i+2]});
     $('churchGuideLanguage').value=value;
     guide.lang=value;
     if(manual){try{sessionStorage.setItem('ekodi:church:guide-language',value)}catch{}}
     render();
   }
-  let date='',deck='',steps=[],slides=[],index=0,revision=0,room='',role='',busy=false,following=true,tab='order';
+  let date='',deck='',steps=[],slides=[],script=[],index=0,revision=0,room='',role='',busy=false,following=true,tab='order';
   const status=msg=>{$('churchGuideStatus').textContent=msg};
   const hostStatus=msg=>{$('churchHostGuideStatus').textContent=msg};
   const count=()=>slides.length||steps.length||1;
@@ -589,10 +626,22 @@ function showLiveShare(on){const box=document.getElementById('liveShare');if(!bo
   }
   function tabTo(name){
     if(name==='slides'&&!slides.length)return;
+    if(name==='script'&&!script.length)return;
     tab=name;
     $('churchGuideOrder').hidden=name!=='order';$('churchGuideSlides').hidden=name!=='slides';
+    if($('churchGuideScript'))$('churchGuideScript').hidden=name!=='script';
     $('churchGuideOrderTab').setAttribute('aria-selected',String(name==='order'));
     $('churchGuideSlidesTab').setAttribute('aria-selected',String(name==='slides'));
+    $('churchGuideScriptTab')?.setAttribute('aria-selected',String(name==='script'));
+  }
+  function renderScript(){
+    const box=$('churchGuideScriptBody'),tabButton=$('churchGuideScriptTab');if(!box||!tabButton)return;
+    tabButton.disabled=!script.length;box.replaceChildren();
+    for(const section of script){
+      const h=document.createElement('h4');h.textContent=section.title;box.append(h);
+      if(/질문/.test(section.title)){const ol=document.createElement('ol');for(const text of section.paras){const li=document.createElement('li');li.textContent=text;ol.append(li)}box.append(ol)}
+      else for(const text of section.paras){const p=document.createElement('p');p.textContent=text;box.append(p)}
+    }
   }
   function viewTo(name){
     if(!['split','video','guide'].includes(name))return;
@@ -613,7 +662,7 @@ function showLiveShare(on){const box=document.getElementById('liveShare');if(!bo
     const slide=slides[index]||null;
     const title=String(slide?.title||steps[index]?.[0]||'진행 안내');
     $('churchGuideCurrent').textContent=GUIDE_UI[guideLanguage][11]+' · '+title.replace(/\s+/g,' ');
-    $('churchGuideSlideKicker').textContent=String(slide?.kicker||'EKODI CHURCH');
+    $('churchGuideSlideKicker').textContent=String(slide?.kicker||KICKER);
     $('churchGuideSlideTitle').textContent=title;
     const lines=$('churchGuideSlideLines');lines.replaceChildren();
     for(const row of (Array.isArray(slide?.lines)?slide.lines:[]).slice(0,14)){
@@ -629,8 +678,11 @@ function showLiveShare(on){const box=document.getElementById('liveShare');if(!bo
       if(row[1]){const small=document.createElement('small');small.textContent=String(row[1]);info.append(small)}
       li.append(number,info);list.append(li);
     });
+    // 방송 화면 겹치기(PPT·순서지 소스)가 같은 장을 그리도록 현재 안내를 알린다.
+    try{dispatchEvent(new CustomEvent('ekodi:live:guide',{detail:{kicker:String(slide?.kicker||KICKER),title,lines:(Array.isArray(slide?.lines)?slide.lines:[]).map(String).slice(0,8),steps:steps.map(r=>[String(r[0]),String(r[1]||'')]),current}}))}catch{}
   }
   async function load(){
+    if(MISSION)return loadMission();
     if(activity!=='sunday'){
       steps=(meeting[activity]||meeting.fellowship).map(text=>[text,'']);
       deck='meeting-'+activity;
@@ -682,6 +734,36 @@ function showLiveShare(on){const box=document.getElementById('liveShare');if(!bo
       hostStatus('예배자료는 교회 마이페이지에서 최종 검토·공개 승인한 뒤 시청자에게 표시됩니다.');render();
     }
   }
+  // 선교회 토요모임: 공개 승인(is_published)된 saturday 행 하나로 순서지·PPT·나눔원고를 만든다(원본은 모임준비실).
+  async function loadMission(){
+    try{
+      const specified=params.get('date');
+      if(specified!==null&&!ISO.test(specified))throw Error('invalid date');
+      const shift=n=>new Date(Date.parse(todayKst()+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
+      const query=new URLSearchParams({select:'service_date,service_time,scripture,title,preacher,songs,prayer,notice,sermon',service_type:'eq.saturday',is_published:'eq.true',order:'service_date.asc',limit:'8'});
+      if(specified)query.set('service_date','eq.'+specified);else{query.append('service_date','gte.'+shift(-3));query.append('service_date','lte.'+shift(6))}
+      const signal=typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal.timeout(8000):undefined;
+      const response=await fetch(SUPABASE_URL+'/rest/v1/church_worship_materials?'+query,{cache:'no-store',credentials:'omit',signal,headers:{apikey:PUBLISHABLE_KEY,authorization:'Bearer '+PUBLISHABLE_KEY,accept:'application/json'}});
+      if(!response.ok)throw Error('publication_lookup_unavailable');
+      const rows=await response.json();if(!Array.isArray(rows))throw Error('publication_lookup_invalid');
+      const today=todayKst(),pick=rows.find(r=>r?.service_date>=today)||rows.filter(r=>r?.service_date<today).pop();
+      if(!pick)throw Error('no_current_published_saturday');
+      const packet=missionGuidePacket(pick);
+      date=pick.service_date;steps=packet.steps;slides=packet.slides;script=packet.script;deck='saturday-'+date;
+      $('churchGuideDate').textContent=date+' · 에코디선교회 토요모임';
+      status('공개된 토요모임 순서지·PPT '+slides.length+'장'+(script.length?'·나눔원고':'')+' 연결됨');
+      hostStatus('방송 시작 뒤 다음·이전으로 진행상황을 시청자와 공유하고, 「장면 · 소스」에서 PPT·순서지를 방송 화면에 겹칠 수 있습니다.');
+      renderScript();render();
+      if(role==='viewer')void readCursor();
+    }catch(error){
+      steps=[['토요모임 순서지 확인','모임준비실에서 최종 검토·공개한 순서지만 표시합니다.']];slides=[];script=[];deck='';
+      $('churchGuideDate').textContent='공개 자료 확인 필요';
+      console.warn('[EKODI Live mission guide]',error?.message||error);
+      const unavailable=error?.message!=='no_current_published_saturday';
+      status(unavailable?'공개 승인 확인 서버에 연결할 수 없습니다. 방송 영상은 계속 시청할 수 있습니다.':'이번 주 공개된 토요모임 순서지가 없습니다. 방송 영상은 계속 시청할 수 있습니다.');
+      hostStatus('토요모임 순서지는 선교회 모임준비실에서 「검토 완료 · 공개」를 누르면 여기와 시청 화면에 연결됩니다.');renderScript();render();
+    }
+  }
   const endpoint=()=>'/api/realtime/rooms/'+encodeURIComponent(room)+'/presentation';
   async function move(delta,asHost){
     if(busy)return;const next=Math.max(0,Math.min(count()-1,index+delta));if(index===next)return;
@@ -714,14 +796,14 @@ function showLiveShare(on){const box=document.getElementById('liveShare');if(!bo
   }
   window.addEventListener('ekodi:live:room',event=>{
     const info=event.detail||{};
-    if(info.tenant!=='ekodichurch'||!/^room_[a-zA-Z0-9_-]+$/.test(String(info.roomId||'')))return;
+    if(info.tenant!==TENANT||!/^room_[a-zA-Z0-9_-]+$/.test(String(info.roomId||'')))return;
     if(room!==info.roomId){revision=0;index=0}
     room=info.roomId;role=info.role==='host'?'host':'viewer';render();
     if(role==='host')hostStatus('진행자 권한 확인됨 · 다음·이전 조작은 서버에서 권한을 다시 확인합니다.');
     else void readCursor();
   });
   window.addEventListener('ekodi:live:room-ended',event=>{
-    if(event.detail?.tenant!=='ekodichurch')return;role='';room='';revision=0;render();
+    if(event.detail?.tenant!==TENANT)return;role='';room='';revision=0;render();
     hostStatus('방송 종료 · 다음 방송에서는 새 진행상황으로 시작합니다.');
   });
   $('churchGuidePrev').addEventListener('click',()=>void move(-1,false));
