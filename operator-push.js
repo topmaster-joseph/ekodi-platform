@@ -3,6 +3,7 @@
 // - 등록은 로그인한 운영자 계정(OPERATOR_PUSH_EMAILS)만 가능. 공개 주제(topic) 구독과 분리된 비공개 채널.
 // - 공개 웹 푸시 전체 스위치(NOTIFICATIONS_SEND_ENABLED)는 건드리지 않는다. VAPID 키만 있으면 동작.
 // - 알림 내용에 구매자 개인정보를 넣지 않는다(OperatorNotifier 가 이미 차단).
+import { relayOperatorSms } from './operator-sms.js';
 import { approvedPushEndpoint, sendWebPush } from './notification-webpush.js';
 
 const DEFAULT_OPERATOR_EMAILS = 'topmaster.joseph@gmail.com,joseph@ekodi.kr';
@@ -89,8 +90,17 @@ export async function operatorPushDiagnostics(db, email) {
     deviceReceiptVerified:false};
 }
 
+/** 운영 알림: 기기 푸시 + (설정한 경우) 운영자 휴대폰 문자. 문자 쪽 문제는 푸시 결과를 바꾸지 않는다. */
+export async function sendOperatorPush(env, message, deps = {}) {
+  const result = await pushToOperatorDevices(env, message, deps);
+  if (message?.sms === false || result.code === 'OPERATOR_PUSH_OWNER_NOT_ALLOWED') return result;
+  const emails = message.operatorEmail ? [String(message.operatorEmail).toLowerCase()] : operatorPushEmails(env);
+  const sms = await (deps.sms || relayOperatorSms)(env, { title: message.title, targetPath: message.targetPath, emails }).catch(() => null);
+  return sms?.sent ? { ...result, ok: true, sms: sms.sent } : result;
+}
+
 /** 모든 운영자 기기로 발송. 만료(404/410) 기기는 비활성화. */
-export async function sendOperatorPush(env, { title, body, targetPath, operatorEmail = null }, deps = {}) {
+async function pushToOperatorDevices(env, { title, body, targetPath, operatorEmail = null }, deps = {}) {
   if (!operatorPushReady(env)) return { ok: false, code: 'OPERATOR_PUSH_NOT_CONFIGURED', sent: 0 };
   if (!env?.DB) return { ok: false, code: 'DB_UNAVAILABLE', sent: 0 };
   if (operatorEmail !== null && !operatorPushEmails(env).includes(String(operatorEmail).toLowerCase()))

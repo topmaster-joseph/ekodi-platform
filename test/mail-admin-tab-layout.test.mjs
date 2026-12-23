@@ -42,7 +42,7 @@ test('document cases show before rules and unsafe issuance keeps approval gates'
   const docs=html.slice(html.indexOf('id="panel-docs"'),html.indexOf('id="panel-setup"'));
   assert.ok(docs.indexOf('id="docCases"')<docs.indexOf('id="docRules"'));
   assert.match(html,/ruleDetails\.id='ruleCreateDetails'/);
-  assert.match(html,/ruleDetails\.append\(ruleSummary,\$\('documentRuleForm'\)\)/);
+  assert.match(html,/ruleDetails\.append\(ruleSummary,\$\('docNoAccount'\),\$\('documentRuleForm'\)\)/);
   assert.match(html,/ruleDetails\.open=false/);
   assert.match(html,/거래증빙과 담당자 승인 후 처리/);
   assert.match(html,/매출확인서 발행/);

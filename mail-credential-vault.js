@@ -29,8 +29,12 @@ async function aesKey(env) {
 }
 export async function decryptMailCredential(env, row) {
   if (!row?.credential_ciphertext || !row?.credential_iv) throw Object.assign(new Error('MAIL_CREDENTIAL_NOT_FOUND'), { code: 'MAIL_CREDENTIAL_NOT_FOUND' });
-  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64url(row.credential_iv) }, await aesKey(env), fromB64url(row.credential_ciphertext));
-  return JSON.parse(decoder.decode(plain));
+  const key = await aesKey(env);
+  // EKODI-MAIL-CREDENTIAL-UNREADABLE-001: 암호화 키가 바뀐 뒤의 옛 보관값은 이름 없는 오류로 끝나 원인을 알 수 없었다.
+  try {
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64url(row.credential_iv) }, key, fromB64url(row.credential_ciphertext));
+    return JSON.parse(decoder.decode(plain));
+  } catch { throw Object.assign(new Error('보관된 연결 정보를 열 수 없습니다.'), { code: 'MAIL_CREDENTIAL_UNREADABLE' }); }
 }
 async function hmacKey(env) {
   if (!material(env)) throw Object.assign(new Error('MAIL_CREDENTIAL_KEY_MISSING'), { code: 'MAIL_CREDENTIAL_KEY_MISSING' });
