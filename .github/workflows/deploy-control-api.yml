@@ -263,6 +263,8 @@ on:
       - 'test/coupang-partners-reporting.test.mjs'
       - 'social-registry-api.js'
       - 'mail-control.js'
+      - 'operator-push.js'
+      - 'operator-sms.js'
       - 'operator-notify.js'
       - 'homepage-followup-alert.js'
       - 'homepage-insights.js'
@@ -543,6 +545,8 @@ on:
       - 'test/coupang-partners-reporting.test.mjs'
       - 'social-registry-api.js'
       - 'mail-control.js'
+      - 'operator-push.js'
+      - 'operator-sms.js'
       - 'operator-notify.js'
       - 'homepage-followup-alert.js'
       - 'homepage-insights.js'
@@ -991,7 +995,12 @@ jobs:
           else
             echo '::notice::POINTS_PRODUCTION_SERVICE_KEY not provisioned; points governance stays 503'
           fi
-          names=$(npx --yes wrangler@${WRANGLER_VERSION} secret list --config wrangler.api.toml 2>/dev/null || true)
+          # EKODI-MAIL-KEY-GUARD-001 (2026-12-23): MAIL_CREDENTIAL_KEY must never be replaced. A failed listing used to
+          # look like "key absent", so a new key overwrote the old one and stored Gmail connections stopped opening.
+          if ! names=$(npx --yes wrangler@${WRANGLER_VERSION} secret list --config wrangler.api.toml) || ! printf '%s' "$names" | grep -Fq '"name"'; then
+            echo 'Cannot list Control API secrets; refusing to touch MAIL_CREDENTIAL_KEY.' >&2
+            exit 1
+          fi
           if ! printf '%s' "$names" | grep -Fq 'MAIL_CREDENTIAL_KEY'; then
             node -e "process.stdout.write(require('node:crypto').randomBytes(48).toString('base64url'))" | put_secret MAIL_CREDENTIAL_KEY
             echo 'Generated a persistent Mail credential-encryption key in Cloudflare Worker secrets.' >> "$GITHUB_STEP_SUMMARY"
