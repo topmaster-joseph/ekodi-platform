@@ -119,8 +119,9 @@
           "data-fixed-village=\"baengnyeondong\"",
           "공식 운영 미승인",
           "data-tab=\"overview\"",
-          "사이트 관리자",
-          "다른 마을 찾기"
+          "다른 마을 찾기",
+          "data-live-intake",
+          "/community/villages/live.js"
         ],
         "rollbackVerify": false
       },
@@ -159,9 +160,9 @@
         ],
         "redirect": "manual",
         "expect": [
-          "사이트 관리 마이페이지",
-          "my-form",
-          "공식 게시 권한 미연결"
+          "마이페이지",
+          "vm-manage",
+          "my-form"
         ],
         "rollbackVerify": false
       },
@@ -175,6 +176,28 @@
           "validateDraft",
           "validateFile",
           "requestText"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/community/villages/live.js",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "matchNotices"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/community/villages/manage.js",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "사이트관리"
         ],
         "rollbackVerify": false
       }

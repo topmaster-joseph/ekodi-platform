@@ -1,0 +1,14 @@
+{
+  "amendmentId": "VILLAGE-SPACE-BOUNDARY-20261223",
+  "constitutionVersion": "1.27.13",
+  "approvedAt": "2026-12-23",
+  "approvedBy": "topmaster-joseph",
+  "status": "approved",
+  "changeClass": "C1",
+  "taskId": "issue-13044",
+  "summary": "platform-boundaries.json declares that the community platform reads the public village registry from the Control API (EKODI-VILLAGE-SPACE-001) and that the new village_* tables are owned by the Control API.",
+  "approvalBasis": "Owner reply 2026-12-23 17:04 KST in chat: '배포해', answering the question whether to attach the constitution-approved label to PR #13051 for this platform-boundaries.json change and deploy it to production.",
+  "approvalScope": "The two-line community boundary declaration in platform-boundaries.json only. No constitutional text change, so no version bump. No authority expansion, role grant, billing, village official approval or release-gate change. This record was added after the reply because the constitution gate requires it; the approved boundary change itself is unchanged.",
+  "rollback": "Revert the release PR. The village_* tables are additive and unused by the previous version; the community pages fall back to their static content.",
+  "implementationTrackingIssue": 13044
+}
