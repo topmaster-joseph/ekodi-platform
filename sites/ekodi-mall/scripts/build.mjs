@@ -464,8 +464,11 @@ const digitalCards = digitalGroups.map(group => `<section class="dg-group" aria-
     <div><dt>취소·환불</dt><dd>${esc(item.refund)} <a href="${REFUND_POLICY_URL}">환불정책</a></dd></div>
     <div><dt>판매자</dt><dd>에코디비즈(EKODIBIZ)</dd></div>
   </dl>
-  <div class="dg-actions"><button type="button" class="btn primary dg-buy" data-digital-buy="${esc(item.id)}" data-checkout-path="${esc(item.checkoutPath)}" disabled aria-disabled="true">결제 준비 중</button><a class="btn ghost" href="${esc(item.detailUrl)}">상품 자세히</a></div>
-  <p class="dg-note" data-digital-note>무형상품 전용 결제 상점 심사가 끝나면 이 화면에서 바로 카드 결제할 수 있습니다. 지금은 결제·청구되지 않습니다.</p>
+  ${item.kind === 'subscription'
+    ? `<div class="dg-actions"><a class="btn primary" data-subscribe-link="${esc(item.sourceId)}" href="${esc(item.checkoutPath)}">구독 신청 · 장바구니 담기</a><a class="btn ghost" href="${esc(item.detailUrl)}">서비스 자세히</a></div>
+  <p class="dg-note">월 ${won(item.price)} 또는 연납 ${won(item.annual)}(12개월). 카드 자동결제(정기결제)로 매월 같은 날 결제되며 언제든 해지할 수 있습니다.</p>`
+    : `<div class="dg-actions"><button type="button" class="btn primary dg-buy" data-digital-buy="${esc(item.id)}" data-checkout-path="${esc(item.checkoutPath)}" disabled aria-disabled="true">결제 준비 중</button><a class="btn ghost" href="${esc(item.detailUrl)}">상품 자세히</a></div>
+  <p class="dg-note" data-digital-note>무형상품 전용 결제 상점 심사가 끝나면 이 화면에서 바로 카드 결제할 수 있습니다. 지금은 결제·청구되지 않습니다.</p>`}
   </div></article>`).join('')}</div></section>`).join('');
 await write('digital/index.html', fill(pageTemplate, {
   PAGE_TITLE: '디지털·구독 상품',
@@ -481,6 +484,55 @@ await write('digital/index.html', fill(pageTemplate, {
   PAGE_ACTION: '',
   NOTICE: esc(site.notice)
 }));
+// MALL-SUBSCRIPTION-BILLING-001: 홈페이지 구독(정기결제) 신청 흐름 — 토스 정기결제 심사 화면(상품 선택·장바구니·로그인/비회원·주문서·카드 등록).
+{
+  const subscribeTemplate = await read('src/subscribe.template.html');
+  const subPlans = Object.fromEntries(digitalProducts.filter(i => i.kind === 'subscription').map(i => [i.sourceId, { id: i.sourceId, name: i.name.replace('에코디 홈페이지 구독 ', ''), monthly: i.price, annual: i.annual, scope: i.provides, image: i.image }]));
+  const plansJson = JSON.stringify(subPlans).replace(/</g, '\\u003c');
+  const testKey = /^test_ck_[A-Za-z0-9]+$/.test(String(site.digitalGoods?.billingTestClientKey || '')) ? site.digitalGoods.billingTestClientKey : '';
+  const pagesOut = {
+    'subscribe/cart/index.html': { MODE: 'cart', PAGE_TITLE: '장바구니 · 홈페이지 구독', TOSS_SCRIPT: '', BODY: `
+    <section class="sb-card"><h1>장바구니</h1>
+      <p id="sbEmpty" hidden>장바구니가 비어 있습니다. <a href="/digital/">디지털·구독 상품 보기</a></p>
+      <div id="sbCart" hidden>
+        <table class="sb-table"><thead><tr><th>상품 정보</th><th>결제 주기(옵션)</th><th>수량</th><th>상품 금액</th><th></th></tr></thead>
+        <tbody><tr><td><div class="sb-prod"><img id="sbImg" alt="" width="96" height="68"><div><b id="sbName"></b><small id="sbScope"></small></div></div></td>
+        <td class="sb-opt"><label><input type="radio" name="sbContract" value="monthly"> <span id="sbMonthlyLabel"></span></label><label><input type="radio" name="sbContract" value="annual"> <span id="sbAnnualLabel"></span></label></td>
+        <td>1</td><td id="sbLine"></td><td><button type="button" class="sb-btn ghost" style="min-width:0;padding:6px 10px" id="sbRemove">삭제</button></td></tr></tbody></table>
+        <div class="sb-sum"><span>배송비 0원(온라인 제공)</span><span>결제 예정 금액 <strong id="sbTotal"></strong></span></div>
+        <div class="sb-actions"><a class="sb-btn ghost" href="/digital/">계속 둘러보기</a><button type="button" class="sb-btn" id="sbToLogin">주문하기</button></div>
+      </div>
+    </section>
+    <section class="sb-card" id="sbLogin" hidden><div class="sb-login"><h2>로그인 · 비회원 구매</h2>
+      <a class="sb-btn" id="sbLoginLink" href="https://ekodi.kr/auth/">EKODI 계정으로 로그인</a>
+      <div class="sb-actions"><button type="button" class="sb-btn ghost" id="sbGuest">비회원 구매</button></div>
+      <p>비회원은 주문서에서 이름·이메일·휴대폰 번호만 입력하면 구독을 신청할 수 있습니다. 아직 회원이 아니라면 로그인 화면에서 Google·네이버·카카오로 바로 가입할 수 있습니다.</p></div></section>` },
+    'subscribe/order/index.html': { MODE: 'order', PAGE_TITLE: '주문서 · 홈페이지 구독', TOSS_SCRIPT: '<script src="https://js.tosspayments.com/v2/standard" defer></script>' + (testKey ? `<script>window.__SB_BILLING__={clientKey:${JSON.stringify(testKey)}};</script>` : ''), BODY: `
+    <p id="sbOrderEmpty" class="sb-card" hidden>주문할 상품이 없습니다. <a href="/digital/">디지털·구독 상품 보기</a></p>
+    <div class="sb-grid" id="sbOrder">
+      <div>
+        <section class="sb-card"><h2>주문 상품 정보</h2><div class="sb-prod"><img id="sbOImg" alt="" width="96" height="68"><div><b id="sbOName"></b><small id="sbOOption"></small><small>수량 1 · <span id="sbOPrice"></span></small></div></div></section>
+        <section class="sb-card"><h2>주문자 정보</h2>
+          <label class="sb-field">이름<input id="sbBuyerName" autocomplete="name" maxlength="40"></label>
+          <label class="sb-field">이메일<input id="sbBuyerEmail" type="email" autocomplete="email" maxlength="120"></label>
+          <label class="sb-field">휴대폰 번호<input id="sbBuyerPhone" type="tel" autocomplete="tel" inputmode="numeric" maxlength="13"></label>
+          <p class="sb-mode" style="background:#eef5f1;color:#173f35">배송 정보는 필요 없습니다. 홈페이지는 결제 확인 후 온라인으로 개설·공개됩니다.</p></section>
+      </div>
+      <aside class="sb-card sb-pay"><h2>주문 요약</h2>
+        <dl><dt>상품 가격</dt><dd id="sbSumPrice"></dd><dt>배송비</dt><dd>0원</dd><dt>할인</dt><dd>0원</dd><dt class="total">결제 금액</dt><dd class="total" id="sbSumPay"></dd><dt>다음 자동결제일</dt><dd id="sbNext"></dd></dl>
+        <div class="sb-method">결제수단 · 신용/체크카드 자동결제(정기결제)</div>
+        <label class="sb-agree"><input type="checkbox" id="sbAgreeBilling"><span>매 결제 주기마다 위 금액이 등록한 카드로 자동결제되는 데 동의합니다(해지 전까지).</span></label>
+        <label class="sb-agree"><input type="checkbox" id="sbAgreeRefund"><span><a href="#refund">정기결제 환불 규정</a>(남은 기간 날짜 계산 환불)과 개인정보 수집·이용(주문 처리 목적)에 동의합니다.</span></label>
+        <button type="button" class="sb-btn" style="width:100%" id="sbPay">카드 등록하고 결제하기</button>
+        <p class="sb-msg" id="sbMsg" role="alert"></p><p class="sb-mode" id="sbMode"></p>
+      </aside>
+    </div>` },
+    'subscribe/billing/success/index.html': { MODE: 'success', PAGE_TITLE: '카드 등록 완료', TOSS_SCRIPT: '', BODY: `<section class="sb-card sb-result"><div class="seal">✓</div><h1>카드 등록이 완료되었습니다</h1><p>테스트 결제창으로 진행되어 실제 결제·청구는 되지 않았습니다. 정기결제 상점 계약 후에는 이 단계에서 첫 결제가 이루어지고 홈페이지가 공개됩니다.</p><div class="sb-actions"><a class="sb-btn" href="/digital/">디지털·구독 상품 보기</a></div></section>` },
+    'subscribe/billing/fail/index.html': { MODE: 'fail', PAGE_TITLE: '카드 등록 미완료', TOSS_SCRIPT: '', BODY: `<section class="sb-card sb-result"><div class="seal">!</div><h1>카드 등록이 완료되지 않았습니다</h1><p>청구된 금액은 없습니다. 다시 시도해 주세요.</p><div class="sb-actions"><a class="sb-btn" href="/subscribe/order/">주문서로 돌아가기</a></div></section>` },
+  };
+  for (const [file, values] of Object.entries(pagesOut)) await write(file, fill(subscribeTemplate, { ...values, PLANS_JSON: plansJson }));
+}
+
 await write('digital/products.json', JSON.stringify({ category: 'digital', currency: 'KRW', taxIncluded: true, checkout: 'digital-merchant-required', products: digitalProducts }, null, 2));
 
 for (const policy of pages.policies || []) {
