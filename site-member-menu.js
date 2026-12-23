@@ -120,6 +120,7 @@ const missionHubGroups = [
   // 메뉴는 두지 않고, 그 세부 메뉴를 같은 줄 버튼으로 바로 둔다. 「토요모임」은 바로 아래 프레임에 토요모임 준비 내용만 연다.
   group('mission', '선교회 운영', [
     hubItem('saturday', '토요모임', 'activities', '', '/ekodimission/prep/?embed=my'),
+    hubItem('yearend', '성탄·송년 토요모임', 'activities', '', '/ekodimission/saturday/2026-12-26/manage?embed=my'),
     hubItem('christmas', '성탄 신청현황', 'activities', '', `${MISSION_ADMIN_BASE}/activities?activity=261225-christmas-open-table&embed=my`),
     hubItem('activities', '행사 · 신청자', 'activities', MISSION_ADMIN_BASE),
     hubItem('edocs', '전자문서 · 서명', 'access', MISSION_ADMIN_BASE),

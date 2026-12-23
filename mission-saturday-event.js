@@ -1,0 +1,311 @@
+// 에코디선교회 토요모임 특별행사 안내·참석 신청 (#13091, 2026-12-23)
+// - 행사 기본정보(날짜·시간·장소·제목·상태)의 원본은 기존 토요모임 원장 ekodi_mission_saturday_events 한 곳이다.
+//   이 모듈은 그 행에 딸린 상세(주제·순서·신청 접수 여부)와 신청 명단만 더한다. 일정표·알림·홈은 같은 행을 읽는다.
+// - 비로그인 신청자는 기기에서 만든 확인코드(약 50비트)로만 자기 신청을 열고 고친다. 서버에는 해시만 남긴다.
+// - 명단·식사 요청·예산은 선교회 게시판 운영권한(manage)이 있는 계정에만 준다. 이 저장소는 공개이므로 예산 금액은 코드에 두지 않는다.
+import { sendOperatorPush, operatorPushReady } from './operator-push.js';
+
+const ROOT='/api/saturday/event';
+export const MISSION_EVENT_RETENTION_DAYS=30;
+export const MISSION_YEAREND_SATURDAY=Object.freeze({date:'2026-12-26',time:'17:00',venue:'채선당 목포남악점',title:'성탄·송년 토요모임'});
+// 처음 한 번만 심는 기본값. 이후의 원본은 D1이며 관리자 화면에서 고친다.
+const SEEDS=Object.freeze({[MISSION_YEAREND_SATURDAY.date]:Object.freeze({
+  open:1,
+  public:Object.freeze({
+    theme:'은혜의 식탁, 소망의 동행',
+    intro:'한 해의 은혜에 감사하며 따뜻한 식사와 삶의 나눔으로 새해를 함께 준비합니다.',
+    endsAt:'20:00',
+    address:'전남 무안군 삼향읍 대죽서로 42, 2층',
+    mapUrl:'https://map.naver.com/p/search/'+encodeURIComponent('채선당 목포남악점'),
+    afterPlace:'인근 카페(추후 확정)',
+    program:'저녁 식사, 말씀 묵상, 감사와 소망 나눔, 기도',
+    noticeProgram:'저녁 식사, 카페 교제, 감사와 소망 나눔',
+    scripture:'사도행전 2:46~47',
+    venueNote:'식당 예약은 확정 전입니다. 장소가 바뀌면 이 페이지에서 바로 안내합니다.',
+    contact:'정찬균 010-3501-8542'
+  }),
+  private:Object.freeze({expected:8,budget:null,mealPrice:null,cafePrice:null})
+})});
+const TEXT_LIMITS=Object.freeze({theme:60,intro:300,address:120,afterPlace:80,program:160,noticeProgram:160,scripture:60,venueNote:200,contact:60});
+const MONEY=Object.freeze(['budget','mealPrice','cafePrice']);
+const CONTROL=/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
+const PRIVATE_IN_NAME=/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|\d{3,4}[\s.-]?\d{4}/;
+const stampNow=()=>new Date().toISOString();
+const reply=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'private, no-store','x-content-type-options':'nosniff',...headers}});
+const fail=(error,status,extra={})=>reply({ok:false,error,...extra},status);
+const parseJson=value=>{try{const v=JSON.parse(value||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch{return {};}};
+
+export function isMissionSaturdayEventPath(sub){return sub===ROOT||sub===ROOT+'/admin'||sub===ROOT+'/photo';}
+// 자모 분리(NFD)로 들어온 한글도 완성형으로 저장하고, 비교용 이름은 공백·대소문자를 무시한다.
+export function eventName(value){
+  if(typeof value!=='string')return '';
+  const name=value.normalize('NFC').replace(/\s+/g,' ').trim();
+  // 초성·모음만 남은 이름(ㅈㅓㅇ)은 입력기 오류이므로 받지 않는다.
+  if(!name||[...name].length>30||CONTROL.test(name)||/[<>]/.test(name)||/[\u1100-\u11ff\u3130-\u318f]/.test(name)||PRIVATE_IN_NAME.test(name))return '';
+  return name;
+}
+export const eventNameKey=name=>name.replace(/\s+/g,'').toLowerCase();
+export function eventCode(value){
+  const code=String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  return /^[A-HJKMNP-Z2-9]{10}$/.test(code)?code:'';
+}
+async function codeHash(date,code){
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('ekodi-mission-event:'+date+':'+code));
+  return [...new Uint8Array(bytes)].map(v=>v.toString(16).padStart(2,'0')).join('');
+}
+const headcountOf=row=>1+Number(row.companions||0);
+export function eventSummary(rows,priv={}){
+  const count={join:0,cancel:0,maybe:0},people={join:0,maybe:0};let companions=0;
+  for(const row of rows){
+    count[row.attendance]=(count[row.attendance]||0)+1;
+    if(row.attendance==='cancel')continue;
+    people[row.attendance]+=headcountOf(row);
+    if(row.attendance==='join')companions+=Number(row.companions||0);
+  }
+  const price=key=>Number.isSafeInteger(priv[key])?priv[key]:null;
+  const meal=price('mealPrice'),cafe=price('cafePrice'),budget=price('budget');
+  const cost=n=>({meal:meal===null?null:meal*n,cafe:cafe===null?null:cafe*n,total:meal===null||cafe===null?null:(meal+cafe)*n});
+  const joined=cost(people.join),withMaybe=cost(people.join+people.maybe);
+  return {responses:rows.length,join:count.join,cancel:count.cancel,maybe:count.maybe,companions,headcount:people.join,maybeHeadcount:people.maybe,
+    cost:joined,costWithMaybe:withMaybe,budgetLeft:budget===null||joined.total===null?null:budget-joined.total};
+}
+
+const READY=new WeakSet();
+async function ensure(env,boardId){
+  if(READY.has(env.DB))return;
+  await env.DB.batch([
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS ekodi_mission_saturday_event_details (
+      board_id TEXT NOT NULL, meeting_date TEXT NOT NULL, public_json TEXT NOT NULL DEFAULT '{}', private_json TEXT NOT NULL DEFAULT '{}',
+      registration_open INTEGER NOT NULL DEFAULT 0 CHECK(registration_open IN (0,1)), photo TEXT NOT NULL DEFAULT '', photo_at TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY(board_id,meeting_date))`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS ekodi_mission_saturday_event_rsvps (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, board_id TEXT NOT NULL, meeting_date TEXT NOT NULL,
+      person_id TEXT, code_hash TEXT, name TEXT NOT NULL, name_key TEXT NOT NULL,
+      attendance TEXT NOT NULL CHECK(attendance IN ('join','cancel','maybe')), companions INTEGER NOT NULL DEFAULT 0 CHECK(companions BETWEEN 0 AND 10),
+      meal_note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+      CHECK(person_id IS NOT NULL OR code_hash IS NOT NULL),
+      UNIQUE(board_id,meeting_date,person_id), UNIQUE(board_id,meeting_date,code_hash))`),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_mission_event_rsvps_name ON ekodi_mission_saturday_event_rsvps(board_id,meeting_date,name_key)'),
+    ...Object.entries(SEEDS).map(([date,seed])=>env.DB.prepare(`INSERT OR IGNORE INTO ekodi_mission_saturday_event_details
+      (board_id,meeting_date,public_json,private_json,registration_open,created_at,updated_at) VALUES (?,?,?,?,?,?,?)`)
+      .bind(boardId,date,JSON.stringify(seed.public),JSON.stringify(seed.private),seed.open,stampNow(),stampNow()))
+  ]);
+  READY.add(env.DB);
+}
+// 행사 뒤 30일이 지난 신청 명단은 지운다. 토요모임 화면을 읽을 때 날짜마다 한 번 실행한다.
+let purgedOn='';
+export async function purgeMissionEventRsvps(env,today){
+  if(purgedOn===today)return;
+  purgedOn=today;
+  const cut=new Date(today+'T00:00:00Z');cut.setUTCDate(cut.getUTCDate()-MISSION_EVENT_RETENTION_DAYS);
+  await env.DB.prepare('DELETE FROM ekodi_mission_saturday_event_rsvps WHERE meeting_date<?').bind(cut.toISOString().slice(0,10)).run().catch(()=>null);
+}
+async function readBody(request,max){
+  if(!String(request.headers.get('content-type')||'').toLowerCase().startsWith('application/json'))return null;
+  if(Number(request.headers.get('content-length')||0)>max)return null;
+  const text=await request.text().catch(()=>'');
+  if(!text||text.length>max)return null;
+  try{const v=JSON.parse(text);return v&&typeof v==='object'&&!Array.isArray(v)?v:null;}catch{return null;}
+}
+function publicEvent(row,at=Date.now()){
+  const data=parseJson(row.public_json),out={};
+  for(const key of Object.keys(TEXT_LIMITS))out[key]=String(data[key]||'');
+  const starts=Date.parse(row.meeting_date+'T'+row.starts_at+':00+09:00');
+  const upcoming=row.status==='scheduled'&&at<starts;
+  return {date:row.meeting_date,time:row.starts_at,endsAt:String(data.endsAt||''),title:row.title,venue:row.venue,status:row.status,...out,
+    mapUrl:String(data.mapUrl||''),photoUrl:row.photo_at?'/mission/board'+ROOT+'/photo?date='+row.meeting_date+'&v='+encodeURIComponent(row.photo_at):'',
+    upcoming,registrationOpen:upcoming&&Number(row.registration_open)===1};
+}
+const EVENT_SQL=`SELECT e.meeting_date,e.starts_at,e.venue,e.title,e.status,d.public_json,d.private_json,d.registration_open,d.photo_at
+  FROM ekodi_mission_saturday_event_details d JOIN ekodi_mission_saturday_events e ON e.board_id=d.board_id AND e.meeting_date=d.meeting_date
+  WHERE d.board_id=? AND d.meeting_date=? LIMIT 1`;
+const ownView=row=>row?{name:row.name,attendance:row.attendance,companions:Number(row.companions||0),mealNote:row.meal_note||'',linked:Boolean(row.person_id),updatedAt:row.updated_at}:null;
+const rowBy=(env,boardId,date,column,value)=>value?env.DB.prepare(`SELECT * FROM ekodi_mission_saturday_event_rsvps WHERE board_id=? AND meeting_date=? AND ${column}=? LIMIT 1`).bind(boardId,date,value).first():null;
+
+async function notifyOperator(env,event,summaryText){
+  try{
+    if(!env?.DB||!operatorPushReady(env))return;
+    // 이름·식사 요청은 알림에 넣지 않는다.
+    await Promise.race([sendOperatorPush(env,{title:event.title+' 새 참석 신청',body:summaryText,targetPath:'/mission/my/?tab=site&admin=yearend'}),new Promise(resolve=>setTimeout(resolve,2500))]);
+  }catch{}
+}
+
+export async function handleMissionSaturdayEvent(request,env,{sub,who,instance,audit,displayName=async()=>''}){
+  if(!isMissionSaturdayEventPath(sub))return null;
+  if(instance?.status!=='active')return fail('board_unavailable',503);
+  const url=new URL(request.url),method=request.method.toUpperCase(),boardId=instance.board_id;
+  if(!['GET','POST','PUT','DELETE'].includes(method))return fail('method_not_allowed',405);
+  if(method!=='GET'&&request.headers.get('origin')!==url.origin)return fail('origin_not_allowed',403);
+  const date=url.searchParams.get('date')||MISSION_YEAREND_SATURDAY.date;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return fail('invalid_date',400);
+  await ensure(env,boardId);
+  const row=await env.DB.prepare(EVENT_SQL).bind(boardId,date).first();
+  if(!row)return fail('event_not_found',404);
+  if(sub===ROOT+'/photo')return eventPhoto(request,env,{method,who,instance,audit,date});
+  if(sub===ROOT+'/admin')return eventAdmin(request,env,{method,who,instance,audit,date,row});
+
+  const event=publicEvent(row),personId=who?.authenticated?who.personId:'';
+  const code=eventCode(request.headers.get('x-ekodi-rsvp-code'));
+  const hash=code?await codeHash(date,code):'';
+  const mine=await rowBy(env,boardId,date,'person_id',personId);
+  let byCode=await rowBy(env,boardId,date,'code_hash',hash);
+  // 다른 계정에 연결된 신청은 확인코드만으로 열리지 않는다.
+  if(byCode?.person_id&&byCode.person_id!==personId)byCode=null;
+  const current=mine||byCode;
+
+  if(method==='GET')return reply({ok:true,event,me:{authenticated:Boolean(personId),displayName:personId&&!current?await displayName():''},own:ownView(current),codeFound:hash?Boolean(byCode):null,retentionDays:MISSION_EVENT_RETENTION_DAYS});
+  if(method==='DELETE'){
+    if(!event.upcoming)return fail('registration_closed',409);
+    if(!current)return fail('application_not_found',404);
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM ekodi_mission_saturday_event_rsvps WHERE id=? AND board_id=?').bind(current.id,boardId),
+      ...(current.person_id?[env.DB.prepare('DELETE FROM ekodi_mission_saturday_private_rsvp WHERE board_id=? AND meeting_date=? AND person_id=?').bind(boardId,date,current.person_id)]:[])
+    ]);
+    await audit('saturday.event.cancel',date,{member:Boolean(current.person_id)});
+    return reply({ok:true,event,own:null});
+  }
+  if(method!=='POST')return fail('method_not_allowed',405);
+  if(!event.registrationOpen)return fail('registration_closed',409);
+  const body=await readBody(request,4096);
+  if(!body||body.website)return fail('invalid_request',400);
+  const name=eventName(body.name);
+  if(!name)return fail('invalid_name',400);
+  if(!['join','cancel','maybe'].includes(body.attendance))return fail('invalid_attendance',400);
+  const companions=body.attendance==='cancel'?0:body.companions;
+  if(!Number.isInteger(companions)||companions<0||companions>10)return fail('invalid_companions',400);
+  const mealNote=typeof body.mealNote==='string'?body.mealNote.normalize('NFC').trim():'';
+  if([...mealNote].length>200||CONTROL.test(mealNote)||/[<>]/.test(mealNote))return fail('invalid_meal_note',400);
+  if(body.privacyConsent!==true)return fail('privacy_consent_required',400);
+  if(mealNote&&body.mealConsent!==true)return fail('meal_consent_required',400);
+  if(!personId&&!hash)return fail('confirmation_code_required',400);
+  // 이미 있는 코드가 다른 계정의 것이면 새로 덮어쓰지 않는다.
+  if(hash&&!byCode&&await rowBy(env,boardId,date,'code_hash',hash))return fail('login_required_for_application',409);
+  const stamp=stampNow(),key=eventNameKey(name);
+  const mirror=person=>env.DB.prepare(`INSERT INTO ekodi_mission_saturday_private_rsvp (board_id,meeting_date,person_id,attendance,created_at,updated_at)
+    VALUES (?,?,?,?,?,?) ON CONFLICT(board_id,meeting_date,person_id) DO UPDATE SET attendance=excluded.attendance,updated_at=excluded.updated_at`)
+    .bind(boardId,date,person,body.attendance,stamp,stamp);
+  let created=false;
+  if(current){
+    const person=current.person_id||personId||null;
+    await env.DB.batch([
+      env.DB.prepare(`UPDATE ekodi_mission_saturday_event_rsvps SET person_id=?,name=?,name_key=?,attendance=?,companions=?,meal_note=?,updated_at=? WHERE id=? AND board_id=?`)
+        .bind(person,name,key,body.attendance,companions,mealNote,stamp,current.id,boardId),
+      // 같은 사람이 로그인 전후로 낸 두 신청은 하나로 합친다.
+      ...(mine&&byCode&&mine.id!==byCode.id?[env.DB.prepare('DELETE FROM ekodi_mission_saturday_event_rsvps WHERE id=? AND board_id=?').bind(byCode.id,boardId)]:[]),
+      ...(person?[mirror(person)]:[])
+    ]);
+  }else{
+    const recent=new Date(Date.now()-600000).toISOString();
+    // 한 문장으로 동명 중복·과다 접수를 막는다. 재전송은 같은 확인코드라서 위의 수정으로 처리된다.
+    let result;
+    try{
+      result=await env.DB.prepare(`INSERT INTO ekodi_mission_saturday_event_rsvps
+        (board_id,meeting_date,person_id,code_hash,name,name_key,attendance,companions,meal_note,created_at,updated_at)
+        SELECT ?,?,?,?,?,?,?,?,?,?,?
+        WHERE (SELECT COUNT(*) FROM ekodi_mission_saturday_event_rsvps WHERE board_id=? AND meeting_date=? AND created_at>=?)<30
+          AND (SELECT COUNT(*) FROM ekodi_mission_saturday_event_rsvps WHERE board_id=? AND meeting_date=?)<200
+          AND (?=1 OR NOT EXISTS(SELECT 1 FROM ekodi_mission_saturday_event_rsvps WHERE board_id=? AND meeting_date=? AND name_key=?))`)
+        .bind(boardId,date,personId||null,personId?null:hash,name,key,body.attendance,companions,mealNote,stamp,stamp,
+          boardId,date,recent,boardId,date,body.sameNameConfirmed===true?1:0,boardId,date,key).run();
+    }catch(error){
+      if(!/UNIQUE/i.test(String(error?.message||error)))throw error;
+      return fail('please_retry',409);
+    }
+    if(result.meta?.changes!==1){
+      const duplicate=await rowBy(env,boardId,date,'name_key',key);
+      return duplicate&&body.sameNameConfirmed!==true?fail('duplicate_name',409):fail('submission_limit',429);
+    }
+    created=true;
+    if(personId)await mirror(personId).run();
+  }
+  const saved=personId?await rowBy(env,boardId,date,'person_id',personId):await rowBy(env,boardId,date,'code_hash',hash);
+  if(!saved)return fail('save_not_confirmed',503);
+  await audit(created?'saturday.event.apply':'saturday.event.update',date,{attendance:body.attendance,companions,member:Boolean(personId)});
+  if(created)await notifyOperator(env,event,({join:'참석',cancel:'불참',maybe:'미정'})[body.attendance]+(companions?' · 동반 '+companions+'명':''));
+  return reply({ok:true,created,event,own:ownView(saved)},created?201:200);
+}
+
+async function eventPhoto(request,env,{method,who,instance,audit,date}){
+  if(method==='GET'){
+    const row=await env.DB.prepare('SELECT photo FROM ekodi_mission_saturday_event_details WHERE board_id=? AND meeting_date=?').bind(instance.board_id,date).first();
+    const match=String(row?.photo||'').match(/^data:image\/(jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
+    if(!match)return fail('photo_not_found',404);
+    const bytes=Uint8Array.from(atob(match[2]),c=>c.charCodeAt(0));
+    return new Response(bytes,{headers:{'content-type':'image/'+match[1],'cache-control':'public, max-age=3600','x-content-type-options':'nosniff'}});
+  }
+  if(!who?.authenticated)return fail('authentication_required',401);
+  if(who.manage!==true)return fail('forbidden',403);
+  if(!['PUT','DELETE'].includes(method))return fail('method_not_allowed',405);
+  let photo='';
+  if(method==='PUT'){
+    const body=await readBody(request,900000);
+    // 휴대폰 사진은 화면에서 줄여 보낸다. 실제 JPEG·WebP 머리글자만 받는다.
+    if(body?.rightsConfirmed!==true)return fail('photo_rights_required',400);
+    if(typeof body.image!=='string'||!/^data:image\/(?:jpeg;base64,\/9j\/|webp;base64,UklGR)[A-Za-z0-9+/=]+$/.test(body.image))return fail('invalid_photo',400);
+    photo=body.image;
+  }
+  const stamp=stampNow();
+  await env.DB.prepare('UPDATE ekodi_mission_saturday_event_details SET photo=?,photo_at=?,updated_at=? WHERE board_id=? AND meeting_date=?')
+    .bind(photo,photo?stamp:'',stamp,instance.board_id,date).run();
+  await audit(photo?'saturday.event.photo':'saturday.event.photo_remove',date,{});
+  return reply({ok:true,photoAt:photo?stamp:''});
+}
+
+async function eventAdmin(request,env,{method,who,instance,audit,date,row}){
+  if(!who?.authenticated)return fail('authentication_required',401);
+  if(who.manage!==true)return fail('forbidden',403);
+  const boardId=instance.board_id;
+  if(method==='DELETE'){
+    const id=Number(new URL(request.url).searchParams.get('id'));
+    if(!Number.isSafeInteger(id)||id<=0)return fail('invalid_id',400);
+    const target=await env.DB.prepare('SELECT person_id FROM ekodi_mission_saturday_event_rsvps WHERE id=? AND board_id=? AND meeting_date=?').bind(id,boardId,date).first();
+    if(!target)return fail('application_not_found',404);
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM ekodi_mission_saturday_event_rsvps WHERE id=? AND board_id=?').bind(id,boardId),
+      ...(target.person_id?[env.DB.prepare('DELETE FROM ekodi_mission_saturday_private_rsvp WHERE board_id=? AND meeting_date=? AND person_id=?').bind(boardId,date,target.person_id)]:[])
+    ]);
+    await audit('saturday.event.admin_remove',date,{id});
+  }else if(method==='PUT'){
+    const body=await readBody(request,8192);
+    if(!body)return fail('invalid_request',400);
+    const text=(value,max)=>typeof value==='string'&&[...value.trim()].length<=max&&!CONTROL.test(value)&&!/[<>]/.test(value)?value.normalize('NFC').trim():null;
+    const title=text(body.title,80),venue=text(body.venue,80),time=String(body.time||''),endsAt=String(body.endsAt||'');
+    const hhmm=/^([01]\d|2[0-3]):[0-5]\d$/;
+    if(!title||!venue||!hhmm.test(time)||(endsAt&&(!hhmm.test(endsAt)||endsAt<=time)))return fail('invalid_event',400);
+    const pub={endsAt};
+    for(const [key,max] of Object.entries(TEXT_LIMITS)){const v=text(body[key]??'',max);if(v===null)return fail('invalid_event',400,{field:key});pub[key]=v;}
+    let mapUrl='';
+    if(body.mapUrl){try{const u=new URL(String(body.mapUrl));if(u.protocol!=='https:'||u.href.length>500)throw 0;mapUrl=u.href;}catch{return fail('invalid_event',400,{field:'mapUrl'});}}
+    pub.mapUrl=mapUrl;
+    const priv={};
+    for(const key of [...MONEY,'expected']){
+      const v=body[key];
+      if(v===null||v===undefined||v===''){priv[key]=null;continue;}
+      if(!Number.isSafeInteger(v)||v<0||v>100000000)return fail('invalid_event',400,{field:key});
+      priv[key]=v;
+    }
+    if(typeof body.registrationOpen!=='boolean')return fail('invalid_event',400,{field:'registrationOpen'});
+    const stamp=stampNow();
+    await env.DB.batch([
+      env.DB.prepare('UPDATE ekodi_mission_saturday_events SET starts_at=?,venue=?,title=? WHERE board_id=? AND meeting_date=?').bind(time,venue,title,boardId,date),
+      env.DB.prepare('UPDATE ekodi_mission_saturday_event_details SET public_json=?,private_json=?,registration_open=?,updated_at=? WHERE board_id=? AND meeting_date=?')
+        .bind(JSON.stringify(pub),JSON.stringify(priv),body.registrationOpen?1:0,stamp,boardId,date)
+    ]);
+    await audit('saturday.event.edit',date,{registrationOpen:body.registrationOpen});
+    row=await env.DB.prepare(EVENT_SQL).bind(boardId,date).first();
+  }else if(method!=='GET')return fail('method_not_allowed',405);
+  const list=(await env.DB.prepare(`SELECT id,person_id,name,name_key,attendance,companions,meal_note,created_at,updated_at FROM ekodi_mission_saturday_event_rsvps
+    WHERE board_id=? AND meeting_date=? ORDER BY CASE attendance WHEN 'join' THEN 0 WHEN 'maybe' THEN 1 ELSE 2 END,created_at,id`).bind(boardId,date).all()).results||[];
+  // 기존 홈·정기참여에서만 참석으로 표시하고 이 신청서는 내지 않은 회원 수(이름 없이 숫자만).
+  const other=await env.DB.prepare(`SELECT COUNT(*) AS n FROM (
+      SELECT person_id FROM ekodi_mission_recurring_participation WHERE board_id=? AND enabled=1
+      UNION SELECT person_id FROM ekodi_mission_saturday_private_rsvp WHERE board_id=? AND meeting_date=? AND attendance='join') p
+    LEFT JOIN ekodi_mission_saturday_private_rsvp o ON o.board_id=? AND o.meeting_date=? AND o.person_id=p.person_id
+    WHERE COALESCE(o.attendance,'join')='join' AND NOT EXISTS(SELECT 1 FROM ekodi_mission_saturday_event_rsvps r WHERE r.board_id=? AND r.meeting_date=? AND r.person_id=p.person_id)`)
+    .bind(boardId,boardId,date,boardId,date,boardId,date).first();
+  const names=new Map();for(const item of list)names.set(item.name_key,(names.get(item.name_key)||0)+1);
+  const priv=parseJson(row.private_json);
+  return reply({ok:true,event:publicEvent(row),private:{expected:priv.expected??null,budget:priv.budget??null,mealPrice:priv.mealPrice??null,cafePrice:priv.cafePrice??null},
+    registrationSwitch:Number(row.registration_open)===1,summary:eventSummary(list,priv),plannedWithoutForm:Number(other?.n||0),
+    applicants:list.map(item=>({id:Number(item.id),name:item.name,attendance:item.attendance,companions:Number(item.companions||0),mealNote:item.meal_note||'',member:Boolean(item.person_id),sameName:names.get(item.name_key)>1,createdAt:item.created_at,updatedAt:item.updated_at}))});
+}

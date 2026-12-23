@@ -124,6 +124,7 @@
     }
     if(mine!==authRun)return;
     void loadNotices(bearer,slow);
+    void loadMyEvent(bearer);
     const prepSub=subs.find(t=>t.dataset.mySub==='prep');
     // MYPAGE-MEMBER-ONLY-001 (2026-12-20): 모임준비실(편집·검토)은 마이페이지가 아니라 「사이트관리 › 토요모임 · 모임준비실」에서만 연다.
     if(prepSub)prepSub.hidden=true;
@@ -171,7 +172,7 @@
       if(!Number.isNaN(day.getTime()))q('[data-my-meeting-date]').textContent=day.toLocaleDateString('ko-KR',{timeZone:'UTC',month:'long',day:'numeric',weekday:'short'});
       q('[data-my-meeting-time]').textContent=t;
       if(m.title)q('[data-my-meeting-title]').textContent=m.title;
-      q('[data-my-meeting-meta]').textContent=String(m.venue||'에코디교회')+' · '+(m.status==='cancelled'?'이번 주 모임 쉼':'성경토론 · 식사 · 교제');
+      q('[data-my-meeting-meta]').textContent=String(m.venue||'에코디교회')+' · '+(m.status==='cancelled'?'이번 주 모임 쉼':date==='2026-12-26'?'식사 · 말씀 묵상 · 나눔':'성경토론 · 식사 · 교제');
       const detail=window.EKODI_MISSION_SATURDAY_DETAILS?.[date];
       const dn=q('[data-my-meeting-detail]');if(detail){dn.textContent='세부활동 · '+detail;dn.hidden=false}
       const start=Date.parse(date+'T'+time+':00+09:00');
@@ -191,6 +192,23 @@
       const n=root.querySelector('[data-my-meeting-scripture]');
       n.textContent='묵상 본문: '+d.passage.trim()+(d.title?' 「'+String(d.title)+'」':'');n.hidden=false;
     }catch{}
+  }
+  // 토요모임 특별행사(#13091) 나의 신청: 로그인 계정에 연결된 신청 한 건만 읽는다. 수정은 신청 화면에서 한다.
+  const EVENT_PATH='/ekodimission/saturday/2026-12-26',eventBoxes=[...root.querySelectorAll('[data-my-event]')];
+  async function loadMyEvent(bearer){
+    const mine=authRun;
+    try{
+      const r=await fetch('/ekodimission/board/api/saturday/event?date=2026-12-26',{headers:{accept:'application/json',...(bearer?{authorization:'Bearer '+bearer}:{})},cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(9000)});
+      const d=r.ok?await r.json():null;if(mine!==authRun)return;
+      const show=d?.ok&&(d.event.upcoming||d.own);
+      for(const box of eventBoxes){
+        box.hidden=!show;if(!show)continue;
+        const own=d.own,label={join:'참석',cancel:'불참',maybe:'미정'};
+        box.href=EVENT_PATH;
+        box.querySelector('strong').textContent=d.event.title+(own?' · '+label[own.attendance]:'');
+        box.querySelector('span').textContent=own?own.name+(own.companions?' · 동반 '+own.companions+'명':'')+' · 신청 내역 확인·수정':d.event.registrationOpen?'아직 신청하지 않았습니다 · 참석 신청하기':'온라인 신청이 마감되었습니다';
+      }
+    }catch{for(const box of eventBoxes)box.hidden=true}
   }
   // SITE-ADMIN-HUB-001 (2026-12-13): 헤더 「사이트관리」 → 이 마이페이지 「사이트관리」 탭. 선교회 머리글·바닥글은 그대로,
   // 메뉴는 에코디 공통 모듈(/shell/site-admin-hub.js)이 서버 권한으로 그린다. 이곳은 탭 표시 여부만 정한다.

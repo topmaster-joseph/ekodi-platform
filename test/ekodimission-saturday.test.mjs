@@ -37,6 +37,11 @@ function fakeDb({member=false}={}){
                 item.starts_at='17:00';
             }
           }
+          if(sql.includes("SET starts_at='17:00',venue=?,title=?")){
+            const item=events.get(a[2]+'|2026-12-26');
+            if(item?.status==='scheduled'&&item.venue==='에코디교회'&&item.title==='토요 성경토론과 함께하는 식사')
+              Object.assign(item,{starts_at:'17:00',venue:a[0],title:a[1]});
+          }
           if(sql.includes("SET starts_at='09:20',venue=?,title=?")){
             const item=events.get(a[2]+'|2026-12-05');
             if(item?.starts_at==='11:00'&&item.status==='scheduled'&&
@@ -154,7 +159,7 @@ test('anonymous visitors can see a single upcoming weekly meeting but cannot sub
   const state=await one.json();
   assert.equal(state.ok,true);
   const coal=state.meeting.date===MISSION_COAL_SATURDAY.date;
-  assert.equal(state.meeting.venue,coal?MISSION_COAL_SATURDAY.venue:'에코디교회');
+  assert.equal(state.meeting.venue,coal?MISSION_COAL_SATURDAY.venue:state.meeting.date==='2026-12-26'?'채선당 목포남악점':'에코디교회');
   assert.equal(state.meeting.time,EVENING.includes(state.meeting.date)?'17:00':coal?'09:20':'11:00');
   assert.equal(state.me.authenticated,false);
   assert.equal(state.replies.length,0);

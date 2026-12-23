@@ -1,0 +1,87 @@
+/* 토요모임 특별행사 안내·신청·관리 (#13091) */
+.se{max-width:760px;padding-top:1.4rem;padding-bottom:3rem}
+.se [hidden]{display:none!important}
+.se-hero{padding:1.4rem;border-radius:1.2rem;background:#24483a;color:#fffdf6}
+.se-hero h1{margin:.2rem 0 .7rem;font-size:clamp(1.65rem,6.4vw,2.6rem);line-height:1.22;letter-spacing:-.03em}
+.se-theme{margin:0;color:#f0d9a6;font-weight:800}
+.se-when{margin:0;font-size:1.12rem;font-weight:800}
+.se-where{margin:.15rem 0 0}
+.se-actions{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:1rem}
+.se .button{min-height:48px;text-align:center}
+.se-hero .primary{background:#f0d9a6;border-color:#f0d9a6;color:#1d3329}
+.se-hero .secondary{border-color:rgba(255,253,246,.65);color:#fffdf6}
+.se-photo{margin:1.2rem 0 0}
+.se-photo img{display:block;width:100%;max-height:340px;object-fit:cover;border-radius:.8rem}
+.se-photo figcaption{margin-top:.35rem;font-size:.8rem;color:#dfe8dd}
+.se-info{padding:1.4rem .2rem 0}
+.se-intro{margin:0 0 .8rem;font-size:1.04rem}
+.se-info dl{margin:0}
+.se-info dl>div{display:grid;grid-template-columns:3.4rem minmax(0,1fr);gap:.7rem;padding:.65rem 0;border-top:1px solid var(--line)}
+.se-info dt{color:var(--muted);font-weight:700}
+.se-info dd{margin:0;font-weight:650}
+.se-info small{display:block;margin-top:.15rem;color:var(--warm);font-size:.86rem;font-weight:600}
+.se-info small:empty{display:none}
+.se-form{margin-top:1.4rem;padding:1.3rem;border:1px solid var(--line);border-radius:1.2rem;background:var(--card);scroll-margin-top:84px}
+.se-form h2,.se-admin h2{margin:0 0 .4rem;font-size:1.3rem}
+.se-state{margin:.2rem 0 1rem;color:var(--muted)}
+.se-state:empty{display:none}
+.se-state[data-state=error],.se-error{color:#a22b2b;font-weight:700}
+.se-error{min-height:1.4rem;margin:.6rem 0 0}
+.se-field{display:grid;gap:.35rem;margin:0 0 1.1rem;font-weight:750}
+.se input:not([type=checkbox]):not([type=radio]),.se textarea,.se select{width:100%;min-height:48px;padding:.65rem .75rem;border:1px solid #bdb8a8;border-radius:.65rem;background:#fff;color:var(--ink);font:inherit;font-size:16px;font-weight:500}
+.se textarea{resize:vertical}
+.se :is(input,textarea,button,a,summary):focus-visible{outline:3px solid rgba(170,95,51,.5);outline-offset:2px}
+.se-trap{position:absolute!important;left:-9999px;width:1px!important;height:1px}
+.se fieldset{margin:0 0 1.1rem;padding:0;border:0;min-width:0}
+.se legend{padding:0;margin-bottom:.35rem;font-weight:750}
+.se-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
+.se-choices label{position:relative}
+.se-choices input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.se-choices span{display:grid;place-items:center;min-height:50px;border:1px solid #bdb8a8;border-radius:.65rem;background:#fff;font-weight:750}
+.se-choices input:checked+span{border-color:var(--accent);background:var(--accent);color:#fff}
+.se-choices input:focus-visible+span{outline:3px solid rgba(170,95,51,.5);outline-offset:2px}
+.se-stepper{display:grid;grid-template-columns:50px 84px 50px;gap:.45rem}
+.se-stepper button{min-height:48px;border:1px solid #bdb8a8;border-radius:.65rem;background:#fff;color:var(--ink);font:inherit;font-size:1.3rem;cursor:pointer}
+.se-stepper input{text-align:center;appearance:textfield;-moz-appearance:textfield}
+.se-stepper input::-webkit-inner-spin-button{appearance:none;margin:0}
+.se-check{display:grid;grid-template-columns:24px minmax(0,1fr);gap:.55rem;align-items:start;margin:.5rem 0;font-size:.95rem}
+.se-check input{width:22px;height:22px;margin:.1rem 0 0;accent-color:var(--accent)}
+.se-same{padding:.75rem;border-radius:.65rem;background:#fbf0e6}
+.se-privacy,.se-note{margin:.35rem 0;color:var(--muted);font-size:.86rem}
+.se-done{margin-bottom:1.3rem;padding:1.1rem;border-radius:.9rem;background:#eaf2e8}
+.se-done h3{margin:0 0 .3rem;font-size:1.1rem}
+.se-done p{margin:.3rem 0}
+.se-code{display:block;margin:.5rem 0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:1.4rem;letter-spacing:.06em}
+.se-confirm{margin-top:1rem;padding:1rem;border-radius:.8rem;background:#fbf0e6}
+.se-confirm p{margin:0}
+.se-find{margin-top:1.3rem;padding-top:1rem;border-top:1px solid var(--line)}
+.se-find summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:750;color:var(--accent)}
+.se-find form{margin-top:.5rem}
+/* 관리 화면 */
+.se-admin{max-width:1040px}
+.se-admin h1{margin:0;font-size:1.5rem;line-height:1.3}
+.se-admin-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem}
+.se-admin-head .se-actions{margin:0}
+.se-admin section{margin-top:1.6rem}
+.se-admin .button{min-height:44px}
+.se-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;border:1px solid var(--line);border-radius:.9rem;overflow:hidden;background:var(--line);gap:1px}
+.se-stats div{padding:.8rem .9rem;background:var(--card)}
+.se-stats dt{color:var(--muted);font-size:.84rem}
+.se-stats dd{margin:.1rem 0 0;font-size:1.2rem;font-weight:800;font-variant-numeric:tabular-nums}
+.se-stats small{display:block;color:var(--muted);font-size:.8rem;font-weight:500}
+.se-table{overflow-x:auto;margin-top:.6rem}
+.se-table table{width:100%;min-width:640px;border-collapse:collapse;background:var(--card);font-size:.92rem}
+.se-table th,.se-table td{padding:.6rem .55rem;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.se-table th{color:var(--muted);font-size:.82rem;white-space:nowrap}
+.se-table td small{display:block;color:var(--warm)}
+.se-table button{min-height:36px;padding:.25rem .7rem;border:1px solid #bdb8a8;border-radius:.5rem;background:#fff;color:var(--ink);font:inherit;font-size:.86rem;cursor:pointer}
+.se-notice{line-height:1.6}
+.se-edit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 .9rem;margin-top:.7rem}
+.se-edit .se-wide{grid-column:1/-1}
+.se-edit h3{grid-column:1/-1;margin:.4rem 0 .6rem;font-size:1rem}
+.se-admin-photo{display:block;width:min(100%,420px);border-radius:.8rem;margin:.6rem 0}
+.se-embed .mission-site-header,.se-embed .site-footer,.se-embed .ekodi-user-footer{display:none!important}
+.se-embed{background:transparent}
+.se-embed .se{padding:.4rem .2rem 1.5rem}
+@media(max-width:560px){.se{padding-inline:1rem}.se-form{padding:1.05rem}.se-hero{padding:1.2rem}.se-hero .button{flex:1 1 auto}.se-edit{grid-template-columns:1fr}.se-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media print{.mission-site-header,.site-footer,.se-noprint,.se-admin-head a,footer,.se-state{display:none!important}body{background:#fff}.se-admin{max-width:none;padding:0}.se-table table{min-width:0}}
