@@ -11,6 +11,7 @@ const GRANTS = [
   { tenant_id: 7, email: 'manager2@example.com', role: 'manager', enabled: 1, created_at: '2026-10-19T00:00:00Z', last_verified_at: null, principal_type: 'member', github_username: '', expires_at: null, visibility: 'private', display_name: '', user_last_login_at: '' },
   { tenant_id: 7, email: 'member@example.com', role: 'member', enabled: 1, created_at: '2026-10-19T00:00:00Z', last_verified_at: null, principal_type: 'member', github_username: '', expires_at: null, visibility: 'private', display_name: '', user_last_login_at: '' },
 ];
+let SUPER_ROWS = null;
 const SUPER_ADMINS = new Set(['owner@ekodi.test']);
 
 function fakeDb() {
@@ -26,6 +27,7 @@ function fakeDb() {
     },
     async all() {
       if (/FROM customer_access_grants a[\s\S]*WHERE a\.tenant_id = \?/.test(sql)) return { results: GRANTS.filter(row => row.tenant_id === args[0]) };
+      if (/FROM admins a JOIN admin_google_accounts g[\s\S]*g\.status = 'active'/.test(sql) && SUPER_ROWS) return { results: SUPER_ROWS };
       return { results: [] };
     },
     async run() { return { success: true }; },
@@ -70,6 +72,22 @@ test('an active site manager sees the roster read-only and ordinary members are 
   assert.equal(body.admins.length, 2);
   assert.ok(body.admins.every(item => item.role !== 'member'));
   assert.ok(body.admins.every(item => !('githubUsername' in item)));
+});
+
+test('SUPER-ADMIN-ROSTER-001: every site roster lists platform super admins once, as 최고관리자', async () => {
+  SUPER_ROWS = [{ email: 'manager1@example.com', display_name: '관리자1' }, { email: 'owner@ekodi.test', display_name: '' }];
+  try {
+    const { body } = await callRoster('manager2@example.com');
+    assert.deepEqual(body.admins.map(item => [item.email, item.roleLabel]).slice(0, 2), [['manager1@example.com', '최고관리자'], ['owner@ekodi.test', '최고관리자']]);
+    assert.equal(body.admins.filter(item => item.email === 'manager1@example.com').length, 1);
+    assert.equal(body.admins.length, 3);
+    assert.equal((await callRoster('member@example.com')).status, 403);
+  } finally { SUPER_ROWS = null; }
+  const [api, runtime, shared] = await Promise.all([read('customer-google-prereg.js'), read('admin-menu-runtime.js'), read('site-admin-roster.js')]);
+  assert.match(api, /return json\(\{\s*superAdmins,/);
+  assert.match(runtime, /createElement\('details'\);group\.className='ekodi-space-admin-group'/);
+  assert.doesNotMatch(runtime, /ekodi-space-admin-group table|min-width:520px/);
+  assert.match(shared, /if \(admin\.platform\)/);
 });
 
 test('ordinary members and anonymous callers cannot read the site admin roster', async () => {

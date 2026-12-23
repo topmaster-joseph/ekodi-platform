@@ -777,7 +777,7 @@ const sharedSiteTouched=changedFiles.some(file=>
   // A token-mediated merge emits no push event, so a missing name leaves the change merged but undeployed.
   ['admin-shell.html','admin-shell.css','admin-authenticated-shell.js','admin-design-engine.css','admin-module-workbench.js',
    'admin-site-session.js','admin-embed-policy.js','common-services-admin.css','confirmation-admin.js','confirmation-admin.css',
-   'google-admin-auth.js','google-admin-auth.css','admin-site-function-hub.js',
+   'google-admin-auth.js','google-admin-auth.css','admin-site-function-hub.js','site-admin-roster.js',
    'admin-ai-control-plane.js','admin-ai-governor.js','admin-conversation-workbench.css','admin-language-status.js',
    'admin-readable-command.js','admin-secret-generator.js'].includes(file)||
   // The admin command dock and its bootstrap ship in the Site Core admin bundle.
