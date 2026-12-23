@@ -4,6 +4,7 @@ import { siteChromeDefaults } from './config/site-chrome-defaults.js';
 import { tenantAdminCan, TENANT_ADMIN_CAPABILITIES } from './tenant-admin-policy.js';
 import { applyAccessToMenu, readAccessRules } from './access-matrix-core.js';
 import { minutesEnabledSites, minutesSite, withMinutesMenu } from './workspace-minutes-core.js';
+import { withLiveMenu } from './site-live-menu.js';
 import { siteMemberMenu, siteMemberSubject, siteAdminHubMenu, siteAdminHubPath, siteMyPageUrl, siteRoleLabel, siteAdminHubMenuForSite, platformAdminMyMenu, siteHasMyPage, siteParticipation, siteMemberSpace, SITE_MEMBER_MENUS, SITE_MYPAGE_VERSION } from './site-member-menu.js';
 
 const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
@@ -246,6 +247,7 @@ async function siteAccessWithModules(env, body, email = '') {
   if (body.canManage && body.adminHub && (body.platformAdmin || tenantAdminCan(role, TENANT_ADMIN_CAPABILITIES.access))) {
     const site = minutesSite(body.subjectKey);
     if (site && (await minutesEnabledSites(env)).has(site)) body.adminHub = withMinutesMenu(body.adminHub, site);
+    body.adminHub = withLiveMenu(body.adminHub, body.subjectKey);
   }
   // EKODI-ACCESS-MATRIX-001: 접근권한 표에서 읽기를 끈 메뉴는 숨긴다. 차단 자체는 각 API가 한다.
   if (!body.platformAdmin && (body.adminHub || body.memberMenu)) {

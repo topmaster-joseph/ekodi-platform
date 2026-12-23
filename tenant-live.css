@@ -210,3 +210,6 @@ body[data-tenant="ekodichurch"] .church-rehearsal-playback{
 .rehearsal-review-close{border:1px solid #6f8a7a;background:#fff;color:#173b2d;border-radius:8px;padding:7px 14px;font-weight:700;cursor:pointer}
 .rehearsal-review-slot video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;max-height:calc(100dvh - 150px);height:auto;border-radius:10px;background:#000}
 .rehearsal-review-box p{margin:8px 2px 0;font-size:12px;color:#b9cbbf}
+
+/* SITE-MYPAGE-LIVE-SETTINGS-001: 사이트 마이페이지 프레임 안 방송 준비실 */
+[data-site-studio-embed="true"] .live-header,[data-site-studio-embed="true"] .mission-site-header,[data-site-studio-embed="true"] .site-header,[data-site-studio-embed="true"] footer{display:none!important}
