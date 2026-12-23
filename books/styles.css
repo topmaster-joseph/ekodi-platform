@@ -44,7 +44,7 @@
 
 /* BOOKS-HOME-MEMBER-20261102 — 로그인한 회원명 바로 옆에 로그아웃 */
 .ekc-header[data-ekodi-chrome="books"] .ekc-account{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0;font-family:Arial,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
-.ekc-header[data-ekodi-chrome="books"] .ekc-account-name{display:block;max-width:140px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--navy);font-size:.8rem;font-weight:700}
+.ekc-header[data-ekodi-chrome="books"] .ekc-account-name{display:block;text-decoration:none;max-width:140px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--navy);font-size:.8rem;font-weight:700}
 .ekc-header[data-ekodi-chrome="books"] .ekc-account-logout{min-height:40px;padding:0 10px;border:1px solid var(--navy);background:transparent;color:var(--navy);white-space:nowrap;font:600 .76rem Arial,"Malgun Gothic",sans-serif;cursor:pointer}
 .ekc-header[data-ekodi-chrome="books"] .ekc-account-logout:focus-visible{outline:3px solid #b59a5b;outline-offset:2px}
 .ekc-header[data-ekodi-chrome="books"] .ekc-account-logout:disabled{opacity:.6;cursor:wait}

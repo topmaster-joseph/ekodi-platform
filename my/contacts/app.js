@@ -144,7 +144,7 @@ async function load(){
   const days=$('upcomingDays').value;
   state=await api(`/api/contacts?days=${encodeURIComponent(days)}`);
   // EKODI-MAIL-HUB-UI-002: 로그인 계정은 공통 머리글 한 곳에만 보인다.
-  if(state.me){$('mhubMe').textContent=state.me;$('mhubMe').title=state.me}
+  if(state.me){$('mhubMe').textContent=state.me;$('mhubMe').title=state.me+' · 마이페이지';$('mhubMe').setAttribute('aria-label',$('mhubMe').title)}
   renderUpcoming();renderList();renderGoogle();
   // EKODI-CMD-AUTH-12485: 저장 직후 서버가 바로 Google 로 보내므로, 「동기화 대기」가 있으면 잠시 뒤 한 번씩(최대 3회) 다시 불러온다.
   clearTimeout(pendingTimer);
