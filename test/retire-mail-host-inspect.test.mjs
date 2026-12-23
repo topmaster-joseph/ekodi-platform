@@ -21,3 +21,11 @@ test('the inspector only reads (GET) and is the single guard exemption added for
   const wf = readFileSync(new URL('../.github/workflows/cloudflare-production-host-diagnose.yml', import.meta.url), 'utf8');
   assert.match(wf, /- uses: actions\/checkout@v7\n        with:\n          persist-credentials: false\n      - name: Inspect the legacy mail host before retirement \(read-only\)\n        run: node scripts\/retire-mail-host-inspect\.mjs/);
 });
+
+// 2026-12-23 읽기 전용 확인 결과(run 51344354229): Worker 도메인·DNS·라우트 모두 없음, MX는 이 이름을 가리키지 않음.
+// 그래서 라우터의 옛 메일 호스트 분기는 죽은 코드 — 제거했다.
+test('the router no longer has a branch for the retired mail host', () => {
+  const router = readFileSync(new URL('../platform-router-entry-worker.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(router, /host===MAIL_HOST/);
+  assert.doesNotMatch(router, /handleMailApi/);
+});
