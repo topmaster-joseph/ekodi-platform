@@ -73,3 +73,14 @@ test('pages offer every topic, name no individual and ship no inline script',()=
   assert.match(read('cgmurrc.html'),/href="\/cgmurrc\/opinion\/"/);
   const h=read('_headers');for(const p of ['/cgmurrc/opinion/\n','/cgmurrc/opinion/admin/*\n'])assert.match(h.slice(h.indexOf('\n'+p)).split('\n\n')[0],/script-src 'self'/);
 });
+
+test('home and opinion pages share one header, footer and chrome style, and generated pictures are labelled',()=>{
+  const home=read('cgmurrc.html'),sub=read('prototypes/cgmurrc-opinion/index.html'),css=read('prototypes/cgmurrc-opinion/style.css');
+  const part=(s,tag)=>s.slice(s.indexOf(`<${tag} class=`),s.indexOf(`</${tag}>`));
+  for(const tag of ['header','footer'])assert.equal(part(sub,tag),part(home,tag));
+  const chrome=s=>s.slice(s.indexOf('/* cgmurrc-chrome:start */'),s.indexOf('/* cgmurrc-chrome:end */'));
+  assert.ok(chrome(css).length>500);assert.equal(chrome(css),chrome(home));
+  for(const id of ['project','archive','about','organization','participate'])assert.ok(home.includes(`id="${id}"`),id);
+  assert.equal((home.match(/<img /g)||[]).length,(home.match(/AI 생성 이미지<\/span>/g)||[]).length);
+  for(const [,f] of home.matchAll(/\/cgmurrc\/img\/([\w-]+\.webp)/g))assert.ok(fs.statSync(new URL('../prototypes/cgmurrc-img/'+f,import.meta.url)).size<200000,f);
+});
