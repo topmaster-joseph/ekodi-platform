@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {DatabaseSync} from 'node:sqlite';
 import {handleSiteBoardRequest} from '../site-board-control.js';
-import {eventCode,eventName,eventSummary} from '../mission-saturday-event.js';
+import {eventCode,eventName,eventPhone,eventSummary} from '../mission-saturday-event.js';
 import {siteAdminHubMenu} from '../site-member-menu.js';
 
 const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
@@ -29,7 +29,7 @@ function world(){
   };
   return {db,env,call};
 }
-const form=(name,extra={})=>({name,attendance:'join',companions:0,mealNote:'',privacyConsent:true,...extra});
+const form=(name,extra={})=>({name,phone:'010-1234-5678',attendance:'join',companions:0,mealNote:'',privacyConsent:true,...extra});
 const setup=t=>{t.mock.timers.enable({apis:['Date'],now:new Date('2026-12-23T10:00:00Z')});return world()};
 
 test('the Saturday ledger row is the one source: event, calendar and notices read the same title, venue and time',async t=>{
@@ -64,15 +64,16 @@ test('a guest applies, resends without duplicating, edits and cancels with the c
   assert.equal((await call('DELETE',{code:CODE_B})).status,404);
   assert.equal((await call('DELETE',{code:CODE_A})).status,200);
   assert.equal(db.raw.prepare('SELECT COUNT(*) n FROM ekodi_mission_saturday_event_rsvps').get().n,0);
-  assert.doesNotMatch(JSON.stringify(db.raw.prepare('SELECT * FROM ekodi_board_audit').all()),/홍길동|어린이|ABCDE/);
+  assert.doesNotMatch(JSON.stringify(db.raw.prepare('SELECT * FROM ekodi_board_audit').all()),/홍길동|어린이|ABCDE|1234-5678/);
 });
 
 test('the same name needs an explicit confirmation, and the code itself is stored only as a hash',async t=>{
   const {call,db}=setup(t);
   await call('POST',{code:CODE_A,body:form('홍 길동')});
   const dup=await call('POST',{code:CODE_B,body:form('홍길동')});
-  assert.deepEqual([dup.status,dup.data.error],[409,'duplicate_name']);
-  assert.equal((await call('POST',{code:CODE_B,body:form('홍길동',{sameNameConfirmed:true})})).status,201);
+  assert.deepEqual([dup.status,dup.data.error],[409,'duplicate_application'],'same name and phone is the same person');
+  assert.equal((await call('POST',{code:CODE_B,body:form('홍길동',{sameNameConfirmed:true})})).status,409);
+  assert.equal((await call('POST',{code:CODE_B,body:form('홍길동',{phone:'010-9999-8888'})})).status,201,'a different phone is another person');
   assert.doesNotMatch(JSON.stringify(db.raw.prepare('SELECT * FROM ekodi_mission_saturday_event_rsvps').all()),new RegExp(CODE_A));
   const admin=await call('GET',{path:'/admin',as:'boss'});
   assert.ok(admin.data.applicants.every(a=>a.sameName));
@@ -100,7 +101,7 @@ test('names, meal requests and the budget are for managers only',async t=>{
       assert.equal((await call(method,{path,as,body:method==='PUT'?{}:undefined})).status,status,method+path+as);
   }
   const open=JSON.stringify((await call()).data);
-  assert.doesNotMatch(open,/박나무|국물|budget|expected|mealPrice/);
+  assert.doesNotMatch(open,/박나무|국물|1234-5678|budget|expected|mealPrice/);
   const boss=(await call('GET',{path:'/admin',as:'boss'})).data;
   assert.equal(boss.applicants[0].mealNote,'국물 덜 맵게');assert.equal(boss.summary.headcount,2);assert.equal(boss.private.budget,null);
   assert.doesNotMatch(await read('mission-saturday-event.js'),/240[,_]?000/,'the internal budget is not in this public repository');
@@ -114,6 +115,43 @@ test('a manager photo is stored only with confirmed rights and as a real JPEG, t
   const url=(await call()).data.event.photoUrl;assert.match(url,/^\/mission\/board\/api\/saturday\/event\/photo\?date=2026-12-26&v=/);
   const photo=await handleSiteBoardRequest(new Request('https://ekodi.kr'+url),env);
   assert.equal(photo.headers.get('content-type'),'image/jpeg');assert.equal((await photo.arrayBuffer()).byteLength,9);
+});
+
+test('applications received before the phone became required survive the upgrade and can add one',async t=>{
+  const {call,db}=setup(t);
+  // the table exactly as production created it on 2026-12-23
+  db.raw.exec(`CREATE TABLE ekodi_mission_saturday_event_rsvps (id INTEGER PRIMARY KEY AUTOINCREMENT, board_id TEXT NOT NULL, meeting_date TEXT NOT NULL,
+    person_id TEXT, code_hash TEXT, name TEXT NOT NULL, name_key TEXT NOT NULL, attendance TEXT NOT NULL, companions INTEGER NOT NULL DEFAULT 0,
+    meal_note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(board_id,meeting_date,person_id), UNIQUE(board_id,meeting_date,code_hash))`);
+  const hash=Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('ekodi-mission-event:2026-12-26:'+CODE_A))).toString('hex');
+  await call();
+  const board=db.raw.prepare('SELECT board_id FROM ekodi_mission_saturday_event_details').get().board_id;
+  db.raw.prepare("INSERT INTO ekodi_mission_saturday_event_rsvps(board_id,meeting_date,code_hash,name,name_key,attendance,created_at,updated_at) VALUES (?,'2026-12-26',?,'먼저온이','먼저온이','join','2026-12-23T09:59:00Z','2026-12-23T09:59:00Z')").run(board,hash);
+  assert.deepEqual([(await call('GET',{code:CODE_A})).data.own.name,(await call('GET',{code:CODE_A})).data.own.phone],['먼저온이','']);
+  assert.equal((await call('POST',{code:CODE_B,body:form('먼저온이')})).data.error,'duplicate_name');
+  assert.equal((await call('POST',{code:CODE_A,body:form('먼저온이',{phone:'01012345678'})})).data.own.phone,'010-1234-5678');
+  assert.equal((await call('GET',{path:'/admin',as:'boss'})).data.applicants[0].phone,'010-1234-5678');
+});
+
+test('phone numbers are normalized and foreign numbers need a country code',()=>{
+  for(const [input,output] of [['01012345678','010-1234-5678'],['+82 10-1234-5678','010-1234-5678'],['061 284 8299','061-284-8299'],['02-123-4567','02-123-4567'],['+977 9812345678','+9779812345678'],['9812345678',''],['0101234',''],['전화',''],['010-1234-5678;x','']])
+    assert.equal(eventPhone(input),output,input);
+});
+
+test('the sharing guide stays a manager-only draft until it is opened, and quotes the platform Bible exactly',async t=>{
+  const {call}=setup(t);
+  assert.deepEqual([(await call('GET',{path:'/share'})).data.error,(await call('GET',{path:'/share',as:'member'})).data.error,(await call()).data.event.shareOpen],['share_not_open','share_not_open',false]);
+  const draft=(await call('GET',{path:'/share',as:'boss'})).data.share;
+  assert.equal(draft.open,false);
+  const acts=JSON.parse(await read('bible/data/krv/ACT.json')),verses=JSON.stringify(acts),text=draft.sections.map(s=>s.body).join('\n');
+  for(const number of ['46','47'])assert.ok(verses.includes(new RegExp('^'+number+' (.+)$','m').exec(text)[1]),number);
+  assert.equal((await call('PUT',{path:'/share',body:{open:true,sections:draft.sections}})).status,401);
+  assert.equal((await call('PUT',{path:'/share',as:'member',body:{open:true,sections:draft.sections}})).status,403);
+  assert.equal((await call('PUT',{path:'/share',as:'boss',body:{open:true,sections:[{title:'',time:'',body:'x'}]}})).data.error,'invalid_share');
+  const edited=draft.sections.map((s,i)=>i?s:{...s,title:'환영'});
+  assert.equal((await call('PUT',{path:'/share',as:'boss',body:{open:true,sections:edited}})).status,200);
+  const open=await call('GET',{path:'/share'});
+  assert.equal(open.data.share.sections[0].title,'환영');assert.equal((await call()).data.event.shareOpen,true);
 });
 
 test('closing stops new and changed applications but still allows withdrawal; start time closes by itself',async t=>{
@@ -131,7 +169,7 @@ test('closing stops new and changed applications but still allows withdrawal; st
 test('invalid input, other origins, spam bursts and expired data are handled',async t=>{
   const {call,db,env}=setup(t);
   assert.equal((await call('POST',{code:CODE_A,body:form('가'),origin:'https://evil.example'})).status,403);
-  for(const [body,error] of [[form(''),'invalid_name'],[form('ㅈㅓㅇ'),'invalid_name'],[form('010-1234-5678'),'invalid_name'],[form('가',{attendance:'x'}),'invalid_attendance'],[form('가',{companions:11}),'invalid_companions'],
+  for(const [body,error] of [[form(''),'invalid_name'],[form('ㅈㅓㅇ'),'invalid_name'],[form('010-1234-5678'),'invalid_name'],[form('가',{phone:''}),'invalid_phone'],[form('가',{phone:undefined}),'invalid_phone'],[form('가',{phone:'12345'}),'invalid_phone'],[form('가',{attendance:'x'}),'invalid_attendance'],[form('가',{companions:11}),'invalid_companions'],
     [form('가',{companions:'1'}),'invalid_companions'],[form('가',{privacyConsent:false}),'privacy_consent_required'],[form('가',{mealNote:'땅콩'}),'meal_consent_required'],[form('가',{website:'x'}),'invalid_request']])
     assert.equal((await call('POST',{code:CODE_A,body})).data.error,error);
   assert.equal((await call('POST',{body:form('가')})).data.error,'confirmation_code_required');
@@ -156,7 +194,7 @@ test('pages, home notice, my page and site management link to the same event',as
   const worker=await read('space-worker.js');
   assert.match(worker,/MISSION_SATURDAY_EVENT_PATH='\/ekodimission\/saturday\/2026-12-26'/);assert.match(worker,/frame-ancestors 'self'/);
   const page=await read('space/ekodimission-saturday-event.page'),client=await read('space/ekodimission-saturday-event.js');
-  for(const field of ['name="name"','name="attendance"','name="companions"','name="mealNote"'])assert.ok(page.includes(field),field);
+  for(const field of ['name="name"','name="phone"','name="attendance"','name="companions"','name="mealNote"'])assert.ok(page.includes(field),field);
   assert.doesNotMatch(page,/style="|<script>(?!<)/,'strict CSP: no inline style or script');
   assert.match(client,/isComposing/);assert.match(client,/compositionend/);
   assert.match(await read('space/ekodimission-saturday-event-admin.page'),/noindex,nofollow,noarchive/);

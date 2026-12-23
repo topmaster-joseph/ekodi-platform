@@ -57,6 +57,21 @@
 .se-find{margin-top:1.3rem;padding-top:1rem;border-top:1px solid var(--line)}
 .se-find summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:750;color:var(--accent)}
 .se-find form{margin-top:.5rem}
+/* 나눔 순서지 */
+.se-share-head h1{margin:.15rem 0 .3rem;font-size:clamp(1.5rem,6vw,2.2rem);line-height:1.25;letter-spacing:-.03em}
+.se-share-head p{margin:0;color:var(--muted)}
+.se-share-head .se-share-theme{color:var(--warm);font-weight:800}
+.se-share-head .se-share-draft{margin-top:.6rem;padding:.6rem .8rem;border-radius:.6rem;background:#fbf0e6;color:#7a3f1c;font-weight:700}
+.se-share-list{margin:1.2rem 0 0;padding:0;list-style:none}
+.se-share-list>li{padding:1.1rem 0;border-top:1px solid var(--line);break-inside:avoid}
+.se-share-list h2{display:flex;gap:.7rem;align-items:baseline;margin:0 0 .5rem;font-size:1.2rem;line-height:1.35}
+.se-share-list time{flex:none;color:var(--accent);font-size:.95rem;font-variant-numeric:tabular-nums}
+.se-share-list p{margin:.55rem 0;line-height:1.75}
+.se-share-list ul{margin:.4rem 0;padding-left:1.2rem}
+.se-share-list li li{margin:.35rem 0;line-height:1.65}
+.se-verse{padding-left:.9rem;border-left:3px solid var(--accent);font-size:1.08rem}
+.se-share-edit{padding-top:.8rem!important;border-top:1px solid var(--line)!important}
+.se-share-edit legend{font-size:1rem}
 /* 관리 화면 */
 .se-admin{max-width:1040px}
 .se-admin h1{margin:0;font-size:1.5rem;line-height:1.3}
@@ -70,10 +85,11 @@
 .se-stats dd{margin:.1rem 0 0;font-size:1.2rem;font-weight:800;font-variant-numeric:tabular-nums}
 .se-stats small{display:block;color:var(--muted);font-size:.8rem;font-weight:500}
 .se-table{overflow-x:auto;margin-top:.6rem}
-.se-table table{width:100%;min-width:640px;border-collapse:collapse;background:var(--card);font-size:.92rem}
+.se-table table{width:100%;min-width:760px;border-collapse:collapse;background:var(--card);font-size:.92rem}
 .se-table th,.se-table td{padding:.6rem .55rem;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .se-table th{color:var(--muted);font-size:.82rem;white-space:nowrap}
 .se-table td small{display:block;color:var(--warm)}
+.se-table a{color:var(--accent);white-space:nowrap}
 .se-table button{min-height:36px;padding:.25rem .7rem;border:1px solid #bdb8a8;border-radius:.5rem;background:#fff;color:var(--ink);font:inherit;font-size:.86rem;cursor:pointer}
 .se-notice{line-height:1.6}
 .se-edit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 .9rem;margin-top:.7rem}
@@ -85,3 +101,4 @@
 .se-embed .se{padding:.4rem .2rem 1.5rem}
 @media(max-width:560px){.se{padding-inline:1rem}.se-form{padding:1.05rem}.se-hero{padding:1.2rem}.se-hero .button{flex:1 1 auto}.se-edit{grid-template-columns:1fr}.se-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media print{.mission-site-header,.site-footer,.se-noprint,.se-admin-head a,footer,.se-state{display:none!important}body{background:#fff}.se-admin{max-width:none;padding:0}.se-table table{min-width:0}}
+@media print{.se-share{padding:0;max-width:none}.se-share-list{margin-top:.6rem}.se-share-list>li{padding:.45rem 0}.se-share-list h2{font-size:1.05rem;margin-bottom:.2rem}.se-share-list p{margin:.25rem 0;line-height:1.5}.se-share-list li li{margin:.1rem 0;line-height:1.5}}
