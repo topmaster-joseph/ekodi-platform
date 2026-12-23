@@ -200,3 +200,13 @@ body[data-tenant="ekodichurch"] .church-rehearsal-playback{
 .connection-links a+a{background:#fff;color:#173b2d;border:1px solid #c7d6cc}
 
 .wechat-viewer-note{display:grid;gap:4px;margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#eef8ef;border:1px solid #9fd3a6;color:#173d22;font-size:13px;line-height:1.45}.wechat-viewer-note[hidden]{display:none}.wechat-viewer-note button{justify-self:start;margin-top:4px;min-height:32px;padding:4px 12px;border-radius:8px;border:1px solid #2f8a43;background:#fff;color:#1f6b32;font-weight:600}
+
+/* 비공개 테스트 녹화 확인: 화면 가운데 큰 창 (2026-12-24) */
+.rehearsal-review{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;padding:16px;background:rgba(6,12,9,.72)}
+.rehearsal-review[hidden]{display:none}
+.rehearsal-review-box{width:min(1040px,100%);background:#0b120e;border-radius:14px;padding:12px 12px 10px;box-shadow:0 18px 60px rgba(0,0,0,.45)}
+.rehearsal-review-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 2px 8px;color:#eef4ef}
+.rehearsal-review-head strong{font-size:15px}
+.rehearsal-review-close{border:1px solid #6f8a7a;background:#fff;color:#173b2d;border-radius:8px;padding:7px 14px;font-weight:700;cursor:pointer}
+.rehearsal-review-slot video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;max-height:calc(100dvh - 150px);height:auto;border-radius:10px;background:#000}
+.rehearsal-review-box p{margin:8px 2px 0;font-size:12px;color:#b9cbbf}
