@@ -101,3 +101,15 @@ test('a late administrator panel reopens the requested menu, and the login card 
   // 여기서 고정 시간(.6s)을 글자로 못 박아 두었더니 상태 기반으로 고치려면 이 줄을 지워야 했다.
   assert.match(read('admin-shell.css'), /html\[data-ekodi-auth-pending\] #loginScreen\{visibility:hidden\}/);
 });
+
+test('ADMIN-MINIMAL-VIEW-001: copy and counters collapse by default, alerts never do', () => {
+  const css = read('admin-design-engine.css').split('ADMIN-MINIMAL-VIEW-001')[1];
+  assert.ok(css, 'minimal view block');
+  assert.match(css, /html:not\(\[data-admin-detail\]\) \.content h2\+p:not\(\[role\],\[class\*="error"\]/);
+  assert.match(css, /:not\(:has\(a,button,input,select\)\)/);
+  assert.match(css, /\.ekodi-access-metrics/);
+  for (const keep of ['finance-note', 'storage-banner', 'devotional-note', 'ekodi-sf-note']) assert.ok(!css.includes(keep), `${keep} stays visible`);
+  const runtime = read('admin-menu-runtime.js');
+  assert.match(runtime, /설명·현황 보기/); assert.match(runtime, /addEventListener\('storage'/);
+  assert.match(read('admin-module-workbench.js'), /const HIDE = \['\.ekodi-cg-watermark'/);
+});
