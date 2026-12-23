@@ -16,14 +16,14 @@ test('hymn lyrics are not reproduced (새찬송가 Korean texts are copyrighted)
  assert.equal(w.hymns.length,3);
  assert.doesNotMatch(renderOrderWord('order-worship'),/만 백성 맞으라|거룩한 밤 별빛이/);
 });
-test('printing the worship sheet puts the word section on page 2',()=>{
+test('printing the worship sheet keeps order, Scripture and hymns on one A4 page (owner 2026-12-23)',()=>{
  const css=readFileSync(new URL('../space/christmas-2026-campaign.css',import.meta.url),'utf8');
- assert.match(css,/html\[data-christmas-print\] \.christmas-order-word\{break-before:page/);
+ assert.doesNotMatch(css,/christmas-order-word\{break-before:page/);assert.match(css,/\.christmas-order-word\{display:contents\}/);
 });
-test('2026-12-23: printed sheets fill the page — worship front/back and one meal page, choice survives phone preview re-renders',()=>{
+test('2026-12-23: printed sheets fill the page — one A4 page each, choice survives phone preview re-renders',()=>{
  const css=readFileSync(new URL('../space/christmas-2026-campaign.css',import.meta.url),'utf8');
  assert.match(css,/--sheet-h:calc\(100vh - 2mm\)/);
- assert.match(css,/\.christmas-order-front,html\[data-christmas-print\^="order-"\] \.christmas-order-word\{[^}]*min-height:var\(--sheet-h\)/);
+ assert.match(css,/\.christmas-order-front\{[^}]*min-height:var\(--sheet-h\)/);assert.match(css,/#order-worship\{[^}]*min-height:var\(--sheet-h\)/);
  const html=renderOrderSheets(false);
  assert.equal(html.split('<div class="christmas-order-front">').length,3);
  assert.match(html,/christmas-order-foot">[^<]*<\/p><\/div><section class="christmas-order-word"/);
