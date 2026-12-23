@@ -37,6 +37,10 @@ if(churchInlineViewer)document.documentElement.dataset[params.get('view')==='ful
 // 에코디교회 마이페이지 「방송설정」 안에 열린 방송 준비실: 교회 머리글·바닥글은 바깥 페이지가 이미 보여 준다.
 const churchStudioEmbed=cfg.tenant==='ekodichurch'&&location.pathname==='/live/church/'&&params.get('mode')==='studio'&&params.get('embed')==='church-mypage'&&window.top!==window;
 if(churchStudioEmbed)document.documentElement.dataset.churchStudioEmbed='true';
+// SITE-MYPAGE-LIVE-SETTINGS-001: 사이트 마이페이지 사이트관리 안(?embed=my)에서는 머리글·바닥글 없이 준비실만 보인다.
+const siteStudioEmbed=params.get('mode')==='studio'&&params.get('embed')==='my'&&window.top!==window;
+if(siteStudioEmbed)document.documentElement.dataset.siteStudioEmbed='true';
+function embedReturnTo(){try{return window.top.location.href}catch{return location.href}}
 async function bootstrapAuthHandoff(){const hash=new URLSearchParams(location.hash.replace(/^#/,''));const tokenHash=hash.get('ekodi_token');if(!tokenHash)return false;history.replaceState(null,'',location.pathname+location.search);const response=await fetch(`${SUPABASE_URL}/auth/v1/verify`,{method:'POST',headers:{apikey:PUBLISHABLE_KEY,'content-type':'application/json'},body:JSON.stringify({token_hash:tokenHash,type:hash.get('ekodi_type')||'email'})});const data=await response.json().catch(()=>({}));const access=data?.access_token||data?.session?.access_token||'';if(!response.ok||!access)throw new Error(data?.msg||data?.error_description||'login_handoff_failed');storeSession(data);return true}
 function headers(json=false,session=false){const h=new Headers();if(token())h.set('authorization',`Bearer ${token()}`);if(json)h.set('content-type','application/json');if(session&&state.session?.accessKey)h.set('x-ekodi-session-key',state.session.accessKey);return h}
 async function api(path,options={}){await ensureFreshToken();const response=await fetch(`${API}${path}`,{...options,headers:headers(Boolean(options.body),Boolean(options.session)),cache:'no-store'});const data=await response.json().catch(()=>({}));if(!response.ok){const e=new Error(data.error||`HTTP ${response.status}`);e.status=response.status;e.data=data;throw e}return data}
@@ -48,7 +52,7 @@ function elapsedLabel(ms){const total=Math.max(0,Math.floor(ms/1000)),hours=Math
 function updateLiveElapsed(){const el=$('liveElapsed');if(el)el.textContent=state.liveStartedAt?elapsedLabel(Date.now()-state.liveStartedAt):'00:00'}
 function startLiveElapsed(){clearInterval(state.liveTimer);state.liveStartedAt=Date.now();updateLiveElapsed();state.liveTimer=setInterval(updateLiveElapsed,1000)}
 function stopLiveElapsed(){clearInterval(state.liveTimer);state.liveTimer=null;state.liveStartedAt=0;updateLiveElapsed()}
-function login(){const embedded=churchStudioEmbed;const returnTo=embedded?'https://ekodi.kr/ekodichurch/my/?tab=broadcast':location.href;const target=`/auth/?site=${encodeURIComponent(cfg.authSite||cfg.tenant)}&return_to=${encodeURIComponent(returnTo)}`;if(embedded){try{window.top.location.href=target;return}catch{}}location.href=target}
+function login(){const embedded=churchStudioEmbed;const returnTo=embedded?'https://ekodi.kr/ekodichurch/my/?tab=broadcast':siteStudioEmbed?embedReturnTo():location.href;const target=`/auth/?site=${encodeURIComponent(cfg.authSite||cfg.tenant)}&return_to=${encodeURIComponent(returnTo)}`;if(embedded){try{window.top.location.href=target;return}catch{}}location.href=target}
 function showHostAccessRecovery(message){
   const status=$('hostAccessStatus'),loginButton=$('hostAccessLogin');
   if(status){status.textContent=message;status.classList.remove('hidden')}

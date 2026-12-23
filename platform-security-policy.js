@@ -1,3 +1,4 @@
+import { realtimeTenantFromPath } from './realtime-tenant-registry.js';
 import { turnstileEscalationHeaders, verifyTurnstileEscalation } from './turnstile-abuse-guard.js';
 
 const MUTATION_METHODS = new Set(['POST','PUT','PATCH','DELETE']);
@@ -155,6 +156,18 @@ export function isFirstPartyChurchStudioFrame(url,request,headers){
     && String(request.headers.get('sec-fetch-site')||'').toLowerCase()==='same-origin'
     && /^text\/html(?:;|$)/i.test(String(headers.get('Content-Type')||''));
 }
+// SITE-MYPAGE-LIVE-SETTINGS-001 (2026-12-24): 각 사이트 마이페이지 사이트관리 「방송설정」·「채널설정」이
+// 그 사이트 방송 준비실(등록된 라이브 주소 + ?mode=studio&embed=my)을 같은 출처 프레임으로 연다. 조건은 교회 규칙과 같다.
+export function isFirstPartySiteStudioFrame(url,request,headers){
+  return url.hostname.toLowerCase()==='ekodi.kr'
+    && ['GET','HEAD'].includes(String(request.method||'GET').toUpperCase())
+    && Boolean(realtimeTenantFromPath(url.pathname))
+    && url.searchParams.get('mode')==='studio'
+    && url.searchParams.get('embed')==='my'
+    && String(request.headers.get('sec-fetch-dest')||'').toLowerCase()==='iframe'
+    && String(request.headers.get('sec-fetch-site')||'').toLowerCase()==='same-origin'
+    && /^text\/html(?:;|$)/i.test(String(headers.get('Content-Type')||''));
+}
 export function sameOriginFrameCsp(csp=''){
   const value=String(csp||'').trim();
   if(!value)return "frame-ancestors 'self'";
@@ -203,7 +216,7 @@ export function applyPlatformSecurityHeaders(response,request){
   // registered site's own admin page in a same-origin frame. Only those admin roots,
   // only GET/HEAD HTML documents, and only when the browser itself reports a
   // same-origin iframe navigation. frame-ancestors becomes 'self', never wider.
-  const firstPartySiteAdminFrame=isFirstPartySiteAdminFrame(url,request,headers)||isFirstPartyChurchStudioFrame(url,request,headers);
+  const firstPartySiteAdminFrame=isFirstPartySiteAdminFrame(url,request,headers)||isFirstPartyChurchStudioFrame(url,request,headers)||isFirstPartySiteStudioFrame(url,request,headers);
   if(firstPartySiteAdminFrame){
     headers.set('X-Frame-Options','SAMEORIGIN');
     headers.set('Content-Security-Policy',sameOriginFrameCsp(responseCsp));
