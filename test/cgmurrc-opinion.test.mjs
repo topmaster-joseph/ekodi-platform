@@ -84,3 +84,14 @@ test('home and opinion pages share one header, footer and chrome style, and gene
   assert.equal((home.match(/<img /g)||[]).length,(home.match(/AI 생성 이미지<\/span>/g)||[]).length);
   for(const [,f] of home.matchAll(/\/cgmurrc\/img\/([\w-]+\.webp)/g))assert.ok(fs.statSync(new URL('../prototypes/cgmurrc-img/'+f,import.meta.url)).size<200000,f);
 });
+
+test('public minutes keep meeting content but no member name, contact or photo',()=>{
+  const page=read('prototypes/cgmurrc-minutes/index.html'),home=read('cgmurrc.html');
+  assert.equal((page.match(/<details id="m-2025/g)||[]).length,12);assert.equal((page.match(/<details id="m-2026/g)||[]).length,5);
+  assert.doesNotMatch(page,/<img|<script|0\d{1,2}-\d{3,4}-\d{4}|drive\.google|docs\.google/);
+  // 직함 앞뒤에 성명이 붙는 표기(예: "대표 홍길동", "홍길동 위원")를 막는다.
+  assert.doesNotMatch(page,/(?:대표|부대표|감사|사무국장|센터장|팀장)[(: ]+[가-힣]{3}[),]/);
+  for(const tag of ['header','footer'])assert.equal(page.slice(page.indexOf(`<${tag} class=`),page.indexOf(`</${tag}>`)),home.slice(home.indexOf(`<${tag} class=`),home.indexOf(`</${tag}>`)));
+  assert.match(home,/href="\/cgmurrc\/minutes\/"/);
+  assert.equal(fs.readFileSync(new URL('../prototypes/cgmurrc-minutes/rules-2024-12-18.pdf',import.meta.url)).subarray(0,5).toString(),'%PDF-');
+});
