@@ -71,3 +71,51 @@ test('production menu E2E compares the full registry and still clicks each left-
   const e2e = read('scripts/verify-admin-production-ui-e2e.mjs');
   assert.match(e2e, /productionOrder\.length !== registryOrder\.length/); assert.match(e2e, /ekodi-admin-member-restore/);
 });
+
+test('ADMIN-BOOT-SCREEN-001: admin styles are never a stale root copy and boot shows one notice', () => {
+  const services = read('common-services-admin.js');
+  assert.match(services, /style\.href='\/admin\/common-services-admin\.css'/); assert.match(services, /styleReady\.then/);
+  assert.match(read('confirmation-admin.js'), /'\/admin\/confirmation-admin\.css'/);
+  const css = read('admin-shell.css');
+  assert.match(css, /data-ekodi-admin-booting\]:not\(\[data-ekodi-admin-ready=true\]\)\{\nbody::before\{content:'관리자 화면을 여는 중입니다'/);
+  assert.match(css, /#ekodiAssistBootstrap,#ekodiAssistDock\{visibility:hidden!important\}/);
+  const shell = read('admin-authenticated-shell.js');
+  assert.ok(shell.indexOf('await Promise.all(W)') > 0 && shell.indexOf('await Promise.all(W)') < shell.lastIndexOf('announceReady()'));
+});
+
+test('a module frame stays covered until the chosen admin menu is the one on view', async () => {
+  const { frameSettled } = await import('../admin-module-workbench.js');
+  const frame = (panels, { ready = 'true', section = 'admins', login = true } = {}) => ({ contentWindow: { EKODIAdminPanels: { current: () => section } }, contentDocument: { documentElement: { dataset: { ekodiAdminReady: ready } }, querySelector: (q) => q === '#loginScreen' ? { hidden: login } : {}, querySelectorAll: () => panels.map((panel) => ({ dataset: { panel }, getClientRects: () => [{}] })) } });
+  assert.equal(frameSettled(frame(['finance', 'communication'])), false);
+  assert.equal(frameSettled(frame(['admins'], { ready: 'loading' })), false);
+  assert.equal(frameSettled(frame(['admins'])), true);
+  assert.equal(frameSettled(frame(['finance'], { login: false })), true);
+  assert.equal(frameSettled({ contentDocument: { querySelector: () => null } }), true);
+});
+
+test('a late administrator panel reopens the requested menu, and the login card waits for the session check', () => {
+  const access = read('google-admin-auth.js');
+  assert.match(access, /updateBulkState\(\);\s*\/\/[^\n]*\n\s*window\.dispatchEvent\(new CustomEvent\('ekodi-feature-installed', \{ detail: \{ section: 'admins' \} \}\)\)/);
+  assert.match(read('admin-menu-layout.js'), /addEventListener\('ekodi-feature-installed',scheduleNav\)/);
+  // 로그인 카드가 세션 확인을 기다리는 방식은 test/admin-boot-reveal.test.mjs 가 동작으로 검사한다.
+  // 여기서 고정 시간(.6s)을 글자로 못 박아 두었더니 상태 기반으로 고치려면 이 줄을 지워야 했다.
+  assert.match(read('admin-shell.css'), /html\[data-ekodi-auth-pending\] #loginScreen\{visibility:hidden\}/);
+});
+
+test('ADMIN-MINIMAL-VIEW-001: copy and counters collapse by default, alerts never do', () => {
+  const css = read('admin-design-engine.css').split('ADMIN-MINIMAL-VIEW-001')[1];
+  assert.ok(css, 'minimal view block');
+  assert.match(css, /html:not\(\[data-admin-detail\]\) \.content h2\+p:not\(\[role\],\[class\*="error"\]/);
+  assert.match(css, /:not\(:has\(a,button,input,select\)\)/);
+  assert.match(css, /\.ekodi-access-metrics/);
+  for (const keep of ['finance-note', 'storage-banner', 'devotional-note', 'ekodi-sf-note']) assert.ok(!css.includes(keep), `${keep} stays visible`);
+  const runtime = read('admin-menu-runtime.js');
+  assert.match(runtime, /설명·현황 보기/); assert.match(runtime, /addEventListener\('storage'/);
+  assert.match(read('admin-module-workbench.js'), /const HIDE = \['\.ekodi-cg-watermark'/);
+});
+
+test('phone keeps every function and module tab on screen (no sideways scrolling)', () => {
+  const css = read('common-services-admin.css');
+  assert.match(css, /\.mwb-top,\.mwb-sub\{display:flex;flex-wrap:wrap/);
+  assert.doesNotMatch(css, /\.mwb-(?:top|sub)[^}]*(?:flex-wrap:nowrap|overflow-x)/);
+});

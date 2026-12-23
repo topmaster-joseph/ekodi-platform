@@ -2,6 +2,10 @@ import { createHash } from 'node:crypto';
 import { copyFile, readFile, readdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
+// EKODI-ADMIN-FIRST-PATH-HEADROOM-001: 예산의 단일 출처. 배포 레인도 같은 파일을 읽는다.
+const adminBudgetPolicy = JSON.parse(await readFile(new URL('../config/admin-first-path-budget.json', import.meta.url), 'utf8'));
+const adminBudgets = adminBudgetPolicy.budgets;
+
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const path = `${dist}admin-shell.html`;
@@ -105,7 +109,7 @@ const cssPath = `${dist}admin-shell.css`;
 let css = await readFile(cssPath, 'utf8');
 const perfCss = `\n/* admin performance guards */\n.section,.architecture{content-visibility:auto;contain-intrinsic-size:280px}\n@media(max-width:760px){.topbar{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:#091321f2}.section,.architecture{contain-intrinsic-size:360px}}\n@media(prefers-reduced-motion:reduce){[data-panel],.sidebar{transition:none!important;scroll-behavior:auto!important}}\n`;
 if (!css.includes('content-visibility:auto;contain-intrinsic-size:280px')) css += perfCss;
-css = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\r\n/g, '\n');
+css = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*([{};,])\s*/g, '$1').replace(/;}/g, '}');
 await writeFile(cssPath, css);
 
 // Mobile Admin owns its header inside the workspace scroll container. Keep it sticky
@@ -278,14 +282,21 @@ const firstCssBytes = baseCssBytes + compactCssBytes;
 if (html.includes('control-center.js"></script>')) throw new Error('Legacy control-center.js leaked into admin first path');
 if (html.includes('control-center-ops.css') || html.includes('admin-finance.css')) throw new Error('Operational CSS leaked into admin first path');
 if (!html.includes(`/admin/admin-shell.css?v=${assetVersion}`) || !html.includes(`/admin/admin-central-handoff.js?v=${assetVersion}`)) throw new Error('Versioned first-path assets missing');
-if (bytes.handoff > 9000) throw new Error(`Admin handoff budget exceeded: ${bytes.handoff} bytes`);
-if (bytes.compact > 5000) throw new Error(`Compact shell budget exceeded: ${bytes.compact} bytes`);
-if (bytes.menu > 10000) throw new Error(`Menu layout budget exceeded: ${bytes.menu} bytes`);
-if (bytes.demand > 14100) throw new Error(`Demand loader budget exceeded: ${bytes.demand} bytes`);
-if (firstPathBytes > 44500) throw new Error(`Admin first-path JavaScript budget exceeded: ${firstPathBytes} bytes`);
-if (baseCssBytes > 16000) throw new Error(`Admin base CSS budget exceeded: ${baseCssBytes} bytes`);
-if (compactCssBytes > 26000) throw new Error(`Admin compact CSS budget exceeded: ${compactCssBytes} bytes`);
-if (firstCssBytes > 40000) throw new Error(`Admin first-path CSS budget exceeded: ${firstCssBytes} bytes`);
+if (bytes.handoff > adminBudgets.handoff) throw new Error(`Admin handoff budget exceeded: ${bytes.handoff} bytes`);
+if (bytes.compact > adminBudgets.compact) throw new Error(`Compact shell budget exceeded: ${bytes.compact} bytes`);
+if (bytes.menu > adminBudgets.menu) throw new Error(`Menu layout budget exceeded: ${bytes.menu} bytes`);
+if (bytes.demand > adminBudgets.demand) throw new Error(`Demand loader budget exceeded: ${bytes.demand} bytes`);
+// EKODI-ADMIN-FIRST-PATH-HEADROOM-001: 예산 숫자는 config/admin-first-path-budget.json 한 곳에만
+// 있다. 전에는 같은 숫자가 이 파일과 deploy-admin-true-lazy.yml 두 군데에 있어, 한쪽만 고치면
+// 빌드는 통과하고 배포 레인이 막혔다. 근거와 이력도 그 파일이 들고 있다(여기 주석은 예산에 들어간다).
+const FIRST_PATH_JS_BUDGET = adminBudgets.firstPathJs;
+const FIRST_PATH_JS_WARN_AT = adminBudgetPolicy.warnHeadroomBytes;
+if (firstPathBytes > FIRST_PATH_JS_BUDGET) throw new Error(`Admin first-path JavaScript budget exceeded: ${firstPathBytes} bytes`);
+const firstPathHeadroom = FIRST_PATH_JS_BUDGET - firstPathBytes;
+if (firstPathHeadroom < FIRST_PATH_JS_WARN_AT) console.warn(`[EKODI Admin] first-path JS headroom is ${firstPathHeadroom}B of ${FIRST_PATH_JS_BUDGET}B. Shrink the first path before adding to it; do not raise the budget to fit a change.`);
+if (baseCssBytes > adminBudgets.baseCss) throw new Error(`Admin base CSS budget exceeded: ${baseCssBytes} bytes`);
+if (compactCssBytes > adminBudgets.compactCss) throw new Error(`Admin compact CSS budget exceeded: ${compactCssBytes} bytes`);
+if (firstCssBytes > adminBudgets.firstPathCss) throw new Error(`Admin first-path CSS budget exceeded: ${firstCssBytes} bytes`);
 
 for (const [name, source] of Object.entries(files)) {
   if (source.includes('setInterval(')) throw new Error(`${name} contains startup polling`);
@@ -332,4 +343,4 @@ for (const required of ['admin-compact.js','remote-power-admin.js','remote-power
   if (!rootAsset.equals(mirroredAsset)) throw new Error(`Final Admin mirror is stale: ${required}`);
 }
 
-console.log(`Admin performance postbuild: version=${assetVersion} handoff=${bytes.handoff}B post-auth=${postAuthBytes}B first-path=${firstPathBytes}B CSS=${firstCssBytes}B; immutable versioning ready, shared menu modules published, retired runtime removed and polling guarded.`);
+console.log(`Admin performance postbuild: version=${assetVersion} handoff=${bytes.handoff}B post-auth=${postAuthBytes}B first-path=${firstPathBytes}B(여유 ${firstPathHeadroom}B) CSS=${firstCssBytes}B; immutable versioning ready, shared menu modules published, retired runtime removed and polling guarded.`);

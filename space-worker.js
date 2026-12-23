@@ -22,7 +22,7 @@ import { renderRestaurantStorefrontPage, restaurantStorefrontCss } from './resta
 import { renderStoreQrOrderPage, storeQrOrderCss, storeQrOrderScript, storeQrOrderQrScript, isStoreQrOrderSlug } from './store-qr-order.js';
 import { isOrganizationWorkspaceSlug, renderOrganizationPublicPage, organizationPublicCss } from './organization-public-page.js';
 import { renderBnslovePublicPage, bnslovePublicCss } from './bnslove-public-page.js';
-import { renderMokdaeHumunPublicPage } from './mokdaehumun-public-page.js';
+import { renderMokdaeHumunPublicPage, renderMokdaehumunMyPage, isMokdaehumunMyPath, mokdaehumunAssetPath } from './mokdaehumun-public-page.js';
 import { isMnuBizWorkspaceSlug, renderMnuBizPublicPage, mnubizPublicCss } from './mnubiz-public-page.js';
 import { isMnuBizSuncheonPath, renderMnuBizSuncheonPage } from './mnubiz-suncheon-page.js';
 import { isMnuBizYeosuPath, renderMnuBizYeosuPage, YEOSU_BASE } from './mnubiz-yeosu-page.js';
@@ -463,6 +463,14 @@ export async function routeMissionAssemblyData(request,env,{fetchImpl=fetch}={})
 }
 // Christmas 2026 cooperation hub assets, kept off the shared asset-map line so parallel Mission PRs merge cleanly.
 for(const [k,v] of [['/ekodimission/assets/christmas-2026-cooperation.js','/christmas-2026-cooperation.js'],['/ekodimission/assets/christmas-2026-cooperation.css','/christmas-2026-cooperation.css']])EKODIMISSION_ASSETS.set(k,v);
+// Special Saturday event (#13091): one public page and its manager screen, both reading the Saturday board API.
+const MISSION_SATURDAY_EVENT_PATH='/ekodimission/saturday/2026-12-26',MISSION_SATURDAY_EVENT_MANAGE_PATH=MISSION_SATURDAY_EVENT_PATH+'/manage';
+EKODIMISSION_PAGES.set(MISSION_SATURDAY_EVENT_PATH,'/ekodimission-saturday-event.page').set(MISSION_SATURDAY_EVENT_MANAGE_PATH,'/ekodimission-saturday-event-admin.page');
+for(const name of ['saturday-event.js','saturday-event-admin.js','saturday-event.css'])EKODIMISSION_ASSETS.set('/ekodimission/assets/'+name,'/ekodimission-'+name);
+MISSION_NOINDEX_PATHS.add(MISSION_SATURDAY_EVENT_MANAGE_PATH);
+// Sharing guide of the same Saturday: scripture, meditation, questions, activity and prayer.
+EKODIMISSION_PAGES.set(MISSION_SATURDAY_EVENT_PATH+'/share','/ekodimission-saturday-event-share.page');
+EKODIMISSION_ASSETS.set('/ekodimission/assets/saturday-event-share.js','/ekodimission-saturday-event-share.js');
 async function routeEkodiMission(request,env){
   const url=new URL(request.url);
   const invitation=invitationImageResponse(request);if(invitation)return invitation;
@@ -504,6 +512,11 @@ if(MISSION_EVENT_LEGACY_PATHS.has(pathname)){const target=new URL(MISSION_EVENT_
   if(isPage){const headers=new Headers(asset.headers);headers.set('content-type','text/html; charset=utf-8');headers.delete('content-length');const html=missionPublicReferences(publishMissionHtml(await asset.text()));const rendered=pathname==='/ekodimission/presence'?html.replace('content="index,follow"','content="noindex,nofollow,noarchive"'):html;served=new Response(request.method==='HEAD'?null:rendered,{status:asset.status,statusText:asset.statusText,headers});}
   else if(/\.(?:js|css|svg)$/.test(pathname)){const headers=new Headers(asset.headers);headers.delete('content-length');headers.delete('content-encoding');served=new Response(request.method==='HEAD'?null:missionPublicReferences(await asset.text()),{status:asset.status,statusText:asset.statusText,headers});}
   const branded=brandSiteResponse(withHeaders(env,served,EKODIMISSION_ASSETS.has(pathname)?'ekodimission-asset':EKODIMISSION_PUBLIC_ROUTE));
+  if(pathname===MISSION_SATURDAY_EVENT_MANAGE_PATH){
+    // 「사이트관리」 opens this screen in a same-origin frame.
+    branded.headers.set('x-frame-options','SAMEORIGIN');
+    branded.headers.set('content-security-policy',String(branded.headers.get('content-security-policy')||'').replace("frame-ancestors 'none'","frame-ancestors 'self'"));
+  }
   if(MISSION_NOINDEX_PATHS.has(pathname))branded.headers.set('x-robots-tag','noindex, nofollow, noarchive');
   if(isPage&&MISSION_PUBLIC_ADMIN_PATHS.has(pathname)&&typeof HTMLRewriter==='function'){
     return injectEkodiShell(branded,'mission','public',{existingHeader:true,memberGate:'service-owned'});
@@ -819,6 +832,15 @@ export default{
       const out=withHeaders(env,asset,'mnubiz-suncheon-asset');
       out.headers.set('x-content-type-options','nosniff');
       if(url.pathname.endsWith('/client.js'))out.headers.set('cache-control','no-store');
+      return out;
+    }
+
+    if(['GET','HEAD'].includes(request.method)&&isMokdaehumunMyPath(url.pathname))return withHeaders(env,renderMokdaehumunMyPage(),'space-organization');
+    if(['GET','HEAD'].includes(request.method)&&mokdaehumunAssetPath(url.pathname)){
+      if(!env?.ASSETS?.fetch)return new Response('Asset service unavailable',{status:503,headers:{'cache-control':'no-store'}});
+      const target=new URL(request.url);target.pathname=mokdaehumunAssetPath(url.pathname);
+      const out=withHeaders(env,await env.ASSETS.fetch(new Request(target,request)),'mokdaehumun-asset');
+      out.headers.set('x-content-type-options','nosniff');out.headers.set('cache-control','no-cache, must-revalidate');
       return out;
     }
 

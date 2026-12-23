@@ -2,10 +2,36 @@ const base='/ekodichurch/chapel/261224/';
 export const chapelDeck=[["너도 사진에 있어야지","목포정명여자고등학교 성탄 채플   2026. 12. 24.","누가복음 2장 8~14절"],["단체사진을 받으면\n누구부터 찾나요?"],["“잠깐, 찍어 준 애는\n어디 있어?”"],["AI로 사진에 넣어 주면\n그날 함께한 걸까요?"],["그날 밤, 목자들은\n들에서 양을 지켰습니다","누가복음 2장 8~10절"],["오늘 다윗의 동네에\n너희를 위하여 구주가 나셨으니\n곧 그리스도 주시니라","누가복음 2장 11절   개역개정"],["너희를 위하여"],["구주를 찾는 표적은\n구유에 누운 아기였습니다","누가복음 2장 12~14절"],["예수님은 우리 죄를 위해\n십자가에서 죽으시고\n다시 살아나셨습니다","고린도전서 15장 3~4절"],["정명의 선배들은 목포 거리에서\n대한독립만세를 외쳤습니다","1919년 4월 8일"],["“나 지금 매점 가는데,\n같이 갈래?”"],["너도 사진에 있어야지","메리 크리스마스, 정명 가족 여러분","오늘 너희를 위하여 구주가 나셨습니다"]];
 // 학생용 주소(https://ekodi.kr/ekodichurch/chapel/261224/) QR.
 const qrSvg='<svg role="img" aria-label="학생용 화면 QR" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 37 37" class="segno"><path fill="#fff" d="M0 0h37v37h-37z"/><path class="qrline" stroke="#000" d="M2 2.5h7m1 0h2m3 0h3m2 0h1m2 0h2m1 0h1m1 0h7m-33 1h1m5 0h1m1 0h1m4 0h2m1 0h2m3 0h1m4 0h1m5 0h1m-33 1h1m1 0h3m1 0h1m2 0h4m1 0h5m1 0h2m2 0h1m1 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m3 0h1m1 0h1m1 0h1m5 0h4m2 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m3 0h2m4 0h3m3 0h3m1 0h1m1 0h3m1 0h1m-33 1h1m5 0h1m4 0h2m1 0h1m3 0h1m2 0h2m3 0h1m5 0h1m-33 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-22 1h1m2 0h3m6 0h1m-23 1h1m4 0h5m1 0h1m2 0h1m1 0h1m4 0h4m5 0h2m-32 1h2m5 0h2m1 0h1m1 0h1m2 0h1m1 0h2m2 0h2m4 0h4m-31 1h1m1 0h8m1 0h4m2 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2m-32 1h4m1 0h1m1 0h1m3 0h1m3 0h1m3 0h2m6 0h5m-31 1h2m2 0h3m1 0h2m2 0h1m3 0h2m1 0h1m1 0h3m1 0h2m4 0h1m-33 1h5m7 0h1m2 0h1m5 0h4m1 0h2m2 0h3m-32 1h2m2 0h5m1 0h2m1 0h1m2 0h2m1 0h1m3 0h3m1 0h1m2 0h1m-31 1h1m3 0h1m2 0h1m1 0h1m4 0h1m3 0h1m5 0h1m2 0h3m1 0h1m-32 1h1m1 0h5m5 0h2m2 0h3m2 0h4m1 0h2m3 0h1m-33 1h1m1 0h2m1 0h1m1 0h1m2 0h1m2 0h1m1 0h2m2 0h2m1 0h2m2 0h1m2 0h4m-33 1h1m4 0h2m1 0h5m2 0h5m1 0h3m1 0h3m1 0h2m1 0h1m-33 1h3m2 0h1m1 0h3m1 0h1m1 0h7m2 0h2m1 0h1m2 0h3m-31 1h8m1 0h1m2 0h2m4 0h2m3 0h3m1 0h3m2 0h1m-33 1h1m2 0h1m1 0h1m1 0h3m3 0h1m4 0h3m2 0h1m1 0h1m1 0h2m1 0h1m-31 1h1m1 0h1m1 0h1m1 0h4m1 0h3m2 0h3m6 0h1m2 0h2m1 0h1m-32 1h1m2 0h2m4 0h1m1 0h1m2 0h3m1 0h1m1 0h1m4 0h1m1 0h6m-33 1h2m1 0h7m1 0h4m3 0h3m1 0h8m1 0h1m-24 1h3m2 0h4m1 0h3m3 0h1m3 0h1m1 0h1m1 0h1m-33 1h7m1 0h1m2 0h2m4 0h2m1 0h1m2 0h2m1 0h1m1 0h1m1 0h2m-32 1h1m5 0h1m2 0h2m2 0h1m3 0h2m3 0h3m3 0h4m-32 1h1m1 0h3m1 0h1m2 0h1m1 0h1m1 0h2m5 0h1m3 0h6m-30 1h1m1 0h3m1 0h1m3 0h2m1 0h1m3 0h3m1 0h3m1 0h1m1 0h2m3 0h1m-33 1h1m1 0h3m1 0h1m2 0h1m1 0h1m2 0h2m1 0h4m2 0h1m1 0h1m1 0h6m-33 1h1m5 0h1m1 0h1m1 0h1m2 0h2m3 0h2m2 0h1m4 0h2m1 0h1m-31 1h7m2 0h1m2 0h3m1 0h3m3 0h3m2 0h1m3 0h1"/></svg>';
-const client=String.raw`function start(initial){
+// 읽기 화면 줄바꿈: 문단 → 문장(한 문장씩 새 줄) → 의미 덩어리(쉼표·이어지는 말 뒤). 덩어리는 줄에 들어가면 통째로 붙어 있고,
+// 글자가 커져 넘치면 덩어리 단위로 다음 줄에 내려간다. 보기만 바꾸며 저장된 원고 글자는 그대로다.
+export function readingLines(text){
+ return String(text||'').split(/\n+/).map(p=>p.trim()).filter(Boolean).map(p=>{
+  const sentences=[];let from=0;
+  for(const m of p.matchAll(/[.!?…。]+["'”’」』)\]]*(?=\s)/g)){
+   const end=m.index+m[0].length;
+   if(/(?:^|\s)\d{1,3}\.$/.test(p.slice(from,end)))continue;
+   sentences.push(p.slice(from,end).trim());from=end;
+  }
+  if(p.slice(from).trim())sentences.push(p.slice(from).trim());
+  return sentences.map(line=>{
+   const chunks=[];let now='';
+   const words=line.split(/\s+/);
+   for(const [i,word] of words.entries()){
+    // 이어 읽어야 하는 보조 표현(-고 나서, -고 있다, -고 싶다, -에 대하여 …) 앞에서는 끊지 않는다.
+    const tied=/^(?:나서|나면|나니|있|없|싶|말|계시|계십|보니|보면|주셨|주시|주십|대하|대한|대해|인해|인하|통해|통하|함께)/.test(words[i+1]||'');
+    now+=(now?' ':'')+word;
+    if(/[,，;:·—]["'”’」』)]*$/.test(word)||!tied&&now.length>=10&&/[가-힣](?:지만|는데|은데|면서|으며|하며|하고|되고|이고|았고|었고|했고|에서|에게|으로|라면|다면|니까|므로|해서|아서|어서|때문에|위해|위하여|때|은|는)$/.test(word)){chunks.push(now);now=''}
+   }
+   if(now){if(chunks.length&&now.length<4)chunks[chunks.length-1]+=' '+now;else chunks.push(now)}
+   return chunks;
+  });
+ });
+}
+const client=String.raw`function start(initial,readingLines){
  const api='/storage/api/control/storage/google/chapel-261224/';
  const $=id=>document.getElementById(id);
  const host=!!$('script');
+ const PHOTOS={1:20,2:21,10:12};
  const SESSION='sb-renzehysxirjilvdxacv-auth-token',AUTH='https://renzehysxirjilvdxacv.supabase.co/auth/v1/',KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
  let snapshot,offline=false,index=0,busy=false,dirty=false,deck=initial,rev=-1;
  const problem=(message,code)=>Object.assign(Error(message),{code});
@@ -48,7 +74,7 @@ const client=String.raw`function start(initial){
  function render(){
   const [title,sub,foot]=deck[index];
   $('title').textContent=title;$('sub').textContent=sub||'';$('foot').textContent=foot||'';
-  const photo=({1:20,2:21,10:12})[index];
+  const photo=PHOTOS[index];
   const img=$('photo');img.hidden=!photo;
   if(photo&&!img.src.endsWith('/'+photo+'.jpg'))img.src='/volunteer/assets/coal-2026/'+photo+'.jpg';
   $('count').textContent=(index+1)+' / 12';
@@ -56,6 +82,15 @@ const client=String.raw`function start(initial){
    const row=snapshot.rows[index];
    $('jump').value=index;$('heading').textContent=row.heading;
    $('script').value=row.script;$('script').scrollTop=0;
+   $('read').replaceChildren(...readingLines(row.script).map(paragraph=>{
+    const p=document.createElement('p');
+    p.append(...paragraph.map(chunks=>{
+     const line=document.createElement('span');line.className='line';
+     chunks.forEach((text,i)=>{const c=document.createElement('span');c.className='chunk';c.textContent=text;line.append(...(i?[' ',c]:[c]))});
+     return line;
+    }));return p;
+   }));
+   $('read').scrollTop=0;
    // 휴대폰에서는 넘길 때마다 원고가 화면 맨 위에 오게 한다.
    if(innerWidth<=700)$('heading').scrollIntoView();
    $('fields').replaceChildren(...row.fields.map((text,j)=>{
@@ -181,12 +216,46 @@ const client=String.raw`function start(initial){
  $('showqr').onclick=()=>{if(busy||dirty||!snapshot)return;qr=!qr;$('showqr').textContent=qr?'스크린 QR 내리기':'스크린에 QR 띄우기';go(index)};
  $('share').onclick=async()=>{const url=location.origin+'/ekodichurch/chapel/261224/';try{if(navigator.share)await navigator.share({title:'정명여고 성탄 채플',url});else{await navigator.clipboard.writeText(url);status('학생용 링크를 복사했습니다.')}}catch{}};
  $('jump').onchange=e=>go(Number(e.target.value));
- $('font').onclick=()=>{$('script').style.fontSize=($('script').style.fontSize==='30px'?'22px':'30px')};
+ const SIZE='ekodi-chapel-font';let size=24;
+ try{size=Number(localStorage.getItem(SIZE))||24}catch{}
+ function setFont(n){
+  size=Math.max(16,Math.min(56,n));
+  // 글자 크기를 바꿔도 읽던 자리를 지킨다.
+  const read=$('read'),at=read.scrollTop/(read.scrollHeight||1);
+  read.style.fontSize=$('script').style.fontSize=size+'px';read.scrollTop=at*read.scrollHeight;
+  try{localStorage.setItem(SIZE,String(size))}catch{}
+ }
+ $('smaller').onclick=()=>setFont(size-3);$('bigger').onclick=()=>setFont(size+3);setFont(size);
+ // 인쇄: 원고는 A4 세로(한 문장씩 새 줄), PPT는 A4 가로 한 장에 한 화면. 인쇄용 내용은 이 기기 화면에서만 만들고, 끝나면 지운다.
+ const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};
+ async function print(kind){
+  if(!snapshot){status('원고를 먼저 열어 주세요.');return}
+  if(dirty){status('수정 중인 내용을 저장하거나 취소한 뒤 인쇄해 주세요.');return}
+  const paper=$('paper'),size=make('style',kind==='deck'?'@page{size:A4 landscape;margin:0}':'@page{size:A4 portrait;margin:16mm 17mm}');
+  paper.className=kind;
+  if(kind==='deck')paper.replaceChildren(...deck.map(([title,sub,foot],i)=>{
+   const slide=make('div',undefined,'slide'),photo=PHOTOS[i];
+   if(photo){const img=make('img');img.alt='';img.src='/volunteer/assets/coal-2026/'+photo+'.jpg';slide.append(img)}
+   const words=make('div');if(sub)words.append(make('small',sub));words.append(make('h1',title));if(foot)words.append(make('small',foot));
+   slide.append(words);return slide;
+  }));
+  else paper.replaceChildren(make('h1','정명여고 성탄 채플 원고'),...snapshot.rows.map(row=>{
+   const part=make('section');part.append(make('h2',row.heading));
+   for(const paragraph of readingLines(row.script)){const p=make('p');p.append(...paragraph.map(chunks=>make('span',chunks.join(' '),'line')));part.append(p)}
+   return part;
+  }));
+  document.head.append(size);paper.hidden=false;document.documentElement.dataset.print=kind;
+  const done=()=>{delete document.documentElement.dataset.print;paper.hidden=true;paper.replaceChildren();size.remove();removeEventListener('afterprint',done)};
+  status('인쇄 준비 중…');
+  await Promise.race([Promise.all([...paper.querySelectorAll('img')].map(img=>img.decode().catch(()=>img.remove()))),new Promise(ok=>setTimeout(ok,8000))]);
+  addEventListener('afterprint',done);status('인쇄 창에서 프린터를 고르거나 PDF로 저장하세요.');window.print();
+ }
+ $('printscript').onclick=()=>print('script');$('printdeck').onclick=()=>print('deck');
  let end=0;
  $('timer').onclick=()=>{end=end?0:Date.now()+1200000};
  setInterval(()=>{let s=Math.max(0,Math.ceil((end-Date.now())/1000));$('timer').textContent=end?Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):'20분 시작'},500);
  function edit(v){
-  $('script').readOnly=!v;$('editbox').hidden=!v;
+  $('script').readOnly=!v;$('script').hidden=!v;$('read').hidden=v;$('editbox').hidden=!v;
   $('edit').hidden=v;dirty=v;
   for(const k of ['prev','next','jump'])$(k).disabled=v;
  }
@@ -219,10 +288,11 @@ export function chapelPage(path){
  const host=path!==base;
  const screen='<article><img hidden id="photo" alt="목포 사랑의 연탄 배달"><div><small id="sub"></small><h1 id="title"></h1><small id="foot"></small></div></article>';
  const nav='<nav><span class="turn"><button id="prev">이전</button><span id="count"></span><button id="next">다음</button></span>';
- const panel=host?'<header><b>정명여고 성탄 채플　12.24 13:10</b> <a id="login" hidden>로그인하고 원고 열기</a> <button id="reload">다시 읽기</button> <a id="doc" target="_blank" rel="noopener" hidden>구글 원고</a> <button id="replace">원고 넣기</button> <a href="/ekodichurch/my/">마이페이지</a></header><section id="import" hidden><h2>원고 넣기 (처음 한 번)</h2><ol><li>쓰시던 구글 원고를 열고 Ctrl+A, Ctrl+C로 전체를 복사합니다.</li><li>아래 칸에 Ctrl+V로 붙여 넣고 「저장하고 열기」를 누릅니다.</li></ol><textarea id="paste" rows="8" aria-label="채플 원고 전체" placeholder="01   0:00   … 부터 12장까지 전체"></textarea><p><label>또는 TXT 파일 <input id="file" type="file" accept=".txt,text/plain"></label></p><button id="store">저장하고 열기</button> <button id="here">저장하지 않고 이 기기에서만 열기</button></section><main hidden id="controls">'+nav+'<select id="jump" aria-label="원고 선택"></select><button id="timer">20분 시작</button><button id="font">가±</button><button id="project">발표 화면 열기</button><button id="resend">재전송</button><button id="share">학생용 링크 보내기</button><button id="showqr">스크린에 QR 띄우기</button><span id="live"></span> <span id="screen"></span></nav><h2 id="heading"></h2><textarea id="script" aria-label="비공개 설교 원고" readonly></textarea><button id="edit">원고와 슬라이드 수정</button><fieldset id="editbox" hidden><legend>공개 슬라이드 문구</legend><div id="fields"></div><button id="save">원고와 발표 화면에 저장</button><button id="cancel">취소</button></fieldset>'+screen+'</main>':screen+'<aside id="qr" hidden><p>휴대폰으로 함께 보기</p>'+qrSvg+'<p>ekodi.kr/ekodichurch/chapel/261224</p></aside>'+nav+'<button id="follow">자동 연결 중</button><button id="full">전체화면</button></nav>';
- const styles='*{box-sizing:border-box}body{margin:auto;background:#083438;color:#fff9eb;font:18px system-ui;text-align:center}header,nav{padding:8px;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}button,select,a{background:#ffdfa3;padding:9px;border:0;border-radius:7px;color:#112f32;font:inherit;max-width:100%}article{height:83dvh;display:flex;align-items:center;justify-content:center;gap:2vw;padding:2vw}h1{white-space:pre-line;font-size:min(6vw,11vh);line-height:1.3;word-break:keep-all}small{color:#ffdfa3;font-size:min(3vw,5vh)}img{width:55%;max-height:70vh;object-fit:contain}img:not([hidden])+div h1{font-size:3.4vw}textarea{width:100%;padding:14px;font:22px/1.65 system-ui;background:#fffaf0;color:#132e30}#script{height:53dvh}#status{color:#ffdfa3;padding:6px;min-height:1.5em}[hidden]{display:none!important}#import{max-width:760px;margin:auto;padding:12px;text-align:left}#import h2{font-size:22px}#import li{margin:6px 0}#project,#login{background:#ffc04d;font-weight:700}main{max-width:1050px;margin:auto}main article{height:auto}main h1,main img:not([hidden])+div h1{font-size:26px}main small{font-size:15px}@media(orientation:portrait){article{flex-direction:column}img{width:90%}img:not([hidden])+div h1{font-size:6vw}}.turn{display:inline-flex;align-items:center;gap:8px}.audience #prev,.audience #next{display:none}#qr{position:fixed;inset:0;z-index:9;background:#083438;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:min(4vw,6vh)}#qr svg{height:66vh;max-width:90vw;border-radius:12px}#qr p{margin:1vh}@media(max-width:700px){main .turn{position:fixed;left:0;right:0;bottom:0;z-index:8;padding:8px;padding-bottom:max(8px,env(safe-area-inset-bottom));background:#052428}main .turn button{flex:1;min-height:64px;font-size:22px;font-weight:700}main{padding-bottom:100px}#script{height:calc(100dvh - 190px)}#heading{scroll-margin-top:8px;margin:10px 0;font-size:20px}.audience h1,.screen h1{font-size:9vw}.audience img:not([hidden])+div h1{font-size:7.5vw}.audience small{font-size:4.2vw}}';
+ const panel=host?'<header><b>정명여고 성탄 채플　12.24 13:10</b> <a id="login" hidden>로그인하고 원고 열기</a> <button id="reload">다시 읽기</button> <a id="doc" target="_blank" rel="noopener" hidden>구글 원고</a> <button id="replace">원고 넣기</button> <a href="/ekodichurch/my/">마이페이지</a></header><section id="import" hidden><h2>원고 넣기 (처음 한 번)</h2><ol><li>쓰시던 구글 원고를 열고 Ctrl+A, Ctrl+C로 전체를 복사합니다.</li><li>아래 칸에 Ctrl+V로 붙여 넣고 「저장하고 열기」를 누릅니다.</li></ol><textarea id="paste" rows="8" aria-label="채플 원고 전체" placeholder="01   0:00   … 부터 12장까지 전체"></textarea><p><label>또는 TXT 파일 <input id="file" type="file" accept=".txt,text/plain"></label></p><button id="store">저장하고 열기</button> <button id="here">저장하지 않고 이 기기에서만 열기</button></section><main hidden id="controls">'+nav+'<select id="jump" aria-label="원고 선택"></select><button id="timer">20분 시작</button><button id="project">발표 화면 열기</button><button id="resend">재전송</button><button id="share">학생용 링크 보내기</button><button id="showqr">스크린에 QR 띄우기</button><span id="live"></span> <span id="screen"></span></nav><h2 id="heading"></h2><div id="read" tabindex="0" aria-label="비공개 설교 원고"></div><textarea id="script" aria-label="비공개 설교 원고 수정" readonly hidden></textarea><div id="tools"><button id="smaller" aria-label="글자 작게">가 −</button><button id="bigger" aria-label="글자 크게">가 +</button><button id="edit">원고와 슬라이드 수정</button><button id="printscript">원고 인쇄</button><button id="printdeck">PPT 인쇄</button></div><fieldset id="editbox" hidden><legend>공개 슬라이드 문구</legend><div id="fields"></div><button id="save">원고와 발표 화면에 저장</button><button id="cancel">취소</button></fieldset>'+screen+'</main><section id="paper" hidden></section>':screen+'<aside id="qr" hidden><p>휴대폰으로 함께 보기</p>'+qrSvg+'<p>ekodi.kr/ekodichurch/chapel/261224</p></aside>'+nav+'<button id="follow">자동 연결 중</button><button id="full">전체화면</button></nav>';
+ const printStyles='@media screen{#paper{display:none}}@media print{html[data-print],html[data-print] body{margin:0;padding:0;background:#fff;text-align:left}html[data-print] body>:not(#paper){display:none!important}#paper.script{color:#111;font:13.5pt/1.62 "Noto Sans KR","Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}#paper.script h1{margin:0 0 5mm;font-size:18pt;line-height:1.3}#paper.script h2{margin:7mm 0 2.5mm;padding-top:2.5mm;border-top:1px solid #999;font-size:14.5pt;line-height:1.4;break-after:avoid}#paper.script p{margin:0 0 3.4mm;orphans:2;widows:2}#paper .line{display:block}#paper.deck{-webkit-print-color-adjust:exact;print-color-adjust:exact}#paper .slide{width:297mm;height:209.5mm;break-after:page;break-inside:avoid;display:flex;align-items:center;justify-content:center;gap:8mm;padding:12mm;background:#083438;color:#fff9eb;text-align:center;overflow:hidden}#paper .slide:last-child{break-after:auto}#paper .slide h1{margin:6mm 0;font-size:44pt;line-height:1.35}#paper .slide img{width:52%;max-height:180mm}#paper .slide img+div h1{font-size:30pt}#paper .slide small{display:block;font-size:20pt;color:#ffdfa3}}';
+ const styles='*{box-sizing:border-box}body{margin:auto;background:#083438;color:#fff9eb;font:18px system-ui;text-align:center}header,nav{padding:8px;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}button,select,a{background:#ffdfa3;padding:9px;border:0;border-radius:7px;color:#112f32;font:inherit;max-width:100%}article{height:83dvh;display:flex;align-items:center;justify-content:center;gap:2vw;padding:2vw}h1{white-space:pre-line;font-size:min(6vw,11vh);line-height:1.3;word-break:keep-all}small{color:#ffdfa3;font-size:min(3vw,5vh)}img{width:55%;max-height:70vh;object-fit:contain}img:not([hidden])+div h1{font-size:3.4vw}textarea{width:100%;padding:14px;font:22px/1.65 system-ui;background:#fffaf0;color:#132e30}#script,#read{height:53dvh}#read{overflow-y:auto;text-align:left;background:#fffaf0;color:#132e30;padding:14px 16px;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere;-webkit-overflow-scrolling:touch}#read p{margin:0 0 .95em}#read .line{display:block;margin:0 0 .32em}#tools{display:flex;gap:8px;justify-content:center;margin:8px}#smaller,#bigger{min-width:64px;font-weight:700}#read .chunk{display:inline-block;max-width:100%}#status{color:#ffdfa3;padding:6px;min-height:1.5em}[hidden]{display:none!important}#import{max-width:760px;margin:auto;padding:12px;text-align:left}#import h2{font-size:22px}#import li{margin:6px 0}#project,#login{background:#ffc04d;font-weight:700}main{max-width:1050px;margin:auto}main article{height:auto}main h1,main img:not([hidden])+div h1{font-size:26px}main small{font-size:15px}@media(orientation:portrait){article{flex-direction:column}img{width:90%}img:not([hidden])+div h1{font-size:6vw}}.turn{display:inline-flex;align-items:center;gap:8px}.audience #prev,.audience #next{display:none}#qr{position:fixed;inset:0;z-index:9;background:#083438;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:min(4vw,6vh)}#qr svg{height:66vh;max-width:90vw;border-radius:12px}#qr p{margin:1vh}@media(max-width:700px){main .turn{position:fixed;left:0;right:0;bottom:0;z-index:8;padding:8px;padding-bottom:max(8px,env(safe-area-inset-bottom));background:#052428}main .turn button{flex:1;min-height:64px;font-size:22px;font-weight:700}main{padding-bottom:100px}#script,#read{height:calc(100dvh - 190px)}#heading{scroll-margin-top:8px;margin:10px 0;font-size:20px}.audience h1,.screen h1{font-size:9vw}.audience img:not([hidden])+div h1{font-size:7.5vw}.audience small{font-size:4.2vw}}'+(host?printStyles:'');
  // 강당 전체화면(버튼·F11 모두): 말씀과 사진만 보이고, 조작 버튼은 마우스를 아래로 가져갈 때만 나타난다.
  const clean=on=>on+' body{overflow:hidden}'+on+' body>:not(article):not(nav):not(#qr){display:none!important}'+on+' article{height:100dvh}'+on+' nav{position:fixed;left:0;right:0;bottom:0;opacity:0}'+on+' nav:hover,'+on+' nav:focus-within:has(:focus-visible){opacity:1}';
  const stage=host?'':clean('html:fullscreen')+'@media(display-mode:fullscreen){'+clean('html')+'}';
- return new Response('<!doctype html><html lang="ko"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>정명여고 성탄 채플</title><style>'+styles+stage+'</style><body><div role="status" id="status"></div>'+panel+'<script>('+client+')('+JSON.stringify(chapelDeck)+')</script></body></html>',{headers:{'content-type':'text/html;charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex','referrer-policy':'no-referrer'}});
+ return new Response('<!doctype html><html lang="ko"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>정명여고 성탄 채플</title><style>'+styles+stage+'</style><body><div role="status" id="status"></div>'+panel+'<script>('+client+')('+JSON.stringify(chapelDeck)+(host?','+readingLines.toString():'')+')</script></body></html>',{headers:{'content-type':'text/html;charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex','referrer-policy':'no-referrer'}});
 }

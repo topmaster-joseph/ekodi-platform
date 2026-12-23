@@ -10,9 +10,12 @@ import { MOTOR_FESTIVAL_API_PATH, handleMotorFestivalApplications, purgeExpiredM
 import { isMokpoPolicyApiPath, handleMokpoMissionPolicyRegistrations, purgeExpiredMokpoMissionRegistrations } from './mokpo-mission-policy-council-api.js';
 import { isRosterApiPath, handleRosterApi } from './mokpo-presbytery-roster-api.js';
 import { isBoothApiPath, handleCgmurrcBooth } from './cgmurrc-booth-api.js';
+import { isOpinionApiPath, handleCgmurrcOpinions } from './cgmurrc-opinion-api.js';
+import { isMokdaehumunChannelPath, handleMokdaehumunChannel } from './mokdaehumun-channel-api.js';
 import { isEdocApiPath, handleCgmaEdocs } from './cgma-edoc-api.js';
 import { isWorkspaceDocumentsPath, handleWorkspaceDocuments } from './workspace-documents-api.js';
 import { isWorkspaceMinutesPath, handleWorkspaceMinutes } from './workspace-minutes-api.js';
+import { isVillageApiPath, handleVillageApi, purgeExpiredVillageProposals } from './village-space-api.js';
 import { handleCustomerMemberDirectory } from './customer-member-directory.js';
 import { handleMembershipBilling, runMembershipBillingSchedule } from './membership-billing.js';
 import { handleAdminGoogleAuth } from './admin-google-auth.js';
@@ -295,6 +298,12 @@ export default {
     if (isRosterApiPath(path)) {
       return handleRosterApi(request, env);
     }
+    if (isMokdaehumunChannelPath(path)) {
+      return handleMokdaehumunChannel(request, env, { ctx });
+    }
+    if (isOpinionApiPath(path)) {
+      return handleCgmurrcOpinions(request, env, { ctx });
+    }
     if (isBoothApiPath(path)) {
       return handleCgmurrcBooth(request, env);
     }
@@ -306,6 +315,9 @@ export default {
     }
     if (isWorkspaceMinutesPath(path)) {
       return handleWorkspaceMinutes(request, env);
+    }
+    if (isVillageApiPath(path)) {
+      return handleVillageApi(request, env);
     }
     if (path.startsWith('/api/cheonggyepass/vendor-intake')) {
       return handleCheonggyePassVendorIntake(request, env);
@@ -368,6 +380,7 @@ export default {
     // Motor festival personal data retention: runs every cycle, before any early return.
     ctx.waitUntil(purgeExpiredMotorFestivalApplications(env).catch(error => console.error('Motor festival retention purge failed', error?.name || 'Error')));
     ctx.waitUntil(purgeExpiredMokpoMissionRegistrations(env).catch(error => console.error('Mokpo mission policy council retention purge failed', error?.name || 'Error')));
+    ctx.waitUntil(purgeExpiredVillageProposals(env).catch(error => console.error('Village proposal retention purge failed', error?.name || 'Error')));
     const reporting = await syncScheduledCoupangPartnerReports(env, { reason: 'schedule' })
       .catch(error => {
         console.error('EKODI Mall Coupang report schedule failed', error);

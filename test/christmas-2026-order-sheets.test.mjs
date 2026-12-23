@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseOrderDocHtml,loadOrderSheets,ORDER_SHEETS,renderOrderSheets} from '../christmas-2026-order-sheets.js';
+import {isStaleOrderDoc,parseOrderDocHtml,loadOrderSheets,ORDER_SHEETS,renderOrderSheets} from '../christmas-2026-order-sheets.js';
 const p=t=>'<p class="c1"><span class="c2">'+t+'</span></p>';
 const gdoc=(title,extra='')=>'<html><head><style>.c1{x}</style></head><body class="doc">'+p('에코디교회 · EKODI CHURCH')+p(title)+p('Christmas Worship · 2026. 12. 25. (금) 오전 11:00')+
  '<p class="c1"><span class="c3">일시&nbsp;&nbsp;</span><span>2026년 12월 25일(금) 오전 11시</span></p>'+p('협조  목포 언약교회')+p('')+
@@ -38,10 +38,9 @@ test('built-in worship order carries the Christmas confessions, 언약교회 rol
  assert.ok(w.rows.some(r=>r[0]==='송영 · 축도'&&r[2]==='언약교회 정상록 목사'));
  assert.ok(w.rows.some(r=>r[0]==='성탄의 고백')&&w.rows.some(r=>r[0]==='파송의 고백')&&w.confession.length>=6);
  assert.ok(w.info.some(([k,v])=>k==='주관'&&v==='에코디교회 · 목포 언약교회 연합'));
- assert.ok(m.info.some(([k,v])=>k==='주관'&&/언약교회 연합/.test(v)));
- // 2026-12-21: 치킨·피자 에코디선교회, 식사 준비 언약교회, 장소 제공 비비큐치킨 & 피자마루
- assert.ok(m.info.some(([k,v])=>k==='준비'&&/치킨 · 피자 — 에코디선교회/.test(v)&&/식사 준비 — 목포 언약교회/.test(v)));
- assert.ok(m.info.some(([k,v])=>k==='협조'&&/비비큐치킨 & 피자마루/.test(v)));
+ // 2026-12-23: 축하모임 순서지는 일시·장소·대상만, 가면 문구 삭제
+ assert.deepEqual(m.info.map(r=>r[0]),['일시','장소','대상']);
+ assert.doesNotMatch(JSON.stringify(ORDER_SHEETS),/가면/);
  // 2026-12-21: 공동체 나눔(나에게 성탄은?, 정찬균) → 공동체 게임 → 16:00 식사, 마침 기도 생략
  assert.ok(!m.rows.some(r=>/젠가/.test(r[1])));
  const at=t=>m.rows.findIndex(r=>r[0]===t);
@@ -66,7 +65,8 @@ test('cute pre-registration guide shows schedule, 50 incl. helpers, 12/23 deadli
  const card=renderPreregCard();
  // 2026-12-20: 15:00 축하모임 · 16:00 기념식사, 젠가 놀이마당 문구 삭제
  assert.ok(!card.includes('젠가'));
- for(const s of ['11:00','15:00','16:00','축하모임','기념식사','준비 인원 포함 총 50명','12월 23일(수)까지 접수','가면무도회 가면','없어도 괜찮아요'])assert.ok(card.includes(s),s);
+ for(const s of ['11:00','15:00','16:00','축하모임','기념식사','준비 인원 포함 총 50명','12월 23일(수)까지 접수','없어도 괜찮아요'])assert.ok(card.includes(s),s);
+ assert.doesNotMatch(card,/가면/);
  const r=renderMissionChristmas2026({activities:[{activity_key:'261225-christmas-worship',starts_at:'2099-12-25T02:00:00Z',registration_open:true}]});
  const html=typeof r==='string'?r:await r.text();
  assert.ok(html.indexOf('data-christmas-prereg')>html.indexOf('id="apply"')&&html.indexOf('data-christmas-prereg')<html.indexOf('christmas-apply-simple'));
@@ -96,5 +96,11 @@ test('2026-12-22: originals link automatically — an outdated original keeps th
  const fresh=await loadOrderSheets(async()=>page('언약교회 배인석 집사'));assert.equal(fresh[0].source,'google-doc');assert.equal(fresh[0].rows[0][2],'언약교회 배인석 집사');
  const html=renderOrderSheets(false);
  assert.match(html,/공동체 나눔<span class="christmas-order-detail">나에게 성탄은\?<\/span>/);
- assert.match(html,/치킨 · 피자 — 에코디선교회<br>식사 준비 — 목포 언약교회/);
+ assert.doesNotMatch(html,/식사 준비 — 목포 언약교회|장소 제공/);
+ assert.equal(isStaleOrderDoc({id:'order-meal',info:[],rows:[],notes:['준비물: 가면무도회 가면']}),true);
+});
+test('2026-12-23: 기쁨의 응답 no longer mentions holding candles, and an original that still does is not followed',()=>{
+ assert.deepEqual(ORDER_SHEETS[0].rows.find(r=>r[0]==='기쁨의 응답'),['기쁨의 응답','새찬송가 109장 「고요한 밤 거룩한 밤」','다같이']);
+ assert.doesNotMatch(renderOrderSheets(false),/촛불을 들고/);
+ assert.equal(isStaleOrderDoc({id:'order-worship',info:[],rows:[['기쁨의 응답','새찬송가 109장 (촛불을 들고)','다같이']]}),true);
 });

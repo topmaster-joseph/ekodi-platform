@@ -10,7 +10,7 @@ const page = (path) => Object.freeze({ kind: 'page', href: `${path}?embed=admin`
 const own = () => Object.freeze({ kind: 'own' });
 // 화면이 있는 모듈만 적는다. 여기에 없는 모듈은 탭에 나오지 않고 「공통·전문 모듈 점검」 목록에만 남는다.
 export const MODULE_VIEWS = Object.freeze({
-  auth: admin('accounts', 'admins'), permission: admin('accounts', 'access-matrix'), member: site('roster', 'members', 'access'), contacts: page('/my/contacts/'), points: admin('services', 'points'),
+  auth: admin('accounts', 'admins'), permission: admin('accounts', 'access-matrix'), member: site('roster', 'members', 'access'), contacts: page('/mail/contacts/'), points: admin('services', 'points'),
   meet: own(), minutes: own(), checkin: admin('services', 'participation'), participant: site('activities', 'attendance'), 'application-reservation': admin('sites', 'community'), notification: admin('sites', 'communication'),
   live: page('/live/admin'), interpretation: page('/ai/interpreter/'), 'site-board': Object.freeze({ kind: 'pages', pages: [['에코디교회', '/church/board?embed=admin'], ['에코디선교회', '/mission/board?embed=admin']] }),
   newsletter: site('sosik'), mail: site('mail'), 'mission-trip': page('/mission/mission-trip'), petition: page('/guro/manage'),
@@ -33,10 +33,24 @@ export function sitesForView(sites = [], keys = []) {
 // 안쪽 화면의 중복 머리글·메뉴·바닥글·대화창을 숨기고 본문만 보인다.
 // UP: 기존 관리자 스타일(!important)보다 우선하게 하는 선택자 가중치.
 const UP = ':not(#mwb-a):not(#mwb-b):not(#mwb-c)';
-const HIDE = ['.sidebar', '.topbar', '.admin-work-strip', '[data-admin-drawer-scrim]', '#ekodiAssistDock', '#ekodiAssistBootstrap', '.ekodi-assist-bootstrap', '.ekodi-assist', '[data-ekodi-admin-view-tabs]', '.admin-view-tabs', 'header[data-ekodi-user-header-root]', 'footer[data-ekodi-user-footer-root]', '.ekodi-user-ui-fallback-header', '.ekodi-user-footer', '.site-footer'];
+const HIDE = ['.ekodi-cg-watermark', 'nav:has([data-admin-mobile-group])', '.sidebar', '.topbar', '.admin-work-strip', '[data-admin-drawer-scrim]', '#ekodiAssistDock', '#ekodiAssistBootstrap', '.ekodi-assist-bootstrap', '.ekodi-assist', '[data-ekodi-admin-view-tabs]', '.admin-view-tabs', 'header[data-ekodi-user-header-root]', 'footer[data-ekodi-user-footer-root]', '.ekodi-user-ui-fallback-header', '.ekodi-user-footer', '.site-footer'];
 export const FRAME_CSS = `html${UP},body${UP}{background:#fff!important;padding:0!important;margin:0!important;height:auto!important;min-height:0!important;overflow-y:hidden!important}
 ${HIDE.map((s) => s + UP).join(',')}{display:none!important;position:absolute!important;width:0!important;height:0!important;min-height:0!important;padding:0!important;border:0!important;overflow:hidden!important;visibility:hidden!important}
 .app${UP},.app>main${UP},.app>main>.content${UP}{display:block!important;position:static!important;width:auto!important;max-width:none!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;overflow:visible!important;inset:auto!important}`;
+
+// 안쪽 관리자 화면은 고른 메뉴로 바뀐 뒤에만 보인다(그 전에는 다른 메뉴 내용이 잠깐 비친다). 관리자 화면이 아니면 바로 보인다.
+export function frameSettled(frame) {
+  try {
+    const view = frame.contentWindow, doc = frame.contentDocument;
+    if (!doc.querySelector('#app .content') || !doc.querySelector('#loginScreen')) return true;
+    if (!doc.querySelector('#loginScreen').hidden) return true;
+    if (doc.documentElement.dataset.ekodiAdminReady !== 'true') return false;
+    const section = view.EKODIAdminPanels?.current?.() || '';
+    const shown = [...doc.querySelectorAll('.content>[data-panel]')].filter((n) => n.getClientRects().length);
+    if (!section || !shown.every((n) => n.dataset.panel.split(' ').includes(section))) return false;
+    return shown.length > 0 || [...doc.querySelectorAll(`[data-panel~="${section}"]`)].some((n) => n.getClientRects().length) || doc.querySelector('.content').getBoundingClientRect().height > 80;
+  } catch { return true; }
+}
 
 export function mountModuleWorkbench(host, { functions, services, selected, onSelect, renderOwn }) {
   const root = document.createElement('div'); root.className = 'mwb';
@@ -44,7 +58,7 @@ export function mountModuleWorkbench(host, { functions, services, selected, onSe
   host.append(root);
   const [top, sub, siteBox, note, ownBox, frame] = root.children;
   const nameOf = (id) => shortModuleName(services.find((s) => s.id === id)?.name || id);
-  let current = '', ticket = 0, observer = null, catalog = null, lastSite = new URLSearchParams(location.search).get('site') || 'ekodi-church';
+  let current = '', ticket = 0, loads = 0, observer = null, catalog = null, lastSite = new URLSearchParams(location.search).get('site') || 'ekodi-church';
   const say = (text = '') => { note.textContent = text; note.hidden = !text; };
   const tab = (label, active, click) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(active)); b.textContent = label; b.addEventListener('click', click); return b; };
   function fit() {
@@ -61,7 +75,12 @@ export function mountModuleWorkbench(host, { functions, services, selected, onSe
       const sheet = new view.CSSStyleSheet(); sheet.replaceSync(FRAME_CSS); doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
       observer?.disconnect(); observer = new ResizeObserver(fit); observer.observe(doc.body);
     } catch {}
-    say(''); frame.classList.remove('loading'); fit(); for (const ms of [300, 1200, 3000, 6000]) setTimeout(fit, ms);
+    const mine = ++loads, began = Date.now();
+    (function reveal() {
+      if (mine !== loads) return;
+      if (!frameSettled(frame) && Date.now() - began < 12000) { setTimeout(reveal, 120); return; }
+      say(''); frame.classList.remove('loading'); fit(); for (const ms of [300, 1200, 3000, 6000]) setTimeout(fit, ms);
+    })();
   });
   function openFrame(href, title) {
     frame.hidden = false; frame.title = title; frame.style.height = '520px'; frame.classList.add('loading'); say('여는 중입니다.');

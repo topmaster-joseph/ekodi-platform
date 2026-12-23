@@ -771,7 +771,7 @@ for (const [id, group] of menus) {
   if (id === 'engine-all') {
     // ADMIN-MODULE-WORKBENCH-001: function tabs -> module tabs -> the real screen, with no status list.
     // ENGINE_CATALOG_STYLE_E2E: a non-empty DOM is not enough; CSS must load on nested admin URLs.
-    const expectedStylePath = '/common-services-admin.css';
+    const expectedStylePath = '/admin/common-services-admin.css';
     const readWorkbench = () => page.evaluate(() => {
       const root = document.querySelector('.mwb');
       const shown = node => Boolean(node && getComputedStyle(node).display !== 'none' && node.getBoundingClientRect().height > 0);

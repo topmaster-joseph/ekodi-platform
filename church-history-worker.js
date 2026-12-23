@@ -268,7 +268,7 @@ export function renderAdminHistory() {
 <div class="form-actions"><button id="saveButton" class="primary" type="submit">기록 추가</button><button id="cancelButton" type="button">초기화</button></div>
 <div id="state" class="state">인증 확인 중…</div><div class="note">새 기록은 기본 비공개입니다. 공개로 변경한 기록만 「지나온 길」에 노출됩니다. 내부 자료참조와 검증 메모는 공개 페이지에 표시하지 않습니다.</div>
 </form></aside></div></div>
-<script>(${adminClient.toString()})()</script>
+<script>/* 배포 번들러가 함수에 붙이는 __name 도우미(없으면 화면이 멈춘다) */var __name=function(f){return f};(${adminClient.toString()})()</script>
 </body></html>`;
 }
 

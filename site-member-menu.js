@@ -120,6 +120,7 @@ const missionHubGroups = [
   // 메뉴는 두지 않고, 그 세부 메뉴를 같은 줄 버튼으로 바로 둔다. 「토요모임」은 바로 아래 프레임에 토요모임 준비 내용만 연다.
   group('mission', '선교회 운영', [
     hubItem('saturday', '토요모임', 'activities', '', '/ekodimission/prep/?embed=my'),
+    hubItem('yearend', '성탄·송년 토요모임', 'activities', '', '/ekodimission/saturday/2026-12-26/manage?embed=my'),
     hubItem('christmas', '성탄 신청현황', 'activities', '', `${MISSION_ADMIN_BASE}/activities?activity=261225-christmas-open-table&embed=my`),
     hubItem('activities', '행사 · 신청자', 'activities', MISSION_ADMIN_BASE),
     hubItem('edocs', '전자문서 · 서명', 'access', MISSION_ADMIN_BASE),
@@ -165,7 +166,7 @@ export const SITE_MYPAGE_VIEW_PARAM = 'view';
 export const SITE_MYPAGE_VIEW_VALUE = 'my';
 // 자체 마이페이지 화면이 있는 사이트(그 화면에 탭을 붙인다). 나머지는 {사이트 경로}/?view=my.
 // (2026-12-19 실주소 확인: 200 응답의 각 사이트 마이페이지 화면)
-const OWN_MY_PAGES = Object.freeze({ 'ekodi-church': '/ekodichurch/my/', ekodimission: '/ekodimission/my/', cgma: '/cgma/my/', invest: '/invest/my/', singles: '/singles/my/', gongbang: '/gongbang/my/' });
+const OWN_MY_PAGES = Object.freeze({ 'ekodi-church': '/ekodichurch/my/', ekodimission: '/ekodimission/my/', cgma: '/cgma/my/', invest: '/invest/my/', singles: '/singles/my/', gongbang: '/gongbang/my/', mokdaehumun: '/mokdaehumun/my' });
 export const NO_TRAILING_SLASH = new Set(['stats', 'trend', 'history', 'hub', 'trade', 'promotion']);
 const RESERVED_FIRST = new Set(['', 'my', 'auth', 'admin', 'api', 'shell', 'workspace-api', 'privacy', 'terms', 'checkin']);
 

@@ -121,6 +121,11 @@
               <div><label for="businessNumber">사업자번호 <span>해당 시</span></label><input id="businessNumber" maxlength="40" inputmode="numeric" placeholder="000-00-00000" /></div>
             </div>
           </div>
+          <!-- 2026-12-23 회장 지시: 청계면상인회 정회원 가입(신청)은 연락처 필수 -->
+          <div id="cgmaContactField" class="hide application-fields">
+            <label for="cgmaContactPhone">연락처 <span>필수</span></label>
+            <input id="cgmaContactPhone" maxlength="40" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" required aria-required="true" />
+          </div>
           <label for="requestNote" id="requestNoteLabel">확인 메모 <span>선택</span></label>
           <textarea id="requestNote" placeholder="소속·역할·이용 목적 등 확인에 도움이 되는 내용을 적어 주세요."></textarea>
           <button id="requestAccess" type="button">접근권한 신청</button>

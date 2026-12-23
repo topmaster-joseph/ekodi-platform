@@ -1,0 +1,32 @@
+/* MALL-SUBSCRIPTION-BILLING-001 */
+.sb-main{max-width:1040px;margin:0 auto;padding:20px 20px 56px}
+.sb-steps{display:flex;gap:8px;list-style:none;padding:0;margin:8px 0 18px;flex-wrap:wrap}
+.sb-steps li{flex:1;min-width:110px;text-align:center;padding:8px 6px;border-radius:999px;background:#efe8de;color:#8a7f72;font-size:13px;font-weight:700}
+.sb-steps li.on{background:#173f35;color:#fff}
+.sb-card{background:#fff;border:1px solid #eadfd2;border-radius:20px;padding:22px;margin-bottom:16px}
+.sb-card h1{font-size:22px;margin:0 0 14px}.sb-card h2{font-size:17px;margin:0 0 12px;color:#173f35}
+.sb-table{width:100%;border-collapse:collapse;font-size:14px}.sb-table th{background:#f6efe6;text-align:left;padding:10px;font-size:13px;color:#5a5046}
+.sb-table td{border-top:1px solid #efe6da;padding:12px 10px;vertical-align:middle}
+.sb-prod{display:flex;gap:12px;align-items:center}.sb-prod img{width:96px;border-radius:10px;border:1px solid #eadfd2}
+.sb-prod b{display:block}.sb-prod small{color:#776c60;display:block;margin-top:4px;line-height:1.5}
+.sb-opt label{display:block;margin:4px 0;font-size:13px}
+.sb-sum{display:flex;justify-content:flex-end;gap:18px;align-items:center;margin-top:14px;font-size:15px}
+.sb-sum strong{font-size:22px;color:#173f35}
+.sb-actions{display:flex;justify-content:center;gap:10px;margin-top:16px;flex-wrap:wrap}
+.sb-btn{min-width:200px;padding:13px 18px;border-radius:12px;border:1px solid #173f35;background:#173f35;color:#fff;font-weight:800;font-size:15px;cursor:pointer;text-align:center;text-decoration:none}
+.sb-btn.ghost{background:#fff;color:#173f35}.sb-btn:disabled{background:#b9c4c0;border-color:#b9c4c0;cursor:not-allowed}
+.sb-login{max-width:420px;margin:0 auto;text-align:center}.sb-login p{font-size:13px;color:#6b6157}
+.sb-grid{display:grid;grid-template-columns:1fr 340px;gap:16px;align-items:start}
+.sb-field{display:block;margin:10px 0;font-size:13px;color:#5a5046}.sb-field input{display:block;width:100%;margin-top:4px;padding:10px 12px;border:1px solid #d9cfc2;border-radius:10px;font-size:15px;box-sizing:border-box}
+.sb-pay dl{display:grid;grid-template-columns:1fr auto;gap:8px;margin:0 0 12px;font-size:14px}.sb-pay dd{margin:0;text-align:right}
+.sb-pay .total{font-size:20px;font-weight:800;color:#173f35}
+.sb-method{border:2px solid #173f35;border-radius:12px;padding:10px 12px;font-weight:700;margin:10px 0}
+.sb-agree{display:flex;gap:8px;font-size:13px;margin:8px 0;line-height:1.5}
+.sb-mode{font-size:12px;color:#7a4b00;background:#fff3d6;border-radius:10px;padding:8px 10px}
+.sb-msg{color:#b42318;font-size:14px;min-height:1em}
+.sb-refund{background:#fffaf4;border:1px solid #eadfd2;border-radius:16px;padding:16px 20px;font-size:14px;line-height:1.7;margin-top:18px}
+.sb-refund h2{font-size:16px;margin:0 0 6px}
+.sb-biz{margin-top:18px;font-size:12px;color:#776c60;border-top:1px solid #eadfd2;padding-top:12px;line-height:1.7}
+.sb-result{text-align:center;padding:30px 10px}.sb-result .seal{font-size:42px;color:#173f35;font-weight:800}
+[hidden]{display:none!important}
+@media (max-width:760px){.sb-grid{grid-template-columns:1fr}.sb-table thead{display:none}.sb-table td{display:block;border:0;padding:6px 0}}

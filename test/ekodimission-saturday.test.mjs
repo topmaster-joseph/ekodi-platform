@@ -5,6 +5,7 @@ import {MISSION_COAL_SATURDAY,handleSiteBoardRequest,missionSaturdayFor,missionS
 
 const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
 const url='https://ekodi.kr/ekodimission/board/api/saturday';
+const EVENING=['2026-11-07','2026-12-26']; // one-day 17:00 Saturdays
 
 // member=true: the caller is a registered Mission member (writes allowed under site access tiers).
 function fakeDb({member=false}={}){
@@ -25,14 +26,21 @@ function fakeDb({member=false}={}){
             for(let time=start.getTime();time<=until.getTime();time+=7*86400000){
               const date=new Date(time).toISOString().slice(0,10);
               const key=a[2]+'|'+date;
-              if(!events.has(key))events.set(key,{meeting_date:date,starts_at:date==='2026-11-07'?'17:00':'11:00',venue:'에코디교회',title:'토요 성경토론과 함께하는 식사',status:date<a[3]?'completed':'scheduled'});
+              if(!events.has(key))events.set(key,{meeting_date:date,starts_at:EVENING.includes(date)?'17:00':'11:00',venue:'에코디교회',title:'토요 성경토론과 함께하는 식사',status:date<a[3]?'completed':'scheduled'});
             }
           }
           if(sql.includes("SET starts_at='17:00'")){
-            const item=events.get(a[0]+'|2026-11-07');
-            if(item?.starts_at==='11:00'&&item.status==='scheduled'&&
-              item.venue==='에코디교회'&&item.title==='토요 성경토론과 함께하는 식사')
-              item.starts_at='17:00';
+            for(const date of EVENING.filter(d=>sql.includes(d))){
+              const item=events.get(a[0]+'|'+date);
+              if(item?.starts_at==='11:00'&&item.status==='scheduled'&&
+                item.venue==='에코디교회'&&item.title==='토요 성경토론과 함께하는 식사')
+                item.starts_at='17:00';
+            }
+          }
+          if(sql.includes("SET starts_at='17:00',venue=?,title=?")){
+            const item=events.get(a[2]+'|2026-12-26');
+            if(item?.status==='scheduled'&&item.venue==='에코디교회'&&item.title==='토요 성경토론과 함께하는 식사')
+              Object.assign(item,{starts_at:'17:00',venue:a[0],title:a[1]});
           }
           if(sql.includes("SET starts_at='09:20',venue=?,title=?")){
             const item=events.get(a[2]+'|2026-12-05');
@@ -42,7 +50,7 @@ function fakeDb({member=false}={}){
           }
           if(sql.includes("SET starts_at='11:00'")){
             for(const [key,item] of events){
-              if(key.startsWith(a[0]+'|')&&item.meeting_date>'2026-11-07'&&item.meeting_date>=a[1]&&
+              if(key.startsWith(a[0]+'|')&&item.meeting_date>'2026-11-07'&&!(sql.includes("meeting_date<>'2026-12-26'")&&item.meeting_date==='2026-12-26')&&item.meeting_date>=a[1]&&
                 item.starts_at==='17:00'&&item.status==='scheduled'&&
                 item.venue==='에코디교회'&&item.title==='토요 성경토론과 함께하는 식사')
                 item.starts_at='11:00';
@@ -151,8 +159,8 @@ test('anonymous visitors can see a single upcoming weekly meeting but cannot sub
   const state=await one.json();
   assert.equal(state.ok,true);
   const coal=state.meeting.date===MISSION_COAL_SATURDAY.date;
-  assert.equal(state.meeting.venue,coal?MISSION_COAL_SATURDAY.venue:'에코디교회');
-  assert.equal(state.meeting.time,state.meeting.date==='2026-11-07'?'17:00':coal?'09:20':'11:00');
+  assert.equal(state.meeting.venue,coal?MISSION_COAL_SATURDAY.venue:state.meeting.date==='2026-12-26'?'채선당 목포남악점':'에코디교회');
+  assert.equal(state.meeting.time,EVENING.includes(state.meeting.date)?'17:00':coal?'09:20':'11:00');
   assert.equal(state.me.authenticated,false);
   assert.equal(state.replies.length,0);
   assert.ok(db.events.size>=151,'All historical Saturdays and eight future dates must be registered');
@@ -369,7 +377,7 @@ test('Sunday headline, live rollover, history browser and first-party asset rema
  assert.match(worker,/\/ekodimission\/assets\/saturday-history.js/);
 });
 
-test('2026-11-07 only meets at 17:00, all prior and subsequent Saturdays at 11:00',async()=>{
+test('2026-11-07 and 2026-12-26 only meet at 17:00, all other Saturdays at 11:00',async()=>{
   const db=fakeDb();
   await handleSiteBoardRequest(request(),env(db));
   assert.equal(db.events.get('site:ekodimission:main|2026-11-07')?.starts_at,'17:00');
@@ -377,9 +385,11 @@ test('2026-11-07 only meets at 17:00, all prior and subsequent Saturdays at 11:0
     assert.equal(db.events.get('site:ekodimission:main|'+date)?.starts_at,'11:00');
   }
   assert.equal(db.events.get('site:ekodimission:main|2026-10-31')?.starts_at,'11:00');
+  assert.equal(db.events.get('site:ekodimission:main|2026-12-26')?.starts_at,'17:00');
+  assert.equal(db.events.get('site:ekodimission:main|2026-12-19')?.starts_at,'11:00');
   const canonical=await read('site-board-control.js');
-  assert.match(canonical,/CASE WHEN meeting_date='2026-11-07' THEN '17:00' ELSE '11:00' END/);
-  assert.match(canonical,/meeting_date>'2026-11-07' AND meeting_date>=\?\s+AND starts_at='17:00'/);
+  assert.match(canonical,/CASE WHEN meeting_date IN \('2026-11-07','2026-12-26'\) THEN '17:00' ELSE '11:00' END/);
+  assert.match(canonical,/meeting_date>'2026-11-07' AND meeting_date<>'2026-12-26' AND meeting_date>=\?\s+AND starts_at='17:00'/);
   const display=await read('space/ekodimission-saturday.js');
   assert.match(display,/data\.meeting\.time/);
   const history=await read('space/ekodimission-saturday-history.js');
@@ -453,4 +463,15 @@ test('2026-12-05 Saturday becomes the coal-delivery joint meeting without overwr
   // 2026-12-05 행사 종료 후 신청 안내는 완료 기록과 현장 사진 링크로 바뀐다.
   assert.match(list,/href="\/volunteer\/activities\/2026-coal-delivery\/photos"/);
   assert.doesNotMatch(list,/11월 27일 낮 12시까지/);
+});
+
+test('2026-12-26 already saved at 11:00 moves to 17:00 once, stays there, and the next week keeps 11:00',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:new Date('2026-12-23T05:00:00Z')});
+  const db=fakeDb(),e=env(db),key='site:ekodimission:main|2026-12-26';
+  db.events.set(key,{meeting_date:'2026-12-26',starts_at:'11:00',venue:'에코디교회',title:'토요 성경토론과 함께하는 식사',status:'scheduled'});
+  for(let i=0;i<2;i++){
+    const state=await (await handleSiteBoardRequest(request(),e)).json();
+    assert.equal(state.meeting.date,'2026-12-26');assert.equal(state.meeting.time,'17:00');
+  }
+  assert.equal(db.events.get('site:ekodimission:main|2027-01-02')?.starts_at,'11:00');
 });

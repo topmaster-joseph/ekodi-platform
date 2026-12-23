@@ -1,0 +1,26 @@
+.ch{padding:0}.ch h1{font-size:26px;letter-spacing:-.03em;line-height:1.3;margin:0 0 4px}.ch h2{font-size:18px;margin:16px 0 8px}#ch-view>h2:first-child{margin-top:4px}.ch h3{font-size:17px;margin:4px 0 6px;word-break:keep-all}.ch h4{font-size:14px;margin:12px 0 4px}
+.ch p{line-height:1.6;margin:6px 0;overflow-wrap:anywhere}.ch .muted{color:var(--muted);font-size:13px}.ch .pre,.org-pre{white-space:pre-wrap}.ch ol{margin:4px 0;padding-left:22px;line-height:1.6}
+.ch-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.ch-tabs button,.ch-btn{font:inherit;font-size:14px;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.ch-tabs button[aria-current=page],.ch-btn.main{background:var(--mk-green);border-color:var(--mk-green);color:#fff}.ch-btn:disabled{opacity:.5;cursor:default}.ch :focus-visible{outline:3px solid #8fb8a2;outline-offset:2px}
+.ch-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 10px}.ch-card{scroll-margin-top:var(--mk-under)!important}.ch-card:target{border-color:var(--accent)}.ch-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.ch-say{margin:0!important;font-weight:700;color:var(--mk-green)}.ch-say.bad{color:#a12b1f}
+.ch label{display:block;font-size:14px;font-weight:700;margin:10px 0}.ch label.check{font-weight:400;display:flex;gap:8px;align-items:flex-start;line-height:1.5}.ch label.check input{width:20px;height:20px;flex:none;margin:1px 0 0}
+.ch input:not([type=checkbox]),.ch select,.ch textarea{display:block;width:100%;margin-top:4px;padding:10px;border:1px solid #b9c5bb;border-radius:9px;font:inherit;font-size:16px;font-weight:400;background:#fff;color:var(--ink)}
+.ch-two{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.ch [hidden]{display:none!important}.ch summary{cursor:pointer;min-height:32px;padding:4px 0}.ch-note{background:#eef3ec;border-radius:10px;padding:10px 12px;font-size:14px}
+@media(max-width:560px){.ch-two{grid-template-columns:1fr}.ch-tabs button{flex:1 1 30%;justify-content:center;padding:8px 6px}}
+/* MOKDAEHUMUN-TABS-001: 고정 탭과 좁은 여백. 좌우 여백은 공통 본문 폭이 이미 주므로 안쪽에서 다시 주지 않는다. */
+.sr-only{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+/* 머리글은 48px 로 고정하고 탭은 그 바로 아래에 붙는다(공통 머리글은 개별 사이트 머리글을 고정해 주지 않는다). */
+/* 공통 화면틀이 --accent 를 밝은 색으로 바꿀 수 있어, 흰 글씨가 놓이는 곳은 조합 색을 고정해 쓴다. */
+:root{--mk-head:48px;--mk-under:114px;--mk-green:#315d48}html[data-ekodi-organization]{scroll-padding-top:0!important}
+body>header:has(.mk-actions){position:sticky;top:0;z-index:21;height:var(--mk-head);background:#f5f7f3}.org-top{height:100%;padding:0;gap:10px}.org-brand{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}header .org-top,.org-foot .org-wrap{width:var(--ekodi-user-content-inline-size,min(1240px,calc(100% - 32px)))!important}.mk-actions{display:flex;align-items:center;gap:10px;flex:none;font-size:14px}
+main.mk{padding-top:0!important;margin-top:0!important}main.mk .org-wrap{width:100%}main.mk>.tab-panel{padding:0 0 14px!important;margin:0!important;border:0}
+.mk-tabs{position:sticky;top:var(--mk-head);z-index:20;display:grid;grid-template-columns:repeat(8,1fr);gap:6px;padding:8px 0;background:#f5f7f3}.mk-tabs[hidden]{display:none}#ch-tabs{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}
+.mk-tabs a,.mk-tabs button{display:flex;align-items:center;justify-content:center;min-height:42px;padding:4px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit;font-size:14px;line-height:1.2;text-align:center;text-decoration:none;white-space:nowrap;cursor:pointer}
+.mk-tabs [aria-current=page]{background:var(--mk-green);border-color:var(--mk-green);color:#fff;font-weight:700}.mk-tabs :focus-visible{outline:3px solid #8fb8a2;outline-offset:1px}
+.tab-panel .org-head{margin:0 0 8px}.tab-panel .org-head p{font-size:13px}.tab-panel .org-finance:empty{display:none}.tab-panel .org-finance+.org-finance,.tab-panel .org-finance+.org-attendance{margin-top:10px}
+.tab-panel article{padding:14px!important;scroll-margin-top:var(--mk-under)!important}.tab-panel article h3{margin:4px 0 6px;font-size:17px;word-break:keep-all}.tab-panel article h4{margin:10px 0 4px}.tab-panel article p{margin:6px 0;line-height:1.6}.tab-panel article ol{margin:4px 0;padding-left:22px;line-height:1.6}.tab-panel article dl{margin:8px 0 0}.tab-panel summary{cursor:pointer;padding:6px 0}.tab-panel .org-empty{padding:12px 14px;margin-top:10px}
+.org-foot{padding:14px 0!important;border-top:1px solid var(--line)}
+@media(max-width:760px){:root{--mk-under:158px}.mk-tabs{grid-template-columns:repeat(4,1fr)}#ch-tabs{grid-template-columns:repeat(4,1fr)}#ch-tabs button,#ch-tabs a{white-space:normal;word-break:keep-all}.mk-tabs a,.mk-tabs button{font-size:13px;min-height:40px}.org-brand{font-size:15px}.org-foot .org-wrap{flex-direction:row}}
+@media(scripting:none){.tab-panel[hidden]{display:block!important}}
+.org-foot [data-ekodi-copyright-credit]{display:block;margin-left:var(--ekodi-user-content-left,10px)}

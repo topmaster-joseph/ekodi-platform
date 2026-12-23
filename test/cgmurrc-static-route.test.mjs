@@ -3,9 +3,9 @@ import test from 'node:test';
 import worker,{isCgmurrcStaticPath} from '../platform-router-entry-worker.js';
 
 test('cgmurrc homepage, share image and booth pages are asset-first; admin stays with the workspace',()=>{
-  for(const p of ['/cgmurrc','/cgmurrc/','/cgmurrc/og.png','/cgmurrc/booth','/cgmurrc/booth/','/cgmurrc/booth/app.js','/cgmurrc/booth/admin/','/cgmurrc/booth/admin/app.js','/cgmurrc/booth/board/'])
+  for(const p of ['/cgmurrc','/cgmurrc/','/cgmurrc/og.png','/cgmurrc/booth','/cgmurrc/booth/','/cgmurrc/booth/app.js','/cgmurrc/booth/admin/','/cgmurrc/booth/admin/app.js','/cgmurrc/booth/board/','/cgmurrc/opinion','/cgmurrc/opinion/','/cgmurrc/opinion/plan-map.jpg','/cgmurrc/img/hero.webp','/cgmurrc/minutes','/cgmurrc/minutes/','/cgmurrc/minutes/rules-2024-12-18.pdf','/cgmurrc/opinion/admin/'])
     assert.equal(isCgmurrcStaticPath(p),true,p);
-  for(const p of ['/cgmurrc/admin','/cgmurrc/admin/members','/cgmurrc/notice','/cgmurrcx','/api/cgmurrc/booth/board'])
+  for(const p of ['/cgmurrc/admin','/cgmurrc/admin/members','/cgmurrc/notice','/cgmurrcx','/cgmurrc/opinions','/api/cgmurrc/booth/board'])
     assert.equal(isCgmurrcStaticPath(p),false,p);
 });
 

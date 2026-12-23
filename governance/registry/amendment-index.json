@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "governance/amendments/*.json",
-  "count": 83,
+  "count": 84,
   "defects": 0,
   "entries": [
     {
@@ -1082,6 +1082,19 @@
       "summary": "scripts/zero-subdomain-guard.mjs now says out loud which uncommitted changes it did NOT inspect, and names any new subdomain reference sitting in the working tree that would be blocked once committed. The policy itself, the detection rule and the exit code are unchanged: the verdict is still computed only from committed history. The pure decision functions move to scripts/zero-subdomain-guard-lib.mjs so tests can import them without executing the guard, which would exit the test runner on any violation.",
       "approvalBasis": "Owner instruction 2026-12-13 23:09 KST in chat: '하나. 개선해 둘. 개선해 셋. 닫아라' — item two being this guard improvement, proposed to the owner earlier in the same session after the constitution gate blocked it.",
       "rollback": "Revert this PR. scripts/zero-subdomain-guard.mjs returns to reading the diff inline and printing no notice; scripts/zero-subdomain-guard-lib.mjs and test/zero-subdomain-guard-worktree.test.mjs are removed. No data, routing or policy state is involved."
+    },
+    {
+      "file": "2026-12-23-village-space-boundary-v1.27.13.json",
+      "id": "VILLAGE-SPACE-BOUNDARY-20261223",
+      "version": "1.27.13",
+      "date": "2026-12-23",
+      "status": "approved",
+      "changeClass": "C1",
+      "approvedBy": "topmaster-joseph",
+      "taskId": "issue-13044",
+      "summary": "platform-boundaries.json declares that the community platform reads the public village registry from the Control API (EKODI-VILLAGE-SPACE-001) and that the new village_* tables are owned by the Control API.",
+      "approvalBasis": "Owner reply 2026-12-23 17:04 KST in chat: '배포해', answering the question whether to attach the constitution-approved label to PR #13051 for this platform-boundaries.json change and deploy it to production.",
+      "rollback": "Revert the release PR. The village_* tables are additive and unused by the previous version; the community pages fall back to their static content."
     }
   ]
 }

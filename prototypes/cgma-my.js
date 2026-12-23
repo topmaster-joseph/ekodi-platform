@@ -151,8 +151,9 @@ function fitFrame(){
   frame.addEventListener('load',()=>{try{ro?.disconnect();const doc=frame.contentDocument,win=frame.contentWindow;if(!doc?.body)return;
     // 2026-12-19: 화면에 고정된 층(보호 워터마크 등, position:fixed)과 화면 높이(100vh)를 따라 늘어나는 바탕은 재지 않는다.
     // 재면 틀이 커질 때마다 그 층도 같이 커져 높이가 16px씩 끝없이 늘어나고, 아래 바닥(푸터)이 보이지 않았다.
-    if(!doc.getElementById('ekodiMyFit')){const st=doc.createElement('style');st.id='ekodiMyFit';st.textContent='html,body{min-height:0!important;height:auto!important}body>main,body>#main,body>.layout{flex:0 0 auto!important;min-height:0!important}';(doc.head||doc.documentElement).appendChild(st)}
-    const fit=()=>{let bottom=0;for(const el of doc.body.children){const pos=win.getComputedStyle(el).position;if(pos==='fixed')continue;const r=el.getBoundingClientRect();if(r.height)bottom=Math.max(bottom,r.bottom+win.scrollY)}const next=Math.max(Math.ceil(bottom)+16,Math.round(window.innerHeight*0.6));if(Math.abs((parseInt(frame.style.height)||0)-next)>4)frame.style.height=next+'px'};
+    if(!doc.getElementById('ekodiMyFit')){const st=doc.createElement('style');st.id='ekodiMyFit';st.textContent='html,body{min-height:0!important;height:auto!important}body>main,body>#main,body>.layout{flex:0 0 auto!important;min-height:0!important}@media screen{html.ekodi-my-fitted,html.ekodi-my-fitted body{overflow-y:hidden!important}}';(doc.head||doc.documentElement).appendChild(st)}
+    // 2026-12-23 회장 요청: 화면 가운데 안쪽 스크롤 없이 — 본문 아래 바깥여백까지 재고, 내용이 틀에 다 들어간 때만 안쪽 스크롤을 끈다(넘치면 그대로 두어 잘리지 않게).
+    const fit=()=>{let bottom=0;for(const el of doc.body.children){const cs=win.getComputedStyle(el);if(cs.position==='fixed')continue;const r=el.getBoundingClientRect();if(r.height)bottom=Math.max(bottom,r.bottom+win.scrollY+Math.max(0,parseFloat(cs.marginBottom)||0))}const next=Math.max(Math.ceil(bottom)+16,Math.round(window.innerHeight*0.6));if(Math.abs((parseInt(frame.style.height)||0)-next)>4)frame.style.height=next+'px';const root=doc.documentElement;root.classList.toggle('ekodi-my-fitted',Math.max(root.scrollHeight,doc.body.scrollHeight)<=frame.clientHeight+4)};
     fit();ro=new ResizeObserver(fit);ro.observe(doc.body);for(const el of doc.body.children)ro.observe(el);setTimeout(fit,800)}catch{}});
 }
 // ── 마이페이지 안 로컬 화면(프레임 없이): 회의록(정회원) · 회원 안내 · 회의록 작성·승인(임원) ──
@@ -618,6 +619,16 @@ async function boot(){
   try{await consumeHandoff()}catch(error){$('errorText').textContent=error.message;show('error');return}
   const s=session();
   if(!s){signedOut();return}
+  // Only public pass destinations. Never take a target URL from the query.
+  const passQuery=new URLSearchParams(location.search);
+  const passView=passQuery.get('passView');
+  if(['sales','history','offers'].includes(passView)){
+    const next=new URL(passView==='sales'?'/cgma/my/sales':passView==='history'?'/cgma/my/pass/my':'/cgma/my/pass',location.origin);
+    const store=passQuery.get('store');
+    if(/^[a-f0-9-]{36}$/i.test(store||''))next.searchParams.set('store',store);
+    location.replace(next.href);
+    return;
+  }
   // 2026-12-19 회장 요청: 「더보기」 속 마이페이지 대신 로그아웃 앞에 사용자 이름(→ 마이페이지).
   const meta=s.user?.user_metadata||{};const who=String(meta.full_name||meta.name||'').trim()||String(s.user?.email||'').split('@')[0]||'마이페이지';
   const me=$('myUserLink');if(me){me.textContent=who.slice(0,20);me.setAttribute('aria-label',who.slice(0,20)+' 마이페이지');me.hidden=false}
