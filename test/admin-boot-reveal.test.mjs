@@ -121,7 +121,7 @@ test('첫 경로 예산은 살아 있고, 남은 여유가 매 빌드에 보인�
   // 막는 것(throw), 남은 여유를 찍는 것, 여유가 줄면 알리는 것.
   // main 은 2026-12-23 기준 한도에 14B 만 남은 포화 상태였고 아무도 그걸 보지 못했다.
   const perf = read('scripts/admin-performance-postbuild.mjs');
-  assert.match(perf, /const FIRST_PATH_JS_BUDGET = \d+;/, '예산이 상수로 드러나 있다');
+  assert.match(perf, /const FIRST_PATH_JS_BUDGET = adminBudgets\.firstPathJs;/, '예산은 설정 파일에서 읽는다');
   assert.match(perf, /if \(firstPathBytes > FIRST_PATH_JS_BUDGET\) throw new Error/, '넘기면 여전히 빌드를 막는다');
   assert.match(perf, /const firstPathHeadroom = FIRST_PATH_JS_BUDGET - firstPathBytes/);
   assert.match(perf, /first-path JS headroom is \$\{firstPathHeadroom\}B/, '여유가 적으면 알린다');
@@ -129,6 +129,27 @@ test('첫 경로 예산은 살아 있고, 남은 여유가 매 빌드에 보인�
   // 첫 경로 JS 는 압축되지 않으므로 이 파일의 주석은 예산에 들어가지 않는 곳에 있어야 한다.
   assert.doesNotMatch(read('admin-central-handoff.js'), /\n\/\/[^\n]{60,}/, '첫 경로 JS 에 긴 주석을 두지 않는다');
   assert.doesNotMatch(read('admin-authenticated-shell.js'), /\n\/\/[^\n]{60,}/, '첫 경로 JS 에 긴 주석을 두지 않는다');
+});
+
+test('예산 숫자는 한 곳에만 있다 — 빌드와 배포 레인이 같은 파일을 읽는다', () => {
+  // 이 PR 이 처음 막힌 이유가 이것이다: 같은 숫자가 postbuild 와 배포 레인 두 군데에 있어
+  // postbuild 만 올렸더니 빌드는 통과하고 레인이 44500 으로 막았다.
+  const policy = JSON.parse(read('config/admin-first-path-budget.json'));
+  const lane = read('.github/workflows/deploy-admin-true-lazy.yml');
+  const perf = read('scripts/admin-performance-postbuild.mjs');
+  for (const key of ['handoff', 'compact', 'menu', 'demand', 'firstPathJs', 'baseCss', 'compactCss', 'firstPathCss']) {
+    assert.ok(Number.isInteger(policy.budgets[key]) && policy.budgets[key] > 0, `${key} 예산이 설정에 있다`);
+  }
+  assert.ok(Number.isInteger(policy.warnHeadroomBytes) && policy.warnHeadroomBytes > 0);
+  // 어느 쪽에도 예산 숫자가 글자로 박혀 있으면 안 된다.
+  for (const value of Object.values(policy.budgets)) {
+    assert.doesNotMatch(lane, new RegExp(`-le ${value}\\b`), `배포 레인이 ${value} 를 직접 들고 있으면 안 된다`);
+    assert.doesNotMatch(perf, new RegExp(`> ${value}\\)`), `postbuild 가 ${value} 를 직접 들고 있으면 안 된다`);
+  }
+  assert.match(lane, /require\('\.\/config\/admin-first-path-budget\.json'\)\.budgets/, '레인이 설정을 읽는다');
+  assert.match(lane, /- 'config\/admin-first-path-budget\.json'/, '예산이 바뀌면 레인이 다시 돈다');
+  assert.ok(Array.isArray(policy.history) && policy.history.length >= 1, '예산을 올린 이유가 기록된다');
+  assert.ok(policy.history.every((row) => row.at && row.reason && row.raisedBy), '이력에는 날짜·사유·주체가 있다');
 });
 
 test('열화해도 화면은 드러난다 — 끝나지 않는 안내로 남지 않는다', () => {
