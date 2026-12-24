@@ -111,7 +111,7 @@ async function destinationCatalogRows(env,tenant){
   let rows=[];
   try{
     const result=await env.DB.prepare(`SELECT id,subject_key,provider,channel_type,display_name,external_account_id,status,config_json,credential_ref,updated_at
-      FROM marketing_publish_channels WHERE subject_type='tenant' AND subject_key IN (${placeholders}) ORDER BY updated_at DESC,id DESC`).bind(...aliases).all();
+      FROM marketing_publish_channels WHERE subject_type='tenant' AND subject_key IN (${placeholders}) AND config_json NOT LIKE '%"removedAt"%' ORDER BY updated_at DESC,id DESC`).bind(...aliases).all();
     rows=result.results||[];
   }catch(error){console.warn('realtime destination catalog',error?.message||error)}
   const distributionReady=Boolean(env.LIVE_DISTRIBUTION?.fetch);

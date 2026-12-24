@@ -17,6 +17,7 @@ on:
       - 'marketing-growth-worker.js'
       - 'marketing-growth-entry.js'
       - 'channel-publishing-catalog.js'
+      - 'channel-automation-subject.js'
       - 'channel-meta-reels-adapter.js'
       - 'channel-publish-hardening.js'
       - 'mall-growth-dashboard.js'

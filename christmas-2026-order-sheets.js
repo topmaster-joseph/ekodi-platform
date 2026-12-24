@@ -7,7 +7,8 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 export const LIVE_VIEWER_SRC='/live/church/?mode=viewer&embed=church-online';
 // One button, one screen: video + worship guide + interpretation + participation (owner 2026-12-23).
 export const LIVE_FULL_SRC=LIVE_VIEWER_SRC+'&view=full';
-export const ORDER_DOCS=Object.freeze({'order-worship':'1RWO-AtU8UeiPHFp-LqRybppwjSy2NeB7gibxR0z_ZaY','order-meal':'1bb0_aZWdnvnnKLM4xG3W_zqphtYQ6FugtBnJR19u_O4'});
+// 2026-12-24 소유자 승인: 최신 순서로 만든 새 원본(joseph@ekodi.kr 드라이브, 링크 보기 공개). 여기서 고치면 약 1분 뒤 웹에 반영된다.
+export const ORDER_DOCS=Object.freeze({'order-worship':'19V86ruzY2Er5TzX2eUJIta5yiIYt8RRNjWAnCI6e8kU','order-meal':'15T82drkYh3j4Sqz-a2ejDagCiDcljTN-OFLNHc_UhRg'});
 export const ORDER_SHEETS=Object.freeze([
  Object.freeze({id:'order-worship',org:'에코디교회 · 목포 언약교회 연합',title:'2026 성탄축하예배',sub:'Christmas Worship · 2026. 12. 25. (금) 오전 11:00',
   info:[['일시','2026년 12월 25일(금) 오전 11시'],['장소','에코디교회 (전남 무안군 청계면 백련동1길 17-4)']], // 2026-12-23 소유자 지시: 인도·주관 줄 삭제

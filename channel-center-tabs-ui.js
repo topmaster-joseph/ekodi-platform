@@ -3,13 +3,14 @@
 // 입력은 이미 불러온 연결(connections)·게시채널(publishChannels)·게시작업(jobs)뿐이며 토큰·비밀값을 다루지 않는다.
 // 아래 함수들은 관리자 스크립트에 toString()으로 주입되므로 바깥 변수에 기대지 않는다.
 
-export const CHANNEL_CENTER_TABS_CSS = `.cct-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;padding:0 0 10px;border-bottom:1px solid #e4e9e1}
+export const CHANNEL_CENTER_TABS_CSS = `.channel-workbench{grid-template-columns:minmax(0,1fr)!important}.channel-workbench .channel-table-wrap{overflow-x:auto}.cct-panel>*{box-sizing:border-box;max-width:100%}.cct-panel>*+*{margin-top:14px}.cct-panel .design-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}.cct-panel .design-field{min-width:0;box-sizing:border-box}.cct-panel .design-field select{max-width:100%}.cct-panel .design-field input:not([type=checkbox]){width:100%;min-height:40px;padding:6px 10px;border:1px solid #cfd8cb;border-radius:9px;font:inherit;box-sizing:border-box}
+.cct-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;padding:0 0 10px;border-bottom:1px solid #e4e9e1}
 .cct-tabs button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 12px;border:1px solid #cfd8cb;border-radius:9px;background:#fff;color:#24412f;font-weight:750;font-size:13px;cursor:pointer;word-break:keep-all}
 .cct-tabs button[aria-selected="true"]{background:#24412f;border-color:#24412f;color:#fff}
 .cct-tabs .cct-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#eef3ea;color:#24412f;font-size:11px}
 .cct-tabs button[aria-selected="true"] .cct-count{background:rgba(255,255,255,.22);color:#fff}
 .cct-tabs .cct-count.bad{background:#fee4e2;color:#b42318}
-.cct-panel[hidden]{display:none!important}
+.cct-panel[hidden]{display:none!important}.cct-live{display:block;width:100%;height:min(82vh,900px);min-height:560px;border:1px solid #dfe5db;border-radius:14px;background:#fff}
 .cct-panel>details{margin:0 0 12px}.cct-panel>details>summary{display:none}
 .cct-links{margin:0 0 16px;padding:14px;border:1px solid #dfe5db;border-radius:14px;background:#fff}
 .cct-links h2{margin:0 0 4px;font-size:1.05rem}.cct-links>p{margin:0 0 10px;color:#475467;font-size:.88rem}
@@ -88,14 +89,15 @@ export function channelLinkCheckHtml({ rows = [], siteLabel = '', adminHref = ''
 }
 
 // 채널센터 화면의 기존 블록을 탭으로 나눈다(블록 자체·저장 동작은 그대로). 탭은 주소 #ch= 와 함께 기억된다.
-export function mountChannelCenterTabs(workbench, { linkHtml = '', problems = 0 } = {}) {
+// CHANNEL-CENTER-UNIFIED-001 (2026-12-24 소유자 지시): 방송 송출까지 한 화면에. 「방송 송출」은 그 사이트 방송 준비실의 송출 탭을 누를 때 연다.
+export function mountChannelCenterTabs(workbench, { linkHtml = '', problems = 0, liveSrc = '' } = {}) {
   if (!workbench || workbench.querySelector('.cct-tabs')) return;
   const TABS = [
-    ['overview', '한눈에 보기', ['.csb']],
-    ['links', '링크 확인', []],
-    ['connect', '채널 연결', ['.channel-quickbar', '#channel-overview', '#channel-account-section']],
-    ['settings', '자동게시 설정', ['#channel-policy', '#channel-ai', '#channel-connections']],
+    ['overview', '채널 계정', ['.csb', '#channel-account-section', '#channel-overview']],
+    ['live', '방송 송출', []],
+    ['settings', '자동게시', ['#channel-policy', '#channel-ai', '#channel-connections']],
     ['jobs', '게시 기록', ['#channel-jobs']],
+    ['links', '링크 확인', []],
     ['growth', '검색·홍보', ['#tenantAutoOverview']],
   ];
   const nav = document.createElement('div');
@@ -114,6 +116,7 @@ export function mountChannelCenterTabs(workbench, { linkHtml = '', problems = 0 
       }
     }
     if (id === 'links' && linkHtml) panel.insertAdjacentHTML('beforeend', linkHtml);
+    if (id === 'live' && liveSrc) panel.insertAdjacentHTML('beforeend', '<iframe class="cct-live" title="방송 송출 채널 설정" allow="camera; microphone; display-capture; fullscreen"></iframe>');
     if (!panel.childElementCount) continue;
     panels.set(id, panel);
     const button = document.createElement('button');
@@ -128,7 +131,9 @@ export function mountChannelCenterTabs(workbench, { linkHtml = '', problems = 0 
   for (const panel of panels.values()) { anchor.after(panel); anchor = panel; }
   for (const leftover of workbench.querySelectorAll('.channel-main-grid')) if (!leftover.querySelector('*:not(.channel-main-column)') && !leftover.textContent.trim()) leftover.remove();
   const select = (id, remember) => {
-    if (!panels.has(id)) id = panels.keys().next().value;
+    if (!panels.has(id)) id = panels.keys().next().value; // 예전 주소 #ch=connect 는 첫 탭(채널 계정)으로.
+    const live = id === 'live' ? panels.get('live')?.querySelector('iframe') : null;
+    if (live && !live.getAttribute('src')) live.src = liveSrc;
     for (const [key, panel] of panels) panel.hidden = key !== id;
     for (const button of nav.querySelectorAll('[data-cct-tab]')) {
       const on = button.dataset.cctTab === id;

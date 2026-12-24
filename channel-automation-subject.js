@@ -1,3 +1,8 @@
+import siteLifecycleRegistry from './config/site-lifecycle-registry.json' with { type:'json' };
+
+// CHANNEL-CENTER-UNIFIED-001 (2026-12-24 소유자 지시): 최고관리자는 등록된 모든 사이트의 채널관리를 같은 화면에서 관리한다.
+// 고객 디렉터리(customer_tenants)에 행이 없는 등록 사이트(경영동문회 등)도 여기서 확인한다. 중지된 사이트는 열지 않는다.
+const REGISTERED_SITES = new Map((siteLifecycleRegistry.existingWorkspaceSites || []).map(site => [String(site.id || '').toLowerCase(), site]));
 const SUPABASE_URL = 'https://renzehysxirjilvdxacv.supabase.co';
 const DEFAULT_PUBLISHABLE_KEY = 'sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 // senior_pastor: owner-approved channel write for church tenants (2026-10-23).
@@ -56,11 +61,15 @@ function canonicalTenantKey(value) {
 
 async function platformTenantSubject(env, key) {
   if (!env?.DB) return null;
+  let known=false;
   for (const candidate of tenantKeyCandidates(key)) {
     const tenant=await env.DB.prepare('SELECT id,slug,name,status FROM customer_tenants WHERE slug=?').bind(candidate).first();
     if (tenant?.status === 'active') return tenant;
+    if (tenant) known=true;
   }
-  return null;
+  if (known) return null;
+  const site=tenantKeyCandidates(key).map(candidate=>REGISTERED_SITES.get(candidate)).find(Boolean);
+  return site ? { id:`site:${site.id}`, slug:String(site.id), name:String(site.name || site.label || site.id), status:'active' } : null;
 }
 async function supabaseJson(path, token, env, init = {}) {
   const key = String(env.SUPABASE_PUBLISHABLE_KEY || DEFAULT_PUBLISHABLE_KEY);
@@ -76,9 +85,10 @@ export async function channelAutomationActor(request, env) {
   const platformAdmin=await platformAdminActor(request,env,token);
   if(platformAdmin)return platformAdmin;
   try {
-    const [user, raw] = await Promise.all([
+    const [user, raw, central] = await Promise.all([
       supabaseJson('/auth/v1/user', token, env),
       supabaseJson('/rest/v1/rpc/current_site_activity_contexts', token, env, { method:'POST', body:'{}' }),
+      supabaseJson('/rest/v1/rpc/is_platform_admin', token, env, { method:'POST', body:'{}' }).catch(() => false),
     ]);
     if (!user?.id || !user?.email || !user?.email_confirmed_at) return null;    const contexts = (Array.isArray(raw) ? raw : []).map(item => ({
       workspaceId:String(item?.tenant_id || ''),
@@ -89,7 +99,7 @@ export async function channelAutomationActor(request, env) {
       authorizationRole:String(item?.authorization_role || ''),
       canManage:WRITE_ROLES.has(String(item?.authorization_role || '')),
     })).filter(item => item.workspaceId && item.workspaceSlug);
-    return { id:String(user.id), email:String(user.email).trim().toLowerCase(), token, contexts };
+    return { id:String(user.id), email:String(user.email).trim().toLowerCase(), token, contexts, centralAdmin:central === true };
   } catch (error) {
     console.error('Channel Automation actor resolution', error?.message || error);
     return null;
@@ -114,6 +124,13 @@ export async function resolveChannelAutomationSubject(env, actor, type, key) {
       return { type:'tenant', key:canonical, workspaceId:String(tenant.id), workspaceSlug:canonical, ownerType:'workspace', ownerKey:String(tenant.id), role:'super_admin', writable:true, workspaceKind:'organization', workspaceName:String(tenant.name||tenant.slug) };
     }
     const context = workspaceMatch(actor, key);
+    // 사이트 마이페이지로 로그인한 최고관리자(is_platform_admin): 그 사이트 구성원이 아니어도 관리할 수 있다.
+    if(actor.centralAdmin&&!context?.canManage){
+      const tenant=await platformTenantSubject(env,key);
+      if(!tenant)return null;
+      const canonical=canonicalTenantKey(key||tenant.slug),workspaceId=context?.workspaceId||String(tenant.id);
+      return { type:'tenant', key:canonical, workspaceId, workspaceSlug:canonical, ownerType:'workspace', ownerKey:workspaceId, role:'super_admin', writable:true, workspaceKind:'organization', workspaceName:String(tenant.name||tenant.slug) };
+    }
     if (!context) return null;
     const canonical=canonicalTenantKey(key||context.workspaceSlug);
     return { type:'tenant', key:canonical, workspaceId:context.workspaceId, workspaceSlug:canonical, ownerType:'workspace', ownerKey:context.workspaceId, role:context.authorizationRole, writable:context.canManage, workspaceKind:context.workspaceKind, workspaceName:context.workspaceName };

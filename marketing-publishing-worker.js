@@ -188,6 +188,7 @@ async function updateChannelControl(request,env,identity,subject,id){
   const body=await readJson(request);if(!body)return json(request,env,{error:'INVALID_JSON'},400);
   const row=await env.DB.prepare('SELECT id,status,credential_ref,config_json,last_error FROM marketing_publish_channels WHERE id=? AND subject_type=? AND subject_key=?').bind(Number(id),subject.type,subject.key).first();
   if(!row)return json(request,env,{error:'CHANNEL_NOT_FOUND'},404);
+  if(safeParse(row.config_json,{}).removedAt)return json(request,env,{error:'CHANNEL_NOT_FOUND'},404);
   const existing=safeParse(row.config_json,{}),control=channelControl({...existing,...body}),next={...existing,...control,autoPublishSource:'manual'};
   let status='paused';
   if(control.autoPublishEnabled){
@@ -198,6 +199,42 @@ async function updateChannelControl(request,env,identity,subject,id){
   await env.DB.prepare('UPDATE marketing_publish_channels SET status=?,config_json=?,updated_at=? WHERE id=? AND subject_type=? AND subject_key=?').bind(status,safeJson(next),nowIso(),Number(id),subject.type,subject.key).run();
   await audit(env,subject,null,'channel_control_updated',`${id}:${status}:${control.maxPostsPerDay}:${control.minHoursBetweenPosts}`,identity.email);
   return json(request,env,{ok:true,channelId:Number(id),status,control});
+}
+
+// CHANNEL-CENTER-UNIFIED-001 (2026-12-24 소유자 지시): 등록된 채널 계정별 수정(표시 이름·공개 주소)과 삭제.
+async function channelRow(env,subject,id){
+  return env.DB.prepare('SELECT id,provider,channel_type,display_name,external_account_id,credential_ref,status,config_json FROM marketing_publish_channels WHERE id=? AND subject_type=? AND subject_key=?').bind(Number(id),subject.type,subject.key).first();
+}
+async function updateChannelProfile(request,env,identity,subject,id){
+  const body=await readJson(request);if(!body)return json(request,env,{error:'INVALID_JSON'},400);
+  const row=await channelRow(env,subject,id);
+  if(!row||safeParse(row.config_json,{}).removedAt)return json(request,env,{error:'CHANNEL_NOT_FOUND'},404);
+  const displayName=clean(body.displayName,120);if(!displayName)return json(request,env,{error:'CHANNEL_NAME_REQUIRED'},400);
+  const rawUrl=clean(body.publicUrl,2048),publicUrl=safeUrl(rawUrl);
+  if(rawUrl&&!publicUrl)return json(request,env,{error:'CHANNEL_PUBLIC_URL_INVALID'},400);
+  const config={...safeParse(row.config_json,{}),publicUrl};
+  await env.DB.prepare('UPDATE marketing_publish_channels SET display_name=?,config_json=?,updated_at=? WHERE id=? AND subject_type=? AND subject_key=?').bind(displayName,safeJson(config),nowIso(),row.id,subject.type,subject.key).run();
+  await audit(env,subject,null,'channel_profile_updated',`${row.id}:${row.display_name}->${displayName}`,identity.email);
+  return json(request,env,{ok:true,channelId:Number(row.id),displayName,publicUrl});
+}
+// 삭제: 예약·대기 작업 취소 → 사이트 연결 제거 → 이 사이트의 저장된 인증 폐기 → 목록에서 제거. 게시 기록은 남긴다.
+// 외부 서비스의 채널·게시물은 건드리지 않으며, 다시 연결하면 새 채널로 시작한다.
+async function deleteChannel(request,env,identity,subject,id){
+  const row=await channelRow(env,subject,id);
+  if(!row||safeParse(row.config_json,{}).removedAt)return json(request,env,{error:'CHANNEL_NOT_FOUND'},404);
+  const now=nowIso(),scope=[subject.type,subject.key];
+  // 같은 계정이 다른 형식(동영상·쇼츠 등)의 게시채널로도 등록돼 있으면 인증은 남긴다.
+  const sibling=await env.DB.prepare('SELECT id FROM marketing_publish_channels WHERE subject_type=? AND subject_key=? AND provider=? AND external_account_id=? AND id!=? AND config_json NOT LIKE ? LIMIT 1').bind(...scope,row.provider,row.external_account_id,row.id,'%"removedAt"%').first();
+  const statements=[
+    env.DB.prepare("UPDATE marketing_publication_jobs SET status='cancelled',updated_at=? WHERE channel_id=? AND subject_type=? AND subject_key=? AND status NOT IN ('published','cancelled','publishing')").bind(now,row.id,...scope),
+    env.DB.prepare('DELETE FROM channel_site_bindings WHERE subject_type=? AND subject_key=? AND channel_id=?').bind(...scope,row.id),
+    env.DB.prepare("UPDATE marketing_publish_channels SET status='paused',credential_ref='',config_json=?,last_error='connection_revoked',updated_at=? WHERE id=? AND subject_type=? AND subject_key=?").bind(safeJson({autoPublishEnabled:false,autoPublishSource:'manual',removedAt:now}),now,row.id,...scope),
+  ];
+  if(!sibling&&row.external_account_id)statements.push(env.DB.prepare("UPDATE marketing_oauth_connections SET status='revoked',token_ciphertext='',token_expires_at=NULL,last_check_at=?,last_error='deleted_by_admin',updated_at=? WHERE subject_type=? AND subject_key=? AND provider=? AND external_id=?").bind(now,now,...scope,row.provider,row.external_account_id));
+  if(!sibling&&/^oauth:/.test(String(row.credential_ref||'')))statements.push(env.DB.prepare("UPDATE channel_oauth_connections SET credential_ciphertext='',credential_iv='',status='revoked',updated_at=? WHERE id=? AND owner_type=? AND owner_key=?").bind(now,String(row.credential_ref).slice(6),subject.ownerType||'',subject.ownerKey||''));
+  await env.DB.batch(statements);
+  await audit(env,subject,null,'channel_deleted',`${row.id}:${row.provider}:${row.display_name}`,identity.email);
+  return json(request,env,{ok:true,channelId:Number(row.id),deleted:true,authorizationRemoved:!sibling});
 }
 
 function channelSiteCatalog() {
@@ -473,7 +510,7 @@ async function listPublicYoutubeImports(request, env) {
 async function listChannels(request, env, subject) {
   const [result,bindings]=await Promise.all([
     env.DB.prepare(`SELECT id,provider,channel_type,display_name,external_account_id,credential_ref,status,config_json,last_check_at,last_error,created_at,updated_at
-      FROM marketing_publish_channels WHERE subject_type=? AND subject_key=? ORDER BY id DESC`).bind(subject.type,subject.key).all(),
+      FROM marketing_publish_channels WHERE subject_type=? AND subject_key=? AND config_json NOT LIKE '%"removedAt"%' ORDER BY id DESC`).bind(subject.type,subject.key).all(),
     channelSiteBindings(env,subject)
   ]);
   const byChannel=new Map();
@@ -489,7 +526,7 @@ async function connectChannel(request, env, identity, subject) {
   const provider=clean(body.provider,50).toLowerCase(), channelType=clean(body.channelType,50).toLowerCase(), displayName=clean(body.displayName,120), externalId=clean(body.externalAccountId,160);
   if (!provider || !channelType || !displayName) return json(request,env,{error:'CHANNEL_FIELDS_REQUIRED'},400);
   const existing=await env.DB.prepare('SELECT id FROM marketing_publish_channels WHERE subject_type=? AND subject_key=? AND provider=? AND channel_type=? AND external_account_id=?').bind(subject.type,subject.key,provider,channelType,externalId).first();
-  const count=await env.DB.prepare("SELECT count(*) AS n FROM marketing_publish_channels WHERE subject_type=? AND subject_key=? AND status IN ('active','credentials_required','paused')").bind(subject.type,subject.key).first();
+  const count=await env.DB.prepare("SELECT count(*) AS n FROM marketing_publish_channels WHERE subject_type=? AND subject_key=? AND status IN ('active','credentials_required','paused') AND config_json NOT LIKE '%\"removedAt\"%'").bind(subject.type,subject.key).first();
   if (!existing && Number(count?.n||0) >= entitlement.maxChannels) return json(request,env,{error:'CHANNEL_PLAN_LIMIT_REACHED',entitlement},409);
   const requestedRef=clean(body.credentialRef,80).toUpperCase();
   const credentialRef=String(env.ALLOW_LEGACY_CHANNEL_SECRET_REF||'false')==='true' ? requestedRef : '';
@@ -1033,8 +1070,8 @@ export default {
     // CHANNEL-STATUS-BOARD-010 · 최고관리자 전용: 채널·연결이 있는 사이트(tenant) 목록. 현황판이 사이트별로 같은 API를 다시 부른다.
     if(url.pathname==='/v1/admin/channel-sites'&&request.method==='GET'){
       if(!(identity?.platformAdmin&&identity?.adminRole==='super_admin'))return json(request,env,{error:'SUPER_ADMIN_REQUIRED'},403);
-      const rows=await env.DB.prepare(`SELECT subject_key AS key,COUNT(*) AS channels FROM marketing_publish_channels WHERE subject_type='tenant' GROUP BY subject_key
-        UNION SELECT subject_key AS key,0 AS channels FROM marketing_oauth_connections WHERE subject_type='tenant' GROUP BY subject_key`).all().catch(()=>({results:[]}));
+      const rows=await env.DB.prepare(`SELECT subject_key AS key,COUNT(*) AS channels FROM marketing_publish_channels WHERE subject_type='tenant' AND config_json NOT LIKE '%"removedAt"%' GROUP BY subject_key
+        UNION SELECT subject_key AS key,0 AS channels FROM marketing_oauth_connections WHERE subject_type='tenant' AND status!='revoked' GROUP BY subject_key`).all().catch(()=>({results:[]}));
       const sites=new Map();for(const r of rows.results||[]){const k=String(r.key||'');if(k)sites.set(k,Math.max(sites.get(k)||0,Number(r.channels||0)))}
       return json(request,env,{ok:true,sites:[...sites].map(([key,channels])=>({key,channels})).sort((a,b)=>a.key.localeCompare(b.key))});
     }
@@ -1056,6 +1093,9 @@ export default {
     if(videoUploadMatch&&request.method==='POST')return uploadChannelVideo(request,env,identity,subject,Number(videoUploadMatch[1]));
     const channelControlMatch=url.pathname.match(/^\/v1\/channels\/(\d+)\/settings$/);
     if(channelControlMatch&&request.method==='PUT')return updateChannelControl(request,env,identity,subject,Number(channelControlMatch[1]));
+    const channelItemMatch=url.pathname.match(/^\/v1\/channels\/(\d+)$/);
+    if(channelItemMatch&&request.method==='PUT')return updateChannelProfile(request,env,identity,subject,Number(channelItemMatch[1]));
+    if(channelItemMatch&&request.method==='DELETE')return deleteChannel(request,env,identity,subject,Number(channelItemMatch[1]));
     if (url.pathname === '/v1/channels' && request.method === 'GET') {
       if(!siteBindingReady)return json(request,env,{error:'CHANNEL_SITE_BINDINGS_NOT_READY'},503);
       return listChannels(request,env,subject);

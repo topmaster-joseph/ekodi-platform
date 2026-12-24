@@ -7,6 +7,18 @@ const API = '/marketing-publish-api';
 const SITE_LABELS = { 'ekodi-church':'에코디교회', ekodimission:'에코디선교회', cgma:'청계면상인회', 'ekodi-biz':'에코디비즈', ekodimall:'에코디몰', jadam:'자담치킨 목포대점', pizzamaru:'피자마루 목포대점', yogurt:'요거트퍼플 목포대점', 'cheonggye-local':'청계면 지역' };
 // CHANNEL-CENTER-TABS-001: 각 사이트 관리자 「채널관리」로 바로 가는 주소(모르는 사이트는 링크를 만들지 않는다).
 export const SITE_CHANNEL_ADMIN_PATHS = Object.freeze({ 'ekodi-church':'/ekodichurch/admin/publishing', ekodimission:'/ekodimission/admin/publishing', cgma:'/cgma/admin/publishing', 'ekodi-biz':'/ekodibiz/admin/publishing', ekodimall:'/ekodimall/admin/', jadam:'/jadam/admin', pizzamaru:'/pizzamaru/admin', yogurt:'/yogurt/admin' });
+// 채널이 아직 없어 목록에 나오지 않는 사이트도 같은 화면을 바로 연다.
+const MORE_SITES = Object.freeze({ mnubiz:['경영동문회','/mnubiz/admin/publishing'], cgmurrc:['도시재생 주민협의체','/cgmurrc/admin/publishing'], mokdaehumun:['자율상권조합','/mokdaehumun/admin/publishing'], jubilee:['희년세상협동조합','/jubilee/admin/publishing'], open:['열린유통협동조합','/open/admin/publishing'] });
+function toggleSiteFrame(button) {
+  const host = button.closest('.scb-site, .scb-more'), old = host.querySelector('iframe');
+  if (old) { const same = old.dataset.href === button.dataset.scbManage; old.remove(); button.textContent = button.dataset.scbLabel; if (same) return; }
+  const frame = document.createElement('iframe');
+  frame.className = 'scb-frame'; frame.title = `${button.dataset.scbLabel}`; frame.dataset.href = button.dataset.scbManage;
+  frame.allow = 'camera; microphone; display-capture; fullscreen';
+  frame.src = `${button.dataset.scbManage}?embed=my`;
+  host.append(frame); if (host.classList.contains('scb-site')) button.textContent = '관리 화면 닫기';
+  frame.scrollIntoView({ block:'nearest', behavior:'smooth' });
+}
 const token = () => (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('ekodi-auth-token')) || '';
 
 async function api(site, path, options = {}) {
@@ -58,7 +70,10 @@ export async function loadSiteBoards(root) {
     const counts = { all:sum.sites, needs:sum.needs, ok:sum.ok, links:sum.linkProblems };
     root.querySelectorAll('[data-scb-filter]').forEach(button => { const n = button.querySelector('.cct-count'); if (n) { n.textContent = String(counts[button.dataset.scbFilter] ?? ''); n.classList.toggle('bad', ['needs','links'].includes(button.dataset.scbFilter) && Number(counts[button.dataset.scbFilter]) > 0); } });
     const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
-    root.querySelector('.scb-list').innerHTML = boards.map(b => `<div class="scb-site" data-site="${esc(b.key)}" data-needs="${b.needs}">${b.adminHref ? `<a class="scb-open" href="${esc(b.adminHref)}">${esc(b.label)} 채널관리 열기 →</a>` : ''}${b.html}</div>`).join('');
+    root.querySelector('.scb-list').innerHTML = boards.map(b => `<div class="scb-site" data-site="${esc(b.key)}" data-needs="${b.needs}">${b.html}${/\/publishing$/.test(b.adminHref) ? `<button type="button" class="scb-manage" data-scb-manage="${esc(b.adminHref)}" data-scb-label="${esc(b.label)} 채널관리 화면 펼치기">${esc(b.label)} 채널관리 화면 펼치기</button>` : ''}${b.adminHref ? `<a class="scb-open" href="${esc(b.adminHref)}">채널관리 열기 →</a>` : ''}</div>`).join('');
+    const shown = new Set(boards.map(b => b.key)), more = Object.entries(MORE_SITES).filter(([key]) => !shown.has(key));
+    if (more.length) root.querySelector('.scb-list').insertAdjacentHTML('beforeend', `<div class="scb-more"><h3>채널을 아직 연결하지 않은 사이트</h3><div class="cct-tabs">${more.map(([, [label, href]]) => `<button type="button" data-scb-manage="${esc(href)}" data-scb-label="${esc(label)}">${esc(label)}</button>`).join('')}</div></div>`);
+    root.querySelectorAll('[data-scb-manage]').forEach(button => { button.onclick = () => toggleSiteFrame(button); });
     root.querySelector('.scb-links').innerHTML = boards.map(b => b.linkHtml).join('');
     root.querySelectorAll('.scb-list .csb').forEach(board => bindChannelStatusBoard(board, { api, onChanged:() => loadSiteBoards(root) }));
     applyFilter(root, root.dataset.scbFilter || 'all');
@@ -73,7 +88,7 @@ function mount() {
   if (!panel || document.getElementById('ekodiSiteChannelBoards')) return Boolean(panel);
   const root = document.createElement('div');
   root.id = 'ekodiSiteChannelBoards';
-  root.innerHTML = `<style>${CHANNEL_STATUS_BOARD_CSS}${CHANNEL_CENTER_TABS_CSS}#ekodiSiteChannelBoards{margin:0 0 20px}.scb-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.scb-head h2{margin:0;font-size:1.15rem}.scb-status{color:#475467;font-size:.9rem}.scb-site{margin:0 0 4px}.scb-site[hidden],.scb-list[hidden],.scb-links[hidden]{display:none!important}.scb-open{display:inline-block;margin:0 0 6px;font-weight:700;color:#0b5cab}</style>
+  root.innerHTML = `<style>${CHANNEL_STATUS_BOARD_CSS}${CHANNEL_CENTER_TABS_CSS}#ekodiSiteChannelBoards{margin:0 0 20px;min-width:0;max-width:100%;box-sizing:border-box}#ekodiSocialAccountRegistry,#ekodiSiteChannelBoards *{min-width:0;box-sizing:border-box}#ekodiSiteChannelBoards .cct-count{min-width:20px}.scb-reload,.scb-manage{min-height:40px;padding:6px 14px;border:1px solid #cfd8cb;border-radius:9px;background:#fff;color:#24412f;font:700 14px/1.3 inherit;font-family:inherit;cursor:pointer}.scb-manage{margin:0 10px 6px 0}.scb-frame{display:block;width:100%;height:min(85vh,1000px);margin:8px 0;border:1px solid #cfd8cb;border-radius:12px;background:#fff}.scb-more h3{margin:12px 0 8px;font-size:1rem}.scb-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.scb-head h2{margin:0;font-size:1.15rem}.scb-status{color:#475467;font-size:.9rem}.scb-site{margin:0 0 18px}#ekodiSiteChannelBoards .csb{margin-bottom:8px}.scb-site[hidden],.scb-list[hidden],.scb-links[hidden]{display:none!important}.scb-open{display:inline-block;margin:0 0 6px;font-weight:700;color:#0b5cab}</style>
     <div class="scb-head"><h2>사이트별 채널관리</h2><button type="button" class="scb-reload">새로고침</button><span class="scb-status" role="status"></span></div>
     <div class="cct-tabs" role="tablist" aria-label="사이트별 채널관리 보기">
       <button type="button" role="tab" data-scb-filter="all" aria-selected="true">전체 <span class="cct-count"></span></button>
