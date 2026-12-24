@@ -128,3 +128,11 @@ test('on a PC the script box and the screen share one grid row, so they are alwa
  const css=await christmasWorshipPage(CHRISTMAS_WORSHIP_PATH+'presenter/').text();
  assert.match(css,/"read screen"/);assert.match(css,/#read,#editbox\{grid-area:read;align-self:stretch;height:0;min-height:100%\}/);assert.match(css,/#slide,#studio\{grid-area:screen/);
 });
+
+test('바로 추가하기: added pictures follow the original screens one by one and can be removed',async()=>{
+ const w=world(),a=(await w.call('open',{})).data,key=a.slides.find(s=>s.title==='기쁘다 구주 오셨네').key,u=c=>'u-'+c.repeat(64);
+ let d=(await w.call('save',{key,rev:a.rev,extra:[u('a'),u('b')]})).data;
+ assert.deepEqual(d.slides.filter(s=>s.key===key).map(s=>[!!s.full,s.image.slice(-3),s.page,s.pages]),[[false,'svg',1,3],[true,'aaa',2,3],[true,'bbb',3,3]]);
+ assert.equal((await w.call('save',{key,rev:d.rev,extra:['/x']})).status,400);assert.equal((await w.call('save',{key,rev:d.rev,extra:Array(13).fill(u('a'))})).status,400);
+ assert.equal((await w.call('save',{key,rev:d.rev,extra:[]})).data.rev,a.rev);
+});
