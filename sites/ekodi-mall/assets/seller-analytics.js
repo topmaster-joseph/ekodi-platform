@@ -47,7 +47,7 @@
         </label>
       </div>
       <div class="module-grid" data-analytics-summary>
-        <article><span>LOCKED</span><h3>Google 로그인 필요</h3><p>판매자 본인 데이터만 서버에서 집계합니다.</p></article>
+        <article><span>LOCKED</span><h3>로그인 필요</h3><p>판매자 본인 데이터만 서버에서 집계합니다.</p></article>
       </div>
       <div class="analytics-source-wrap">
         <div class="heading analytics-subheading"><div><p class="eyebrow">FIRST TOUCH</p><h2>유입 경로</h2></div></div>
@@ -148,7 +148,7 @@
     const days = section.querySelector('[data-analytics-days]')?.value || '30';
     try {
       if (!(await token())) {
-        summaryBox.replaceChildren(metric('LOCKED', 'Google 로그인 필요', '판매자 본인 데이터만 서버에서 집계합니다.'));
+        summaryBox.replaceChildren(metric('LOCKED', '로그인 필요', '판매자 본인 데이터만 서버에서 집계합니다.'));
         if (status) status.textContent = '로그인하면 Mall D1에서 본인 상품 데이터만 읽기 전용 집계합니다.';
         return;
       }

@@ -981,7 +981,7 @@ export function renderAdmin() {
   const n = nonce();
   const options = Object.entries(LINK_SITES).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
   const inner = `<h1>결제링크 만들기</h1><p class="muted">상품명·금액만 넣고 만들기 → <b>공유하기</b>로 카카오톡·문자에 바로 보냅니다. 고객은 앱 설치·회원가입 없이 결제합니다. 상품은 실물·무형·구독으로 구분합니다.</p>
-<section id="gate" class="card" hidden><p id="gateMsg">관리자 로그인이 필요합니다.</p><a class="button" id="loginLink" href="/auth/?site=pay&amp;return_to=https%3A%2F%2Fekodi.kr%2Fekodipay%2Flink%2Fadmin">에코디 로그인</a></section>
+<section id="gate" class="card" hidden><p id="gateMsg">관리자 로그인이 필요합니다.</p><a class="button" id="loginLink" href="/auth/?site=pay&amp;return_to=https%3A%2F%2Fekodi.kr%2Fekodipay%2Flink%2Fadmin">로그인</a></section>
 <section id="app" hidden><p><span class="tag" id="ready">확인 중…</span> <button type="button" id="installBtn" class="mini" hidden>홈 화면에 추가</button></p>
 <nav class="tabs" id="adminTabs" aria-label="에코디페이 관리 메뉴"><button type="button" data-go="link" aria-pressed="true">결제링크</button><button type="button" data-go="catalog">상품 분류</button><button type="button" data-go="subs">구독관리</button><button type="button" data-go="pg">PG·상점</button><button type="button" data-go="review">심사 준비</button></nav>
 <p id="tabHelp" class="muted"></p>

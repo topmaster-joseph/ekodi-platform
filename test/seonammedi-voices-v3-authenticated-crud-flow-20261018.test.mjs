@@ -137,7 +137,7 @@ test('Google handoff -> durable queue -> published list, with no admin controls 
     const app=await boot({host,role:'writer',env});
     assert.equal(app.location.hash,'');
     assert.equal(app.ids.freshForm.hidden,false);
-    assert.match(app.ids.freshStatus.textContent,/Google 로그인 확인 완료/);
+    assert.match(app.ids.freshStatus.textContent,/로그인 확인 완료/);
     assert.equal(JSON.parse(app.local.getItem(KEY)).access_token,'writer-access');
     assert.equal(JSON.parse(app.perTab.getItem(KEY)).access_token,'writer-access');
     app.ids.freshTitle.value='테스트 제목';
@@ -185,7 +185,7 @@ test('failed Google handoff never allows writing or administration',async()=>{
   const {env}=fixtures();
   const app=await boot({host:'https://seonammedi.kr',env,invalidHandoff:true});
   assert.equal(app.ids.freshForm.hidden,true);
-  assert.match(app.ids.freshStatus.textContent,/Google 로그인 복귀에 실패/);
+  assert.match(app.ids.freshStatus.textContent,/로그인 복귀에 실패/);
   assert.equal(app.location.hash,'');
   assert.equal(app.assigned.length,0,'no automatic login redirect loop after a failed handoff');
 });

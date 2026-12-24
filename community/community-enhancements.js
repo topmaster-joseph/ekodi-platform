@@ -17,7 +17,7 @@
       'people.title':'비슷해서, 또 서로 달라서 연결되는 사람들','people.intro':'로그인 전에는 관심사 기반 예시를 먼저 둘러볼 수 있습니다. 실제 회원 연결은 로그인 후 공개 범위와 상호 조건을 확인해 진행합니다.','people.empty':'아직 추천할 연결이 없습니다.',
       'channels.title':'흩어진 채널은 열어 두고, 관계는 한곳에 모읍니다','channels.intro':'다양한 채널을 먼저 살펴보고, 선택하는 순간 로그인 여부를 확인해 자연스럽게 이어집니다.',
       'today.title':'오늘의 연결 흐름','today.intro':'Circle 2개, 함께할 사람 3명, 관련 Channel 1개를 한 흐름으로 묶었습니다.','today.privacy':'공개된 추천 신호만 사용합니다','today.circles':'오늘 볼 모임','today.people':'함께할 사람','today.channel':'이어볼 채널','today.allCircles':'전체 모임 보기 →','today.allPeople':'전체 사람 보기 →','today.allChannels':'전체 채널 보기 →',
-      login:'Google로 시작', logout:'로그아웃', connect:'연결 보기'
+      login:'로그인', logout:'로그아웃', connect:'연결 보기'
     },
     en: {
       'nav.home':'Home','nav.my':'My','nav.discover':'Discover','nav.circles':'Circles','nav.people':'People','nav.channels':'Channels',

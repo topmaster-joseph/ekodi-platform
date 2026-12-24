@@ -3,7 +3,7 @@ const MODULES=Object.freeze([
   '/my/digital-card-admin.js?v=20261103-read-guard-v1',
   '/my/character-identity.js?v=20260906-ekodian-personal-v1',
   '/my/approval-brief.js?v=20260904-approval-hub-1',
-  '/my/personal-finance.js?v=20260905-personal-finance-1',
+  '/my/personal-finance.js?v=20260905-personal-finance-1-login1',
   '/my/life-communication.js?v=20260824-life-ai-1',
 ]);
 const CLASSIC=Object.freeze([

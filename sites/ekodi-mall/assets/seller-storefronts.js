@@ -25,7 +25,7 @@
     section = document.createElement('section');
     section.id = 'sellerStorefronts';
     section.className = 'seller-modules';
-    section.innerHTML = `<div class="heading"><div><p class="eyebrow">MY STOREFRONTS</p><h2>상품이 모이면<br>내 Store가 됩니다</h2><p>스토어를 선택한 상품을 게시하면 별도 공개 Storefront가 생깁니다. Storefront에서 상품을 탐색한 유입은 Mall 8% 경로이며, 상품별 Direct 링크는 기존 7% 규칙을 유지합니다.</p></div><button class="smallbtn" type="button" data-storefront-refresh>새로고침</button></div><div class="module-grid" data-storefront-grid><article><span>LOCKED</span><h3>Google 로그인 필요</h3><p>로그인하면 본인 Store만 표시합니다.</p></article></div><p class="studio-local-note">Storefront에는 게시된 상품만 노출되며 판매자 이메일, visitor ID, 구매자 개인정보는 공개하지 않습니다.</p>`;
+    section.innerHTML = `<div class="heading"><div><p class="eyebrow">MY STOREFRONTS</p><h2>상품이 모이면<br>내 Store가 됩니다</h2><p>스토어를 선택한 상품을 게시하면 별도 공개 Storefront가 생깁니다. Storefront에서 상품을 탐색한 유입은 Mall 8% 경로이며, 상품별 Direct 링크는 기존 7% 규칙을 유지합니다.</p></div><button class="smallbtn" type="button" data-storefront-refresh>새로고침</button></div><div class="module-grid" data-storefront-grid><article><span>LOCKED</span><h3>로그인 필요</h3><p>로그인하면 본인 Store만 표시합니다.</p></article></div><p class="studio-local-note">Storefront에는 게시된 상품만 노출되며 판매자 이메일, visitor ID, 구매자 개인정보는 공개하지 않습니다.</p>`;
     anchor.insertAdjacentElement('afterend', section);
     section.querySelector('[data-storefront-refresh]')?.addEventListener('click', loadStorefronts);
     return section;
@@ -65,7 +65,7 @@
     const section=ensureSection(); if (!section) return;
     const grid=section.querySelector('[data-storefront-grid]');
     try {
-      if (!(await token())) { grid.replaceChildren(article('LOCKED','Google 로그인 필요','로그인하면 본인 Store만 표시합니다.')); return; }
+      if (!(await token())) { grid.replaceChildren(article('LOCKED','로그인 필요','로그인하면 본인 Store만 표시합니다.')); return; }
       grid.replaceChildren(article('LOADING','Store 확인 중...','Mall D1에서 본인 Store를 읽고 있습니다.'));
       const stores=await api();
       grid.replaceChildren();

@@ -646,7 +646,7 @@ export async function handleUserAiControl(request, env = {}) {
   if (request.method === 'GET' && url.pathname === '/api/user-ai/oauth/chatgpt/callback') return completeChatgptSignIn(request, env);
   if (!env.DB) return json({ error:'데이터베이스 연결이 설정되지 않았습니다.', code:'USER_AI_DATABASE_UNAVAILABLE' }, 503, request, env);
   const identity = await userIdentity(request);
-  if (!identity) return json({ error:'EKODI 로그인이 필요합니다.', code:'USER_AI_AUTH_REQUIRED' }, 401, request, env);
+  if (!identity) return json({ error:'로그인이 필요합니다.', code:'USER_AI_AUTH_REQUIRED' }, 401, request, env);
   await ensureSchema(env.DB);
 
   if (request.method === 'GET' && url.pathname === '/api/user-ai/status') return status(request, env, identity);

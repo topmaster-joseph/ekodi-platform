@@ -82,7 +82,7 @@ async function boot(){
   await handoff();
   const result=await state.sb.auth.getUser();
   if(result.error||!result.data?.user){
-    $('settlement-auth').hidden=false;status('Google 통합 로그인이 필요합니다. 로그인 후 같은 정산 페이지로 돌아옵니다.');return;
+    $('settlement-auth').hidden=false;status('로그인이 필요합니다. 로그인 후 같은 정산 페이지로 돌아옵니다.');return;
   }
   state.user=result.data.user;
   await membership();

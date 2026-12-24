@@ -16,7 +16,7 @@
   const setStatus = (m, bad = false) => { ui.status.textContent = m; ui.status.dataset.state = bad ? 'error' : 'ok'; };
   async function api(path, options = {}) {
     const token = (await sb.auth.getSession()).data.session?.access_token;
-    if (!token) throw new Error('운영자 Google 로그인이 필요합니다.');
+    if (!token) throw new Error('운영자 로그인이 필요합니다.');
     const headers = new Headers(options.headers || {}); headers.set('authorization', `Bearer ${token}`);
     const res = await fetch(`${API}${path}`, { ...options, headers });
     const body = await res.json().catch(() => ({}));

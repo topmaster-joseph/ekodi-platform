@@ -285,7 +285,7 @@ async function showEkodiAlternative(){
   const host=$('googleButtonHost');
   const button=document.createElement('button');
   button.type='button';button.className='google-btn';
-  button.textContent='카카오·네이버 등 연결된 EKODI 계정으로 로그인';
+  button.textContent='카카오·네이버 등 연결된 계정으로 로그인';
   button.id='ekodiAlternateLogin';
   button.addEventListener('click',async()=>{
     button.disabled=true;

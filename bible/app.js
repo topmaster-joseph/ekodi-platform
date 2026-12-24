@@ -62,7 +62,7 @@ function renderIdentity() {
     button.textContent = '로그아웃';
     name.textContent = meta.full_name || meta.name || session.user.email?.split('@')[0] || 'EKODI Member';
   } else {
-    button.textContent = 'Google로 시작';
+    button.textContent = '로그인';
     name.textContent = '로그인 전';
   }
 }

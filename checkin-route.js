@@ -56,7 +56,7 @@ export function checkinHtml(){
 <h1 id="ckTitle">출석을 확인하고 있습니다</h1>
 <div class="ck-card" id="ckState" role="status" aria-live="polite">잠시만 기다려 주세요…</div>
 <div class="ck-choices" id="ckChoices" hidden></div>
-<a class="ck-btn" id="ckLogin" hidden href="#">에코디 로그인하고 출석하기</a>
+<a class="ck-btn" id="ckLogin" hidden href="#">로그인하고 출석하기</a>
 <section class="ck-join" id="ckJoin" hidden aria-labelledby="ckJoinTitle">
   <h2 id="ckJoinTitle">에코디교회를 소개합니다</h2>
   <p>에코디교회는 전남 무안군 청계면에서 말씀대로 살아내고 살려내는 공동체입니다. 매주 일요일 오전 11시 주일모임으로 함께 예배합니다.</p>
@@ -75,7 +75,7 @@ export function myHtml(){
 <p class="ck-kicker" id="ckSite">EKODI</p>
 <h1 id="ckMyTitle">내 출석/참여 현황</h1>
 <div class="ck-card" id="ckState" role="status" aria-live="polite">불러오는 중입니다…</div>
-<a class="ck-btn" id="ckLogin" hidden href="#">에코디 로그인</a>
+<a class="ck-btn" id="ckLogin" hidden href="#">로그인</a>
 <section id="ckGiving" hidden>
   <h2>헌금 현황</h2>
   <div class="ck-counts" id="ckGivingSummary"></div>
@@ -157,7 +157,7 @@ function show(h,msg,cls){title.textContent=h;state.textContent=msg;state.classNa
 const MESSAGES={qr_invalid:['QR이 유효하지 않습니다','현장 QR이 새로 만들어졌을 수 있습니다. 화면의 QR을 다시 찍거나 주보 QR을 이용해 주세요.'],
  qr_session_not_open:['출석이 마감되었습니다','이 모임은 출석 접수가 끝났습니다. 담당자에게 말씀해 주세요.'],
  qr_outside_window:['출석 가능 시간이 아닙니다','모임 시작 3시간 전부터 시작 후 12시간까지 출석할 수 있습니다.'],
- identity_required:['이메일 인증이 필요합니다','이메일이 확인된 에코디 계정으로 로그인해 주세요.']};
+ identity_required:['이메일 인증이 필요합니다','이메일이 확인된 계정으로 로그인해 주세요.']};
 async function checkIn(sessionId,tokenValue){
  choices.hidden=true;show('출석 요청 중입니다','잠시만 기다려 주세요…');
  const r=await api(site.tenant,'POST',{action:'qr_check_in',data:{session_id:sessionId,token:tokenValue||null}});
@@ -176,7 +176,7 @@ function dayLabel(d){const [y,m,dd]=d.split('-').map(Number);return m+'월 '+dd+
 const WORSHIP_MESSAGES={worship_not_today:d=>['이 QR은 '+dayLabel(d)+' 주일예배 전용입니다','출석 체크는 주일 00시 01분부터 23시 59분까지 가능합니다.'],
  worship_date_invalid:()=>['QR 정보를 읽을 수 없습니다','이번 주 주보의 출석 QR을 다시 찍어 주세요.'],
  qr_session_not_open:d=>['출석이 마감되었습니다',dayLabel(d)+' 주일예배 출석 접수가 끝났습니다. 담당자에게 말씀해 주세요.'],
- identity_required:()=>['이메일 인증이 필요합니다','이메일이 확인된 에코디 계정으로 로그인해 주세요.']};
+ identity_required:()=>['이메일 인증이 필요합니다','이메일이 확인된 계정으로 로그인해 주세요.']};
 async function worship(){
  show('교회 회원을 확인하고 있습니다','에코디 계정으로 '+site.name+' 회원 여부를 확인합니다…');
  const r=await api(site.tenant,'POST',{action:'worship_check_in',data:{date:w}});
@@ -195,7 +195,7 @@ async function run(){
  if(!site||(s&&!/^[0-9a-f-]{36}$/i.test(s))||(k&&!/^[0-9a-f]{40}$/.test(k))){show('QR 정보를 읽을 수 없습니다','현장에 띄운 출석 QR이나 주보의 출석 QR을 휴대폰 카메라로 다시 찍어 주세요.','bad');return}
  $('ckSite').textContent=site.name+' · QR 출석';home.href=site.home;home.textContent=site.name+'로 돌아가기';mine.href='/checkin/my?site='+key;
  await consumeHandoff();
- if(w&&!await token()){show('에코디 로그인으로 교회 회원을 확인합니다',dayLabel(w)+' 주일예배 출석 QR입니다. 에코디 계정(구글·카카오·네이버·이메일)으로 로그인하면 회원은 바로 출석되고, 처음 오신 분은 교회 소개와 등록 안내를 받습니다.');login.textContent='에코디 로그인하고 확인하기';login.href=loginUrl();login.hidden=false;return}
+ if(w&&!await token()){show('로그인으로 교회 회원을 확인합니다',dayLabel(w)+' 주일예배 출석 QR입니다. 에코디 계정(구글·카카오·네이버·이메일)으로 로그인하면 회원은 바로 출석되고, 처음 오신 분은 교회 소개와 등록 안내를 받습니다.');login.textContent='로그인하고 확인하기';login.href=loginUrl();login.hidden=false;return}
  if(w){await worship();return}
  if(!await token()){show('로그인하면 바로 출석 요청됩니다','에코디 계정(구글·카카오·네이버·이메일)으로 로그인해 주세요. 로그인 후 이 화면으로 돌아와 자동으로 출석 요청합니다.');login.href=loginUrl();login.hidden=false;return}
  if(s){await checkIn(s,k);return}

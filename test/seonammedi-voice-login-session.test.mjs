@@ -20,7 +20,7 @@ test('fresh board renders parseable independent composer and protected admin pat
   for(const id of ['freshWrite','freshSearch','freshForm','freshList'])assert.ok(html.includes('id="'+id+'"'),id);
   assert.match(html,/\/api\/auth\/session/);
   assert.match(html,/adminAllowed/);
-  assert.match(html,/Google 로그인 상태가 확인되지 않았습니다/);
+  assert.match(html,/로그인 상태가 확인되지 않았습니다/);
   assert.doesNotMatch(html,/id="voiceAuthStatus"|id="writeToggle"|id="voiceManageToggle"/);
  }
 });

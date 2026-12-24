@@ -42,10 +42,10 @@ async function handoff(){
 }
 
 function setAuthUi(){
-  const label=session?'로그아웃':'Google로 시작';
+  const label=session?'로그아웃':'로그인';
   $('#authButton').textContent=enabled?label:'격리 스테이징';
   $('#authButton').disabled=!enabled;
-  $('#gateLoginButton').textContent=enabled?'Google로 시작':'운영 데이터 미연결';
+  $('#gateLoginButton').textContent=enabled?'로그인':'운영 데이터 미연결';
   $('#gateLoginButton').disabled=!enabled;
   $('#loginGate').hidden=Boolean(session);
   $('#approvalWorkspace').hidden=!session;

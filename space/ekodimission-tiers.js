@@ -45,10 +45,10 @@
   }
   function renderGuest(){
     panel.replaceChildren();
-    const login=make('a','button mission-tier-login','에코디 통합인증 로그인');
+    const login=make('a','button mission-tier-login','로그인');
     login.href=loginUrl();
     panel.append(badge('guest'),heading('로그인하면 게시판과 주요일정을 볼 수 있습니다.',
-      '에코디선교회 홈페이지는 누구나 둘러볼 수 있습니다. 공지사항·주요일정·토요모임 참여 명단은 에코디 통합인증으로 로그인한 뒤 확인할 수 있습니다.'),login);
+      '에코디선교회 홈페이지는 누구나 둘러볼 수 있습니다. 공지사항·주요일정·토요모임 참여 명단은 로그인한 뒤 확인할 수 있습니다.'),login);
   }
   function renderAccount(me){
     panel.replaceChildren();

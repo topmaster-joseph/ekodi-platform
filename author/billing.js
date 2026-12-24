@@ -169,7 +169,7 @@ function render(data){
     cancel.append(title,copy,button);grid.append(cancel);
   }
 
-  if(!session)notice('FREE는 유료 AI 호출이 0입니다. 구독하려면 Google 로그인 후 선택하세요.');
+  if(!session)notice('FREE는 유료 AI 호출이 0입니다. 구독하려면 로그인 후 선택하세요.');
   else if(!data.billingReady)notice('가격은 확인할 수 있지만 결제 계약키가 준비될 때까지 실제 결제는 시작되지 않습니다.','warn');
   else if(sub.paidAiActive)notice(sub.cancelAtPeriodEnd?'구독 종료가 예약되어 있습니다. 현재 결제기간까지 유료 AI는 계속 사용할 수 있습니다.':'결제가 확인된 유료회원입니다. AI 호출 직전에도 결제상태를 다시 검증합니다.');
   else notice('FREE 상태입니다. 유료 API 비용은 발생하지 않습니다.');

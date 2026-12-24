@@ -360,7 +360,7 @@ export function renderSubscribePage(url) {
     failed: '카드는 등록됐지만 결제가 실패했습니다. 카드 상태를 확인해 주세요.', 'card-failed': '카드 등록을 완료하지 못했습니다.', invalid: '요청을 확인할 수 없습니다.', busy: '처리 중입니다. 잠시 후 다시 시도해 주세요.', canceled: '카드 등록을 취소했습니다.' }[url?.searchParams?.get('result') || ''] || '';
   const inner = `<h1>나의 구독</h1><p class="muted">에코디 서비스의 정기구독을 한곳에서 확인하고 관리합니다. 카드번호는 에코디가 받지 않고 토스페이먼츠 보안창에서만 입력합니다.</p>
 ${result ? `<p class="card msg" role="status">${esc(result)}</p>` : ''}
-<section id="gate" class="card" hidden><p>구독을 보려면 에코디 로그인이 필요합니다.</p><a class="button" href="/auth/?site=pay&amp;return_to=https%3A%2F%2Fekodi.kr%2Fekodipay%2Flink%2Fsubscribe">에코디 로그인</a></section>
+<section id="gate" class="card" hidden><p>구독을 보려면 로그인이 필요합니다.</p><a class="button" href="/auth/?site=pay&amp;return_to=https%3A%2F%2Fekodi.kr%2Fekodipay%2Flink%2Fsubscribe">로그인</a></section>
 <section id="mine" class="card"><h2>이용 중인 구독</h2><div id="subs" class="links"><p class="muted">불러오는 중…</p></div></section>
 <section class="card"><h2>구독 시작</h2><p id="readyMsg" class="muted">확인 중…</p><div id="plans" class="links"></div>
 <label class="check"><input type="checkbox" id="consent"> 선택한 요금제 금액이 매 결제주기마다 등록한 카드로 자동결제되는 것에 동의합니다(<a href="/ekodipay/link/subscribe/terms" target="_blank" rel="noopener">구독 이용약관</a> ${TERMS_VERSION}). 언제든 해지할 수 있고, 해지하면 다음 결제부터 청구되지 않습니다.</label>

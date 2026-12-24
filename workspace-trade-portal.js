@@ -34,7 +34,7 @@ function client(){
   }
   function signedOut(){
     $('accountEmail').textContent='관계자 전용';$('logout').classList.add('hidden');$('companyPanel').classList.add('hidden');$('workPanel').classList.add('hidden');$('introPanel').classList.remove('hidden');
-    $('introPanel').innerHTML='<h2>거래 관계자 로그인</h2><p class="empty">에코디비즈 관계자와 사전에 등록된 상대회사 관계자만 이용할 수 있습니다. 처음에는 Google 로그인으로 EKODI ID를 연결합니다.</p><div class="actions"><button class="button primary" id="loginButton" type="button">Google로 로그인</button></div>';
+    $('introPanel').innerHTML='<h2>거래 관계자 로그인</h2><p class="empty">에코디비즈 관계자와 사전에 등록된 상대회사 관계자만 이용할 수 있습니다. 처음 한 번 로그인해 계정을 연결합니다.</p><div class="actions"><button class="button primary" id="loginButton" type="button">로그인</button></div>';
     $('loginButton').onclick=login;state('로그인 필요');
   }
   function renderCompanies(){

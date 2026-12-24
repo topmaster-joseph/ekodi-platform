@@ -53,7 +53,7 @@ async function main(){
  if(typeof window.supabase?.createClient!=='function'){say('로그인 모듈을 불러오지 못했습니다.',true);return}
  client=window.supabase.createClient(status.auth?.supabase_url||'https://renzehysxirjilvdxacv.supabase.co',status.auth?.publishable_key||'sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
  const {data}=await client.auth.getSession();
- if(!data?.session){say('로그인 후 이용할 수 있습니다.');showLink('https://ekodi.kr/auth/?site=singles&select_account=1&return_to='+encodeURIComponent('https://ekodi.kr/singles/verify'),'EKODI 로그인');return}
+ if(!data?.session){say('로그인 후 이용할 수 있습니다.');showLink('https://ekodi.kr/auth/?site=singles&select_account=1&return_to='+encodeURIComponent('https://ekodi.kr/singles/verify'),'로그인');return}
  // 이미 로그인했더라도 초대 여부·가입 동의·기존 성인확인을 먼저 읽기 전용으로 확인한다.
  // 본인인증 트랜잭션 생성 및 외부 SDK 호출은 적격 회원의 명시적 클릭 후에만 허용한다.
  let member;

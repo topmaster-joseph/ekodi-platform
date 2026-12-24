@@ -46,11 +46,11 @@ function announce(profile,session){
 async function bootstrap(){
   if(!host)return;
   if(!state.enabled){
-    setUi('로그인 필요','EKODI 로그인','public',config.disabledReason||'중앙 로그인 연결을 확인할 수 없습니다.');
+    setUi('로그인 필요','로그인','public',config.disabledReason||'중앙 로그인 연결을 확인할 수 없습니다.');
     emit({signedIn:false,mode:'public',centralIdentityEnabled:false});
     return;
   }
-  setUi('계정 확인 중','','loading','EKODI 로그인 상태를 확인합니다.');
+  setUi('계정 확인 중','','loading','로그인 상태를 확인합니다.');
   try{
     const {createClient}=await importClient();
     state.client=createClient(config.supabaseUrl,config.publishableKey,{auth:{detectSessionInUrl:false,persistSession:true,autoRefreshToken:true}});
@@ -59,7 +59,7 @@ async function bootstrap(){
     if(error)throw error;
     state.session=data.session||null;
     if(!state.session){
-      setUi('로그인하지 않음','EKODI 로그인','signed-out','로그인 전에는 서비스 안내만 볼 수 있습니다.');
+      setUi('로그인하지 않음','로그인','signed-out','로그인 전에는 서비스 안내만 볼 수 있습니다.');
       emit({signedIn:false,mode:'signed-out',centralIdentityEnabled:true});
       return;
     }
@@ -67,7 +67,7 @@ async function bootstrap(){
     announce(state.profile,state.session);
   }catch(error){
     console.warn('delivery central identity unavailable',error);
-    setUi('계정 연결 확인 필요','EKODI 로그인','degraded','로그인 연결을 확인하지 못해 운영공간을 잠갔습니다.');
+    setUi('계정 연결 확인 필요','로그인','degraded','로그인 연결을 확인하지 못해 운영공간을 잠갔습니다.');
     emit({signedIn:false,mode:'degraded',centralIdentityEnabled:true});
   }
 }
@@ -75,7 +75,7 @@ async function accountAction(){
   if(state.session&&state.client){
     try{await state.client.auth.signOut()}catch(error){console.warn('delivery sign out',error)}
     state.session=null;state.profile=null;
-    setUi('로그인하지 않음','EKODI 로그인','signed-out','운영공간이 잠겼습니다.');
+    setUi('로그인하지 않음','로그인','signed-out','운영공간이 잠겼습니다.');
     emit({signedIn:false,mode:'signed-out',centralIdentityEnabled:true});
     return;
   }
