@@ -5,8 +5,10 @@
 // The 2026-12-13 sweep of 81 public sites found 68 pages without og:title and/or og:image
 // (the home page included). Pages keep every tag they already declare; only missing ones are
 // added, built from the page's own <title>, meta description and canonical link, with the
-// platform default image when a page has none.
+// image of the site the page belongs to when a page has none (EKODI-LINK-PREVIEW-002,
+// link-preview-sites.js); only the platform home and shared pages use the EKODI default card.
 import { isFooterTrafficPublicPath } from './footer-traffic-guarantee.js';
+import { linkPreviewSiteForUrl, linkPreviewSiteImage, mayShareNoindex } from './link-preview-sites.js';
 
 export const LINK_PREVIEW_VERSION = 'EKODI-LINK-PREVIEW-001';
 export const LINK_PREVIEW_HEADER = 'x-ekodi-link-preview';
@@ -25,6 +27,19 @@ function decodeEntities(value) {
     .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 }
 
+function isNoindexResponse(response) {
+  return /\bnoindex\b/i.test(String(response.headers.get('x-robots-tag') || ''));
+}
+
+// KakaoTalk and Facebook do not render SVG previews, and an inner worker may still carry the platform
+// default: both are replaced by the site's own image. Any other declared image belongs to the page.
+export function replacementPreviewImage(declared, pageUrl) {
+  const site = linkPreviewSiteForUrl(pageUrl);
+  if (!site) return '';
+  const value = String(declared || '').trim();
+  return value === LINK_PREVIEW_DEFAULT_IMAGE || /\.svg(?:[?#]|$)/i.test(value) ? linkPreviewSiteImage(site) : '';
+}
+
 export function shouldGuaranteeLinkPreview(response, request) {
   if (!response || !request) return false;
   if (String(request.method || 'GET').toUpperCase() !== 'GET') return false;
@@ -34,14 +49,15 @@ export function shouldGuaranteeLinkPreview(response, request) {
   const route = String(response.headers.get('x-ekodi-route') || '').toLowerCase();
   const canonical = String(response.headers.get('x-ekodi-canonical-surface') || '').toLowerCase();
   if (route === 'control-surface' || canonical === 'control' || canonical === 'admin') return false;
-  if (/\bnoindex\b/i.test(String(response.headers.get('x-robots-tag') || ''))) return false;
   let url;
   try { url = new URL(request.url); } catch { return false; }
+  if (isNoindexResponse(response) && !(url.hostname === 'ekodi.kr' && mayShareNoindex(url.pathname))) return false;
   return isFooterTrafficPublicPath(url.pathname);
 }
 
 // Builds the tags to add, given what the page already declares.
 export function linkPreviewTags(found, pageUrl) {
+  const site = linkPreviewSiteForUrl(pageUrl);
   const has = found.properties;
   const title = decodeEntities(found.title).replace(/\s+/g, ' ').trim();
   const description = decodeEntities(found.description).replace(/\s+/g, ' ').trim();
@@ -54,20 +70,21 @@ export function linkPreviewTags(found, pageUrl) {
     tags.push(`<meta ${key}="${name}" content="${attr(value, max)}">`);
   };
   meta('property', 'og:type', 'website');
-  meta('property', 'og:site_name', LINK_PREVIEW_SITE_NAME);
+  meta('property', 'og:site_name', site?.name || LINK_PREVIEW_SITE_NAME);
   meta('property', 'og:title', title, 120);
   meta('property', 'og:description', description, 300);
   meta('property', 'og:url', url, 500);
-  meta('property', 'og:image', LINK_PREVIEW_DEFAULT_IMAGE, 500);
+  meta('property', 'og:image', site ? linkPreviewSiteImage(site) : LINK_PREVIEW_DEFAULT_IMAGE, 500);
   if (!has.has('og:image')) {
     meta('property', 'og:image:width', '1200');
     meta('property', 'og:image:height', '630');
+    if (site) meta('property', 'og:image:alt', site.name, 120);
   }
   meta('property', 'og:locale', 'ko_KR');
   meta('name', 'twitter:card', 'summary_large_image');
   // A page without a canonical link gets one for its own clean URL (query and hash dropped), so search
   // engines do not index ?utm=... variants separately. A declared canonical is never replaced.
-  if (!found.canonical && url) tags.push(`<link rel="canonical" href="${attr(url, 500)}">`);
+  if (!found.canonical && !found.noindex && url) tags.push(`<link rel="canonical" href="${attr(url, 500)}">`);
   return tags.join('');
 }
 
@@ -78,11 +95,15 @@ export function ensureLinkPreview(response, request) {
   if (typeof HTMLRewriter === 'undefined') {
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
   }
-  const found = { properties: new Set(), title: '', description: '', canonical: '', appended: false };
+  const found = { properties: new Set(), title: '', description: '', canonical: '', noindex: isNoindexResponse(response), appended: false };
   const record = element => {
     const key = String(element.getAttribute('property') || element.getAttribute('name') || '').trim().toLowerCase();
     if (!key) return;
     if (key.startsWith('og:') || key.startsWith('twitter:')) found.properties.add(key);
+    if (key === 'og:image' || key === 'twitter:image') {
+      const image = replacementPreviewImage(element.getAttribute('content'), request.url);
+      if (image) element.setAttribute('content', image);
+    }
     if (key === 'description' && !found.description) found.description = element.getAttribute('content') || '';
   };
   return new HTMLRewriter()

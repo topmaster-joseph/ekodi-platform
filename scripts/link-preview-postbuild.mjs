@@ -9,6 +9,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isFooterTrafficPublicPath } from '../footer-traffic-guarantee.js';
 import { linkPreviewTags, LINK_PREVIEW_ORIGIN } from '../link-preview-guarantee.js';
+import { mayShareNoindex } from '../link-preview-sites.js';
 import { parseWorkerFirst, isWorkerFirst, parseHeaderRules, urlPathsForDistFile } from './footer-traffic-postbuild.mjs';
 
 export const LINK_PREVIEW_STATIC_MARK = 'data-ekodi-link-preview="static-v1"';
@@ -42,7 +43,7 @@ export function injectLinkPreviewIntoHtml(html, urlPath) {
   if (html.includes(LINK_PREVIEW_STATIC_MARK)) return { html, changed: false, reason: 'present' };
   const found = scanHead(html);
   if (!found) return { html, changed: false, reason: 'no-head' };
-  if (found.noindex) return { html, changed: false, reason: 'noindex' };
+  if (found.noindex && !mayShareNoindex(urlPath)) return { html, changed: false, reason: 'noindex' };
   const tags = linkPreviewTags(found, new URL(urlPath, LINK_PREVIEW_ORIGIN).toString());
   if (!tags) return { html, changed: false, reason: 'complete' };
   const marked = tags.replace('<meta ', `<meta ${LINK_PREVIEW_STATIC_MARK} `);
@@ -76,7 +77,7 @@ export async function runLinkPreviewPostbuild({ root = fileURLToPath(new URL('..
     const paths = urlPathsForDistFile(relative(distDir, file));
     // The served address is the clean one: /hub.html answers 307 -> /hub, /x/index.html -> /x/.
     const primary = paths.find(path => !path.endsWith('.html')) || paths[0];
-    if (!paths.every(isFooterTrafficPublicPath) || paths.some(path => isWorkerFirst(path, workerFirst)) || paths.some(path => noindexByHeaders(path, headerRules))) { report.skipped++; continue; }
+    if (!paths.every(isFooterTrafficPublicPath) || paths.some(path => isWorkerFirst(path, workerFirst)) || (!mayShareNoindex(primary) && paths.some(path => noindexByHeaders(path, headerRules)))) { report.skipped++; continue; }
     const result = injectLinkPreviewIntoHtml(await readFile(file, 'utf8'), primary);
     if (result.changed) { await writeFile(file, result.html); report.injected.push(primary); } else report.skipped++;
   }

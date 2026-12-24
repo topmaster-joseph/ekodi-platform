@@ -956,7 +956,8 @@ const ekodiSharedSiteEntry=withChapelLive({
       response=applyTrafficResponsePolicy(response,request,traffic);
       // FOOTER-TRAFFIC-GUARANTEE: every public HTML page leaving the Shared Site shows footer visit stats.
       try{response=ensureFooterTraffic(response,request)}catch(error){console.error('footer traffic guarantee skipped',error)}
-      // EKODI-LINK-PREVIEW-001: missing Open Graph / Twitter card tags are added for shared links.
+      // EKODI-LINK-PREVIEW-001: missing Open Graph / Twitter card tags are added for shared links,
+      // with the image of the site the page belongs to (EKODI-LINK-PREVIEW-002, link-preview-sites.js).
       try{response=ensureLinkPreview(response,request)}catch(error){console.error('link preview guarantee skipped',error)}
       // EKODI-CONTENT-PROTECTION-001: admin·member·reader documents get the copy/capture deterrent + forensic trace.
       // EKODI-CSP-REPORT-001: sampled report-only CSP on documents that ship no enforcing policy.
