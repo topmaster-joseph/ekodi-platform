@@ -91,9 +91,13 @@ test('서비스 사이트(공방 등)에서도 최고관리자는 사이트관�
   assert.equal(otherSite.body.canManage, false, '다른 사이트 권한으로는 보이지 않는다');
   const alias = await access({ subject: 'cheonggyepass', platformAdmin: true });
   assert.equal(alias.body.adminUrl, '/cgpass/?view=my&tab=site');
-  for (const platformOnly of ['invest', 'ekodipay', 'edu', 'books']) {
-    const r = await access({ subject: platformOnly, platformAdmin: true });
-    assert.equal(r.body.adminUrl, null, `${platformOnly}: 플랫폼 /admin 으로 가는 경로는 사이트관리로 보이지 않는다`);
+  // SITE-ADMIN-SERVICE-PAGES-001 (2026-12-25): 서점·교육·투자·페이도 그 사이트 안 관리 화면을 가진다.
+  for (const subject of ['invest', 'ekodipay', 'edu', 'books']) {
+    const r = await access({ subject, platformAdmin: true });
+    const expected = { invest: '/invest/my/?tab=site', ekodipay: '/ekodipay/?view=my&tab=site', edu: '/edu/?view=my&tab=site', books: '/books/?view=my&tab=site' }[subject];
+    assert.deepEqual([r.body.canManage, r.body.adminUrl], [true, expected], `${subject}: 최고관리자에게 그 사이트의 사이트관리가 보인다`);
+    const member = await access({ subject });
+    assert.deepEqual([member.body.canManage, member.body.adminUrl], [false, null], `${subject}: 일반 회원에게는 사이트관리가 보이지 않는다`);
   }
 });
 

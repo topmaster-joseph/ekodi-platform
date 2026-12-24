@@ -20,9 +20,11 @@
       },
       {
         "url": "https://ekodi.kr/books/admin",
-        "statuses": [301, 302, 307, 308],
+        "statuses": [200],
         "redirect": "manual",
-        "headerExpect": ["location: https://ekodi.kr/admin/books#books"],
+        "expect": ["data-ssa-site=\"books\"", "에코디서점 관리", "https://ekodi.kr/shell/service-site-admin.js"],
+        "rollbackStatuses": [301, 302, 307, 308],
+        "rollbackExpect": [],
         "rollbackHeaderExpect": ["books#books"]
       }
     ]

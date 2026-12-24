@@ -18,7 +18,7 @@ export function siteMyPageTabsForUrl(href) {
   if (!siteHasMyPage(parts[0])) {
     // A management deep link does not enable a general member page on a module.
     return url.searchParams.get('tab') === 'site' && ((parts.length === 1 && url.searchParams.get('view') === 'my') ||
-      (parts.length === 2 && parts[0] === 'gongbang' && parts[1] === 'my'));
+      (parts.length === 2 && ['gongbang', 'invest'].includes(parts[0]) && parts[1] === 'my'));
   }
   if (parts.length === 2 && (parts[1] === 'my' || parts[1] === 'mypage')) return true;
   return url.searchParams.get('view') === 'my';

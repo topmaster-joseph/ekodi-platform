@@ -1,4 +1,5 @@
 import { injectEkodiShell } from './ekodi-shell-injector.js';
+import { serviceSiteAdminResponse } from './service-site-admin.js';
 import { handleCommerce, loadCatalog } from './books-commerce.js';
 
 // BOOKS-COMMERCE-CSP-001: 공용 셸의 기본 CSP(script-src 'self')는 구글 로그인·토스 결제 스크립트를 막는다.
@@ -60,8 +61,9 @@ export default {
     if (url.pathname === '/api/commerce' || url.pathname.startsWith('/api/commerce/')) {
       return handleCommerce(request, env);
     }
+    // SITE-ADMIN-SERVICE-PAGES-001: /books/admin is the bookstore's own admin page inside the site.
     if (url.pathname === '/admin' || url.pathname === '/admin/' || url.pathname === '/admin.html') {
-      return Response.redirect('https://ekodi.kr/admin/books#books', 307);
+      return injectEkodiShell(serviceSiteAdminResponse('books', request), 'books');
     }
     if (url.pathname === '/publishing' || url.pathname === '/publishing/') {
       return Response.redirect('https://ekodi.kr/publishing/', 308);

@@ -1,4 +1,5 @@
 
+import { serviceSiteAdminResponse } from './service-site-admin.js';
 const HEADERS={'content-type':'text/html; charset=utf-8','cache-control':'public, max-age=60','x-content-type-options':'nosniff','referrer-policy':'same-origin'};
 const SCRIPT_HEADERS={'content-type':'application/javascript; charset=utf-8','cache-control':'public, max-age=300','x-content-type-options':'nosniff'};
 
@@ -53,7 +54,8 @@ export function investAdminHandoff(request){const target=new URL('/admin/',reque
 export function routeInvestSite(request){
   if(!['GET','HEAD'].includes(request.method))return null;
   const url=new URL(request.url),path=url.pathname.replace(/\/+$/,'')||'/';
-  if(path==='/invest/admin')return investAdminHandoff(request);
+  // SITE-ADMIN-SERVICE-PAGES-001: /invest/admin is the site's own admin page (was a handoff to the platform /admin).
+  if(path==='/invest/admin')return serviceSiteAdminResponse('invest',request);
   if(path==='/invest/personal')return new Response(null,{status:308,headers:{location:new URL('/invest/my',request.url).toString(),'cache-control':'no-store'}});
   if(path==='/invest/assets/personal.js')return new Response('Legacy personal investment script retired',{status:410,headers:{'cache-control':'no-store','x-content-type-options':'nosniff'}});
   if(path==='/invest/assets/app.js')return investSiteScript();

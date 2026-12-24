@@ -36,7 +36,8 @@ test('Education first release protects high-impact actions and sensitive documen
 test('Education is an isolated Worker with Shell and admin handoff',async()=>{
   const [worker,boundaries,production,staging]=await Promise.all([read('education-worker.js'),read('platform-boundaries.json'),read('wrangler.education.toml'),read('wrangler.education.staging.toml')]);
   assert.match(worker,/injectEkodiShell/);
-  assert.match(worker,/Response\.redirect\('https:\/\/ekodi\.kr\/admin\/',307\)/);
+  // SITE-ADMIN-SERVICE-PAGES-001 (2026-12-25): /edu/admin is the education site's own admin page.
+  assert.match(worker,/serviceSiteAdminResponse\('edu',request\)/);
   assert.match(boundaries,/"education"/);
   assert.match(boundaries,/education_\*/);
   assert.match(production,/pattern = "edu\.ekodi\.kr"/);

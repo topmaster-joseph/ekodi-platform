@@ -1,3 +1,5 @@
+import { serviceSiteAdminResponse } from './service-site-admin.js';
+import { injectEkodiShell } from './ekodi-shell-injector.js';
 import { ensureSiteDiscoveryHead } from './site-discovery-head.js';
 import { PREVIEW_HTML } from './ekodipay-preview.js';
 import { withFooterTraffic } from './footer-traffic-guarantee.js';
@@ -266,7 +268,8 @@ const searchExposureEntry= {
       webAccountUi:'web-wallet-v1'
     }),{status:200,headers:headers('application/json; charset=utf-8')});
     if(path===PREFIX+'/api/services')return serviceDirectory(request,url);
-    if(path===PREFIX+'/admin'||path===PREFIX+'/admin/')return centralFinanceAdmin(request,url);
+    // SITE-ADMIN-SERVICE-PAGES-001: the site's own admin page (no settlement data); finance work stays behind the central admin.
+    if(path===PREFIX+'/admin'||path===PREFIX+'/admin/')return url.search?centralFinanceAdmin(request,url):injectEkodiShell(serviceSiteAdminResponse('ekodipay',request),'pay');
     if(path===PREFIX+'/preview')return preview(request,url);
     if(path===PREFIX+'/demo')return demo(request,url);
     if(path===PREFIX+'/checkout')return checkout(request,url);
