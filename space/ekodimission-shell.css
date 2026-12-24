@@ -375,3 +375,18 @@ a.mission-auth-state{color:var(--mission-muted);text-decoration:none}a.mission-a
   .mission-site-header .mission-brand{min-width:0}
   .mission-site-header .mission-brand strong,.mission-site-header .mission-brand small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
+/* MISSION-FOOTER-003 (owner 2026-12-24 「푸터 배치 조정」): 넓은 화면은 소개·바로가기 두 칸, 휴대폰은 한 줄에 한 가지씩 */
+.mission-footer-inner{grid-template-columns:minmax(0,1fr) auto;column-gap:2rem;row-gap:.55rem;align-items:start}
+.mission-footer-brand,.mission-footer-info{grid-column:1}
+.mission-footer-links,.mission-footer-legal{grid-column:2;justify-content:flex-end}
+.mission-footer-brand,.mission-footer-links{grid-row:1}
+.mission-footer-info,.mission-footer-legal{grid-row:2}
+.mission-footer-note,.mission-footer-bottom{grid-column:1/-1}
+@media(max-width:850px){
+  .site-footer.mission-footer{padding-top:1.2rem;padding-bottom:1.2rem}
+  .mission-footer-inner{grid-template-columns:minmax(0,1fr)}
+  .mission-footer-inner>*{grid-column:1;grid-row:auto}
+  .mission-footer-info{flex-direction:column;gap:.1rem}
+  .mission-footer-links,.mission-footer-legal{justify-content:flex-start;gap:.1rem .95rem}
+  .mission-footer-links{padding-top:.45rem;border-top:1px solid var(--mission-line)}
+}

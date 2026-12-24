@@ -82,7 +82,7 @@
   }
   // 공지사항: 선교회 게시판의 공식 공지를 읽기 전용으로 보인다. 등록·수정은 「사이트관리」와 선교회 홈에서만 한다.
   let authRun=0;
-  const noticeRoot=root.querySelector('[data-my-notices]');
+  const noticeRoot=root.querySelector('[data-my-notices]'),noticeAll=root.querySelector('.my-notice-all');
   const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=String(text);return n};
   function noticeMessage(text,action){const p=node('p','my-notice-empty',text);if(action)p.append(' ',action);noticeRoot.replaceChildren(p)}
   function noticeRetry(){
@@ -94,9 +94,13 @@
     const mine=authRun;
     if(!bearer){
       if(slow)return noticeRetry();
-      const a=node('a','','로그인하기');a.href=login.getAttribute('href');
-      return noticeMessage('공지사항은 로그인한 뒤 볼 수 있습니다.',a);
+      // 로그인 전 안내는 이 한 줄뿐이다(대표 지시 2026-12-24). 로그인하면 보던 탭으로 돌아온다.
+      const back=new URL(login.getAttribute('href'),location.href),tab=new URL(location.href);tab.hash='';
+      back.searchParams.set('return_to','https://ekodi.kr/ekodimission/my/'+tab.search);
+      const a=node('a','my-notice-login','로그인해 주세요');a.href=back.pathname+back.search;
+      noticeAll.hidden=true;noticeRoot.replaceChildren(a);return;
     }
+    noticeAll.hidden=false;
     try{
       const r=await fetch('/ekodimission/board/api/posts?category=mission-notice',{headers:{authorization:'Bearer '+bearer,accept:'application/json'},cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(9000)});
       if(!r.ok)throw new Error(String(r.status));
@@ -133,7 +137,7 @@
       state.textContent='';state.hidden=true; // 계정 이름은 머리글에 이미 있다.
       state.dataset.state='in';login.hidden=true;
     }else{
-      // 로그인 버튼은 머리글과 공지사항 안내에 있으므로 여기서는 오류만 알린다.
+      // 로그인 안내는 공지사항 칸의 한 줄에 있으므로 여기서는 오류만 알린다.
       state.hidden=!slow;state.textContent=slow?'로그인 상태를 확인하지 못했습니다. 잠시 후 새로고침해 주세요.':'';
       state.dataset.state=slow?'error':'out';login.hidden=true;
     }
