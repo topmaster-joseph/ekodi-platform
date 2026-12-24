@@ -1,5 +1,6 @@
 // EKODI Education post-merge continuity. Runs from trusted main only.
 // Dispatches the EXISTING guarded release, never deploys a Worker itself.
+import {completePullFiles} from './lib/list-all-pull-files.mjs';
 import fs from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
@@ -131,8 +132,7 @@ async function main(){
    if(pr.head.sha!==run.head_sha)log('convergence_head_advanced_before_protected_merge',{
      pr:pr.number,branch,runSourceSha:run.head_sha,mergedSourceSha:pr.head.sha
    });
-   const changed=await api('/pulls/'+pr.number+'/files?per_page=100');
-   if(!Array.isArray(changed)||changed.length===100)fail('PR files must be exhaustively inspectable');
+   const changed=await completePullFiles(await api('/pulls/'+pr.number+'/files?per_page=100'),more=>api('/pulls/'+pr.number+'/files?per_page=100'+more)).catch(()=>fail('PR files must be exhaustively inspectable'));
    files=changed.map(item=>item.filename);
  }else{
    // Schedule / owner-authorized recovery: 1 local git query + 1 exact commit/PR lookup instead of
@@ -145,8 +145,7 @@ async function main(){
       parseOrchestratorReleaseBranch(p.head?.ref)):[];
    if(official.length!==1){log('no_unique_official_education_pr_for_latest_commit',{mergedSha});return;}
    pr=official[0];
-   const changed=await api('/pulls/'+pr.number+'/files?per_page=100');
-   if(!Array.isArray(changed)||changed.length===100)fail('PR files must be exhaustively inspectable');
+   const changed=await completePullFiles(await api('/pulls/'+pr.number+'/files?per_page=100'),more=>api('/pulls/'+pr.number+'/files?per_page=100'+more)).catch(()=>fail('PR files must be exhaustively inspectable'));
    files=changed.map(item=>item.filename);
  }
  if(!validOfficialEducationCandidate(pr,files)){log('not_eligible',{reason:'no_education_changes_or_unapproved_pr',pr:pr.number});return;}
