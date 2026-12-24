@@ -54,11 +54,11 @@ test('client script asks the shared access API and reveals menus only for canMan
 
 test('workers serve the site admin page instead of redirecting to the platform admin', async () => {
   const books = (await import('../books-worker.js')).default;
-  const b = await books.fetch(new Request('https://books.ekodi.kr/admin'), {}, { waitUntil() {} });
+  const b = await books.fetch(new Request('https://ekodi.kr/admin'), {}, { waitUntil() {} });
   assert.equal(b.status, 200);
   assert.match(await b.text(), /data-ssa-site="books"/);
   const edu = (await import('../education-worker.js')).default;
-  const e = await edu.fetch(new Request('https://edu.ekodi.kr/admin/'), {}, { waitUntil() {} });
+  const e = await edu.fetch(new Request('https://ekodi.kr/admin/'), {}, { waitUntil() {} });
   assert.equal(e.status, 200);
   assert.match(await e.text(), /data-ssa-site="edu"/);
   const { routeInvestSite } = await import('../invest-site-system.js');
