@@ -27,13 +27,26 @@ test('stats page shows the 오늘의 지표 row above the menu',()=>{
   assert.match(STATS_JS,/async function loadBriefRow\(\)/);assert.match(STATS_JS,/void loadBriefRow\(\)/);
 });
 
-test('shared strip: loaded by the footer, on for 에코디/EKODI names or data-ekodi-stats="on", off switch, strict CSP',async()=>{
+test('shared strip v3: footer link only, card opens on click, off switch, strict CSP',async()=>{
   const [strip,css,footer,agents]=await Promise.all([read('shell/stats-strip.js'),read('shell/stats-strip.css'),read('shell/user-ui-footer.js'),read('AGENTS.md')]);
-  assert.match(footer,/function loadStatsStrip\(\)/);assert.match(footer,/shell\/stats-strip\.js\?v=2/);assert.match(footer,/ekodiStatsStripLoader/);assert.doesNotMatch(footer,/dataset\.ekodiStatsStrip=/);
-  assert.match(strip,/document\.querySelector\('section\['\+ATTR\+'\]'\)/);
-  assert.match(strip,/\/\^\(에코디\|ekodi\)\/i/);assert.match(strip,/f==='off'\)return false/);assert.match(strip,/f==='on'\)return true/);
+  assert.match(footer,/function loadStatsStrip\(\)/);assert.match(footer,/shell\/stats-strip\.js\?v=3/);assert.match(footer,/ekodiStatsStripLoader='v3'/);assert.doesNotMatch(footer,/dataset\.ekodiStatsStrip=/);
+  // never inserted on its own: the only fetch lives inside the click toggle
+  assert.equal((strip.match(/fetch\(API/g)||[]).length,1);
+  assert.ok(strip.indexOf('fetch(API')>strip.indexOf('function toggle('),'fetch happens only in toggle');
+  assert.ok(strip.indexOf('fetch(API')<strip.indexOf('function addLink('),'fetch is not part of boot');
+  assert.match(strip,/addEventListener\('click',event=>\{event\.preventDefault\(\);toggle\(a\);\}\)/);
+  assert.match(strip,/a\.href=PAGE/);assert.match(strip,/aria-expanded/);
+  assert.match(strip,/flag\(\)==='off'\)return false/);assert.doesNotMatch(strip,/\/\^\(에코디\|ekodi\)\/i/);
   assert.match(strip,/credentials:'omit'/);assert.doesNotMatch(strip,/innerHTML|\.style\.|cssText|eval\(/);
   for(const seg of ['admin','my','stats','pay'])assert.match(strip,new RegExp(`'${seg}'`));
   assert.match(css,/\.ekodi-stats-strip__grid\{/);
-  assert.match(agents,/EKODI-STATS-001/);
+  assert.match(agents,/EKODI-STATS-001/);assert.match(agents,/never inserted automatically/);
+});
+
+test('customer homepage sites: no stats link and no Space workspace shell',async()=>{
+  const [site,router]=await Promise.all([read('homepage-subscription-site.js'),read('platform-router-entry-worker.js')]);
+  assert.match(site,/<body data-ekodi-stats="off" data-ekodi-customer-site="homepage-subscription"/);
+  const i=router.indexOf("==='space-homepage-subscription'");assert.ok(i>0);
+  assert.ok(i<router.indexOf("return finalize(injectEkodiShell(rewriteWorkspaceShellAssets(routed),'space','workspace'"),'customer sites return before the workspace shell');
+  assert.match(router.slice(i,i+200),/customer-homepage-site'\);return routed;/);
 });

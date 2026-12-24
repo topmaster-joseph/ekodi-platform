@@ -79,7 +79,7 @@ function shell({ title, description, canonical, robots, jsonLd = '', body, desig
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${esc(title)}</title><meta name="description" content="${esc(description)}"><meta name="robots" content="${robots}"><link rel="canonical" href="${esc(canonical)}">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(canonical)}"><meta property="og:type" content="website">
-<style>${CSS}${HOMEPAGE_DESIGN_CSS}</style>${jsonLd ? `<script type="application/ld+json">${jsonLd}</script>` : ''}</head><body${design ? ` class="design-site" data-font="${design.font}" data-density="${design.density}" data-radius="${design.radius}" style="${designVariables(design)}"` : ''}>${body}
+<style>${CSS}${HOMEPAGE_DESIGN_CSS}</style>${jsonLd ? `<script type="application/ld+json">${jsonLd}</script>` : ''}</head><body data-ekodi-stats="off" data-ekodi-customer-site="homepage-subscription"${design ? ` class="design-site" data-font="${design.font}" data-density="${design.density}" data-radius="${design.radius}" style="${designVariables(design)}"` : ''}>${body}
 <footer data-site-shell="footer">${note ? `<p data-homepage-photo-note>${esc(note)}</p>` : ''}이 홈페이지는 <a href="https://ekodi.kr/homepage">에코디비즈 홈페이지 구독</a>으로 운영됩니다.</footer></body></html>`;
 }
 
