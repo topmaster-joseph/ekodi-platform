@@ -12,7 +12,6 @@ export function renderPreregCard(english=false){
    step('🍗','16:00',t('기념식사','Celebration meal'),t('비비큐 무안청계점','bb.q Muan Cheonggye'))+
   '</ol>'+
   '<ul class="xmas-prereg-chips">'+
-   '<li><span aria-hidden="true">👥</span> '+t('준비 인원 포함 총 50명','50 people in total, incl. helpers')+'</li>'+
    '<li><span aria-hidden="true">📅</span> '+t('12월 23일(수)까지 접수','Register by Wed, Dec 23')+'</li>'+
   '</ul>'+
   '<div class="xmas-prereg-bring"><strong>'+t('챙겨 오면 좋아요','Nice to bring')+'</strong>'+

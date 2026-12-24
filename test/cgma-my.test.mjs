@@ -61,7 +61,7 @@ test('My page uses the CGMA user chrome and shows newsletter menus by permission
   assert.match(html, /<body class="cgma-user-page">/);
   // MYPAGE-HEADER-SIMPLE-001 (2026-12-19): 사용자 화면(/cgma/)과 같은 머리 — cgma-shared-header·더보기 메뉴·같은 머리 스타일 파일.
   assert.match(html, /<header class="header cgma-shared-header" data-ekodi-fixed-header="v1">[\s\S]*cgma-header-tabs[\s\S]*id="cgmaMoreToggle"[\s\S]*id="cgmaMoreMenu"/);
-  assert.match(html, /href="\/cgma\/cgma-compact-ui\.css\?v=20261219-header"/);
+  assert.match(html, /href="\/cgma\/cgma-compact-ui\.css\?v=20261224-header"/);
   assert.doesNotMatch(html, /CHEONGGYE MERCHANTS/);
   assert.match(html, /<footer data-ekodi-footer><\/footer>/);
   assert.match(html, /src="\/cgma\/site-shell\.js/);
@@ -80,8 +80,13 @@ test('2026-12-19 마이페이지 통일: [마이페이지] 첫 화면은 상인�
   const html = await readFile(new URL('../prototypes/cgma-my.html', import.meta.url), 'utf8');
   const js = await readFile(new URL('../prototypes/cgma-my.js', import.meta.url), 'utf8');
   assert.match(html, /id="topTabs" role="tablist" aria-label="마이페이지 구분"/);
-  // 2026-12-19 회장 요청: 마이페이지는 더보기 속이 아니라 로그아웃 앞 사용자 이름 링크로
-  assert.match(html, /<a class="nav-cta cgma-user-link" id="myUserLink" href="\/cgma\/my\/" aria-current="page" title="마이페이지" hidden>마이페이지<\/a><a class="nav-cta" id="authBtn"/);
+  // CGMA-HEADER-UNIFY-001 (2026-12-24 회장 지시): 사이트명은 항상, 오른쪽은 「로그인」 또는 「사용자명」·「로그아웃」만 — 상인회 공통 파일이 그린다.
+  const head = html.match(/<header class="header cgma-shared-header"[\s\S]*?<\/header>/)[0];
+  assert.match(head, /<b>청계면상인회<\/b>/);
+  assert.match(head, /<div class="cgma-header-tools"><a class="nav-cta cgma-login-link" href="\/auth\/\?site=cgma&amp;direct=1">로그인<\/a><\/div>/);
+  assert.doesNotMatch(html + js, /Google 로그인|myUserLink|authBtn/);
+  assert.match(html, /href="\/cgma\/cgma-header\.css\?v=/); assert.match(html, /src="\/cgma\/cgma-mypage-nav\.js\?v=/);
+  assert.match(js, /const s=session\(\)\|\|await refreshSession\(\);\n  if\(!s\)\{signedOut\(\);return\}\n  syncHeader\(\);/, '만료 토큰은 갱신해 머리·본문 상태를 맞춘다');
   assert.doesNotMatch(html + js, /myLink\('내 가게'|'전체관리'|myLinks/, '예전 「내 가게」「전체관리」 버튼 없음');
   // 2026-12-23 회장 지시: 첫 화면은 「회원 공지」, 이어 회의록·수입·지출 총괄표. 「내 가게」는 맨 위 구분(마이페이지와 사이트관리 사이)으로.
   // 2026-12-23(02:03) 회장 지시: 첫 화면(기본)은 「회원상태」, 이어 회원공지 · 정관 · 예산안 · 회의록 · 소식지 · 자료실.
@@ -114,7 +119,6 @@ test('2026-12-19 my page frame does not grow forever and content is centered', a
   assert.match(js, /if\(cs\.position==='fixed'\)continue;/);
   assert.match(js, /html,body\{min-height:0!important;height:auto!important\}/);
   assert.match(html, /body\.cgma-user-page>main#main\.my-wrap\{width:min\(1180px,calc\(100% - 16px\)\)!important;margin:10px auto 28px!important/);
-  assert.match(js, /const me=\$\('myUserLink'\)/);
 });
 
 test('2026-12-23 회장 지시: 「내 가게AI」 탭 — 같은 말을 되풀이하는 세부 탭·제목 없음', async () => {
