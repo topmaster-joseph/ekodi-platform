@@ -35,13 +35,14 @@ export const SENSITIVE_SHARE_TYPES = Object.freeze(new Set(['신분증']));
 export const PATH_TENANT_ALIASES = Object.freeze({ ekodibiz: 'ekodi-biz', ekodichurch: 'ekodi-church', ekodilab: 'ekodi-lab' });
 export const canonicalTenant = value => PATH_TENANT_ALIASES[value] || value;
 export const tenantAdminPath = slug => `/${(Object.entries(PATH_TENANT_ALIASES).find(([, v]) => v === slug)?.[0]) || slug}/admin${slug === 'ekodi-church' ? '' : '/documents'}`;
+// 개인 서류 보관함(소유자 결정 2026-12-25): 대표자 신분증·이력서는 사이트 자료가 아니므로 사이트 문서함에 두지 않고
+// 이 예약 보관함에만 둔다. 사이트(테넌트)가 아니어서 사이트 관리자·위임 권한으로는 열 수 없고 최고관리자(platform)만 연다.
+export const PERSONAL_BOX = 'personal';
 const RESERVED_TENANTS = new Set(['shared', 'overview']);
 // 최고관리자 현황판에서 사이트마다 갖춰졌는지 확인하는 기본 서류 묶음.
 export const OVERVIEW_REQUIRED = Object.freeze([
   ['bank', '통장사본', ['통장사본']],
   ['registration', '고유번호·사업자등록', ['고유번호증', '사업자등록증']],
-  ['id', '대표자 신분증', ['신분증']],
-  ['resume', '대표자 이력서', ['이력서']],
 ]);
 
 function json(data, status = 200) {
@@ -298,11 +299,13 @@ export async function handleWorkspaceDocuments(request, env, options = {}) {
   try {
     if (!['GET', 'HEAD'].includes(method) && !sameOriginWrite(request)) return fail('ORIGIN_FORBIDDEN', '허용되지 않은 요청 출처입니다.', 403);
     const resolve = options.resolveAuthority || resolveTenantAccessAuthority;
-    const authority = await resolve(request, env, { tenantSlug: tenant, accessItem: 'documents', accessAction: parts[2] === 'archive' ? 'delete' : undefined });
+    const personal = tenant === PERSONAL_BOX;
+    const authority = await resolve(request, env, personal ? { tenantSlug: '' } : { tenantSlug: tenant, accessItem: 'documents', accessAction: parts[2] === 'archive' ? 'delete' : undefined });
     if (!authority?.ok) {
       const status = authority?.status === 401 ? 401 : (authority?.status === 404 ? 404 : 403);
       return fail(status === 401 ? 'ADMIN_LOGIN_REQUIRED' : 'ADMIN_FORBIDDEN', status === 401 ? '관리자 로그인이 필요합니다.' : '이 사이트 문서함 권한이 없습니다.', status);
     }
+    if (personal && authority.scope !== 'platform') return fail('PLATFORM_ADMIN_REQUIRED', '최고관리자만 열 수 있는 개인 서류 보관함입니다.', 403);
     if (!['platform', 'tenant', 'tenant-delegated'].includes(authority.scope)) return fail('ADMIN_FORBIDDEN', '이 사이트 문서함 권한이 없습니다.', 403);
     const actor = String(authority.email || '').toLowerCase();
     if (parts.length === 1) {

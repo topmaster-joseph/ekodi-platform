@@ -189,8 +189,39 @@ test('super admin overview: platform only, per-site completeness without file li
   assert.equal(res.status, 200);
   const body = await res.json();
   const mission = body.sites.find(s => s.slug === 'ekodimission');
-  assert.deepEqual(mission.required, { bank: true, registration: false, id: true, resume: true });
+  assert.deepEqual(mission.required, { bank: true, registration: false });
   assert.equal(body.sites.find(s => s.slug === 'ekodi-biz').required.registration, true);
   assert.equal(body.sites.find(s => s.slug === 'ekodi-church').separateArchive.documents, 3);
   assert.doesNotMatch(JSON.stringify(body), /drive\.google\.com|docs\.google\.com/, 'overview carries no file links');
+});
+
+test('personal papers live only in the super-admin box: moved out of four sites, site admins refused', async () => {
+  const env = { DB: d1(), WORKSPACE_DOCUMENT_FILES: r2() };
+  const platform = { resolveAuthority: async () => ({ ok: true, scope: 'platform', email: 'joseph@ekodi.kr' }) };
+  const before = env.DB.raw.prepare("SELECT id FROM workspace_documents WHERE tenant_slug='cgma' AND doc_type='신분증'").get().id;
+  const shared = await (await call(env, `/api/workspace-documents/cgma/${before}/share`, { method: 'POST', headers: WRITE }, 'cgma')).json();
+  const MOVE = read('migrations/202612250100_personal_documents_private_box.sql');
+  env.DB.raw.exec(MOVE); env.DB.raw.exec(MOVE);
+  for (const site of ['ekodimission', 'cgma', 'ekodi-biz', 'ekodi-lab']) {
+    const types = (await (await call(env, `/api/workspace-documents/${site}`, {}, site)).json()).documents.map(d => d.type);
+    assert.ok(types.length >= 1, `${site} keeps its own papers`);
+    assert.ok(!types.includes('신분증') && !types.includes('이력서'), site);
+  }
+  assert.equal(env.DB.raw.prepare("SELECT count(*) n FROM workspace_documents WHERE status='archived'").get().n, 12);
+  assert.equal(env.DB.raw.prepare("SELECT count(*) n FROM workspace_document_events WHERE action='archive'").get().n, 12);
+  assert.equal((await call(env, new URL(shared.url).pathname)).status, 404, 'old share link is revoked');
+  assert.equal(env.DB.raw.prepare("SELECT count(*) n FROM church_documents WHERE status='active'").get().n, 3, 'church archive untouched');
+  const box = 'https://ekodi.kr/api/workspace-documents/personal';
+  const mine = await (await handleWorkspaceDocuments(new Request(box), env, platform)).json();
+  assert.deepEqual(mine.documents.map(d => d.type).sort(), ['신분증', '이력서', '이력서']);
+  for (const scope of ['tenant', 'tenant-delegated']) {
+    let asked;
+    const res = await handleWorkspaceDocuments(new Request(box), env, { resolveAuthority: async (_r, _e, o) => { asked = o; return { ok: true, scope, email: 'a@x' }; } });
+    assert.equal(res.status, 403); assert.equal(asked.tenantSlug, '');
+    assert.equal((await handleWorkspaceDocuments(new Request(`${box}/${mine.documents[0].id}/events`), env, { resolveAuthority: async () => ({ ok: true, scope, email: 'a@x' }) })).status, 403);
+  }
+  assert.equal((await handleWorkspaceDocuments(new Request(box), env, { resolveAuthority: async () => ({ ok: false, status: 401 }) })).status, 401);
+  const page = read('workspace-admin-page.js');
+  assert.match(page, /documentsPersonal\(\)\?'personal':workspace/);
+  assert.match(page, /href="\/ekodimission\/admin\/documents\?view=personal">내 개인 서류/);
 });
