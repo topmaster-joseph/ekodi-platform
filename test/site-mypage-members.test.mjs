@@ -68,5 +68,5 @@ test('마이페이지 탭: [내 정보] + 회원 공간 영역, 권한 없는 �
 
 test('사이트관리 탭이 숨은 채 준비될 때 주소를 tab=site 로 바꾸지 않는다', () => {
   assert.match(read('shell/site-admin-hub.js'), /if\(!host\.closest\('\[hidden\]'\)\)try\{const next=new URL\(location\.href\);next\.searchParams\.set\('tab',host\.closest\('\[data-ekodi-site-mypage\]'\)\?'site':'admin'\);/);
-  assert.match(read('shell/site-mypage.js'), /\/shell\/site-admin-hub\.js\?v=20261221-1/);
+  assert.match(read('shell/site-mypage.js'), /\/shell\/site-admin-hub\.js\?v=20261225-1/);
 });

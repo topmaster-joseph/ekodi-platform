@@ -103,7 +103,7 @@ test('picking a hub menu keeps the menu bar and opened screen in view without ma
   assert.match(js, /function keepInView\(\)/);
   assert.match(js, /picked=true;highlight\(item,true\);keepInView\(\);/, 'a user pick scrolls the bar into view at once');
   assert.match(js, /if\(picked\)\{picked=false;requestAnimationFrame\(keepInView\);\}/, 're-aligns once the new screen has loaded');
-  assert.match(js, /new ResizeObserver\(\(\)=>fit\(false\)\)/, 'resize must not reset the frame to 520px on every change');
+  assert.match(js, /new w\.ResizeObserver\(\(\)=>fit\(false\)\)/, 'resize must not reset the frame to 520px on every change');
   assert.doesNotMatch(js, /new ResizeObserver\(fit\)/);
   assert.match(js, /prefers-reduced-motion/);
 });
