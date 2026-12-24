@@ -139,7 +139,7 @@ function render(){
   if(!me)return;
   const inside=me.role!=='none',views=inside?{...VIEWS,...(me.canManage?{manage:['사이트관리',manageView]}:{})}:{};
   tabs.hidden=!inside;if(inside&&!views[tab])tab='news';
-  tabs.replaceChildren(...Object.entries(views).map(([k,[t]])=>el('button',{type:'button','aria-current':k===tab?'page':false,onclick:()=>{if(!leave())return;dirty=false;tab=k;say('');history.replaceState(null,'',location.pathname+location.search+'#'+k);render();scrollTo(0,0)}},t)),...(me.canManage?[el('a',{href:'/admin/',target:'_blank',rel:'noopener'},'플랫폼관리')]:[]));
+  tabs.replaceChildren(...Object.entries(views).map(([k,[t]])=>el('button',{type:'button','data-section':k==='manage'?'site':'my','aria-current':k===tab?'page':false,onclick:()=>{if(!leave())return;dirty=false;tab=k;say('');history.replaceState(null,'',location.pathname+location.search+'#'+k);render();scrollTo(0,0)}},t)),...(me.canManage?[el('a',{href:'/admin/',target:'_blank',rel:'noopener'},'플랫폼관리')]:[]));
   root.replaceChildren(...(inside?views[tab][1]():joinView()).flat(3).filter(Boolean));
 }
 function fromHash(){
