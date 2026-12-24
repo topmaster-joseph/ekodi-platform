@@ -21,7 +21,7 @@ test('church hub carries only church dedicated menus, links common menus once, a
   // SITE-MY-DEDICATED-ONLY-001 (2026-12-14 소유자 지시): 마이페이지에는 전용메뉴만, 공통메뉴는 관리자 화면 링크 하나.
   // SITE-NEWSLETTER-WEEKLY-001 (2026-12-19): 전용메뉴 + 모든 사이트 공통 「소식지 관리」 하나.
   // SITE-LEDGER-HUB-001 (2026-12-20): 수입지출 원장·교인명부도 사이트관리 안에.
-  assert.deepEqual(keys(all).sort(), [...CHURCH_ADMIN_MENU.filter((g) => g.scope === 'dedicated').flatMap((g) => g.tabs.map((t) => t.key)).filter((k) => k !== 'worship' && k !== 'care'), 'ledger', 'roster', 'sosik'].sort());
+  assert.deepEqual(keys(all).sort(), [...CHURCH_ADMIN_MENU.filter((g) => g.scope === 'dedicated').flatMap((g) => g.tabs.map((t) => t.key)).filter((k) => k !== 'worship' && k !== 'care'), 'ledger', 'roster', 'statistics', 'sosik'].sort());
   // CHURCH-MY-ADMIN-CLEANUP-001 (2026-12-20): 「예배 · 말씀」은 교회 사이트관리의 「예배설정」 탭과 같아 버튼 줄에서 뺀다.
   assert.ok(!keys(all).includes('worship'));
   for (const common of ['services', 'access', 'chrome']) assert.ok(!keys(all).includes(common), common);
@@ -31,6 +31,7 @@ test('church hub carries only church dedicated menus, links common menus once, a
     if (i.key === 'worship') { assert.equal(i.top, true); assert.equal(i.href, '/ekodichurch/my/?tab=prep'); }
     else if (i.key === 'sosik') { assert.equal(i.top, false); assert.equal(i.href, '/sosik/ekodichurch/admin?embed=my'); }
     else if (i.key === 'ledger' || i.key === 'roster') { assert.equal(i.top, false); assert.equal(i.href, `/ekodichurch/${i.key}?embed=my`); }
+    else if (i.key === 'statistics') assert.equal(i.href, '/ekodichurch/roster/statistics?embed=my');
     else assert.equal(i.href, `/ekodichurch/admin/${i.key}?embed=my`);
   }
   assert.equal(siteAdminHubMenu('ekodi-church', { role: 'member' }), null, 'members see no admin tab');

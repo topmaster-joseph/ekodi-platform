@@ -6,8 +6,9 @@
 // - 주민등록번호·계좌번호는 어떤 원장에도 받지 않는다.
 import {
   CARE_COLUMNS, CARE_INPUT_COLUMNS, CARE_STATUSES, CARE_TYPES, CHURCH_OFFICES, FAITH_LEVELS, ROSTER_BASE_COLUMNS, ROSTER_ID_COLUMN, ROSTER_STAT_COLUMNS,
-  canManageCare, churchStatistics, composeCareRecord, defaultStatYear, newMemberId, normalizePhone,
+  canManageCare, composeCareRecord, defaultStatYear, kstStamp, newMemberId, normalizePhone,
 } from './church-roster-care.js';
+import { REPORT_COLUMNS, REPORT_FIELDS, REPORT_INPUTS, REPORT_MONEY, VERIFIED_FORM, churchReport, ledgerTotals } from './church-statistics-report.js';
 export const SHEET_LEDGER_PATH = '/sheet-ledger';
 const GIVING_COLUMNS = Object.freeze(['일자', '구분', '계정', '후원자·항목', '금액', '유형', '주기', '상태', '비고']);
 export const SHEET_LEDGERS = Object.freeze({
@@ -29,8 +30,11 @@ export const SHEET_LEDGERS = Object.freeze({
 // 돌봄이력: 교인명부와 같은 문서의 별도 탭. 탭이 없으면 첫 기록 때 만든다.
 const CARE_LEDGER = Object.freeze({ title: '에코디교회 돌봄이력', org: '에코디교회', sheetId: SHEET_LEDGERS['roster/ekodichurch'].sheetId, tabTitle: '돌봄이력',
   columns: CARE_COLUMNS, autoColumns: CARE_COLUMNS, required: ['유형'], numeric: [], dates: ['일자', '예정일'], strict: ['유형', '상태'], long: ['내용', '다음 행동'], choices: { 유형: CARE_TYPES, 상태: CARE_STATUSES } });
+// 교세통계 직접 입력값: 연도별 한 줄.
+const REPORT_LEDGER = Object.freeze({ title: '에코디교회 교세통계', org: '에코디교회', sheetId: SHEET_LEDGERS['roster/ekodichurch'].sheetId, tabTitle: '교세통계',
+  columns: REPORT_COLUMNS, autoColumns: REPORT_COLUMNS, required: ['연도'], numeric: REPORT_MONEY, dates: [], phones: ['교회전화'], long: REPORT_FIELDS.notes });
 export const SHEET_LEDGER_ADMIN_ROLES = new Set(['platform_admin', 'tenant_admin', 'workspace_admin', 'owner', 'admin', 'manager', 'client_admin']);
-const ROUTE = /^\/sheet-ledger\/(giving|roster)\/(ekodichurch|ekodimission)(?:\/rows(?:\/(\d{1,5}))?|\/(care)(?:\/(C\d{6}-[0-9a-f]{6}))?)?\/?$/;
+const ROUTE = /^\/sheet-ledger\/(giving|roster)\/(ekodichurch|ekodimission)(?:\/rows(?:\/(\d{1,5}))?|\/(care)(?:\/(C\d{6}-[0-9a-f]{6}))?|\/(statistics))?\/?$/;
 const MAX_ROWS = 3000;
 const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
 // 주민등록번호(######-#######)·긴 계좌번호 형태는 받지 않는다.
@@ -42,8 +46,8 @@ export function parseSheetLedgerRoute(subpath) {
   const m = ROUTE.exec(String(subpath || ''));
   if (!m) return null;
   const key = `${m[1]}/${m[2]}`;
-  if (m[4] && !SHEET_LEDGERS[key].care) return null;
-  return { key, ledger: SHEET_LEDGERS[key], care: Boolean(m[4]), careId: m[5] || '', row: m[3] ? Number(m[3]) : null, rowsPath: /\/rows(\/|$)/.test(subpath) };
+  if ((m[4] || m[6]) && !SHEET_LEDGERS[key].care) return null;
+  return { key, ledger: SHEET_LEDGERS[key], care: Boolean(m[4]), careId: m[5] || '', statistics: Boolean(m[6]), row: m[3] ? Number(m[3]) : null, rowsPath: /\/rows(\/|$)/.test(subpath) };
 }
 export const sheetLedgerUrl = key => { const l = SHEET_LEDGERS[key]; return l ? `https://docs.google.com/spreadsheets/d/${l.sheetId}/edit#gid=${l.gid}` : ''; };
 
@@ -72,7 +76,7 @@ export function validateLedgerRow(ledger, input = {}, { maskName = false } = {})
   for (const col of ledger.columns) {
     let v = cellText(input[col]);
     if (v.length > (col === '주소' || col === '비고' || ledger.long?.includes(col) ? 300 : 120)) return { error: `${col} 항목이 너무 깁니다.` };
-    if (FORBIDDEN.some(re => re.test(v.replace(MOBILE, '')))) return { error: `${col}에 주민등록번호·계좌번호 형태는 넣을 수 없습니다.` };
+    if (FORBIDDEN.some((re, i) => !(i && ledger.phones?.includes(col)) && re.test(v.replace(MOBILE, '')))) return { error: `${col}에 주민등록번호·계좌번호 형태는 넣을 수 없습니다.` };
     if (ledger.numeric.includes(col) && v) {
       const digits = v.replace(/[,\s원₩]/g, '');
       if (!/^\d{1,12}$/.test(digits)) return { error: `${col}은 숫자(원)만 입력합니다.` };
@@ -213,18 +217,35 @@ const checked = (ledger, input, options) => { const out = validateLedgerRow(ledg
 // 돌봄 담당(명부 관리 권한 없음)에게는 돌볼 교인을 찾는 데 필요한 항목만 보낸다.
 const CARE_VIEW_COLUMNS = ['이름', '구분', '상태', ROSTER_ID_COLUMN];
 
-// 화면에 보낼 원장 전체. 교회 교인명부는 돌봄 이력과 교세통계 집계를 함께 보낸다.
-async function ledgerView(access, key, ledger, session, statYear, fetcher) {
+// 화면에 보낼 원장 전체. 교회 교인명부는 돌봄 이력을 함께 보낸다(교세통계는 별도 메뉴).
+async function ledgerView(access, key, ledger, session, fetcher) {
   const [sheet, care] = await Promise.all([readLedger(access, ledger, fetcher), session.care ? readLedger(access, CARE_LEDGER, fetcher) : null]);
   const view = { ledger: publicLedger(key, ledger), rows: sheet.rows.map(r => ({ row: r.row, values: r.values })), syncedAt: new Date().toISOString() };
   if (!ledger.care) return view;
-  if (session.full) view.statistics = churchStatistics(view.rows.map(r => r.values), statYear);
-  else {
+  if (!session.full) {
     view.rows = view.rows.map(r => ({ row: r.row, values: Object.fromEntries(CARE_VIEW_COLUMNS.map(c => [c, r.values[c]])) }));
     view.ledger = { ...view.ledger, columns: CARE_VIEW_COLUMNS, readOnly: true, sheetUrl: '' };
   }
   if (care) view.care = { types: CARE_TYPES, statuses: CARE_STATUSES, records: care.rows.map(r => r.values) };
   return view;
+}
+
+// 교세통계 메뉴: 명부 자동 집계 + 연도별 직접 입력값 + 수입지출 원장 참고 합계
+async function statisticsView(access, ledger, year, fetcher) {
+  const [roster, saved, giving] = await Promise.all([readLedger(access, ledger, fetcher), readLedger(access, REPORT_LEDGER, fetcher),
+    readLedger(access, SHEET_LEDGERS['giving/ekodichurch'], fetcher).catch(() => null)]);
+  return { report: churchReport(roster.rows.map(r => r.values), year), fields: REPORT_FIELDS, money: REPORT_MONEY, verifiedForm: VERIFIED_FORM,
+    input: saved.rows.find(r => r.values.연도 === String(year))?.values || null, previous: saved.rows.find(r => r.values.연도 === String(year - 1))?.values || null,
+    ledgerTotals: giving ? ledgerTotals(giving.rows.map(r => r.values), year) : null, syncedAt: new Date().toISOString() };
+}
+async function saveStatistics(access, year, body, session, fetcher) {
+  const values = checked(REPORT_LEDGER, { ...Object.fromEntries(REPORT_INPUTS.map(c => [c, body.values?.[c] ?? ''])), 연도: String(year) });
+  Object.assign(values, { 수정자: session.email, 최종수정: kstStamp() });
+  const current = (await readLedger(access, REPORT_LEDGER, fetcher)).rows.find(r => r.values.연도 === String(year));
+  // 다른 사람이 그사이 저장했으면 덮어쓰지 않는다.
+  if (cellText(current?.values.최종수정) !== cellText(body.expect?.최종수정) || Boolean(current) !== Boolean(body.expect)) throw fail(409, 'SHEET_LEDGER_CONFLICT', '교세통계 입력값이 그사이 바뀌었습니다. 새로 불러온 뒤 다시 저장해 주세요.');
+  if (current) return updateLedgerRow(access, REPORT_LEDGER, current.row, values, current.values, fetcher);
+  return createLedgerRow(access, REPORT_LEDGER, values, fetcher);
 }
 
 // 돌봄 이력 등록·수정·삭제. 교인번호가 아직 없는 교인은 첫 기록 때 번호를 받는다.
@@ -261,9 +282,9 @@ export async function handleSheetLedgerAdmin(request, subpath, deps) {
   if (!route) return null;
   const { key, ledger } = route;
   const method = request.method.toUpperCase();
-  const allowed = route.row || route.careId ? ['PUT', 'DELETE'] : route.rowsPath || route.care ? ['POST'] : ['GET'];
+  const allowed = route.statistics ? ['GET', 'PUT'] : route.row || route.careId ? ['PUT', 'DELETE'] : route.rowsPath || route.care ? ['POST'] : ['GET'];
   if (!allowed.includes(method)) return jsonReply({ ok: false, code: 'METHOD_NOT_ALLOWED' }, 405);
-  const auth = await sheetLedgerSession(request, ledger, deps, { careOnly: method === 'GET' || route.care });
+  const auth = await sheetLedgerSession(request, ledger, deps, { careOnly: (method === 'GET' && !route.statistics) || route.care });
   if (auth.error) return jsonReply({ ok: false, code: auth.error.code, error: auth.error.message }, auth.error.status);
   const session = auth.session;
   if (route.care && !session.care) return jsonReply({ ok: false, code: 'SHEET_LEDGER_FORBIDDEN', error: '돌봄 이력은 돌봄 권한이 있는 담당자만 기록할 수 있습니다.' }, 403);
@@ -271,8 +292,9 @@ export async function handleSheetLedgerAdmin(request, subpath, deps) {
   const params = new URL(request.url).searchParams;
   const statYear = /^20\d{2}$/.test(params.get('year') || '') ? Number(params.get('year')) : defaultStatYear();
   try {
+    if (method === 'GET' && route.statistics) return jsonReply({ ok: true, ...(await statisticsView(await deps.sheetsAccess(), ledger, statYear, fetcher)) });
     if (method === 'GET') {
-      return jsonReply({ ok: true, ...(await ledgerView(await deps.sheetsAccess(), key, ledger, session, statYear, fetcher)), editor: session.email });
+      return jsonReply({ ok: true, ...(await ledgerView(await deps.sheetsAccess(), key, ledger, session, fetcher)), editor: session.email });
     }
     let body = await request.json().catch(() => null);
     // 예전 화면은 삭제 확인 값을 주소로 보낸다(개인정보가 주소에 남지 않도록 새 화면은 본문으로 보낸다).
@@ -281,6 +303,11 @@ export async function handleSheetLedgerAdmin(request, subpath, deps) {
     const expect = body.expect || {};
     const access = await deps.sheetsAccess();
     let result;
+    if (route.statistics) {
+      result = await saveStatistics(access, statYear, body, session, fetcher);
+      await deps.audit?.({ ledger: `${key}/statistics`, action: 'update', row: result.row, actor: session.email })?.catch?.(() => {});
+      return jsonReply({ ok: true, result, ...(await statisticsView(access, ledger, statYear, fetcher)) });
+    }
     if (route.care) result = await mutateCare(access, ledger, route, method, body, session, fetcher);
     else if (method === 'DELETE') {
       const id = ledger.care ? cellText(expect[ROSTER_ID_COLUMN]) : '';
@@ -293,7 +320,7 @@ export async function handleSheetLedgerAdmin(request, subpath, deps) {
       result = method === 'POST' ? await createLedgerRow(access, ledger, values, fetcher) : await updateLedgerRow(access, ledger, route.row, values, expect, fetcher);
     }
     await deps.audit?.({ ledger: route.care ? `${key}/care` : key, action: method === 'POST' ? 'create' : method === 'PUT' ? 'update' : 'delete', row: result.row || result.id, actor: session.email })?.catch?.(() => {});
-    return jsonReply({ ok: true, result, ...(await ledgerView(access, key, ledger, session, statYear, fetcher)) });
+    return jsonReply({ ok: true, result, ...(await ledgerView(access, key, ledger, session, fetcher)) });
   } catch (error) {
     const status = [401, 403, 404, 409, 422].includes(Number(error?.status)) ? (Number(error.status) === 401 ? 503 : Number(error.status)) : 502;
     const message = error?.code === 'SHEET_LEDGER_ACCESS_DENIED' ? '에코디 기본 Google 연결 계정이 이 원장을 편집할 수 없습니다. 원장 공유 설정을 확인해 주세요.'
