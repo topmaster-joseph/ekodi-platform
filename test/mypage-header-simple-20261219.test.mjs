@@ -52,9 +52,9 @@ test('마이페이지에서도 머리·바닥은 사용자 화면과 같다 — 
   assert.match(html, /<div class="cgma-header-tabs" aria-label="상시 메뉴">\s*<a href="\/cgma\/#about">상인회 소개<\/a>\s*<a href="\/cgma\/#market-map">상권지도<\/a>\s*<a href="\/cgma\/#schedule">일정<\/a>\s*<a href="\/cgma\/#news">공지·소식<\/a>\s*<button type="button" id="cgmaMoreToggle"/);
   // 2026-12-19: 더보기 속 마이페이지 삭제, 사용자 이름 링크(로그아웃 앞)로 이동
   assert.doesNotMatch(html.slice(html.indexOf('id="cgmaMoreMenu"'), html.indexOf('</nav>')), /마이페이지/);
-  assert.match(html, /id="myUserLink" href="\/cgma\/my\/"/);
+  assert.match(html, /cgma-mypage-nav\.js\?v=/, '이름·로그아웃은 상인회 공통 머리 파일이 그린다');
   assert.match(html, /<footer data-ekodi-footer><\/footer>/);
-  assert.match(read('prototypes/cgma-my.js'), /function moreMenu\(\)\{[\s\S]*moreMenu\(\);fitFrame\(\);boot\(\);/);
+  assert.match(read('prototypes/cgma-my.js'), /\nfitFrame\(\);boot\(\);/, '「더보기」도 공통 머리 파일이 연다');
   // 소식지: 머리글은 사용자 화면과 같은 「소식지」, 「내 소식지 설정」은 마이페이지 안 자리로
   const embed = embedScript();
   assert.doesNotThrow(() => new Function(embed));

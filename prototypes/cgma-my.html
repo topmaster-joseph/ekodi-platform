@@ -6,8 +6,9 @@
 <link rel="stylesheet" href="/cgma/cgma-home-redesign.css?v=20261015-human-home-v1">
 <link rel="stylesheet" href="/cgma/cgma-modern-home.css?v=20261024-home-v1">
 <link rel="stylesheet" href="/cgma/cgma-compact-tabs.css?v=20261220-spacer">
-<link rel="stylesheet" href="/cgma/cgma-compact-ui.css?v=20261219-header">
+<link rel="stylesheet" href="/cgma/cgma-compact-ui.css?v=20261224-header">
 <link rel="stylesheet" href="/shell/user-ui-shell.css?tenant-readability=v1">
+<link rel="stylesheet" href="/cgma/cgma-header.css?v=20261224-header">
 <script src="/shell/mobile-fixed-header.js?tenant-readability=v1"></script>
 <style>
 /* 마이페이지 본문 전용(my- 접두사): 상인회 공통 스타일과 겹치지 않게 한다. */
@@ -95,15 +96,15 @@ body.cgma-user-page>main#main.my-wrap{width:min(1180px,calc(100% - 16px))!import
 </style></head>
 <body class="cgma-user-page">
   <!-- MYPAGE-HEADER-SIMPLE-001 (2026-12-19 소유자 지시): 마이페이지에서도 머리·바닥은 상인회 사용자 화면(/cgma/)과 같다.
-       사용자 화면 머리(cgma-shared-header)와 같은 구조·문구 — 로그인한 사람에게 「회원·가입」 자리는 「마이페이지」. -->
+       CGMA-HEADER-UNIFY-001 (2026-12-24 회장 지시): 머리 마크업·모양(/cgma/cgma-header.css)·로그인 표시(/cgma/cgma-mypage-nav.js)는
+       상인회 저장소(cheonggye-market)의 파일을 그대로 쓴다. 사이트명은 항상, 오른쪽은 「로그인」 또는 「사용자명」·「로그아웃」만. -->
   <header class="header cgma-shared-header" data-ekodi-fixed-header="v1">
     <a class="brand" data-ekodi-header-home="cgma" href="/cgma/" aria-label="청계면상인회 홈">
       <span class="brand-mark" aria-hidden="true">🐸</span>
       <span><b>청계면상인회</b></span>
     </a>
-    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" aria-label="메뉴 열기"><span></span><span></span></button>
     <nav id="nav" aria-label="주요 메뉴">
-      <div class="cgma-header-tools" id="headerTools"><a class="nav-cta cgma-user-link" id="myUserLink" href="/cgma/my/" aria-current="page" title="마이페이지" hidden>마이페이지</a><a class="nav-cta" id="authBtn" href="/auth/?site=cgma&amp;direct=1">Google 로그인</a></div>
+      <div class="cgma-header-tools"><a class="nav-cta cgma-login-link" href="/auth/?site=cgma&amp;direct=1">로그인</a></div>
       <div class="cgma-header-tabs" aria-label="상시 메뉴">
         <a href="/cgma/#about">상인회 소개</a>
         <a href="/cgma/#market-map">상권지도</a>
@@ -112,14 +113,15 @@ body.cgma-user-page>main#main.my-wrap{width:min(1180px,calc(100% - 16px))!import
         <button type="button" id="cgmaMoreToggle" aria-expanded="false" aria-controls="cgmaMoreMenu">더보기</button>
       </div>
       <div class="cgma-more-menu" id="cgmaMoreMenu" aria-label="추가 메뉴" hidden>
-        <a href="/cgma/#cgmaProgramsStrip" class="nav-programs">행사·참여</a>
+        <a href="/cgma/#cgmaProgramsStrip">행사·참여</a>
         <a href="/cgma/#live">온라인 소통</a>
+        <a href="/cgma/#join" data-home-section="member">회원·가입</a>
       </div>
     </nav>
   </header>
   <main id="main" class="my-wrap">
     <p class="my-loading" id="loading">로그인 상태를 확인하고 있습니다…</p>
-    <section class="my-card" id="login" hidden><h1>마이페이지</h1><p>에코디 계정으로 로그인하면 내 권한에 맞는 상인회 메뉴가 보입니다.</p><a class="my-btn" id="loginBtn" href="/auth/?site=cgma&amp;direct=1">Google 로그인</a></section>
+    <section class="my-card" id="login" hidden><h1>마이페이지</h1><p>에코디 계정으로 로그인하면 내 권한에 맞는 상인회 메뉴가 보입니다.</p><a class="my-btn" id="loginBtn" href="/auth/?site=cgma&amp;direct=1">로그인</a></section>
     <section id="home" hidden>
       <div class="my-who"><a href="/cgma/my/pass">청계패스 · 내 쿠폰</a> <a href="/cgma/my/sales">내 매장 · 판매 확인</a></div>
       <div class="my-who"><span><strong id="whoName"></strong> <span id="whoRole"></span></span></div>
@@ -133,6 +135,7 @@ body.cgma-user-page>main#main.my-wrap{width:min(1180px,calc(100% - 16px))!import
   </main>
   <footer data-ekodi-footer></footer>
   <script src="/cgma/site-shell.js?v=20261213-footer-align"></script>
-  <script type="module" src="/cgma/my/app.js?v=superadmin-member-1223"></script>
+  <script src="/cgma/cgma-mypage-nav.js?v=20261224-header" defer></script>
+  <script type="module" src="/cgma/my/app.js?v=20261224-header-1224"></script>
   <script src="/sosik/embed.js" defer></script>
 </body></html>
