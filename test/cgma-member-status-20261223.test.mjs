@@ -172,7 +172,7 @@ test('정회원 승인 전에는 회원상태 말고 다른 마이페이지 탭�
 });
 
 test('소식지 한 화면: 받기 설정(PUT /api/sosik/my) + 최근 소식지 목록, 예전 주소는 합친 탭으로', () => {
-  assert.match(src, /const MY_ALIASES=Object\.freeze\(\{'my-accounting':'my-budget','sosik-my':'my-newsletter','sosik':'my-newsletter'\}\);/);
+  assert.match(src, /const MY_ALIASES=Object\.freeze\(\{'my-accounting':'my-budget','sosik-my':'my-newsletter','sosik':'my-newsletter','marketing':'publishing'\}\);/);
   assert.match(src, /newsletterCall\('PUT',\{subscribed:!on\}\)/);
   assert.match(src, /el\('h3',\{text:'최근 소식지'\}\)/);
   assert.match(src, /el\('a',\{href:'\/sosik\/cgma',text:'소식지 전체 보기 →'\}\)/);
