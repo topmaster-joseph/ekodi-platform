@@ -144,3 +144,20 @@ test('opening the broadcast lays out script, screen and studio in three columns 
  assert.match(html,/broadcast-actions\{order:-9!important/);
  assert.doesNotMatch(await christmasWorshipPage(CHRISTMAS_WORSHIP_PATH).text(),/id="nextslide"/);
 });
+
+test('the screen can carry a movable camera picture and the presenter keeps control of it',async()=>{
+ const host=await christmasWorshipPage(CHRISTMAS_WORSHIP_PATH+'presenter/').text(),seen=await christmasWorshipPage(CHRISTMAS_WORSHIP_PATH).text();
+ for(const html of [host,seen]){assert.match(html,/<div id="cam" hidden><video muted autoplay playsinline>/);assert.match(html,/function camBox\(/)}
+ assert.match(host,/id="camera"[^>]*>카메라 보이기/);assert.match(host,/휴대폰 카메라 \(QR 연결\)/);
+ // 영상은 같은 컴퓨터의 두 창 사이에서만 오간다. 스크린 주소는 카메라 권한을 요구하지 않는다.
+ assert.doesNotMatch(seen,/getUserMedia/);
+ assert.equal((await christmasWorshipPage(CHRISTMAS_WORSHIP_PATH)).headers.get('permissions-policy'),null);
+ // 방송실 안의 링크가 방송실을 밀어내지 않게 새 탭으로 연다.
+ assert.match(host,/a\.target='_blank'/);
+});
+test('WeChat viewers get the slide first, Chinese labels and no dependence on newer browser features',async()=>{
+ const html=await christmasWorshipPage(CHRISTMAS_WORSHIP_PATH).text();
+ assert.match(html,/MicroMessenger/);assert.match(html,/观看直播视频/);assert.match(html,/北京时间上午10点/);
+ assert.match(html,/self\.BroadcastChannel\?/);assert.match(html,/if\(AbortSignal\.timeout\)/);
+ assert.doesNotMatch(html,/(?:src|href)="https?:/);
+});
