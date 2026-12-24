@@ -343,14 +343,14 @@ function loadUserAssist(){
   if(nonce)script.nonce=nonce;
   (document.body||document.head||document.documentElement).append(script);
 }
-// EKODI-STATS-001 (2026-12-25): sites named 에코디/EKODI, or marked data-ekodi-stats="on", show the shared
-// '에코디통계 한눈에' card above the footer. The script decides eligibility itself; data-ekodi-stats="off" opts out.
+// EKODI-STATS-001 v3 (2026-12-25 owner revision): every public shared footer gets one '에코디통계' link; the card
+// appears only after a click. The script decides eligibility itself; data-ekodi-stats="off" opts out.
 function loadStatsStrip(){
   if(window.__EKODI_STATS_STRIP_BOOTED||document.querySelector('script[data-ekodi-stats-strip-loader]'))return;
   const script=document.createElement('script');
-  script.src='https://ekodi.kr/shell/stats-strip.js?v=2';
+  script.src='https://ekodi.kr/shell/stats-strip.js?v=3';
   script.defer=true;
-  script.dataset.ekodiStatsStripLoader='v2';
+  script.dataset.ekodiStatsStripLoader='v3';
   const nonce=document.querySelector('script[nonce]')?.nonce;
   if(nonce)script.nonce=nonce;
   (document.body||document.head||document.documentElement).append(script);

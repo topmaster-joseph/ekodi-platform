@@ -236,6 +236,6 @@ Owner decision 2026-12-12: every site is managed inside that site — its site a
 Owner decision 2026-12-25: every site whose name starts with 에코디/EKODI, and every site configured with `data-ekodi-stats="on"`, always uses EKODI Statistics (`ekodi.kr/stats`) as its common data foundation.
 
 - Figures shown on EKODI sites (population, businesses, prices, rates, weather, regional comparisons) come from `/stats/api/*` — never hard-coded numbers, never a second scraper of the same source. Each figure keeps its source and reference period.
-- The shared footer loads `shell/stats-strip.js` ('에코디통계 한눈에'); a site opts out only with `data-ekodi-stats="off"` and a recorded reason.
+- Owner revision 2026-12-25: the '에코디통계 한눈에' card is never inserted automatically. The shared footer loads `shell/stats-strip.js`, which adds one '에코디통계' link to every public shared footer; the card opens only when that link is clicked (data fetched on click). A site opts out only with `data-ekodi-stats="off"` and a recorded reason — subscribed customer homepages (`hp-*`) opt out because they are the customer's own site.
 - New official sources are added as adapters in `stats-foundry/` behind the common `sourceFetch` (per-source breaker, budget, 30-day last-good copy, keys stripped from cache ids) and exposed through `/stats/api/brief` when they are useful to all sites.
 - Unconnected sources are shown as 미연동; no estimated or invented values.
