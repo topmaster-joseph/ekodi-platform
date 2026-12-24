@@ -66,6 +66,9 @@ h1{margin:.4rem 0;font-size:clamp(1.7rem,6vw,2.4rem);letter-spacing:-.03em}h2{ma
 p,li,dd{color:var(--muted)}dd a{color:var(--accent)}dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0}dt{font-weight:800}dd{margin:0}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.btn{display:inline-flex;align-items:center;min-height:46px;padding:10px 18px;border-radius:999px;border:2px solid var(--accent);color:var(--accent);font-weight:800;text-decoration:none}.btn.primary{background:var(--accent);color:#fff}
 @media(prefers-color-scheme:dark){.btn.primary{color:#0d1a14}}
+/* 2026-12-25: 공용 작업공간 셸(workspace.css)이 body 글자·배경을 어두운 테마로 덮어 제목이 흰 바탕에 안 보이던 문제 — 구독 사이트는 자기 디자인 색을 끝까지 유지한다. */
+html[data-ekodi-shell-surface] body.design-site.design-site,html body.design-site.design-site{background:var(--bg)!important;color:var(--text)!important}
+.design-site :where(h1,h2,h3,h4){color:var(--text)}
 footer{width:min(880px,calc(100% - 32px));margin:0 auto 24px;padding:18px 0;border-top:1px solid var(--line);text-align:center;color:var(--muted);font-size:13px}footer a{color:var(--accent)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .hero{display:block;width:100%;max-height:420px;object-fit:cover;border-radius:18px;margin-bottom:16px}
