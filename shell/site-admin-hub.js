@@ -168,6 +168,8 @@ function mount(host,data){
   // 마이페이지 「사이트관리」 탭을 누르면 그 순간 바로 아래에 첫 화면을 연다(탭으로 옮겨진 뒤에도).
   host.__ekodiHubOpenFirst=()=>{if(!frame.getAttribute('src')&&first&&!first.top)highlight(first,true);};
   // SITE-MYPAGE-PERSONAL-001: 마이페이지 첫 화면의 「참여관리 열기」처럼 특정 메뉴를 바로 연다.
+  // 자체 묶음 탭을 쓰는 사이트(에코디교회)가 세부 메뉴를 한 줄로 다시 그릴 수 있게 목록을 넘겨준다(이름·키만, 권한 아님).
+  host.__ekodiHubItems=all.map(i=>({id:i.id,key:i.key,label:i.label,group:i.group}));
   host.__ekodiHubOpenKey=key=>{const hit=all.find(i=>i.key===key);if(hit)open(hit);};
   announce(subject,all.length,data);
 }
