@@ -434,7 +434,7 @@ async function verifyStored(a,row){
   if(!r.ok)return false;const b=await r.blob();return b.size===row.byte_size&&await sha256(b)===row.sha256;
 }
 async function saveDesign(){
-  const a=memberCheck();if(!a){$('#saveRow').hidden=true;say('내 시안 보관함은 에코디 통합 로그인 후 사용할 수 있습니다. 「인쇄 주문」을 누르면 로그인 안내로 이어집니다.',true);return}
+  const a=memberCheck();if(!a){$('#saveRow').hidden=true;say('내 시안 보관함은 로그인 후 사용할 수 있습니다. 「인쇄 주문」을 누르면 로그인 안내로 이어집니다.',true);return}
   let blob;try{blob=await makePdf([0,1])}catch(e){pdfFail(e);return}
   const btn=$('#saveDesign');btn.disabled=true;
   try{

@@ -195,7 +195,7 @@ function authState() {
     const connected = workspace?.workspace_key ? ' · My EKODI 연결' : '';
     badge.textContent = `${session.user.email || '로그인됨'} · ${plan}${connected}`;
   } else {
-    button.textContent = 'Google로 시작';
+    button.textContent = '로그인';
     badge.textContent = '로그인 전';
   }
 }

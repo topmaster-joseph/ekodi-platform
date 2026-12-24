@@ -16,7 +16,7 @@ test('new board release rejects legacy UI and enforces fresh Google session befo
  assert.match(release,/legacyQueue/);
  assert.match(page,/session\(\)/);
  assert.match(page,/accessToken\(\)/);
- assert.match(page,/Google 로그인 상태가 확인되지 않았습니다/);
+ assert.match(page,/로그인 상태가 확인되지 않았습니다/);
  assert.match(worker,/renderFreshVoicePage\(req,shell\)/);
  assert.match(worker,/admin:requireVoiceAdmin/);
 });

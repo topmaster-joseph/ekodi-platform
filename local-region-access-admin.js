@@ -95,7 +95,7 @@ function clientMain(){
       event.preventDefault();const submit=$('#regionAccessSubmit');submit.disabled=true;const external=role.value==='external_vendor'||role.value==='external_developer';const expiry=$('#regionAccessExpiry').value;const expiresAt=external&&expiry?new Date(expiry+'T23:59:59+09:00').toISOString():'';
       try{
         await request('/api/customers/tenants/'+encodeURIComponent(scope.value)+'/pre-register',{method:'POST',body:JSON.stringify({displayName:$('#regionAccessName').value.trim(),email:$('#regionAccessEmail').value.trim(),role:role.value,githubUsername:role.value==='external_developer'?$('#regionAccessGithub').value.trim():'',expiresAt})});
-        $('#regionAccessResult').textContent='등록했습니다. 같은 이메일의 Google 계정으로 로그인하면 지정된 범위의 메뉴만 열립니다.';event.target.reset();$('#regionAccessExpiry').value=dateAfter(90);await load();syncRoles();
+        $('#regionAccessResult').textContent='등록했습니다. 같은 이메일의 계정으로 로그인하면 지정된 범위의 메뉴만 열립니다.';event.target.reset();$('#regionAccessExpiry').value=dateAfter(90);await load();syncRoles();
       }catch(error){$('#regionAccessResult').textContent=error.message}finally{submit.disabled=!role.options.length}
     });
     await load();syncRoles();

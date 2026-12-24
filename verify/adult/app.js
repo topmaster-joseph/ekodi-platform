@@ -71,7 +71,7 @@ async function main() {
     return data?.session?.access_token || null;
   }
   const token = await accessToken();
-  if (!token) { loginLink.href = authRedirect(); loginLink.hidden = false; show('에코디 로그인 후 본인인증을 진행할 수 있습니다.'); return; }
+  if (!token) { loginLink.href = authRedirect(); loginLink.hidden = false; show('로그인 후 본인인증을 진행할 수 있습니다.'); return; }
   const returnedId = params.get('identityVerificationId');
   // Clean provider identifiers from the address bar and browser-history before displaying results.
   if (returnedId || params.has('code')) history.replaceState(null, '', canonicalRedirectUrl);

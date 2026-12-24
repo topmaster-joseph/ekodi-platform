@@ -61,14 +61,14 @@ test('V3 exchanges one-time EKODI handoff before verified Google composer on bot
     assert.equal(result.location.hash,'');
     assert.equal(result.calls[0],'history:'+new URL(host+'/board/voices?compose=1').pathname+'?compose=1');
     assert.equal(result.calls[1],'/auth/v1/verify');
-    assert.match(result.status.textContent,/Google 로그인 확인 완료/);
+    assert.match(result.status.textContent,/로그인 확인 완료/);
     assert.equal(JSON.parse(result.saved.getItem('sb-renzehysxirjilvdxacv-auth-token')).access_token,'test-access');
   }
 });
 test('V3 failed handoff does not redirect or expose composer',async()=>{
   const result=await runClient({host:'https://seonammedi.kr',verifyOk:false});
   assert.equal(result.form.hidden,true);
-  assert.match(result.status.textContent,/Google 로그인 복귀에 실패했습니다/);
+  assert.match(result.status.textContent,/로그인 복귀에 실패했습니다/);
   assert.equal(result.location.hash,'');
   assert.ok(!result.calls.some(v=>v.includes('/auth/')) || result.calls.includes('/auth/v1/verify'));
 });

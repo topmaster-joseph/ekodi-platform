@@ -32,7 +32,7 @@ async function verifyHandoff(hash){
  if(!tokenHash)return '';
  const r=await fetch(sb+SLASH+'auth/v1/verify',{method:'POST',headers:{apikey:pub,'content-type':'application/json'},body:JSON.stringify({type:hash.get('ekodi_type')||'email',token_hash:tokenHash})});
  const session=await r.json().catch(()=>null);
- if(!r.ok||!session?.access_token)throw Error('에코디 로그인 확인에 실패했습니다.');
+ if(!r.ok||!session?.access_token)throw Error('로그인 확인에 실패했습니다.');
  if(!session.expires_at&&session.expires_in)session.expires_at=Math.floor(Date.now()/1000)+Number(session.expires_in);
  try{localStorage.setItem(key,JSON.stringify(session));}catch{}
  return session.access_token;

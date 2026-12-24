@@ -98,7 +98,7 @@ async function load(){
       const target=new URL('https://ekodi.kr/auth/');
       target.searchParams.set('site','publishing');
       target.searchParams.set('return_to',location.href);
-      link.href=target.href;link.textContent='EKODI 통합 로그인';
+      link.href=target.href;link.textContent='로그인';
       state.append(link);
       return;
     }

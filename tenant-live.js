@@ -61,7 +61,7 @@ function showHostAccessRecovery(message){
 }
 async function verifyHostAccess(){
   if(!token()){
-    showHostAccessRecovery('Google 계정으로 로그인한 뒤 방송 진행자 권한을 확인해 주세요.');
+    showHostAccessRecovery('로그인한 뒤 방송 진행자 권한을 확인해 주세요.');
     return false;
   }
   try{
@@ -75,7 +75,7 @@ async function verifyHostAccess(){
     if(error.status===401||error.status===403){
       showHostAccessRecovery(error.status===403
         ?'이 Google 계정에는 방송 진행 권한이 없습니다. 에코디교회 관리자 계정을 선택해 다시 로그인하세요.'
-        :'Google 로그인이 만료됐습니다. 계정을 다시 선택해 주세요.');
+        :'로그인이 만료됐습니다. 계정을 다시 선택해 주세요.');
       return false;
     }
     note('방송 권한 확인 실패: '+error.message+' · 연결 상태를 확인하고 다시 시도하세요.');

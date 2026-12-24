@@ -80,7 +80,7 @@
   }
   function friendlyError(error){
     const code=String(error?.message||'');
-    if(code==='login_required'||code==='authorization_required')return '에코디 통합 로그인이 필요합니다. 로그인한 뒤 이 페이지로 돌아옵니다.';
+    if(code==='login_required'||code==='authorization_required')return '로그인이 필요합니다. 로그인한 뒤 이 페이지로 돌아옵니다.';
     if(code==='intake_unavailable')return '인쇄 주문 원장 배포가 아직 완료되지 않았습니다. 현재 시안 제작만 이용할 수 있습니다.';
     if(code==='duplicate_request')return '동일한 요청이 이미 접수된 것으로 보입니다. 내 요청 목록을 새로고침해 주세요.';
     if(code.startsWith('request_failed_'))return '접수 또는 조회를 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.';
@@ -149,7 +149,7 @@
   });
   $('ownerPrintPrepare').addEventListener('click',async()=>{
     const auth=session(),button=$('ownerPrintPrepare'),msg=$('ownerPrintStatus');
-    if(!auth||auth.userId!==ownerWorkspaceId)return statusText(msg,'통합 로그인 후 권한을 다시 확인하세요.',true);
+    if(!auth||auth.userId!==ownerWorkspaceId)return statusText(msg,'로그인 후 권한을 다시 확인하세요.',true);
     const kind=$('ownerPrintKind').value,format=clean($('ownerPrintFormat').value,120),name=clean($('ownerPrintName').value,80),quantity=Number($('ownerPrintQuantity').value);
     if(!PRODUCTS[kind]||!format||!Number.isInteger(quantity)||quantity<1||quantity>100000)return statusText(msg,'종류·규격·수량을 확인하세요.',true);
     const four=ownerCount(),revision=ownerFileRevision;
@@ -202,7 +202,7 @@
     const url=loginUrl();
     $('printLogin').href=url;
     $('printLogin').hidden=false;
-    statusText($('memberStatus'),'견적 요청·조회는 에코디 통합 로그인 후 가능합니다.');
+    statusText($('memberStatus'),'견적 요청·조회는 로그인 후 가능합니다.');
   }
   let preflightRevision=0;
   function paintPreflight(result){

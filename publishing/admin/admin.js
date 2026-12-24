@@ -57,7 +57,7 @@
     if (e.status === 401) {
       const u = new URL(`${ORIGIN}/auth/`); u.searchParams.set('site', 'publishing'); u.searchParams.set('return_to', location.href); // site 없으면 로그인 뒤 첫 화면으로 감
       who.textContent = '로그인이 필요합니다.';
-      return el('div', { className: 'padmin-empty' }, el('p', { textContent: '출판 관리자는 에코디 계정으로 로그인한 출판 편집 권한자만 볼 수 있습니다.' }), el('a', { className: 'button primary', href: u.href, textContent: '에코디 계정으로 로그인' }));
+      return el('div', { className: 'padmin-empty' }, el('p', { textContent: '출판 관리자는 로그인한 출판 편집 권한자만 볼 수 있습니다.' }), el('a', { className: 'button primary', href: u.href, textContent: '로그인' }));
     }
     if (e.status === 403) { who.textContent = '출판 편집 권한이 없는 계정입니다.'; return el('div', { className: 'padmin-empty' }, el('p', { textContent: '이 계정에는 출판 편집·발행 권한이 없습니다. 권한은 출판 관리자가 서버 원장에서 부여합니다.' })); }
     if (e.status === 503) return retry('출판 원장이 점검 중입니다.');

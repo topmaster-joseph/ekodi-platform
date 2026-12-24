@@ -374,7 +374,7 @@ function authUi() {
   if (!enabled) {
     if (gate) gate.hidden = false;
     if (panel) panel.hidden = true;
-    if (gate) gate.innerHTML = '<strong>현재 개인 데이터 연결이 비활성화되어 있습니다.</strong><p>실서비스 환경에서 EKODI 로그인 후 사용할 수 있습니다.</p>';
+    if (gate) gate.innerHTML = '<strong>현재 개인 데이터 연결이 비활성화되어 있습니다.</strong><p>실서비스 환경에서 로그인 후 사용할 수 있습니다.</p>';
     return;
   }
   const signedIn = Boolean(session);

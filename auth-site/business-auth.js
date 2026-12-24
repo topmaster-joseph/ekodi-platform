@@ -28,7 +28,7 @@ const REQUESTED_WORKSPACE=workspaceFromReturn(RETURN_TO);
 const REQUESTED_LABEL=REQUESTED_WORKSPACE==='jadam'?'자담치킨 목포대점':REQUESTED_WORKSPACE==='ekodibiz'?'에코디비즈':null;
 
 $('serviceName').textContent=REQUESTED_LABEL?REQUESTED_LABEL:(window.EKODI_LOGIN_SITE_NAME||'Business OS');
-$('signedOutCopy').textContent=REQUESTED_LABEL?`${REQUESTED_LABEL} 공간으로 돌아가기 위해 Google 계정으로 무료회원 신원을 확인합니다. 실제 사업장 데이터는 해당 공간 권한이 있을 때만 열립니다.`:'EKODI 통합 로그인은 무료회원 신원을 먼저 확인하고, 사업장 데이터 권한은 별도로 적용합니다.';
+$('signedOutCopy').textContent=REQUESTED_LABEL?`${REQUESTED_LABEL} 공간으로 돌아가기 위해 Google 계정으로 무료회원 신원을 확인합니다. 실제 사업장 데이터는 해당 공간 권한이 있을 때만 열립니다.`:'로그인은 무료회원 신원을 먼저 확인하고, 사업장 데이터 권한은 별도로 적용합니다.';
 show('membershipPanel',false);show('identityPanel',false);show('requestActions',false);show('freeActions',false);show('approvedActions',false);show('workspacePanel',false);show('signedIn',false);show('signedOut',true);
 notice('authStatus','로그인 상태를 확인하고 있습니다.');
 

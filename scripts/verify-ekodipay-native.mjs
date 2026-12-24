@@ -80,7 +80,7 @@ try{
      const csp=response?.headers()['content-security-policy']||'';
      const cspNonce=/script-src[^;]*'nonce-[a-f0-9]{32}'/.test(csp);
      const ok=response?.status()===200&&overflow<=2&&inputs===0&&financialButtons===0&&
-       notice?.includes(view==='seller'&&mallReports?'에코디 계정으로 로그인':'서비스 연결을 준비')&&pageErrors.length===0&&cspNonce;
+       notice?.includes(view==='seller'&&mallReports?'로그인하면 이 화면에서':'서비스 연결을 준비')&&pageErrors.length===0&&cspNonce;
      if(!ok)failed=true;
      await page.screenshot({path:output+'/'+viewport.name+'-web-'+view+'.png',fullPage:true,animations:'disabled'});
      results.push({device:viewport.name+'-web-'+view,status:response?.status(),overflow,inputs,financialButtons,notice,pageErrors,cspNonce,ok});

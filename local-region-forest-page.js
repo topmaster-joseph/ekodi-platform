@@ -101,7 +101,7 @@ function publicBody(active='home'){
     ['administration',agencies],
     ['history','<div class="timeline" data-forest-history><div class="loading">추진이력을 불러오고 있습니다.</div></div>'],
     ['council','<div class="archive-card"><strong>운영체계 원칙</strong><p>청계면상인회의 위임 운영권을 보존하면서 주민·대학·행정기관·지역단체가 함께 참여합니다. 운영주체 확정·변경은 적법한 의결·협약·승인에 근거합니다. 토지사용권과 운영권은 구분하며, 토지소유자의 운영협의회 참여를 강제하지 않습니다.</p></div>'],
-    ['opinions','<div class="participate"><div><strong>주민의견</strong><p>의견 열람은 누구나 가능하며, 작성은 에코디 통합로그인 후 할 수 있습니다.</p></div>'+proposalLink('의견 남기기')+'</div>'],
+    ['opinions','<div class="participate"><div><strong>주민의견</strong><p>의견 열람은 누구나 가능하며, 작성은 로그인 후 할 수 있습니다.</p></div>'+proposalLink('의견 남기기')+'</div>'],
     ['participate','<div class="participate" id="participate"><div><strong>청계면 국민의숲에 함께하기</strong><p>주민·학생·상인·기관의 참여 제안은 청계 지역플랫폼의 참여 채널과 연결합니다.</p></div>'+proposalLink('참여·제안')+'</div>'],
     ['schedule','<div class="timeline" data-forest-schedule><div class="loading">예정된 활동은 추진이력의 “예정” 기록에서 표시합니다.</div></div>'],
     ['finance','<div class="archive-card"><strong>사업비·회계</strong><p>기간별 총수입·총지출·잔액만 공개하고 개인정보와 세부 내부내역은 관리자에게만 제공합니다. 현재 공개된 회계 기록은 없습니다. 후원금 모집·결제는 법적 요건과 운영주체 승인 확보 전까지 운영하지 않습니다.</p></div>'],

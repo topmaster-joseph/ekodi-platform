@@ -333,7 +333,7 @@ async function catalog(request, env) {
 
 async function me(request, env) {
   const identity = await identityFromRequest(request);
-  if (!identity) return json({ error:'Google 로그인 세션을 확인해 주세요.', code:'LOGIN_REQUIRED' }, 401, request, env);
+  if (!identity) return json({ error:'로그인 세션을 확인해 주세요.', code:'LOGIN_REQUIRED' }, 401, request, env);
   const subscription = await subscriptionFor(env, identity.id);
   return json({
     product:'creator-ai',
@@ -349,7 +349,7 @@ async function billingStart(request, env) {
   const identity = await identityFromRequest(request);
   const body = await readJson(request);
   const plan = await planFor(env, body?.planId);
-  if (!identity) return json({ error:'Google 로그인이 필요합니다.', code:'LOGIN_REQUIRED' }, 401, request, env);
+  if (!identity) return json({ error:'로그인이 필요합니다.', code:'LOGIN_REQUIRED' }, 401, request, env);
   if (!plan) return json({ error:'지원하지 않는 유료 플랜입니다.', code:'PLAN_NOT_FOUND' }, 400, request, env);
   if (!Boolean(plan.enabled) || Number(plan.monthly_fee || 0) <= 0) {
     return json({ error:'이 요금제는 아직 결제를 받지 않습니다.', code:'PLAN_NOT_PURCHASABLE' }, 409, request, env);
@@ -397,7 +397,7 @@ async function billingStart(request, env) {
 async function billingComplete(request, env) {
   const identity = await identityFromRequest(request);
   const body = await readJson(request);
-  if (!identity) return json({ error:'Google 로그인이 필요합니다.', code:'LOGIN_REQUIRED' }, 401, request, env);
+  if (!identity) return json({ error:'로그인이 필요합니다.', code:'LOGIN_REQUIRED' }, 401, request, env);
   if (!body?.checkout || !body?.authKey || !body?.customerKey) {
     return json({ error:'결제 인증 정보를 확인해 주세요.', code:'INVALID_BILLING_CALLBACK' }, 400, request, env);
   }
@@ -482,7 +482,7 @@ async function billingComplete(request, env) {
 
 async function cancel(request, env) {
   const identity = await identityFromRequest(request);
-  if (!identity) return json({ error:'Google 로그인이 필요합니다.', code:'LOGIN_REQUIRED' }, 401, request, env);
+  if (!identity) return json({ error:'로그인이 필요합니다.', code:'LOGIN_REQUIRED' }, 401, request, env);
   const row = await subscriptionFor(env, identity.id);
   if (!row || !effectivePaid(row)) return json({ ok:true, subscription:publicSubscription(row) }, 200, request, env);
   if (!row.cancel_at_period_end) {

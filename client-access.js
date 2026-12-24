@@ -1107,7 +1107,7 @@
         const account = data.account || {};
         const message = account.status === 'active'
           ? '기존 계정의 이 사이트 권한을 최신 설정으로 반영했습니다.'
-          : '등록 완료. 같은 이메일의 Google 계정으로 로그인하면 이 사이트 범위에서만 활성화됩니다.';
+          : '등록 완료. 같은 이메일의 계정으로 로그인하면 이 사이트 범위에서만 활성화됩니다.';
         status.append(text('strong', message), text('small', `목록 ${account.visibility === 'public' ? '공개' : '비공개'} · Google 계정은 통합 식별되고 사이트별 권한만 추가됩니다.`));
         auditCache.delete(`${tenant.slug}|${email.value.trim().toLowerCase()}`);
         form.reset();

@@ -1551,7 +1551,7 @@ export function renderAdminPage(scriptNonce = '') {
 <div id="adminGoogleButton" style="min-height:44px"></div>
 <p id="adminAuthMessage" class="note" role="status" aria-live="polite">로그인 상태를 확인하고 있습니다.</p>
 <button id="adminGoogleRetry" type="button" class="btn alt">Google 로그인 다시 준비</button>
-<p class="note">버튼이 열리지 않으면 <a id="adminAuthFallback" href="https://ekodi.kr/auth/?site=portal">EKODI 통합인증센터</a>에서 로그인한 뒤 이 페이지를 다시 열어 주세요.</p>
+<p class="note">버튼이 열리지 않으면 <a id="adminAuthFallback" href="https://ekodi.kr/auth/?site=portal">로그인 화면</a>에서 로그인한 뒤 이 페이지를 다시 열어 주세요.</p>
 </section>
 <div id="adminWorkspace" hidden>
 <section class="panel"><div class="fields">

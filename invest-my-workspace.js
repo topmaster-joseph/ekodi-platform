@@ -949,9 +949,9 @@ async function authenticate(){
   }
   const result=await withTimeout(sessionClient.auth.getSession(),8000);
   if(result.data&&result.data.session&&result.data.session.access_token)tokens.push(result.data.session.access_token);
- }catch{status('통합 로그인 연결을 확인하지 못했습니다. 기존 인증 정보를 다시 확인합니다.',false)}
+ }catch{status('로그인 연결을 확인하지 못했습니다. 기존 인증 정보를 다시 확인합니다.',false)}
  for(const token of availableTokens())if(!tokens.includes(token))tokens.push(token);
- if(!tokens.length){status('본인 확인이 필요합니다. EKODI 통합 로그인을 완료해 주세요. ',true);return}
+ if(!tokens.length){status('본인 확인이 필요합니다. 로그인을 완료해 주세요. ',true);return}
  for(const token of tokens){
   try{
    const response=await withTimeout(fetch('/invest/my/access',{headers:{authorization:'Bearer '+token},cache:'no-store'}),15000);

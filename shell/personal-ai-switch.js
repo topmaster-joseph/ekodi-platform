@@ -38,7 +38,7 @@ function site(){
 }
 async function api(path,options={}){
   const s=session();
-  if(!s)throw Object.assign(new Error('에코디 로그인 후 사용할 수 있습니다.'),{code:'LOGIN_REQUIRED'});
+  if(!s)throw Object.assign(new Error('로그인 후 사용할 수 있습니다.'),{code:'LOGIN_REQUIRED'});
   const r=await fetch(API+path,{cache:'no-store',credentials:'omit',...options,headers:{authorization:'Bearer '+s.access_token,...(options.body?{'content-type':'application/json'}:{}),...(options.headers||{})}});
   let data={};try{data=await r.json();}catch{}
   if(!r.ok)throw Object.assign(new Error(data.error||('요청 실패 ('+r.status+')')),{code:data.code||'',status:r.status});

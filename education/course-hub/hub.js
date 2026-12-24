@@ -191,7 +191,7 @@ async function showAdminRegistry(){
  if(resp.role!=='super_admin')return;
  const wrap=document.createElement('section');
  wrap.className='hub-panel hub-section';wrap.innerHTML='<h2>강사 이메일 권한 등록 · 최고관리자 전용</h2>'+
- '<p>이메일을 사전 등록한 뒤, 사용자가 본인 에코디 계정으로 로그인하면 강사 권한을 부여합니다. 강사 비밀번호 공유는 사용하지 않습니다.</p>'+
+ '<p>이메일을 사전 등록한 뒤, 사용자가 본인 계정으로 로그인하면 강사 권한을 부여합니다. 강사 비밀번호 공유는 사용하지 않습니다.</p>'+
  '<div id="teacherRegistryStatus" class="hub-notice" role="status"></div>'+
  '<form id="teacherEmailForm"><label>강사 이메일<input name="email" type="email" maxlength="254" required placeholder="teacher@example.org"></label>'+
  '<div class="hub-actions"><button type="submit" class="hub-button primary">강사 등록</button>'+link(adminLoginLink(),'최고관리자 재인증')+'</div></form>'+

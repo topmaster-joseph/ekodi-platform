@@ -14,7 +14,7 @@ test('budget section is an admin path for every organization tenant', async () =
 
 test('admin login uses the unified EKODI auth hub, not a Google-only prompt', async () => {
   const js = await (await organizationAdminScript()).text();
-  assert.match(js, /EKODI 통합로그인/);
+  assert.match(js, />로그인<\/a>/);
   assert.doesNotMatch(js, /Google 계정으로 로그인/);
   assert.doesNotMatch(js, /searchParams\.set\('direct','1'\)/);
   assert.match(js, /organization_budget_snapshot/);

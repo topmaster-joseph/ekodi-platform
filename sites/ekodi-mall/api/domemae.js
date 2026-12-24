@@ -28,7 +28,7 @@ async function authorizeOperations(request, env) {
   const supplied = request.headers.get('x-ekodi-mall-ops-token') || '';
   if (env.MALL_OPERATIONS_TOKEN && supplied && supplied === env.MALL_OPERATIONS_TOKEN) return { ok: true, actor: 'mall-ops:service-token' };
   const user = await authenticate(request, env);
-  if (!user) return { ok: false, status: 401, error: 'Mall 운영자 Google 로그인이 필요합니다.' };
+  if (!user) return { ok: false, status: 401, error: 'Mall 운영자 로그인이 필요합니다.' };
   const email = clean(user.email, 240).toLowerCase();
   const allow = allowedOpsEmails(env);
   if (!allow.size) return { ok: false, status: 503, error: 'Mall 운영자 이메일 allowlist가 구성되지 않았습니다.' };

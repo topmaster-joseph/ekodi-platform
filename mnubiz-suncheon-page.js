@@ -42,8 +42,8 @@ function settlement(){
  '<p class="mnubiz-intro">지원금과 자부담을 구분하고, 본인의 신청·지출·납부 확인 내역만 볼 수 있습니다. 금액 신고는 입금 확인을 의미하지 않습니다.</p>'+
  '<div class="mnubiz-info"><span><b>기간</b> 2026.11.26.~27.</span><span><b>공동 자부담(안)</b> 720,000원</span><span><b>1인 예정 부담</b> 120,000원</span></div>'+
  '<div class="mnubiz-actions"><a class="mnubiz-btn" href="'+BASE+'">기본계획 보기</a><a class="mnubiz-btn" href="/mnubiz/">동문회로 이동</a></div></section>'+
- '<section class="mnubiz-block"><h2>내 참여 및 정산 상태</h2><p id="settlement-message" role="status" aria-live="polite">통합인증 및 소속 권한을 확인하고 있습니다.</p>'+
- '<div id="settlement-auth" hidden><a class="mnubiz-btn primary" id="seminar-login" href="https://ekodi.kr/auth/?site=space">Google 통합 로그인</a></div>'+
+ '<section class="mnubiz-block"><h2>내 참여 및 정산 상태</h2><p id="settlement-message" role="status" aria-live="polite">로그인 및 소속 권한을 확인하고 있습니다.</p>'+
+ '<div id="settlement-auth" hidden><a class="mnubiz-btn primary" id="seminar-login" href="https://ekodi.kr/auth/?site=space">로그인</a></div>'+
  '<div id="settlement-member" hidden><p id="settlement-account"></p><p id="settlement-state"></p><button id="apply-participant" class="mnubiz-btn primary" type="button" hidden>참여 신청</button>'+
  '<div class="mnubiz-summary"><article><small>기준 개인부담(계획)</small><strong>120,000원</strong></article><article><small>승인된 납부 신고액</small><strong id="my-contribution">0원</strong></article><article><small>승인된 개인지출 신고액</small><strong id="my-expense">0원</strong></article></div>'+
  '<h3>내 지출·납부 신고</h3><form id="seminar-claim-form" hidden><label>구분<select name="kind"><option value="contribution">납부 신고</option><option value="personal_expense">개인지출 신고</option></select></label>'+

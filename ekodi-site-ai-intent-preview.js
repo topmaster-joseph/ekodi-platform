@@ -66,7 +66,7 @@ export function proposeMicroIntentOwnerNotice(plan,{kind="approval_required",pai
     optionalChannels:[...(webPushConsentVerified===true?["webpush"]:[]),
       ...(paidChannelReceiptVerified===true&&channelConsentVerified===true?["sms",...(kakaoTemplateVerified===true?["kakao_eligible_only"]:[])]:[])],
     title:kind==="approval_required"?"중요 변경 승인 필요":kind==="completed_verified"?"검증된 작업 결과":"작업 오류 확인",
-    body:"자세한 내용은 EKODI 로그인 후 확인해 주세요.",
+    body:"자세한 내용은 로그인 후 확인해 주세요.",
     detailPath:plan.detailPath,
     grantsApproval:false,
     containsSecret:false,

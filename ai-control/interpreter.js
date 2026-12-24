@@ -79,7 +79,7 @@ async function processText(text){
     }catch(error){
       $('targetText').textContent='통역을 완료하지 못했습니다.';
       if(error.code==='login_required'||error.message==='login_required'){
-        setNotice('이 기기에서 바로 번역을 지원하지 않아 EKODI 로그인이 필요합니다.',true);$('loginLink').hidden=false;
+        setNotice('이 기기에서 바로 번역을 지원하지 않아 로그인이 필요합니다.',true);$('loginLink').hidden=false;
       }else setNotice(`통역 오류: ${error.message}`,true);
     }
   }

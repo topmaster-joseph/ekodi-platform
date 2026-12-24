@@ -145,7 +145,7 @@
     if (!items.length) message(orderList,'아직 서재에 등록된 구매 도서가 없습니다.');
     const title = document.createElement('h2');title.textContent = '내 계정';
     const label = document.createElement('p');label.textContent = '로그인: ' + (account || '회원님');
-    const copy = document.createElement('p');copy.textContent = '연결한 로그인 수단과 구매 권한은 EKODI 통합 인증에 따라 관리됩니다. 로그인 계정이 다르면 구매 도서가 다르게 보일 수 있습니다.';
+    const copy = document.createElement('p');copy.textContent = '구매 권한은 로그인한 계정에 따라 관리됩니다. 로그인 계정이 다르면 구매 도서가 다르게 보일 수 있습니다.';
     const authority = document.createElement('p');
     authority.className = 'library-operator-status';
     authority.textContent = operatorAuthorized ? '에코디서점 운영자 권한: 서버 확인 완료' : '에코디서점 운영자 권한: 현재 로그인 계정에는 없음';

@@ -19,7 +19,7 @@
   // from the signed-in account (server default); intro and shipping text are
   // pre-written from a free template and stay editable before publishing.
   const steps = [
-    { title: '로그인', hint: 'Google 계정으로 시작합니다.', show: () => [auth] },
+    { title: '로그인', hint: '로그인해서 시작합니다.', show: () => [auth] },
     { title: '상품 정보', hint: '상품명 · 가격 · 재고만 입력하세요. 나머지는 자동으로 채워집니다.', fields: [2], simpleProduct: true, required: ['productName', 'price'] },
     { title: '사진', hint: '대표 사진을 올려 주세요. 첫 사진이 상품 페이지 대표 이미지가 됩니다.', show: () => [document.querySelector('#sellerPhotos')].filter(Boolean), onEnter: () => ensureSaved() },
     { title: '확인 · 게시', hint: '자동으로 작성된 소개와 배송 안내를 확인하고 [게시하기]를 누르세요.', fields: [4, 5], buttons: true, simpleIntro: true, required: ['oneLine', 'fulfillment'], onEnter: () => autofill() },
@@ -205,7 +205,7 @@
 
   function go(i, { validate = false } = {}) {
     const target = Math.max(0, Math.min(steps.length - 1, i));
-    if (target > 0 && !signedIn()) { current = 0; apply(); err.textContent = '먼저 Google로 로그인해 주세요.'; return; }
+    if (target > 0 && !signedIn()) { current = 0; apply(); err.textContent = '먼저 로그인해 주세요.'; return; }
     if (validate && target > current) {
       const miss = missing(steps[current]);
       if (form.elements.saleType?.value === 'direct' && steps[current].simpleProduct && !String(form.elements.stockQuantity?.value || '').trim()) miss.push('stockQuantity');

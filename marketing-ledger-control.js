@@ -97,7 +97,7 @@ async function resolveScope(request, env, { write = false } = {}) {
   const template = await templateFor(env, workspaceType, workspaceKey);
   if (!template) return { error:'이 workspace의 Marketing CRM 템플릿이 아직 활성화되지 않았습니다.', status:404, body };
   const identity = await supabaseIdentity(request);
-  if (!identity) return { error:'EKODI 로그인과 Marketing workspace 권한이 필요합니다.', status:401, body };
+  if (!identity) return { error:'로그인과 Marketing workspace 권한이 필요합니다.', status:401, body };
 
   let access = null;
   if (workspaceType === 'store') {

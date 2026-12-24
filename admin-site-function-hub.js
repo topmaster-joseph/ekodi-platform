@@ -267,9 +267,9 @@ html body .sidebar .admin-global-details[data-admin-site-classes="true"] .admin-
     if (catalog?.error === 'NO_MEMBER_SESSION' && restoreMemberSession(statusBox.parentElement)) { statusBox.textContent = '로그인 상태를 자동으로 되살리는 중입니다.'; return; }
     if (catalog?.error) {
       statusBox.textContent = catalog.error === 'NO_MEMBER_SESSION'
-        ? '통합 로그인 세션이 없어 사이트관리 메뉴를 읽지 못했습니다. 아래 링크로 로그인한 뒤 새로고침을 눌러 주세요.'
+        ? '로그인 세션이 없어 사이트관리 메뉴를 읽지 못했습니다. 아래 링크로 로그인한 뒤 새로고침을 눌러 주세요.'
         : `사이트관리 메뉴를 읽지 못했습니다(${catalog.error}). 새로고침을 눌러 다시 시도해 주세요.`;
-      if (catalog.error === 'NO_MEMBER_SESSION') { const a = el('a', '', ' 통합 로그인 ↗'); a.href = `/auth/?return_to=${encodeURIComponent(location.href)}`; a.target = '_blank'; a.rel = 'noopener'; statusBox.append(a); }
+      if (catalog.error === 'NO_MEMBER_SESSION') { const a = el('a', '', ' 로그인 ↗'); a.href = `/auth/?return_to=${encodeURIComponent(location.href)}`; a.target = '_blank'; a.rel = 'noopener'; statusBox.append(a); }
       return;
     }
     if (compare) { renderMatrix(); return; }

@@ -149,7 +149,7 @@ function render(data){
     card.append(head,summary,button);grid.append(card);
   }
 
-  if(data.plans.length===1)notice('이 서비스는 Google 통합로그인을 사용합니다. 유료 등급은 서비스별 요금이 확정될 때 같은 회원계정에 추가됩니다.');
+  if(data.plans.length===1)notice('이 서비스는 로그인하면 이용할 수 있습니다. 유료 등급은 서비스별 요금이 확정될 때 같은 회원계정에 추가됩니다.');
   else if(!data.canManagePlan)notice('등록된 역할과 이용등급을 확인했습니다. 이 조직·점포의 등급 변경은 점주·본사·회계 담당 권한에서 할 수 있습니다.','warn');
   else if(!data.billingReady)notice('무료·FLEX 선택은 바로 적용됩니다. PLUS 이상 월 구독은 토스페이먼츠 자동결제 계약키 연결 후 활성화됩니다.','warn');
   else if(store&&data.basePlan==='basic')notice('상인회 정회원 Basic은 유지됩니다. PLUS부터 점포 전용 AI 주소, PRO부터 고객 소유 도메인을 사용할 수 있습니다.');

@@ -168,7 +168,7 @@ async function setupAuth(){
   $('#exportPlans').hidden=false;
   await loadProjects();return;
  }
- $('#workspaceMode').textContent='EKODI Google 로그인으로 연구실을 연결합니다. 모든 연구자료 열람은 서버에서 다시 검증합니다.';
+ $('#workspaceMode').textContent='로그인하면 연구실이 연결됩니다. 모든 연구자료 열람은 서버에서 다시 검증합니다.';
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
  state.client=createClient(config.supabaseUrl,config.supabasePublishableKey,{auth:{detectSessionInUrl:true,persistSession:true}});
  const params=new URLSearchParams(location.hash.slice(1));
@@ -177,10 +177,10 @@ async function setupAuth(){
   finally{history.replaceState({},document.title,location.pathname+location.search)}
  }
  const {data}=await state.client.auth.getSession();state.session=data.session;
- const button=$('#authButton');button.hidden=false;button.textContent=state.session?'로그아웃':'Google 로그인';
- button.addEventListener('click',async()=>{if(state.session){await state.client.auth.signOut();state.session=null;button.textContent='Google 로그인';syncConsulting();await loadProjects()}else location.assign(authUrl())});
+ const button=$('#authButton');button.hidden=false;button.textContent=state.session?'로그아웃':'로그인';
+ button.addEventListener('click',async()=>{if(state.session){await state.client.auth.signOut();state.session=null;button.textContent='로그인';syncConsulting();await loadProjects()}else location.assign(authUrl())});
  const syncConsulting=()=>{$('#consultingForm').hidden=!(state.session&&config.consultationEnabled);$('#consultingUnavailable').hidden=Boolean(state.session&&config.consultationEnabled);};
- state.client.auth.onAuthStateChange((_e,next)=>{state.session=next;button.textContent=next?'로그아웃':'Google 로그인';syncConsulting();loadProjects()});
+ state.client.auth.onAuthStateChange((_e,next)=>{state.session=next;button.textContent=next?'로그아웃':'로그인';syncConsulting();loadProjects()});
  syncConsulting();
  await loadProjects();
 }
