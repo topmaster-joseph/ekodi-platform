@@ -272,6 +272,8 @@ jobs:
           else
             mkdir -p /tmp/ekodi-church-pages
             rsync -a --exclude='.git' --exclude='.github' church/ /tmp/ekodi-church-pages/
+            # EKODI-LINK-PREVIEW-002: shared church links show the church image, not the platform card.
+            node .ekodi-control/scripts/church-link-preview.mjs /tmp/ekodi-church-pages
             printf '{"contract":"ekodi.church-release.v1","sourceRepository":"topmaster-joseph/ekodi-church","sourceSha":"%s"}\n' "$CHURCH_SOURCE_SHA" > /tmp/ekodi-church-pages/church-release.json
           fi
           cd /tmp/ekodi-church-pages
