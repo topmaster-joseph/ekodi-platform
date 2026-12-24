@@ -370,6 +370,7 @@ function marketingMaker(me,storeName,useDraft){
     sync()}},el('div',{class:'my-min-grid'},storeField('기능',mode),storeField('만들 글',kind),storeField('말투',tone),storeField('가게 이름',name),storeField('알리고 싶은 내용',focus)),make),note,msg,result);
   return box;
 }
+const MK_CSS='.mk-row{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;padding:6px 0;border-top:1px solid #eef2f0}.mk-row .my-lib-choice{min-width:92px}.mk-row small{margin:0 0 0 auto}.mk-num{font-size:14px;white-space:nowrap}.mk-limit{width:76px;min-height:34px;padding:0 8px;border:1px solid #cfdcd6;border-radius:8px;font:inherit}.mk-master{display:flex;align-items:center;gap:8px;font-size:1.05rem;cursor:pointer}.mk-master input,.mk-row input[type=checkbox]{width:20px;height:20px;accent-color:#143f35}';
 async function marketingAdmin(box,run,flash=''){
   let d;try{d=await marketingFetch('/settings')}catch(error){if(run===localRun)box.replaceChildren(el('p',{class:'my-min-empty',text:error.status===403?'마케팅 AI 설정은 상인회 임원만 볼 수 있습니다.':'설정을 불러오지 못했습니다. '+error.message}));return}
   if(run!==localRun)return;
@@ -391,7 +392,7 @@ async function marketingAdmin(box,run,flash=''){
     if(master.checked!==d.enabled&&!confirm(master.checked?'상인회 마케팅 AI를 엽니다. 아래에서 켠 기능을 비회원·정회원이 바로 쓸 수 있습니다. 계속할까요?':'상인회 마케팅 AI를 닫습니다. 계속할까요?'))return;
     save.disabled=true;msg.textContent='저장 중…';
     try{await marketingFetch('/settings',{method:'PUT',body:JSON.stringify({version:d.version,enabled:master.checked,features})});if(run===localRun)await marketingAdmin(box,run,'저장했습니다.')}catch(error){save.disabled=false;msg.textContent=error.message}}});
-  box.replaceChildren(el('div',{class:'my-min my-mk'},el('div',{class:'my-min-head'},el('h2',{text:'마케팅 AI 설정'}),el('a',{class:'my-lib-link',href:'https://ekodi.kr/cgma/marketing',target:'_blank',rel:'noopener',text:'공개 화면 ↗'})),
+  box.replaceChildren(el('div',{class:'my-min my-mk'},el('style',{text:MK_CSS}),el('div',{class:'my-min-head'},el('h2',{text:'마케팅 AI 설정'}),el('a',{class:'my-lib-link',href:'https://ekodi.kr/cgma/marketing',target:'_blank',rel:'noopener',text:'공개 화면 ↗'})),
     el('section',{class:'my-min-card'},el('label',{class:'mk-master',for:'mkMaster'},master,el('b',{text:'서비스 열기'}),el('span',{class:'my-badge',text:d.enabled?'열림':'닫힘'})),el('p',{class:'my-min-note',text:'닫혀 있으면 아래 설정과 관계없이 아무도 쓸 수 없습니다. 횟수 0은 제한 없음입니다.'+(edit?'':' 설정은 회장(사이트 관리자)만 바꿀 수 있습니다.')})),
     ...cards,
     el('p',{class:'my-min-note',text:`AI 맞춤 홍보글은 상인회 전체 하루 ${d.aiToday.limit}회까지입니다(오늘 ${d.aiToday.used}회). 게시·예약·성과·홈페이지는 가게 AI 구독 기능이며, 여기서 끄면 상인회 화면에서만 숨깁니다. 요금은 바뀌지 않습니다.`}),
