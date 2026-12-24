@@ -136,3 +136,11 @@ test('바로 추가하기: added pictures follow the original screens one by one
  assert.equal((await w.call('save',{key,rev:d.rev,extra:['/x']})).status,400);assert.equal((await w.call('save',{key,rev:d.rev,extra:Array(13).fill(u('a'))})).status,400);
  assert.equal((await w.call('save',{key,rev:d.rev,extra:[]})).data.rev,a.rev);
 });
+
+test('opening the broadcast lays out script, screen and studio in three columns with the start button first',async()=>{
+ const html=await christmasWorshipPage(CHRISTMAS_WORSHIP_PATH+'presenter/').text();
+ assert.match(html,/grid-template-areas:"send tools tools" "step head live" "read screen live" "edit print live"/);
+ assert.match(html,/id="nextslide"/);
+ assert.match(html,/broadcast-actions\{order:-9!important/);
+ assert.doesNotMatch(await christmasWorshipPage(CHRISTMAS_WORSHIP_PATH).text(),/id="nextslide"/);
+});
