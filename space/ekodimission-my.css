@@ -81,3 +81,11 @@
 
 .my-action[hidden]{display:none}
 .my-action[data-my-event]{border-color:var(--accent);background:#f2f6ef}
+/* 2026-12-24 로그인 전 안내 한 줄, 내용이 짧아도 바닥글은 화면 아래에 */
+.my-notice-login{display:grid;place-items:center;min-height:64px;padding:.8rem 1rem;color:var(--accent);font-weight:800;text-decoration:none}
+.my-notice-login:hover,.my-notice-login:focus-visible{text-decoration:underline;text-underline-offset:4px}
+.my-notice-all[hidden]{display:none}
+.my-wrap{padding-bottom:2rem}
+html[data-ekodi-mission-member-home] body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+html[data-ekodi-mission-member-home] body>main{flex:1 0 auto}
+html[data-ekodi-mission-member-home] body>.site-footer{flex:none}
