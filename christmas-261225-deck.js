@@ -45,18 +45,19 @@ export function buildGroups({sheet=worshipSheet(),blocks=[]}={}){
 }
 // edits: {key:{kicker,title,body,foot,script,images,full}} — 고친 칸만 담는다. 본문은 빈 줄로 나누면 여러 화면이 된다.
 // images: 기본 그림 이름 또는 올린 그림(u-해시). full이면 그림만 크게(악보 등), 한 장이 한 화면이다.
+// extra: 「바로 추가하기」로 이 순서 뒤에 붙인 이미지 화면(악보 등). 원래 화면은 그대로 두고 한 장씩 이어진다.
 export const bodyText=pages=>pages.map(p=>p.join('\n')).join('\n\n');
 export const bodyPages=body=>{const p=String(body||'').replace(/\r\n?/g,'\n').split(/\n[ \t]*\n/).map(t=>t.split('\n').map(l=>l.trim()).filter(Boolean)).filter(t=>t.length);return p.length?p:[[]]};
 export const IMAGE_ID=/^u-[0-9a-f]{64}$/;
 export const validImage=name=>typeof name==='string'&&(Object.hasOwn(IMAGES,name)||IMAGE_ID.test(name));
 export const imageUrl=name=>IMAGE_ID.test(name)?'/storage/api/control/storage/google/christmas-261225/image/'+name.slice(2):'/ekodichurch/christmas/261225/img/'+name+'.svg';
-export const groupFields=g=>({kicker:g.kicker,title:g.title,body:bodyText(g.pages),foot:g.foot,script:g.script||'',images:g.images||[],full:false});
+export const groupFields=g=>({kicker:g.kicker,title:g.title,body:bodyText(g.pages),foot:g.foot,script:g.script||'',images:g.images||[],full:false,extra:[]});
 export function buildSlides(source,edits={}){
  return buildGroups(source).flatMap(g=>{
   const e=edits[g.key]||{},m={...groupFields(g),...e},text=bodyPages(m.body),full=m.full&&m.images.length>0;
-  const pages=full?m.images.map(name=>({lines:[],name})):text.map(lines=>({lines,name:m.images[0]}));
-  return pages.map(({lines,name},i)=>({key:g.key,step:g.step,page:i+1,pages:pages.length,kicker:m.kicker,title:m.title||g.title,lines,foot:m.foot,...(name?{image:imageUrl(name)}:{}),...(full?{full:true}:{}),
-   script:m.script||(full?text.flat():lines).join('\n\n'),edit:{kicker:m.kicker,title:m.title,body:m.body,foot:m.foot,script:m.script,images:m.images,full:!!m.full},edited:Object.keys(e).length>0}));
+  const pages=[...(full?m.images.map(name=>({lines:[],name,full})):text.map(lines=>({lines,name:m.images[0]}))),...m.extra.map(name=>({lines:[],name,full:true}))];
+  return pages.map(({lines,name,full},i)=>({key:g.key,step:g.step,page:i+1,pages:pages.length,kicker:m.kicker,title:m.title||g.title,lines,foot:m.foot,...(name?{image:imageUrl(name)}:{}),...(full?{full:true}:{}),
+   script:m.script||(full?text.flat():lines).join('\n\n'),edit:{kicker:m.kicker,title:m.title,body:m.body,foot:m.foot,script:m.script,images:m.images,full:!!m.full,extra:m.extra},edited:Object.keys(e).length>0}));
  });
 }
 export const publicOrder=sheet=>sheet.rows.map(([name,content,who])=>[name,content,who||'']);
