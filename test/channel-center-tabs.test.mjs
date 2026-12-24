@@ -47,7 +47,7 @@ test('site admin menus are named 채널관리 and the channel page is split into
   assert.match(js, /const channelPublicLink=/);
   assert.match(js, /mountChannelCenterTabs\(document\.querySelector\('\.channel-workbench'\)/);
   const src = mountChannelCenterTabs.toString();
-  for (const label of ['한눈에 보기', '링크 확인', '채널 연결', '자동게시 설정', '게시 기록', '검색·홍보']) assert.ok(src.includes(label), label);
+  for (const label of ['채널 계정', '방송 송출', '자동게시', '게시 기록', '링크 확인', '검색·홍보']) assert.ok(src.includes(label), label);
   assert.match(src, /#ch=/, 'selected tab can be linked');
 });
 

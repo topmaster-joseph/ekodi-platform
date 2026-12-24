@@ -8,6 +8,7 @@ import { mallGrowthDashboardSnapshot } from './mall-growth-dashboard.js';
 import { growthOsSnapshot } from './ekodi-growth-os.js';
 import { verifyGrowthDiscovery } from './ekodi-growth-discovery-audit.js';
 import { channelCatalogSnapshot } from './channel-publishing-catalog.js';
+import { channelAutomationActor, resolveChannelAutomationSubject } from './channel-automation-subject.js';
 import { selectAuthorizedYouTubeChannels } from './youtube-brand-channel-verification.js';
 import { youtubeDataApiDisabledProject } from './youtube-data-api-readiness.js';
 import { FB_REELS_DAILY_LIMIT, absoluteFacebookUrl, instagramPermalink, instagramPublishingQuota, instagramQuotaDecision, metaAiLabelFields, publishFacebookReel, publishInstagramReel } from './channel-meta-reels-adapter.js';
@@ -131,7 +132,13 @@ async function authSubject(request, env, write = false) {
   if (!identity) return { error:'AUTH_REQUIRED', status:401 };
   const url = new URL(request.url);
   const params = subjectParams(url);
-  const subject = await resolveSubject(env,identity,params.type,params.key);
+  let subject = await resolveSubject(env,identity,params.type,params.key);
+  // CHANNEL-CENTER-UNIFIED-001: 게시 엔진과 같은 사이트 권한 판정(중앙 로그인의 사이트 역할·최고관리자)을 함께 인정한다.
+  if ((!subject || !subject.writable) && params.type === 'tenant') {
+    const actor = await channelAutomationActor(request,env);
+    const shared = actor ? await resolveChannelAutomationSubject(env,actor,'tenant',params.key) : null;
+    if (shared && (!subject || shared.writable)) subject = { type:'tenant', key:subject?.key || shared.key, role:shared.role, writable:shared.writable };
+  }
   if (!subject) return { error:'SUBJECT_FORBIDDEN', status:403 };
   if (write && !subject.writable) return { error:'SUBJECT_READ_ONLY', status:403 };
   return { identity, subject };
@@ -361,7 +368,8 @@ async function upsertPublishChannel(env, subject, {provider,channelType,displayN
   const current=await env.DB.prepare('SELECT status,config_json FROM marketing_publish_channels WHERE subject_type=? AND subject_key=? AND provider=? AND channel_type=? AND external_account_id=?').bind(subject.type,subject.key,provider,channelType,externalId).first();
   const autoProviders=ownedAutoSubject?['facebook','instagram','threads','youtube']:['facebook','instagram','threads'];
   const defaults=autoSubject?{autoPublishEnabled:autoProviders.includes(provider),maxPostsPerDay:1,minHoursBetweenPosts:6,publishWindowStart:'08:00',publishWindowEnd:'22:00',timezone:'Asia/Seoul',maxAttempts:5}:{autoPublishEnabled:false,maxPostsPerDay:0,minHoursBetweenPosts:0,publishWindowStart:'08:00',publishWindowEnd:'22:00',timezone:'Asia/Seoul',maxAttempts:5};
-  const config={...defaults,...safeParse(current?.config_json,{}),credentialMode:'oauth-vault',oauthConnectionId:connectionId};
+  const stored=safeParse(current?.config_json,{}),kept=stored.removedAt?{}:stored; // 삭제했던 채널을 다시 연결하면 새 채널로 시작한다.
+  const config={...defaults,...kept,credentialMode:'oauth-vault',oauthConnectionId:connectionId};
   const auto=config.autoPublishEnabled!==false;
   const status=auto?'active':'paused';
   await env.DB.prepare(`INSERT INTO marketing_publish_channels(subject_type,subject_key,provider,channel_type,display_name,external_account_id,credential_ref,status,config_json,last_check_at,last_error,created_at,updated_at)
@@ -561,7 +569,7 @@ async function youtubeCallback(request, env) {
 
 async function listConnections(request, env, subject) {
   const result = await env.DB.prepare(`SELECT id,provider,resource_type,external_id,display_name,token_expires_at,scopes_json,status,metadata_json,last_check_at,last_error,created_at,updated_at
-    FROM marketing_oauth_connections WHERE subject_type=? AND subject_key=? ORDER BY provider,display_name`).bind(subject.type,subject.key).all();
+    FROM marketing_oauth_connections WHERE subject_type=? AND subject_key=? AND NOT (status='revoked' AND last_error='deleted_by_admin') ORDER BY provider,display_name`).bind(subject.type,subject.key).all();
   const settings=await channelSettingsMap(env,subject);
   const connections = (result.results || []).map(row => ({...row,scopes:safeParse(row.scopes_json,[]),metadata:safeParse(row.metadata_json,{}),settings:settings.get(row.provider+':'+row.external_id)||null}));
   const platform=platformReadiness(env);

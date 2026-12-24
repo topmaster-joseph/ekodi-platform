@@ -20,12 +20,11 @@ test('Mall channel console unifies connection policy AI allocation and job recov
   assert.match(ui,/maxAttempts/);
   assert.match(ui,/data-job-action/);
   assert.match(ui,/MALL_CHANNEL_CSS/);
-  assert.match(ui,/channel-quickbar/);
-  assert.match(ui,/빠른 시작/);
+  // 「빠른 시작」 막대는 채널 계정 탭과 중복이라 2026-12-24 제거(CHANNEL-CENTER-UNIFIED-001).
+  assert.doesNotMatch(ui,/<section class='channel-quickbar'>/);
   assert.match(ui,/channel-main-grid/);
   // 설정 안내(channel-help) 사이드바는 빠른 시작과 중복이라 2026-12-06 제거.
   assert.doesNotMatch(ui,/<aside class='channel-help'>/);
-  assert.match(ui,/YouTube 최초 연결/);
   assert.match(ui,/관리자 로그인으로 사용/);
   assert.match(ui,/연결 유지/);
   assert.match(ui,/외부 채널 연결 관리/);

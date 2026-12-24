@@ -480,7 +480,7 @@ const marketingGrowthTouched=changedFiles.some(file=>[
   'marketing-growth-entry.js',
   // marketing-growth-worker.js imports these channel-*.js modules. They also match the
   // Marketing Publishing regex, but the Growth worker bundles its own copy: ship both lanes.
-  'channel-publishing-catalog.js',
+  'channel-automation-subject.js','channel-publishing-catalog.js',
   'channel-meta-reels-adapter.js',
   'channel-publish-hardening.js',
   'wrangler.marketing-growth.toml',

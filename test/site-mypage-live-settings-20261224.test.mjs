@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { withLiveMenu, siteLiveStudioPath } from '../site-live-menu.js';
+import { withLiveMenu, siteLiveStudioPath, siteLiveDeliveryPaths } from '../site-live-menu.js';
 import { isFirstPartySiteStudioFrame } from '../platform-security-policy.js';
 
 const hub = Object.freeze({ role: 'owner', groups: [{ id: 'site', label: '사이트', items: [{ key: 'home', label: '홈', href: '/mission/admin/?embed=my' }] }] });
@@ -17,6 +17,17 @@ test('사이트관리 adds 방송설정·채널설정 for each registered live s
   ]);
   assert.equal(withLiveMenu(out, 'ekodimission'), out, 'never duplicated');
   assert.equal(siteLiveStudioPath('cgma'), '/cgma/live/');
+});
+
+test('CHANNEL-CENTER-UNIFIED-001: channel settings live only in 채널관리, with 방송설정 right beside it', () => {
+  const withCenter = { groups: [{ id: 'communication', label: '소통 · 홍보', items: [{ key: 'publishing', label: '채널관리', href: '/ekodimission/admin/publishing?embed=my' }, { key: 'mail', label: '메일', href: '/x' }] }] };
+  const out = withLiveMenu(withCenter, 'ekodimission');
+  assert.deepEqual(out.groups.map((g) => g.items.map((i) => i.key)), [['publishing', 'live-broadcast', 'mail']]);
+  assert.equal(withLiveMenu(out, 'ekodimission'), out);
+  const paths = siteLiveDeliveryPaths();
+  assert.equal(paths.ekodimission, '/mission/live/?mode=studio&embed=my&studioTab=delivery');
+  assert.equal(paths['ekodi-church'], '/live/church/?mode=studio&embed=church-mypage&studioTab=delivery');
+  for (const [key, src] of Object.entries(paths)) if (key !== 'ekodi-church' && key !== 'ekodichurch') assert.equal(isFirstPartySiteStudioFrame(new URL(src, 'https://ekodi.kr'), req(), html), true, key);
 });
 
 test('church keeps its own tabs; unknown sites get nothing', () => {

@@ -139,7 +139,7 @@ export async function listServiceChannels(request, env) {
   const input = subjectFrom(request,env,identity);
   if (!input) return {status:403,body:{error:'CHANNEL_SERVICE_SUBJECT_FORBIDDEN'}};
   const result = await env.DB.prepare(`SELECT id,provider,channel_type,display_name,external_account_id,status,config_json,last_check_at,last_error,updated_at
-    FROM marketing_publish_channels WHERE subject_type=? AND subject_key=? ORDER BY id DESC`).bind(input.type,input.key).all();
+    FROM marketing_publish_channels WHERE subject_type=? AND subject_key=? AND config_json NOT LIKE '%"removedAt"%' ORDER BY id DESC`).bind(input.type,input.key).all();
   const channels = (result.results || []).map(row=>({
     id:Number(row.id),provider:row.provider,channelType:row.channel_type,displayName:row.display_name,
     externalAccountId:row.external_account_id,status:row.status,config:safeParse(row.config_json,{}),
