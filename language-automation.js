@@ -80,23 +80,25 @@ export async function sha256Hex(value){
 async function metaValue(db,key){const row=await db.prepare('SELECT value FROM language_automation_meta WHERE key=?').bind(key).first();return clean(row?.value,500)}
 async function setMeta(db,key,value){await db.prepare('INSERT INTO language_automation_meta (key,value,updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at').bind(key,String(value),now()).run()}
 
+// One site's rows. INSERT OR IGNORE: existing stages and admin publish/hide decisions are never changed.
+async function seedSiteRows(env,siteId,timestamp=now()){
+  const published=new Set(publishedLocalesForService(siteId));
+  for(const language of EKODI_LANGUAGE_REGISTRY.languages){
+    const stage=language.locale===SOURCE_LOCALE?'source':published.has(language.locale)?'published':'queued';
+    const publicationStatus=language.locale===SOURCE_LOCALE||published.has(language.locale)?'published':'hidden';
+    await env.DB.prepare(`INSERT OR IGNORE INTO language_site_state
+      (service_id,locale,stage,updated_at,published_at) VALUES (?,?,?,?,?)`).bind(siteId,language.locale,stage,timestamp,stage==='published'?timestamp:null).run();
+    await env.DB.prepare(`INSERT OR IGNORE INTO language_publication_state
+      (service_id,locale,publication_status,publication_updated_at,publication_source) VALUES (?,?,?,?,?)`).bind(siteId,language.locale,publicationStatus,timestamp,'registry-seed').run();
+  }
+}
 export async function seedLanguageAutomation(env){
   if(!env.DB?.prepare)return false;
   const seedVersion=`${EKODI_LANGUAGE_REGISTRY.version}:${EKODI_SERVICE_MANIFEST.version}`;
   if(await metaValue(env.DB,REGISTRY_SEED_KEY)===seedVersion){await promoteRegistryPublications(env);return false;}
   const sites=[{id:'ekodi'},...EKODI_SERVICE_MANIFEST.services,...MANAGED_LANGUAGE_SITES];
   const timestamp=now();
-  for(const site of sites){
-    const published=new Set(publishedLocalesForService(site.id));
-    for(const language of EKODI_LANGUAGE_REGISTRY.languages){
-      const stage=language.locale===SOURCE_LOCALE?'source':published.has(language.locale)?'published':'queued';
-      const publicationStatus=language.locale===SOURCE_LOCALE||published.has(language.locale)?'published':'hidden';
-      await env.DB.prepare(`INSERT OR IGNORE INTO language_site_state
-        (service_id,locale,stage,updated_at,published_at) VALUES (?,?,?,?,?)`).bind(site.id,language.locale,stage,timestamp,stage==='published'?timestamp:null).run();
-      await env.DB.prepare(`INSERT OR IGNORE INTO language_publication_state
-        (service_id,locale,publication_status,publication_updated_at,publication_source) VALUES (?,?,?,?,?)`).bind(site.id,language.locale,publicationStatus,timestamp,'registry-seed').run();
-    }
-  }
+  for(const site of sites)await seedSiteRows(env,site.id,timestamp);
   await setMeta(env.DB,REGISTRY_SEED_KEY,seedVersion);
   await promoteRegistryPublications(env);
   return true;
@@ -320,7 +322,11 @@ async function publicServiceStatus(env,id){
   if(!env.DB?.prepare)return degraded;
   try{
     await seedLanguageAutomation(env);
-    const rows=await stateRows(env,service.id);
+    let rows=await stateRows(env,service.id);
+    // LANG-NEW-SITE-SEED-20261225: the bulk seed runs only when a registry/manifest version changes, so a
+    // site added without a version bump (print, homepage, singles, ai, gongbang, policy) had no rows and
+    // answered 503 on every page. Fill just that site once; partial rows still fail closed below.
+    if(!rows.length){await seedSiteRows(env,service.id);rows=await stateRows(env,service.id);}
     const supported=new Set(EKODI_LANGUAGE_REGISTRY.languages.map(language=>language.locale));
     const seen=new Set(rows.map(row=>row.locale));
     if(rows.length!==supported.size||seen.size!==supported.size||

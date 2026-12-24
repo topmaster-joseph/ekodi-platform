@@ -142,3 +142,26 @@ test('source changes hide previously published translations until revalidated',a
     assert.equal(data.serviceId,service);
   }
 });
+
+test('LANG-NEW-SITE-SEED: a registered site without rows is filled once and answers 200; unknown and partial stay as before',async()=>{
+  const state=new Map(),publication=new Map();let writes=0;
+  const DB={prepare(sql){let args=[];return{
+    bind(...values){args=values;return this},
+    async first(){return {value:SEED_VERSION}},
+    async all(){return {results:[...state.values()].filter(row=>row.service_id===args[0]).map(row=>({...row,...publication.get(row.service_id+row.locale)}))}},
+    async run(){
+      if(/INSERT OR IGNORE INTO language_site_state/.test(sql)){writes++;const k=args[0]+args[1];if(!state.has(k))state.set(k,{service_id:args[0],locale:args[1],stage:args[2]})}
+      else if(/INSERT OR IGNORE INTO language_publication_state/.test(sql)){writes++;const k=args[0]+args[1];if(!publication.has(k))publication.set(k,{publication_status:args[2]})}
+      return {success:true}}
+  }}};
+  const get=id=>handleLanguageAutomationPublic(new Request('https://ekodi.kr/api/i18n/v1/status?service='+id),{DB});
+  for(const id of ['print','homepage','singles','ai','gongbang','policy']){
+    const before=writes,response=await get(id);
+    assert.equal(response.status,200,id);
+    assert.ok((await response.json()).publishedLocales.includes('ko-KR'),id);
+    assert.equal(writes-before,EKODI_LANGUAGE_REGISTRY.languages.length*2,id);
+  }
+  const settled=writes;await get('print');assert.equal(writes,settled,'no further writes once filled');
+  state.delete('print'+EKODI_LANGUAGE_REGISTRY.languages.at(-1).locale);
+  assert.equal((await get('print')).status,503,'partial rows are not repaired silently');
+});
