@@ -65,7 +65,7 @@ let routing=false;
 let currentWorkspaces=[];
 let fallbackWorkspaceKey=null;
 
-$('serviceName').textContent=config.name;
+$('serviceName').textContent=window.EKODI_LOGIN_SITE_NAME||config.name;
 if(marketing){
   $('signedOutCopy').textContent='Google 계정으로 무료회원이 됩니다. 개인 공간은 바로 사용할 수 있고, 사업장·단체 공간은 별도 권한으로 연결됩니다.';
   $('requestAccess').textContent='Marketing AI Pro 사용신청';
