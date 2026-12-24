@@ -72,3 +72,16 @@ test('order amount comes from the estimate and payment must match exactly', () =
   assert.deepEqual([...verifyHomepagePayment(order, { orderId: order.orderId, totalAmount: 100, status: 'DONE' }).reasons], ['amount-mismatch']);
   assert.throws(() => homepageOrderPlan({ slug: 'bad' }, { firstPayment: 1 }));
 });
+
+test('subscription sites keep their own colors over the shared workspace shell', () => {
+  const html = renderHomepageSiteHtml(site, 'hp-abcd1234', '', { aiPhotos: true }).html;
+  assert.match(html, /html\[data-ekodi-shell-surface\] body\.design-site\.design-site[^{]*\{background:var\(--bg\)!important;color:var\(--text\)!important\}/);
+  assert.match(html, /\.design-site :where\(h1,h2,h3,h4\)\{color:var\(--text\)\}/);
+});
+
+test('photo fallback reports a short reason code', async () => {
+  const r = await serveHomepagePhoto(new Request('https://ekodi.kr/hp-abcd1234/photo/g1'), { HOMEPAGE_AI_PHOTOS: 'on', AI: { run: async () => { throw new Error('5016: seed out of range!'); } } }, 'hp-abcd1234', 'g1', { fetchSite: async () => site, cache: null });
+  assert.equal(r.headers.get('x-ekodi-photo-reason'), 'ai:5016:-seed-out-of-range-');
+  const off = await serveHomepagePhoto(new Request('https://ekodi.kr/hp-abcd1234/photo/g1'), {}, 'hp-abcd1234', 'g1', { cache: null });
+  assert.equal(off.headers.get('x-ekodi-photo-reason'), 'no-ai-binding');
+});

@@ -49,8 +49,10 @@ export function homepagePhotoPlan(site = {}, slug = '', fieldId = 'brand') {
 
 const FALLBACK_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e9efe9"/><stop offset="1" stop-color="#c9d8cf"/></linearGradient></defs><rect width="1200" height="800" fill="url(#g)"/></svg>';
 
-function fallback() {
-  return new Response(FALLBACK_SVG, { status: 200, headers: { 'content-type': 'image/svg+xml', 'cache-control': 'no-store', 'x-ekodi-route': 'space-homepage-photo-fallback', 'x-content-type-options': 'nosniff' } });
+function fallback(reason = 'unknown') {
+  // 원인 코드만 헤더로 남긴다(비밀·고객 정보 없음). 운영 점검·자가 진단용.
+  const code = String(reason).replace(/[^a-zA-Z0-9_.:-]+/g, '-').slice(0, 80);
+  return new Response(FALLBACK_SVG, { status: 200, headers: { 'content-type': 'image/svg+xml', 'cache-control': 'no-store', 'x-ekodi-route': 'space-homepage-photo-fallback', 'x-ekodi-photo-reason': code, 'x-content-type-options': 'nosniff' } });
 }
 
 function base64Bytes(b64) {
@@ -73,7 +75,7 @@ export async function serveHomepagePhoto(request, env, slug, role, { fetchSite, 
     const hit = await cache.match(cacheKey).catch(() => null);
     if (hit) return hit;
   }
-  if (!homepagePhotosEnabled(env)) return fallback();
+  if (!homepagePhotosEnabled(env)) return fallback(env?.AI?.run ? 'disabled' : 'no-ai-binding');
   const site = fetchSite ? await fetchSite(slug, env) : null;
   if (!site?.published) return new Response('Not Found', { status: 404, headers: { 'cache-control': 'no-store' } });
   const plan = homepagePhotoPlan(site, slug, resolveHomepageDesign(site, slug).field.id)[role];
@@ -81,9 +83,9 @@ export async function serveHomepagePhoto(request, env, slug, role, { fetchSite, 
   try {
     const out = await runWorkersAi(env, HOMEPAGE_PHOTO_MODEL, { prompt: plan.prompt, steps: 8, seed: plan.seed }, { capability: 'marketing', module: 'homepage-photo', waitUntil });
     bytes = base64Bytes(out?.image);
-    if (bytes.length < 1000) throw new Error('empty_image');
-  } catch {
-    return fallback();
+    if (bytes.length < 1000) throw new Error(`empty_image_${typeof out}_${Object.keys(out || {}).join('.')}`);
+  } catch (error) {
+    return fallback(`ai:${error?.message || error}`);
   }
   const response = new Response(request.method === 'HEAD' ? null : bytes, {
     status: 200,
