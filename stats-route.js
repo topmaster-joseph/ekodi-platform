@@ -211,6 +211,25 @@ export async function loadWeather(env,{station='mokpo',days=30,fetchImpl=globalT
     retrievedAt:new Date(now()).toISOString(),station:st.ko,stationEn:st.en,stationId:st.id,start,end,stale:r.stale,
     summary:{avgTa:avg(v('avgTa')),minTa:v('minTa').length?Math.min(...v('minTa')):null,maxTa:v('maxTa').length?Math.max(...v('maxTa')):null,sumRn:Math.round(v('sumRn').reduce((x,y)=>x+y,0)*10)/10,rainDays:daysOut.filter(d=>(d.sumRn||0)>=0.1).length},days:daysOut};
 }
+// ---------- 오늘의 지표 brief (EKODI-STATS-001, 2026-12-25) ----------
+// 모든 에코디 사이트가 공통으로 쓰는 가벼운 요약. 각 항목은 이미 검증된 원출처 어댑터의 캐시를 재사용하고,
+// 실패한 항목은 빼고 보낸다(가상 수치 없음). 공개 통계라 자격증명 없이 어느 에코디 도메인에서도 읽을 수 있다.
+export async function loadStatsBrief(env,{fetchImpl=globalThis.fetch,ctx,now=()=>Date.now()}={}){
+  const opt={fetchImpl,ctx,now},items=[];
+  const [sg,st,ec,wx]=await Promise.allSettled([
+    sgisConnected(env)?loadSgisLocal(env,opt):Promise.reject(new Error('off')),
+    datagokrConnected(env)?loadLocalStores(env,opt):Promise.reject(new Error('off')),
+    ecosConnected(env)?loadEcosIndicators(env,{...opt,months:13}):Promise.reject(new Error('off')),
+    datagokrConnected(env)?loadWeather(env,opt):Promise.reject(new Error('off'))]);
+  if(sg.status==='fulfilled'){const c=sg.value.rows.find(r=>r.name==='청계면');
+    if(c&&c.population!=null)items.push({id:'cheonggye_population',ko:'청계면 인구',en:'Cheonggye pop.',value:c.population,unit:'명',basis:sg.value.populationYear+'년 총조사',source:'SGIS'});}
+  if(st.status==='fulfilled'){const c=st.value.byDong.find(r=>r.name==='청계면');
+    if(c)items.push({id:'cheonggye_stores',ko:'청계면 점포',en:'Cheonggye shops',value:c.count,unit:'곳',basis:'상가(상권)정보',source:'소상공인시장진흥공단'});}
+  if(ec.status==='fulfilled'){for(const id of ['base_rate','usdkrw']){const s=ec.value.series.find(x=>x.id===id);const p=s&&[...s.points].reverse().find(x=>x.value!=null);
+    if(p)items.push({id,ko:id==='base_rate'?'기준금리':'원/달러',en:id==='base_rate'?'Base rate':'KRW/USD',value:p.value,unit:id==='base_rate'?'%':'원',basis:p.period.slice(0,4)+'.'+p.period.slice(4),source:'한국은행 ECOS'});}}
+  if(wx.status==='fulfilled'&&wx.value.summary.avgTa!=null)items.push({id:'mokpo_temp30',ko:'목포 30일 평균기온',en:'Mokpo 30-day temp',value:wx.value.summary.avgTa,unit:'℃',basis:'~'+wx.value.end.slice(4,6)+'.'+wx.value.end.slice(6),source:'기상청 ASOS'});
+  return {service:'ekodi-stats',generatedAt:new Date(now()).toISOString(),link:'https://ekodi.kr/stats',items};
+}
 // ---------- SGIS 읍면동 통계 (2026-12-11) ----------
 export const sgisConnected=env=>Boolean(env&&typeof env.SGIS_CONSUMER_KEY==='string'&&env.SGIS_CONSUMER_KEY.trim()&&typeof env.SGIS_CONSUMER_SECRET==='string'&&env.SGIS_CONSUMER_SECRET.trim());
 const sgisToken={token:null,expiresAt:0};
@@ -285,6 +304,10 @@ export async function routeStats(request,env,ctx,{fetchImpl=globalThis.fetch}={}
   if(path===PREFIX+'/app.js')return new Response(head?null:STATS_JS,{headers:headers('text/javascript; charset=utf-8')});
   if(path===PREFIX+'/api/catalog')return json(statsCatalog(env),200,{'cache-control':'public, max-age=600'});
   if(path===PREFIX+'/api/health')return json({ok:true,...statsHealth(Date.now(),env),kosis:{connected:kosisConnected(env),breakerOpen:Date.now()<kstate.openUntil,consecutiveFailures:kstate.failures,lastSuccessAt:kstate.lastSuccessAt,lastFailureAt:kstate.lastFailureAt,lastError:kstate.lastError},ecos:{connected:ecosConnected(env),...upstreamHealth('ecos')},sgis:{connected:sgisConnected(env),...upstreamHealth('sgis')},datagokr:{connected:datagokrConnected(env),...upstreamHealth('datagokr')}});
+  if(path===PREFIX+'/api/brief'){
+    const body=await loadStatsBrief(env,{fetchImpl,ctx});
+    return json({ok:true,...body},200,{'cache-control':'public, max-age=1800','access-control-allow-origin':'*','vary':'Origin'});
+  }
   if(path===PREFIX+'/api/stores/local'){
     try{return json({ok:true,...await loadLocalStores(env,{fetchImpl,ctx})},200,{'cache-control':'public, max-age=3600'})}
     catch(error){return json({ok:false,error:String(error?.message||'stores_failed').slice(0,60),source:'datagokr'},error.status||502,{'retry-after':'60'})}
@@ -338,6 +361,7 @@ export function statsHtml(){
 <h1 data-ko="데이터로 공동체의 내일을 읽다" data-en="Read tomorrow's community through data">데이터로 공동체의 내일을 읽다</h1>
 <form class="st-search" id="stSearch" role="search"><input id="stQuery" type="search" autocomplete="off" placeholder="예: 한국 65세 이상 인구 비율, 일본 기대수명, GDP 성장률" aria-label="통합 통계 검색"><button type="submit" data-ko="검색" data-en="Search">검색</button></form>
 <ul class="st-suggest" id="stSuggest" hidden></ul></header>
+<section class="st-brief" id="stBrief" aria-label="오늘의 지표"></section>
 <nav class="st-tabs" role="tablist" aria-label="통계 메뉴">${cards}</nav>
 <section class="st-panel" id="stPanel" aria-live="polite"><p class="st-muted">불러오는 중…</p></section>
 <p class="st-foot"><span data-ko="표시되는 수치는 원출처 API 응답 또는 계산 엔진 결과이며, 가상 수치를 쓰지 않습니다. 미연동 기관은 '미연동'으로 표시합니다." data-en="All figures come from official source APIs or the deterministic engine; no synthetic numbers are shown. Unconnected sources are labelled as such.">표시되는 수치는 원출처 API 응답 또는 계산 엔진 결과이며, 가상 수치를 쓰지 않습니다. 미연동 기관은 '미연동'으로 표시합니다.</span> <a href="/trend">에코디 트렌드(변화 감지·전망) →</a></p>
@@ -376,7 +400,7 @@ export const STATS_CSS=`:root{--st-ink:#0f1b2d;--st-sub:#5a6577;--st-line:#e3e8e
 .st-badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:.75rem;font-weight:700}.st-live{background:#dcfce7;color:#166534}.st-key{background:#fef3c7;color:#92400e}.st-cat{background:#eef2f8;color:#475569}
 .st-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}.st-list li{border:1px solid var(--st-line);border-radius:10px;padding:10px}
 .st-path{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}.st-path span{padding:6px 10px;border-radius:10px;background:var(--st-bg);font-size:.88rem}.st-path b{color:var(--st-gold)}
-.st-kosis{margin:0 0 18px}.st-hl th,.st-hl td{background:#fff7d6;font-weight:700}.st-total th,.st-total td{border-top:2px solid var(--st-line,#d6dbe4);font-weight:700}.st-tablewrap{overflow-x:auto}.st-num{text-align:right;font-variant-numeric:tabular-nums}.st-spark{color:#1d4ed8;vertical-align:middle}.st-src{font-size:.8rem;color:var(--st-sub);word-break:break-all}.st-retry{margin-top:8px;padding:8px 14px;border:1px solid var(--st-line,#d6dbe4);border-radius:10px;background:#fff;font:inherit;cursor:pointer}.st-alert{padding:10px 12px;border-radius:10px;background:#fff4f2;color:#9a2b16;font-size:.9rem}.st-muted{color:var(--st-sub);font-size:.88rem}
+.st-kosis{margin:0 0 18px}.st-brief{margin:18px 0}.st-brief__title{font-size:1.05rem;margin:0 0 10px}.st-brief__grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.st-brief__card{border:1px solid var(--st-line,#d6dbe4);border-radius:14px;padding:12px 14px;background:#fff;display:flex;flex-direction:column;gap:4px}.st-brief__label{font-size:.82rem;color:var(--st-sub,#5b6472)}.st-brief__value{font-size:1.35rem;font-variant-numeric:tabular-nums}.st-brief__value small{font-size:.8rem;margin-left:2px;font-weight:600}.st-brief__basis{font-size:.72rem;color:var(--st-sub,#5b6472)}.st-hl th,.st-hl td{background:#fff7d6;font-weight:700}.st-total th,.st-total td{border-top:2px solid var(--st-line,#d6dbe4);font-weight:700}.st-tablewrap{overflow-x:auto}.st-num{text-align:right;font-variant-numeric:tabular-nums}.st-spark{color:#1d4ed8;vertical-align:middle}.st-src{font-size:.8rem;color:var(--st-sub);word-break:break-all}.st-retry{margin-top:8px;padding:8px 14px;border:1px solid var(--st-line,#d6dbe4);border-radius:10px;background:#fff;font:inherit;cursor:pointer}.st-alert{padding:10px 12px;border-radius:10px;background:#fff4f2;color:#9a2b16;font-size:.9rem}.st-muted{color:var(--st-sub);font-size:.88rem}
 .st-foot{color:var(--st-sub);font-size:.8rem;margin:14px 2px}
 @media (max-width:860px){.st-tabs{grid-template-columns:repeat(4,1fr)}}
 @media (max-width:560px){.st-field select,.st-field input{width:100%}.st-hero{padding:20px 16px;border-radius:16px}.st-tabs{grid-template-columns:repeat(3,1fr)}.st-tab{padding:8px;font-size:.82rem}.st-panel{padding:14px}.st-row{flex-direction:column;align-items:stretch}}
@@ -490,6 +514,10 @@ function loadWeatherPanel(){return loadPanel('stWeather','/stats/api/weather/dai
    +'<tr><th scope="row">'+(lang==='en'?'Mean temperature':'평균기온')+'</th><td class="st-num">'+(s.avgTa==null?'-':esc(String(s.avgTa))+'℃')+'</td><td>'+spark(j.days.map(x=>({value:x.avgTa})))+'</td></tr>'
    +'<tr><th scope="row">'+(lang==='en'?'Lowest / highest':'최저 / 최고')+'</th><td class="st-num">'+(s.minTa==null?'-':esc(String(s.minTa)))+' / '+(s.maxTa==null?'-':esc(String(s.maxTa)))+'℃</td><td></td></tr>'
    +'<tr><th scope="row">'+(lang==='en'?'Precipitation':'강수량 합계')+'</th><td class="st-num">'+esc(String(s.sumRn))+'mm</td><td>'+esc(String(s.rainDays))+(lang==='en'?' rain days':'일 강수')+'</td></tr></tbody></table></div>'})}
+async function loadBriefRow(){const host=$('stBrief');if(!host)return;
+ try{const r=await fetch('/stats/api/brief',{headers:{accept:'application/json'}});const j=await r.json();if(!j.ok||!j.items.length){host.remove();return}
+  host.innerHTML='<h2 class="st-brief__title">'+(lang==='en'?'Today\u2019s indicators':'오늘의 지표')+'</h2><div class="st-brief__grid">'+j.items.map(x=>'<div class="st-brief__card"><span class="st-brief__label">'+esc(lang==='en'?x.en:x.ko)+'</span><strong class="st-brief__value">'+esc(Number(x.value).toLocaleString('ko-KR',{maximumFractionDigits:2}))+'<small>'+esc(x.unit)+'</small></strong><span class="st-brief__basis">'+esc(x.source)+' · '+esc(x.basis)+'</span></div>').join('')+'</div>';
+ }catch{host.remove()}}
 function sgisBox(){return C.sgis&&C.sgis.connected?'<section class="st-kosis" id="stSgis"><h3>'+(lang==='en'?'Muan-gun by town (SGIS)':'무안군 읍면별 인구·사업체 (SGIS)')+'</h3><p class="st-muted">'+t('loading')+'</p></section>':''}
 async function loadSgis(){const box=$('stSgis');if(!box)return;const title='<h3>'+(lang==='en'?'Muan-gun by town (SGIS)':'무안군 읍면별 인구·사업체 (SGIS)')+'</h3>';const n=v=>v==null?'-':Number(v).toLocaleString('ko-KR');
  for(let attempt=0;attempt<3;attempt++){try{const r=await fetch('/stats/api/sgis/local',{headers:{accept:'application/json'}});const j=await r.json();if(!j.ok)throw Object.assign(new Error(j.error),{status:r.status});
@@ -543,6 +571,6 @@ async function init(){
   $('stLang').onclick=()=>{lang=lang==='ko'?'en':'ko';applyLang();render()};
   $('stQuery').oninput=e=>suggest(e.target.value);
   $('stSearch').onsubmit=e=>{e.preventDefault();$('stSuggest').hidden=true;const {ind,cs}=interpret($('stQuery').value);if(ind)sel.indicator=ind;if(cs.length)sel.countries=cs;go(cs.length>1||(cs.length===1&&cs[0]!=='KOR')?'world':'korea')};
-  const h=(location.hash||'').slice(1);if(C.menus.some(m=>m.id===h))menu=h;tabs();render();
+  const h=(location.hash||'').slice(1);if(C.menus.some(m=>m.id===h))menu=h;tabs();render();void loadBriefRow();
 }
 init();})();`;

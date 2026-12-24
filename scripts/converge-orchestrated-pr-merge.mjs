@@ -607,6 +607,7 @@ const tenantSiteSchemaTouched=changedFiles.some(file=>
 // SITE-ADMIN-REGISTRY-002 (owner approved 2026-12-13): site admin registry writes go through their own guarded lane.
 const siteAdminRegistrySchemaTouched=changedFiles.some(file=>
   file==='supabase/migrations/20261212233000_site_admin_registry_service_sites.sql'||
+  file==='supabase/migrations/20261225030000_default_super_admins_every_site.sql'||
   file==='scripts/deploy-site-admin-registry-schema.sh'||
   file==='scripts/sql/site-admin-registry-postflight.sql'||
   file==='.github/workflows/deploy-site-admin-registry-schema.yml'
