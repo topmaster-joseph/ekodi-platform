@@ -90,3 +90,9 @@ test('a misspelled or short address reaches the same screen and keeps ?screen=1'
  for(const p of ['/church/christmas/2026','/ekodichurch/chrismas/2612259','/ekodichurch/chrismas/'])assert.equal(to(p),null);
  assert.match(readFileSync(new URL('../wrangler.site.toml',import.meta.url),'utf8'),/pattern = "ekodi\.kr\/ekodichurch\/chrismas\/261225\*"/);
 });
+test('presenter on a phone: compact controls, larger script box, nothing covering 「다음」',async()=>{
+ const html=await christmasWorshipPage('/ekodichurch/christmas/261225/presenter/').text(),phone=html.slice(html.indexOf('@media(max-width:700px)'),html.indexOf('@media screen{#paper'));
+ assert.match(phone,/main \.turn button\{min-height:46px/);assert.match(phone,/button,select,a\.btn\{min-height:36px/);
+ assert.match(phone,/#read\{height:calc\(100dvh - 170px\)/);assert.match(phone,/\.ekodi-assist\{display:none!important\}/);
+ assert.doesNotMatch(await christmasWorshipPage('/ekodichurch/christmas/261225/').text(),/\.ekodi-assist\{display:none!important\}\}@media screen/);
+});
