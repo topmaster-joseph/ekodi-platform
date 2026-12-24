@@ -76,7 +76,7 @@ async function loadClientAuth(){
 // Login screen paints immediately with a skeleton + spinner (index.html). These helpers
 // retire the placeholder once a flow has rendered, and turn a stalled load into a clear message.
 function clearLoginSkeleton(){
-  document.querySelectorAll('[data-login-skeleton]').forEach(node=>node.remove());
+  document.querySelectorAll('#googleButtonHost [data-login-skeleton]').forEach(node=>node.remove());
   document.getElementById('authStatus')?.classList.remove('loading');
 }
 const loginSlowTimer=setTimeout(()=>{
@@ -91,6 +91,20 @@ const emailPasswordPreload=(site!=='admin'&&params.get('ekodi_email_action')!=='
 let federated=null;
 try{federated=await import('./federated-login.js?v=20261107-login-lock-1')}catch(error){console.warn('federated login module unavailable',error)}
 const federatedHandled=federated?await federated.handleCallback():false;
+
+// LOGIN-DIRECT-CHOOSER-20261224: signed-out visitors get every login method at once. The
+// Kakao/Naver/email lookups start here, next to (not after) the Google button.
+const chooserOpen=!federatedHandled&&site!=='admin'&&params.get('ekodi_email_action')!=='reset';
+const mountEmail=()=>emailPasswordPreload?.then(m=>m?.mountEmailPassword()).catch(error=>console.warn('email auth module unavailable',error));
+const mountFederated=()=>federated?.renderLoginButtons().catch(error=>console.warn('federated buttons',error));
+const chooseNow=chooserOpen&&!manageMode&&!reviewMode&&document.documentElement.dataset.loginEntry!=='passing';
+if(chooseNow){
+  const root=document.documentElement;
+  root.dataset.loginMethods='loading';
+  const reveal=()=>{root.dataset.loginMethods='ready';document.getElementById('methodSkeleton')?.remove()};
+  // A slow lookup must not hold back the methods that did answer.
+  Promise.race([Promise.allSettled([mountFederated(),mountEmail()]),new Promise(done=>setTimeout(done,4000))]).then(reveal);
+}else document.getElementById('methodSkeleton')?.remove();
 
 if(federatedHandled){/* the federated module owns this page load */}
 else if(site!=='admin'&&params.get('ekodi_email_action')==='reset'){
@@ -110,9 +124,11 @@ else if(site==='mission')await loadClientAuth();
 else if(privateClientSites.has(site))await loadClientAuth();
 else if(site==='marketing'&&params.get('review')!=='1'&&!targetedWorkspace)await loadMarketingAuth();
 else{
-  const registryService=await manifestService(site);
-  const isRegistryUserService=Boolean(registryService?.id&&registryService?.url);
   const trustedEkodiReturn=hasTrustedEkodiReturn();
+  // The service registry is only needed when nothing else already identifies the client flow.
+  const knownClient=site==='portal'||firstPartyClientSites.has(site)||trustedEkodiReturn;
+  const registryService=knownClient?null:await manifestService(site);
+  const isRegistryUserService=Boolean(registryService?.id&&registryService?.url);
   // Login-identity management (Kakao/Naver/Google 계정 추가, 계정 병합) lives in auth.js only.
   if(!targetedWorkspace&&!manageMode&&site!=='marketing'&&(site==='portal'||isRegistryUserService||firstPartyClientSites.has(site)||trustedEkodiReturn))await loadClientAuth();
   else{
@@ -124,13 +140,18 @@ else{
 }
 
 // Additional sign-in paths for EKODI accounts (shown only when enabled; never on the admin console).
+// chooseNow already started both lookups above.
+if(!chooseNow){
 if(!federatedHandled&&federated&&site!=='admin'&&params.get('ekodi_email_action')!=='reset')federated.renderLoginButtons().catch(error=>console.warn('federated buttons',error));
+}
 if(!federatedHandled&&federated&&site!=='admin')window.addEventListener('ekodi:auth-signed-out',()=>federated.renderLoginButtons().catch(error=>console.warn('federated buttons',error)));
 
 // Optional EKODI Mail/password entry stays hidden until the identity backend
 // confirms BOTH email ownership enforcement and EKODI Mail sender readiness.
+if(!chooseNow){
 if(!federatedHandled&&site!=='admin'&&params.get('ekodi_email_action')!=='reset'){
   import('./email-password.js?v=20261107-login-lock-1').then(m=>m.mountEmailPassword()).catch(error=>console.warn('email auth module unavailable',error));
+}
 }
 
 clearTimeout(loginSlowTimer);
