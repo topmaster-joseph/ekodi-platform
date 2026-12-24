@@ -1,4 +1,5 @@
 import { constitutionReleaseDecision, CONSTITUTION_APPROVAL_LABEL } from './lib/constitution-release-gate.mjs';
+import { listAllCheckRuns } from './lib/list-all-check-runs.mjs';
 import fs from 'node:fs';
 import { rateLimitDecision, isIntegrationScopeRefusal, staleWorkflowFiles, staleBaseRemedy, staleBaseAnnouncement, STALE_BASE_LABEL } from './lib/recovery-github-errors.mjs';
 import {findExactHumanGateApproval} from './release-human-gate-evidence.mjs';
@@ -397,9 +398,9 @@ await github(`/repos/${repo}/pulls/${prNumber}`,{method:'PATCH',headers:{'conten
 const sourceStatus=await github(`/repos/${repo}/commits/${headSha}/status`);
 if(!sourceStatus.response.ok)await fail('cannot inspect exact approved source commit statuses');
 const statuses=new Map((sourceStatus.data?.statuses||[]).map(entry=>[entry.context,entry.state]));
-const sourceChecks=await github(`/repos/${repo}/commits/${headSha}/check-runs?per_page=100`);
-if(!sourceChecks.response.ok)await fail('cannot inspect authentic source CI checks');
-const authenticChecks=Array.isArray(sourceChecks.data?.check_runs)?sourceChecks.data.check_runs:[];
+const sourceChecks=await listAllCheckRuns(async more=>{const {response,data}=await github(`/repos/${repo}/commits/${headSha}/check-runs?per_page=100${more}`);return {ok:response.ok,status:response.status,data}});
+if(!sourceChecks.ok)await fail('cannot inspect authentic source CI checks');
+const authenticChecks=sourceChecks.runs;
 const requiredChecks=['test','EKODI AI Orchestration Gate'];
 const baseChecksReady=requiredChecks.every(context=>
   statuses.get(context)==='success'&&authenticChecks.some(run=>
