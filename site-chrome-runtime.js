@@ -5,6 +5,7 @@ import { tenantAdminCan, TENANT_ADMIN_CAPABILITIES } from './tenant-admin-policy
 import { applyAccessToMenu, readAccessRules } from './access-matrix-core.js';
 import { minutesEnabledSites, minutesSite, withMinutesMenu } from './workspace-minutes-core.js';
 import { withLiveMenu } from './site-live-menu.js';
+import { layoutSiteAdminHub } from './site-admin-hub-layout.js';
 import { siteMemberMenu, siteMemberSubject, siteAdminHubMenu, siteAdminHubPath, siteMyPageUrl, siteRoleLabel, siteAdminHubMenuForSite, platformAdminMyMenu, siteHasMyPage, siteParticipation, siteMemberSpace, SITE_MEMBER_MENUS, SITE_MYPAGE_VERSION } from './site-member-menu.js';
 
 const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
@@ -255,6 +256,8 @@ async function siteAccessWithModules(env, body, email = '') {
     body.adminHub = applyAccessToMenu(body.adminHub, rules, email);
     body.memberMenu = applyAccessToMenu(body.memberMenu, rules, email);
   }
+  // SITE-ADMIN-HUB-SPLIT-001: 권한을 모두 거른 뒤 마지막에 화면 배치(1차 기능 · 2차 세부)만 나눈다.
+  body.adminHub = layoutSiteAdminHub(body.adminHub, body.subjectKey);
   return siteAccessResponse(body);
 }
 function siteAccessResponse(body) {

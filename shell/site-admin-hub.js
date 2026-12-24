@@ -56,12 +56,13 @@ function mount(host,data){
   const groupBar=el('div','ekodi-admin-hub__groups');groupBar.setAttribute('role','tablist');groupBar.setAttribute('aria-label','사이트관리 메뉴');
   const itemBar=el('div','ekodi-admin-hub__items');itemBar.setAttribute('role','tablist');itemBar.setAttribute('aria-label','세부 메뉴');
   const frame=el('iframe','ekodi-admin-hub__frame');frame.title='사이트관리 화면';frame.setAttribute('loading','lazy');
-  const note=el('p','ekodi-admin-hub__note','메뉴를 고르면 아래에서 바로 열립니다. 권한은 각 화면이 다시 확인합니다.');
-  host.append(top,groupBar,itemBar,frame,note);
-  if(!groups.length){groupBar.hidden=itemBar.hidden=frame.hidden=true;note.textContent=commonHref?'이 사이트의 전용 관리 메뉴가 없습니다. 공통메뉴는 플랫폼관리 또는 사이트 관리자 화면에서 엽니다.':'이 사이트에서 맡은 관리 메뉴가 없습니다.';announce(subject,commonHref?1:0,data);return;}
+  const note=el('p','ekodi-admin-hub__note','');note.setAttribute('role','status');note.hidden=true;
+  host.append(top,groupBar,itemBar,note,frame);
+  if(!groups.length){groupBar.hidden=itemBar.hidden=frame.hidden=true;note.hidden=false;note.textContent=commonHref?'이 사이트의 전용 관리 메뉴가 없습니다. 공통메뉴는 플랫폼관리 또는 사이트 관리자 화면에서 엽니다.':'이 사이트에서 맡은 관리 메뉴가 없습니다.';announce(subject,commonHref?1:0,data);return;}
   // SITE-ADMIN-HUB-CATEGORY-001 (2026-12-23 소유자 지시, FLAT-001·002 대체): 사이트관리 아래에는 분류명만 보이고,
-  // 분류명을 누르면 그 분류의 세부 메뉴 탭이 바로 아래 줄에 열리며, 세부 탭을 누르면 그 아래에 내용이 보인다.
-  // 세부 메뉴가 하나뿐인 분류는 누르면 바로 내용을 연다(같은 이름의 세부 탭 줄을 두지 않는다).
+  // 분류명을 누르면 그 분류의 세부 메뉴 탭이 바로 아래 줄에 열린다.
+  // SITE-ADMIN-HUB-SPLIT-001 (2026-12-25 소유자 지시): 1차 메뉴를 누르면 첫 세부 메뉴의 내용까지 바로 보인다(한 번 더 누르지 않는다).
+  // 세부 메뉴가 하나뿐이면 세부 탭 줄을 두지 않는다. 안내 문구·프레임 안 스크롤 막대도 두지 않는다.
   const all=groups.flatMap(g=>g.items.map(i=>({...i,group:g.id,id:g.id+':'+i.key,label:i.label||g.label})));
   // 메뉴가 하나뿐이면(예: 그 사이트 관리자 화면 하나) 탭 이름과 겹치는 버튼 줄을 숨기고 바로 아래 화면만 보인다.
   if(all.length===1&&all[0].key==='home')groupBar.hidden=true;
@@ -79,16 +80,78 @@ function mount(host,data){
     }
     itemBar.hidden=false;
   }
-  let resizeObserver=null;
-  // Fit to content without a feedback loop: a framed page whose height follows the frame (100vh/min-height)
-  // reports scrollHeight == frame height, so "+8" grew the frame forever (blank area up to 6000px).
-  function fit(reset){
-    try{const doc=frame.contentDocument;if(!doc)return;
-      if(reset)frame.style.height='520px';
-      const h=Math.max(doc.documentElement.scrollHeight,doc.body?.scrollHeight||0),cur=frame.getBoundingClientRect().height;
-      if(!reset&&Math.abs(h-cur)<=16)return;
-      frame.style.height=Math.max(520,Math.min(h,6000))+'px';}catch{}
+  let resizeObserver=null,current=null;
+  // ── 세부 메뉴 보기(view): 같은 화면 안의 탭·구역을 2차 메뉴로 나눠 보인다. 화면을 다시 불러오지 않고 숨김 규칙과 안쪽 탭만 바꾼다. ──
+  // 프레임 문서의 CSP를 지키도록 스타일 태그 대신 그 문서의 CSSStyleSheet(adoptedStyleSheets)를 쓴다. 화면이 다시 그려져도 규칙은 남는다.
+  const SELECTOR=/^[^{}@;<\\]{1,240}$/;
+  const viewOf=item=>item?.view&&typeof item.view==='object'?item.view:{};
+  const query=(selector)=>{if(typeof selector!=='string'||!SELECTOR.test(selector))return null;try{return frame.contentDocument?.querySelector(selector)||null;}catch{return null;}};
+  let viewDoc=null,viewSheet=null,scrolls=false,dialogTop=16;
+  function paintView(){
+    try{
+      const w=frame.contentWindow,d=frame.contentDocument;if(!w||!d?.body)return;
+      if(viewDoc!==d){viewSheet=new w.CSSStyleSheet();d.adoptedStyleSheets=[...d.adoptedStyleSheets,viewSheet];viewDoc=d;}
+      const view=viewOf(current),rules=[];
+      for(const s of Array.isArray(view.hide)?view.hide:[])if(typeof s==='string'&&SELECTOR.test(s))rules.push(s+'{display:none!important}');
+      if(!view.studio){
+        // 화면 전체 높이(100vh)를 기준으로 잡힌 여백을 풀어 내용만큼만 차지하게 하고, 스크롤은 바깥 페이지 하나만 쓴다.
+        rules.push('html,body,.layout{height:auto!important;min-height:0!important}','html{overflow-y:'+(scrolls?'auto':'hidden')+'!important}','body:has(.ekodi-sai-fab){padding-bottom:64px!important}');
+        // 프레임이 길어도 확인 창이 지금 보고 있는 자리에 뜨게 한다.
+        rules.push('dialog:modal{top:'+dialogTop+'px!important;bottom:auto!important;margin:0 auto!important}');
+      }
+      viewSheet.replaceSync('');
+      for(const rule of rules)try{viewSheet.insertRule(rule,viewSheet.cssRules.length);}catch{}
+    }catch{}
   }
+  const isOn=(node,view)=>{try{return node.matches(typeof view.active==='string'&&SELECTOR.test(view.active)?view.active:'[aria-selected="true"],[aria-expanded="true"],[aria-pressed="true"]');}catch{return false;}};
+  let settled=true,clicked=new WeakSet(),settleTimer=0,submitted=null;
+  function startView(){
+    settled=false;clicked=new WeakSet();submitted=null;clearTimeout(settleTimer);settleTimer=setTimeout(()=>{settled=true;},4000);
+    paintView();syncView();
+  }
+  function press(node){if(clicked.has(node))return;clicked.add(node);node.click();}
+  function syncView(){
+    if(!current||!frame.contentDocument?.body)return;
+    const view=viewOf(current);
+    if(view.open){const box=query(view.open);if(box&&box.tagName==='DETAILS'&&!box.open)box.open=true;}
+    // 등록이 끝나 양식이 새로 그려졌으면 같은 화면의 목록으로 돌아간다(실패하면 양식이 그대로 남으므로 옮기지 않는다).
+    if(submitted&&!submitted.isConnected){
+      submitted=null;
+      const list=all.find(i=>i.group===current.group&&i.href===current.href&&!viewOf(i).form&&(viewOf(i).click||'')===(view.click||''));
+      if(list){show(list);return;}
+    }
+    if(!settled){
+      if(view.click){const tab=query(view.click);if(tab){if(!isOn(tab,view))press(tab);if(isOn(tab,view))settled=true;}}
+      else if(view.off){const tab=query(view.off);if(tab)press(tab);else settled=true;}
+      else settled=true;
+      return;
+    }
+    // 화면 안에서 다른 구역이 열리면(예: 목록의 「편집」 → 모임 정보 입력) 위 2차 메뉴도 따라 바뀐다.
+    const mine=view.click?query(view.click):null;
+    if((view.click&&!mine)||(mine&&isOn(mine,view)))return;
+    const next=all.find(i=>{if(i===current||i.href!==current.href)return false;const v=viewOf(i),tab=v.click?query(v.click):null;return Boolean(tab&&isOn(tab,v));});
+    if(next)show(next);
+  }
+  function show(item){highlight(item,false);paintView();fit();}
+  // 높이는 내용에 맞춘다. 화면 높이에 따라 커지는 내용(100vh 등)이 끝없이 늘어나면 멈추고 그때만 안쪽 스크롤을 허용한다.
+  const MAX_HEIGHT=20000;let grown=0;
+  function allowScroll(on){if(scrolls===on)return;scrolls=on;paintView();}
+  function fit(reset){
+    try{const w=frame.contentWindow,doc=frame.contentDocument;if(!doc?.body||host.closest('[hidden]'))return;
+      if(viewOf(current).studio){frame.style.height=Math.max(560,window.innerHeight-headerOffset()-(itemBar.hidden?72:124))+'px';return;}
+      if(reset){grown=0;allowScroll(false);}
+      const body=doc.body,gap=parseFloat(w.getComputedStyle(body).marginBottom)||0;
+      let h=Math.ceil(Math.max(body.getBoundingClientRect().bottom+w.scrollY+gap,body.scrollHeight));
+      // 본문 밖으로 넘친 내용(겹친 여백 등)이 잘리지 않게 한다.
+      const root=doc.documentElement;if(root.scrollHeight>root.clientHeight)h=Math.max(h,root.scrollHeight);
+      h=Math.max(doc.querySelector('.ekodi-sai-panel:not([hidden])')?640:320,h);
+      const cur=frame.getBoundingClientRect().height;
+      if(h<=cur&&cur-h<=2)return;
+      if(h>cur&&++grown>60||h>MAX_HEIGHT){allowScroll(true);h=Math.min(h,MAX_HEIGHT);if(grown>60)return;}
+      frame.style.height=h+'px';}catch{}
+  }
+  let queued=false;
+  function refresh(){if(queued)return;queued=true;setTimeout(()=>{queued=false;flattenFrame();syncView();fit(false);},30);}
   // SITE-ADMIN-HUB-INVIEW-001 (2026-12-20 소유자 지시): 세부 메뉴를 누르면 스크롤하지 않아도 메뉴 바로 아래에 화면이 보이게 한다.
   // 앞 화면이 길어 아래로 내려가 있었으면 메뉴 줄을 고정 머리글 바로 밑으로 부드럽게 올리고, 새 화면이 다 열린 뒤 한 번 더 맞춘다.
   let picked=false;
@@ -126,26 +189,38 @@ function mount(host,data){
       }
     }catch{}
   }
+  let loadTimer=0;
+  function loading(on){clearTimeout(loadTimer);note.hidden=!on;note.textContent=on?'불러오는 중…':'';frame.style.visibility=on?'hidden':'';if(on)frame.style.height='360px';if(on)loadTimer=setTimeout(()=>loading(false),12000);}
   frame.addEventListener('load',()=>{
-    fit(true);
-    flattenFrame();
-    try{const mo=new MutationObserver(()=>flattenFrame());const b=frame.contentDocument?.body;if(b)mo.observe(b,{childList:true,subtree:true});}catch{}
-    try{resizeObserver?.disconnect();resizeObserver=new ResizeObserver(()=>fit(false));const d=frame.contentDocument;resizeObserver.observe(d.documentElement);if(d.body)resizeObserver.observe(d.body);}catch{}
-    // 프레임 화면의 표·목록이 늦게 채워져도 안쪽 스크롤 막대가 생기지 않도록 몇 번 더 높이를 맞춘다.
-    for(const ms of [250,800,2000])setTimeout(()=>fit(false),ms);
-    if(picked){picked=false;requestAnimationFrame(keepInView);}
+    if(!frame.getAttribute('src'))return;
     // 프레임 안에서 다른 관리 화면으로 이동하면 위 메뉴도 따라 맞춘다.
-    try{const path=frame.contentWindow.location.pathname;const current=new URL(frame.contentWindow.location.href);const hit=all.find(i=>{const u=new URL(i.href,location.origin);return u.pathname===path&&u.searchParams.get('activity')===current.searchParams.get('activity');});if(hit)highlight(hit,false);}catch{}
+    try{const at=new URL(frame.contentWindow.location.href);const same=i=>{const u=new URL(i.href,location.origin);return u.pathname===at.pathname&&u.searchParams.get('activity')===at.searchParams.get('activity');};if(!current||!same(current)){const hit=all.find(same);if(hit)highlight(hit,false);}}catch{}
+    flattenFrame();startView();fit(true);loading(false);
+    try{
+      const w=frame.contentWindow,d=frame.contentDocument;
+      new w.MutationObserver(refresh).observe(d.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','class','open','aria-selected','aria-expanded','aria-pressed']});
+      resizeObserver?.disconnect();resizeObserver=new w.ResizeObserver(()=>fit(false));resizeObserver.observe(d.body);
+      d.addEventListener('submit',e=>{if(viewOf(current).form){submitted=e.target;setTimeout(()=>{if(submitted===e.target)submitted=null;},30000);}},true);
+      d.addEventListener('click',()=>{grown=0;const y=Math.max(16,Math.round(headerOffset()-frame.getBoundingClientRect().top)+16);if(y!==dialogTop){dialogTop=y;paintView();}},true);
+    }catch{}
+    if(picked){picked=false;requestAnimationFrame(keepInView);}
   });
+  window.addEventListener('resize',()=>{grown=0;fit(false);});
   itemBar.hidden=true;
   function highlight(item,load){
-    frame.dataset.hubItem=item.id;
+    current=item;frame.dataset.hubItem=item.id;
     if(openGroup!==item.group)drawItems(item.group);
     for(const b of groupBar.children)b.setAttribute('aria-selected',String(b.dataset.hubGroup===item.group));
     for(const b of itemBar.children)b.setAttribute('aria-selected',String(b.dataset.hubItem===item.id));
     // 숨은 채로 준비만 할 때는 주소를 바꾸지 않는다(마이페이지를 열었는데 주소가 tab=site 로 바뀌어 새로고침하면 사이트관리가 열리던 문제).
     if(!host.closest('[hidden]'))try{const next=new URL(location.href);next.searchParams.set('tab',host.closest('[data-ekodi-site-mypage]')?'site':'admin');next.searchParams.set('admin',item.key);history.replaceState(history.state,'',next.pathname+next.search+next.hash);}catch{}
-    if(load){const target=new URL(item.href,location.origin);if(frame.getAttribute('src')!==target.pathname+target.search)frame.setAttribute('src',target.pathname+target.search);}
+    if(load){
+      const target=new URL(item.href,location.origin),src=target.pathname+target.search;
+      let here='';try{here=frame.contentWindow.location.pathname;}catch{}
+      // 같은 화면의 다른 세부 메뉴는 다시 불러오지 않고 보기만 바꾼다(입력하던 내용도 남는다).
+      if(frame.getAttribute('src')===src&&here===target.pathname){if(note.hidden){startView();fit(true);}}
+      else{loading(true);frame.setAttribute('src',src);}
+    }
   }
   function open(item){
     // 같은 마이페이지의 다른 탭(예: 예배준비실)이나 별도 화면으로 가는 메뉴는 현재 창에서 연다.
@@ -155,13 +230,15 @@ function mount(host,data){
   for(const g of groups){
     const list=all.filter(i=>i.group===g.id);if(!list.length)continue;
     const b=el('button','ekodi-admin-hub__group',g.label);b.type='button';b.setAttribute('role','tab');b.dataset.hubGroup=g.id;b.setAttribute('aria-selected','false');
-    // 분류를 누르면 세부 탭 줄을 연다. 세부 메뉴가 하나뿐이면 바로 그 내용을 연다.
-    b.onclick=()=>{if(list.length===1)open(list[0]);else drawItems(g.id);};
+    // 1차 메뉴를 누르면 세부 탭 줄과 첫 세부 메뉴의 내용이 함께 열린다.
+    b.onclick=()=>{if(current?.group===g.id&&frame.getAttribute('src')&&!frame.hidden){keepInView();return;}open(list[0]);};
     groupBar.append(b);
   }
   let wanted=new URLSearchParams(location.search).get('admin');
   // 교회 돌봄·후속은 교인명부로 합쳐졌다(예전 주소 ?admin=care).
   if(wanted==='care'&&!all.some(i=>i.key==='care'))wanted='roster';
+  // 합쳐진 메뉴의 예전 주소(예: ?admin=marketing → 채널관리).
+  if(wanted&&!all.some(i=>i.key===wanted)&&typeof hub.aliases?.[wanted]==='string')wanted=hub.aliases[wanted];
   const first=all.find(i=>i.key===wanted&&!i.top)||all.find(i=>!i.top)||all[0];
   if(first&&!first.top)highlight(first,!host.closest('[hidden]'));
   // 관리 탭이 처음 보일 때 화면을 연다(숨은 동안 불필요하게 불러오지 않는다).
