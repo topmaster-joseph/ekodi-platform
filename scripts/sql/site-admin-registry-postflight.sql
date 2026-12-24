@@ -1,3 +1,4 @@
+-- Re-release 2026-12-25: SITE-ADMIN-REGISTRY-003 reached main through a recovery commit without a PR (#13265 merged empty), so the protected lane was never dispatched.
 -- SITE-ADMIN-REGISTRY-002 postflight (read-only): existing site admins are now visible to
 -- current_site_activity_contexts() (customer-site tenants) and the volunteer roster exists.
 select jsonb_build_object(
