@@ -34,7 +34,7 @@ The current execution aliases remain registered so existing deployments and book
 - `jadam.ai.ekodi.kr`
 - `pizzamaru.ai.ekodi.kr`
 - `yogurt.ai.ekodi.kr`
-- `cgma.ai.ekodi.kr`
+- `cgma.ai.ekodi.kr` — retired by owner decision 2026-12-24 (`aliasState: redirect_only`): nothing reads it any more; it only redirects to `https://ekodi.kr/cgma/marketing`.
 
 These aliases may proxy or redirect to the same authorized service, but new customer-facing links must use the canonical `ekodi.kr/{public_namespace}/marketing` path.
 
