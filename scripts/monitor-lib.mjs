@@ -56,8 +56,9 @@ const SERVICE_SITES = EKODI_SERVICE_MANIFEST.services
 const MARKETING_TENANT_SITES = marketingTenants.tenants.map(row => [
   `marketing-tenant-${row.tenant}`,
   `${row.name} Marketing AI`,
-  row.domain,
-  `https://${row.domain}${row.landingPath || '/'}`
+  // A retired alias (redirect_only) is not watched as a service: the canonical ekodi.kr path is.
+  row.aliasState === 'redirect_only' ? new URL(row.canonicalUrl).hostname : row.domain,
+  row.aliasState === 'redirect_only' ? row.canonicalUrl : `https://${row.domain}${row.landingPath || '/'}`
 ]);
 
 const MARKETING_PUBLIC_SITES = marketingTenants.tenants

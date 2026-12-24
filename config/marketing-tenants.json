@@ -127,7 +127,8 @@
       "publicSiteDomain": "cgma.or.kr",
       "canonicalUrl": "https://ekodi.kr/cgma/marketing",
       "domainRole": "legacy_execution_alias",
-      "executionAlias": "cgma.ai.ekodi.kr"
+      "executionAlias": "cgma.ai.ekodi.kr",
+      "aliasState": "redirect_only"
     }
   ],
   "internalConsumers": [

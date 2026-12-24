@@ -74,7 +74,7 @@ test('monitor covers official services, shared infrastructure, Connect dependenc
   assert.equal(byId.get('marketing-tenant-jadam')?.[2], 'jadam.ai.ekodi.kr');
   assert.equal(byId.get('marketing-tenant-pizzamaru')?.[2], 'pizzamaru.ai.ekodi.kr');
   assert.equal(byId.get('marketing-tenant-yogurt')?.[2], 'yogurt.ai.ekodi.kr');
-  assert.equal(byId.get('marketing-tenant-cgma')?.[3], 'https://cgma.ai.ekodi.kr/market-ai');
+  assert.equal(byId.get('marketing-tenant-cgma')?.[3], 'https://ekodi.kr/cgma/marketing');
   assert.equal(byId.has('marketing-private-cgma'), false);
   assert.equal(byId.get('marketing-public-cgma')?.[2], 'cgma.or.kr');
   assert.equal(byId.get('marketing-public-cgma')?.[3], 'https://cgma.or.kr/');

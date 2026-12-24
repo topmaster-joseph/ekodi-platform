@@ -1,11 +1,12 @@
-const HIDDEN_UI_ORIGINS=Object.freeze(['https://marketing.ekodi.kr','https://jadam.ai.ekodi.kr','https://pizzamaru.ai.ekodi.kr','https://yogurt.ai.ekodi.kr','https://cgma.ai.ekodi.kr','https://jadam.ekodi.kr','https://pizzamaru.ekodi.kr','https://yogurt.ekodi.kr','https://marketing.jadam.ekodi.kr','https://marketing.pizzamaru.ekodi.kr','https://marketing.yogurt.ekodi.kr','https://marketing.cheonggye.ekodi.kr']);
+const HIDDEN_UI_ORIGINS=Object.freeze(['https://marketing.ekodi.kr','https://jadam.ai.ekodi.kr','https://pizzamaru.ai.ekodi.kr','https://yogurt.ai.ekodi.kr','https://cgma.ai.ekodi.kr','https://cheonggye-market.pages.dev','https://jadam.ekodi.kr','https://pizzamaru.ekodi.kr','https://yogurt.ekodi.kr','https://marketing.jadam.ekodi.kr','https://marketing.pizzamaru.ekodi.kr','https://marketing.yogurt.ekodi.kr','https://marketing.cheonggye.ekodi.kr']);
 
 const PROJECTIONS = [
   { prefix:'/ekodibiz/marketing-ai', sourceOrigin:'https://marketing.ekodi.kr', entryPath:'/', tenant:null, hiddenOrigins:HIDDEN_UI_ORIGINS },
   { prefix:'/jadam/marketing', sourceOrigin:'https://jadam.ai.ekodi.kr', entryPath:'/', tenant:'jadam', hiddenOrigins:HIDDEN_UI_ORIGINS },
   { prefix:'/pizzamaru/marketing', sourceOrigin:'https://pizzamaru.ai.ekodi.kr', entryPath:'/', tenant:'pizzamaru', hiddenOrigins:HIDDEN_UI_ORIGINS },
   { prefix:'/yogurt/marketing', sourceOrigin:'https://yogurt.ai.ekodi.kr', entryPath:'/', tenant:'yogurt', hiddenOrigins:HIDDEN_UI_ORIGINS },
-  { prefix:'/cgma/marketing', sourceOrigin:'https://cgma.ai.ekodi.kr', entryPath:'/market-ai', tenant:'cgma', hiddenOrigins:HIDDEN_UI_ORIGINS },
+  // 소유자 결정 2026-12-24: cgma.ai.ekodi.kr은 쓰지 않는다. 상인회 화면 저장소(Pages)에서 바로 읽고 주소는 ekodi.kr/cgma/marketing 하나다.
+  { prefix:'/cgma/marketing', sourceOrigin:'https://cheonggye-market.pages.dev', entryPath:'/market-ai', tenant:'cgma', hiddenOrigins:HIDDEN_UI_ORIGINS },
 ];
 
 export const MARKETING_CANONICAL_PROJECTIONS = Object.freeze(PROJECTIONS.map(item=>Object.freeze({...item,hiddenOrigins:Object.freeze([...item.hiddenOrigins])})));
