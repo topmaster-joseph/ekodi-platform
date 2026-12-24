@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SHEET_LEDGERS, handleSheetLedgerAdmin, parseSheetLedgerRoute, validateLedgerRow } from '../sheet-ledger-admin.js';
 import { ageBand, canManageCare, churchStatistics, defaultStatYear, normalizePhone, officeOf } from '../church-roster-care.js';
+import { ledgerTotals } from '../church-statistics-report.js';
+import { isLedgerRosterPath, publicAccountingNoticePage } from '../public-accounting-notice-page.js';
+import { siteAdminHubMenu } from '../site-member-menu.js';
 
 const church = SHEET_LEDGERS['roster/ekodichurch'];
 const OLD_HEADER = ['이름', '구분', '상태', '등록일', '연락처', '생년월일', '주소', '직분·역할', '비고'];
@@ -75,7 +78,6 @@ test('the existing sheet reads without new columns and gains them on the first s
   assert.equal(saved.rows[0].values.생년월일, '1977-10-19');
   assert.match(saved.rows[0].values.교인번호, /^M\d{6}-[0-9a-f]{6}$/);
   assert.equal(saved.rows[1].values.이름, '라마바');
-  assert.equal(saved.statistics.faith['세례교인(입교인)'].남, 1);
 });
 
 test('care history belongs to the member: register, complete, edit log, and roster delete guard', async () => {
@@ -109,7 +111,7 @@ test('care stays with care roles; care staff see only what identifies the member
   const care = await api(book, 'GET', '', undefined, 'care_staff');
   assert.equal(care.status, 200);
   assert.deepEqual(Object.keys(care.rows[0].values), ['이름', '구분', '상태', '교인번호']);
-  assert.equal(care.statistics, undefined);
+  assert.equal((await api(book, 'GET', '/statistics', undefined, 'care_staff')).status, 403);
   assert.ok(care.ledger.readOnly && !care.ledger.sheetUrl);
   assert.equal((await api(book, 'POST', '/rows', { values: { 이름: 'x', 연락처: '01000000009' } }, 'care_staff')).status, 403);
   const manager = await api(book, 'GET', '', undefined, 'manager');
@@ -134,4 +136,43 @@ test('statistics follow the denomination birth-year bands and exclude moved, dec
   assert.equal(s.total, 3); assert.equal(s.baptized, 1); assert.equal(s.households, 1); assert.equal(s.dormant, 1);
   assert.equal(s.ages['40대'].계, 1); assert.equal(s.ages['50대'].계, 1);
   assert.equal(s.offices.목사.시무, 1); assert.equal(s.missing.성별, 1);
+});
+
+test('statistics menu: automatic report, saved manual figures per year, and no overwrite', async () => {
+  const book = fakeBook([[...OLD_HEADER, '성별', '신급', '신급일', '시무구분'],
+    ['가나다', '교인', '재적', '2026-12-25', '01000000001', '1977-10-19', '', '목사', '', '남', '세례교인(입교인)', '2026-04-05', '시무'],
+    ['라마바', '교인', '재적', '2026-12-25', '01000000002', '2010-01-01', '', '', '', '여', '원입교인', '', ''],
+    ['사아자', '교인', '재적', '2026-12-25', '', '', '', '', '', '', '', '', '']]);
+  const d = await api(book, 'GET', '/statistics?year=2026');
+  assert.equal(d.status, 200, d.error);
+  assert.ok(!book.calls.some(c => !c.startsWith('GET')), 'viewing never writes');
+  const age = k => d.report.ages.find(r => r.key === k);
+  assert.equal(d.report.ages.length, 27);
+  assert.deepEqual([age('50대').세례.남, age('16세').원입.여, age('16세').born, age('20대').born, age('90대 이상').born], [1, 1, '2010', '2007~1998', '1937 이전']);
+  assert.equal(d.report.offices.목사.시무.남, 1);
+  assert.equal(d.report.newly['세례교인(입교인)'].남, 1);
+  assert.deepEqual(d.report.incomplete, [{ 이름: '사아자', 항목: ['성별', '생년월일', '신급'] }]);
+  assert.equal(d.input, null);
+  const s1 = await api(book, 'PUT', '/statistics?year=2026', { values: { 교회명: '시험교회', 교회전화: '061-000-0000', 경상수입: '1,234,000' }, expect: null });
+  assert.equal(s1.status, 200, s1.error);
+  assert.equal(s1.input.경상수입, '1234000');
+  assert.equal(s1.input.교회전화, '0610000000');
+  assert.equal((await api(book, 'PUT', '/statistics?year=2026', { values: {}, expect: null })).status, 409);
+  const s2 = await api(book, 'PUT', '/statistics?year=2026', { values: { ...s1.input, 경상지출: '1000' }, expect: s1.input });
+  assert.equal(s2.input.경상지출, '1000');
+  assert.equal(book.tab('교세통계').values.length, 2);
+  assert.equal((await api(book, 'GET', '/statistics?year=2027')).previous.교회명, '시험교회');
+  assert.match((await api(book, 'PUT', '/statistics?year=2026', { values: { 인건비: '많음' }, expect: s2.input })).error, /숫자/);
+});
+
+test('ledger totals count only that year\'s transactions', () => {
+  assert.deepEqual(ledgerTotals([{ 일자: '2026-01-04', 구분: '수입', 금액: '1,000', 유형: '거래' }, { 일자: '2026-02-01', 구분: '지출', 금액: '300', 유형: '거래' }, { 일자: '2026-12-31', 구분: '수입', 금액: '9999', 유형: '결산' }, { 일자: '2025-12-31', 구분: '수입', 금액: '5', 유형: '거래' }], 2026), { 수입: 1000, 지출: 300, 건수: 2 });
+});
+
+test('교세통계 page and menu belong to the church roster administrators', async () => {
+  assert.ok(isLedgerRosterPath('/ekodichurch/roster/statistics') && !isLedgerRosterPath('/ekodimission/roster/statistics'));
+  const html = await publicAccountingNoticePage('/ekodichurch/roster/statistics', '?embed=my').text();
+  assert.ok(html.includes('<h1>교세통계</h1>') && html.includes('church-statistics-ui.js') && !html.includes('sheet-ledger-admin-ui.js'));
+  const keys = role => siteAdminHubMenu('ekodi-church', { role }).groups.flatMap(g => g.items).map(i => i.key);
+  assert.ok(keys('tenant_admin').includes('statistics') && !keys('care_staff').includes('statistics') && !keys('church_finance').includes('statistics'));
 });

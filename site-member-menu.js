@@ -115,7 +115,7 @@ const ledgerHubItems = (home, rosterLabel, rosterAlso = '') => [hubItem('ledger'
 const CHURCH_HUB_DUPLICATES = new Set(['worship', 'care']);
 const churchHubGroups = [...CHURCH_ADMIN_MENU.filter((g) => g.scope === 'dedicated')
   .map((g) => group(g.id, g.label, g.tabs.filter((t) => !CHURCH_HUB_DUPLICATES.has(t.key)).map((t) => hubItem(t.key, t.label, t.capability, CHURCH_ADMIN_BASE, t.href)))).filter((g) => g.items.length),
-  group('ledgers', '원장', ledgerHubItems('/ekodichurch', '교인명부', 'care')), newsletterHubGroup('ekodi-church')];
+  group('ledgers', '원장', [...ledgerHubItems('/ekodichurch', '교인명부', 'care'), hubItem('statistics', '교세통계', 'memberRoster', '', '/ekodichurch/roster/statistics?embed=my')]), newsletterHubGroup('ekodi-church')];
 const missionHubGroups = [
   // SITE-ADMIN-HUB-FLAT-002 (2026-12-20 소유자 지시): 「운영 홈」처럼 누르면 다시 세부 메뉴(업무·운영 지표·빠른 실행)가 나오는
   // 메뉴는 두지 않고, 그 세부 메뉴를 같은 줄 버튼으로 바로 둔다. 「토요모임」은 바로 아래 프레임에 토요모임 준비 내용만 연다.
