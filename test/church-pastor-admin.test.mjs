@@ -62,7 +62,9 @@ test('pastor admin client enforces church staff lookup before data modules', asy
   assert.match(source, /church_staff/);
   assert.match(source, /active=eq\.true/);
   assert.match(source, /권한이 없습니다/);
-  assert.match(source, /church_care_tasks/);
+  // CHURCH-ROSTER-CARE-001 (2026-12-25): 돌봄·후속은 교인명부의 교인별 이력으로 합쳤고 이 화면은 그곳으로 넘긴다.
+  assert.doesNotMatch(source, /church_care_tasks/);
+  assert.match(source, /ekodichurch\/my\/\?tab=site&admin=roster/);
   assert.match(source, /church_offerings/);
   assert.match(source, /church_ledger_entries/);
   assert.match(source, /church_receipt_requests/);
@@ -121,7 +123,7 @@ test('church admin home prioritizes today, newcomers, care and worship follow-up
   assert.match(source, /교회 현황/);
   assert.match(source, /status=eq\.newcomer/);
   assert.match(source, /새가족 보기/);
-  assert.match(source, /돌봄 보기/);
+  assert.match(source, /교인명부 · 돌봄/);
   assert.match(source, /예배 준비/);
 });
 

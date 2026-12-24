@@ -31,7 +31,8 @@ export const CHURCH_ADMIN_MENU = Object.freeze([
   {id:'people',scope:'dedicated',label:'교인 · 돌봄',tabs:[
     // 「교적 · 가정」은 2026-12-20 소유자 지시로 삭제(교인명부는 원장 › 교인명부).
     {key:'attendance',label:'개인별 출결',owner:'church',capability:'attendance'},
-    {key:'care',label:'돌봄 · 후속',owner:'church',capability:'care'}
+    // CHURCH-ROSTER-CARE-001 (2026-12-25 소유자 지시): 돌봄·후속은 교인명부에서 교인별 이력으로 관리한다.
+    {key:'care',label:'교인명부 · 돌봄',owner:'church',capability:'care',href:'/ekodichurch/my/?tab=site&admin=roster'}
   ]},
   {id:'ministry',scope:'dedicated',label:'예배 · 사역',tabs:[
     {key:'worship',label:'예배 · 말씀',owner:'church',capability:'worship',href:'/ekodichurch/my/?tab=prep'},

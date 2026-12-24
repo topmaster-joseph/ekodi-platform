@@ -159,7 +159,9 @@ function mount(host,data){
     b.onclick=()=>{if(list.length===1)open(list[0]);else drawItems(g.id);};
     groupBar.append(b);
   }
-  const wanted=new URLSearchParams(location.search).get('admin');
+  let wanted=new URLSearchParams(location.search).get('admin');
+  // 교회 돌봄·후속은 교인명부로 합쳐졌다(예전 주소 ?admin=care).
+  if(wanted==='care'&&!all.some(i=>i.key==='care'))wanted='roster';
   const first=all.find(i=>i.key===wanted&&!i.top)||all.find(i=>!i.top)||all[0];
   if(first&&!first.top)highlight(first,!host.closest('[hidden]'));
   // 관리 탭이 처음 보일 때 화면을 연다(숨은 동안 불필요하게 불러오지 않는다).
