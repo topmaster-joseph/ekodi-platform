@@ -140,7 +140,7 @@ async function handoff(){
   history.replaceState({},document.title,location.pathname+location.search);if(error)throw error;
 }
 function authUi(){
-  $('#authButton').textContent=session?'로그아웃':'Google로 시작';
+  $('#authButton').textContent=session?'로그아웃':'로그인';
   $('#libraryHint').textContent=session?'계정 저장은 내 EKODI 사용자 ID에 귀속됩니다. 로컬 자동저장도 함께 유지됩니다.':'로그인 전에는 이 브라우저에 안전하게 임시 저장합니다.';
   $('#saveCloud').disabled=!session;
   $('#historyToggle').disabled=!session;
@@ -236,7 +236,7 @@ function applyAiText(mode='replace'){
   $('#aiResult').hidden=true;ensureEditorVisible({focus:true});persistLocal();
 }
 async function runAi(){
-  if(!session){$('#aiStatus').textContent='AI 편집은 Google 로그인 후 사용할 수 있습니다. 직접 편집과 로컬 저장은 계속 가능합니다.';return}
+  if(!session){$('#aiStatus').textContent='AI 편집은 로그인 후 사용할 수 있습니다. 직접 편집과 로컬 저장은 계속 가능합니다.';return}
   captureSelection();
   const source=selectedText||editorPlainText();if(!source){$('#aiStatus').textContent='편집할 내용이 없습니다.';return}
   const button=$('#runAi');button.disabled=true;$('#aiStatus').textContent='문맥을 읽고 편집 제안을 준비하고 있습니다.';

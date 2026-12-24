@@ -27,7 +27,7 @@
   async function accessToken() { return (await sb.auth.getSession()).data.session?.access_token || ''; }
   async function api(path, options = {}) {
     const token = await accessToken();
-    if (!token) throw new Error('운영자 Google 로그인이 필요합니다.');
+    if (!token) throw new Error('운영자 로그인이 필요합니다.');
     const headers = new Headers(options.headers || {}); headers.set('authorization', `Bearer ${token}`);
     if (options.body && !headers.has('content-type')) headers.set('content-type', 'application/json');
     const response = await fetch(`${API}${path}`, { ...options, headers }); const body = await response.json().catch(() => ({}));

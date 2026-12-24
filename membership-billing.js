@@ -351,7 +351,7 @@ async function me(request, env) {
   const url = new URL(request.url);
   const site = normalizeSite(url.searchParams.get('site'));
   const identity = await identityFromRequest(request, env);
-  if (!site || !identity) return json({ error:'EKODI 로그인 세션을 확인해 주세요.' }, 401, request, env);
+  if (!site || !identity) return json({ error:'로그인 세션을 확인해 주세요.' }, 401, request, env);
   const subject = await subjectFor(request, env, identity, site, url.searchParams.get('tenant'), url.searchParams.get('store'));
   if (!subject) return json({ error:'이 계정은 해당 조직·점포에 등록되어 있지 않습니다.' }, 403, request, env);
   const subscription = await subscriptionFor(env, subject, site);

@@ -481,7 +481,7 @@ async function finish(message, relogin = false) { await leave({ silent: true });
 async function boot() {
   await handoff().catch(() => {});
   try { $('meetName').value = localStorage.getItem('ekodi-meet-name') || ''; } catch {}
-  if (!token()) return gate('영상모임은 EKODI 계정으로 로그인한 뒤 참여합니다.', [el('button', { type: 'button', class: 'meet-primary', text: '로그인하고 참여', onclick: login })]);
+  if (!token()) return gate('영상모임은 로그인한 뒤 참여합니다.', [el('button', { type: 'button', class: 'meet-primary', text: '로그인하고 참여', onclick: login })]);
   try { const h = await api(`/host-access?tenant=${encodeURIComponent(cfg.tenant)}`); state.isAdmin = h.authorized === true; } catch { state.isAdmin = false; }
   if (!state.roomId) {
     const open = await api(`/meetings/open?tenant=${encodeURIComponent(cfg.tenant)}`).catch(() => ({ meeting: null }));
@@ -545,7 +545,7 @@ async function hub() {
   const account = $('meetHubAccount'), note = $('meetHubNote');
   if (!token()) {
     account.textContent = '로그인 전';
-    note.replaceChildren('로그인하면 지금 진행 중인 모임과 참여 인원이 보입니다. ', el('button', { type: 'button', class: 'meet-primary', text: '에코디 로그인', onclick: login }));
+    note.replaceChildren('로그인하면 지금 진행 중인 모임과 참여 인원이 보입니다. ', el('button', { type: 'button', class: 'meet-primary', text: '로그인', onclick: login }));
     return;
   }
   account.textContent = '로그인됨';

@@ -4,6 +4,7 @@ import { TURN_MAX_HOLDER_CHECKS, holdsTurn, olderThan, orchestratorQueue, requir
 import { lanesForChangedFiles } from './lib/worker-bundle-graph.mjs';
 import { requiresHumanAuthorSchemaRelease, requiresCreatorAuthorRelease, releaseSpecForHumanAuthorSchema, releaseSpecForCreatorAuthor } from './lib/human-author-release-lane.mjs';
 import { unapprovedReleaseRunIds, staleParkedReleaseRunIds } from './lib/converge-unapproved-runs.mjs';
+import { completePullFiles } from './lib/list-all-pull-files.mjs';
 import { listAllCheckRuns } from './lib/list-all-check-runs.mjs';
 import { fileURLToPath } from 'node:url';
 import { readFileSync as readConstitutionFile } from 'node:fs';
@@ -314,7 +315,12 @@ globalThis.__ekodiConvergePrNumber=pr.number;
 if(pr.draft===true){console.log('[EKODI][ORCH-AUTO-MERGE] draft PR; unpublished hold, no merge');process.exit(0)}
 const filesLookup=await api('/pulls/'+pr.number+'/files?per_page=100');
 if(!filesLookup.r.ok)fail('PR file lookup failed '+filesLookup.r.status);
-const changedFiles=(Array.isArray(filesLookup.data)?filesLookup.data:[]).map(file=>String(file.filename||''));
+// Every changed file, not the first 100 (PR-FILES-PAGINATION-001): deploy lanes and protected paths depend on it.
+const changedFiles=(await completePullFiles(filesLookup.data,async more=>{
+  const page=await api('/pulls/'+pr.number+'/files?per_page=100'+more);
+  if(!page.r.ok)fail('PR file lookup failed '+page.r.status);
+  return page.data;
+})).map(file=>String(file.filename||''));
 // CONSTITUTION-RELEASE-GATE-001: protected constitution/policy changes converge only
 // when release provenance recovery verified the source PR's exact-SHA `constitution`
 // check and carried the owner approval label onto this orchestrator PR.

@@ -110,7 +110,7 @@ function contactFields(english){
   '<label class="coop-honeypot" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>'+
   '<fieldset class="coop-checks coop-visibility"><legend>'+t('공개 범위','Visibility')+'</legend><label><input type="radio" name="visibility" value="private" checked><span>'+t('비공개 (운영자만 확인)','Private (organizers only)')+'</span></label><label><input type="radio" name="visibility" value="name"><span>'+t('기관·단체명만 공개 동의','Show only our name')+'</span></label></fieldset>'+
   '<label class="coop-consent"><input type="checkbox" name="consent" required><span>'+t('[필수] 협력 연락과 운영을 위해 이름·이메일·연락처를 수집·이용하는 데 동의합니다. 연락처와 담당자 정보는 공개되지 않으며, 행사 종료 후 운영 기준에 따라 파기됩니다.','[Required] I agree that my name, email and phone are used to coordinate this cooperation. Contact details are never published and are deleted after the event per our retention policy.')+'</span></label>'+
-  '<p class="coop-note">'+t('로그인 없이 접수됩니다. 접수 후 수정·취소와 지속 관리는 같은 이메일의 에코디 계정으로 로그인해 접수번호를 연결하면 됩니다.','No sign-in needed. To edit or cancel later, sign in with an EKODI account using the same email and link your receipt number.')+'</p>';
+  '<p class="coop-note">'+t('로그인 없이 접수됩니다. 접수 후 수정·취소와 지속 관리는 같은 이메일 계정으로 로그인해 접수번호를 연결하면 됩니다.','No sign-in needed. To edit or cancel later, sign in with an EKODI account using the same email and link your receipt number.')+'</p>';
 }
 function joinBody(site,english){
  const t=(ko,en)=>esc(english?en:ko);

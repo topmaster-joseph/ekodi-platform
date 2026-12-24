@@ -13,7 +13,7 @@ test('EKODI keeps separate user experience and administrator control planes', as
   assert.match(myHome, /내가 참여하는 EKODI 공간과 서비스를 한곳에서 이어보는 개인 통합 홈/);
   assert.match(myHome, /data-ekodi-ui="USER"/);
   assert.match(myHome, /내 공간/);
-  assert.match(myHome, /Google로 시작/);
+  assert.match(myHome, /id="authButton"[^>]*>로그인</);
 });
 
 test('EKODI identity remains person-space-role and shared Shell is mandatory for user-facing services', async () => {

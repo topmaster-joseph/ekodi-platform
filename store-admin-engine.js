@@ -255,7 +255,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     const heading=entitled?'이 메뉴를 사용할 권한이 없습니다.':'이 계정에 매장 운영 권한이 없습니다.';
     const explanation=entitled?'선택한 관리 메뉴는 현재 부여된 점포 역할의 범위 밖입니다.':'BBQ 무안청계점의 운영 권한이 있는 Google 계정으로 다시 로그인해 주세요. 다른 사이트의 관리자 권한은 이 매장으로 자동 이전되지 않습니다.';
     const account=email?'<p class="m-hint">현재 로그인 계정: '+esc(email)+'</p>':'';
-    $('mainPanel').innerHTML='<div class="empty"><strong>'+esc(heading)+'</strong><p>'+esc(explanation)+'</p>'+account+'<div class="actions"><a class="button primary" href="'+esc(accountSelectionUrl())+'">다른 Google 계정으로 로그인</a></div></div>';
+    $('mainPanel').innerHTML='<div class="empty"><strong>'+esc(heading)+'</strong><p>'+esc(explanation)+'</p>'+account+'<div class="actions"><a class="button primary" href="'+esc(accountSelectionUrl())+'">다른 계정으로 로그인</a></div></div>';
     setState('매장 권한 확인 필요','warn');
   }
   function storedSession(){
@@ -281,7 +281,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
   function loginPanel(message=STORE_NAME+' 운영 권한으로 로그인해야 합니다.'){
     state.role='';setAuthChrome(false);renderNav();publishTenantContext('');
     $('summaryCards').replaceChildren();
-    $('mainPanel').innerHTML=`<div class="empty"><strong>운영공간 로그인</strong>${esc(message)}<div class="actions"><a class="button primary" href="${esc(authUrl())}"${IS_CMPMYI_EMBED?' target="_top"':''}>Google 계정으로 계속</a></div></div>`;setState('로그인 필요','warn');
+    $('mainPanel').innerHTML=`<div class="empty"><strong>운영공간 로그인</strong>${esc(message)}<div class="actions"><a class="button primary" href="${esc(authUrl())}"${IS_CMPMYI_EMBED?' target="_top"':''}>로그인</a></div></div>`;setState('로그인 필요','warn');
   }
   function connectorStatus(provider){
     const row=(state.connector?.connectors||[]).find(x=>x.provider===provider);return row||{provider,status:'setup_required',displayName:provider};
@@ -1197,7 +1197,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     state.snapshot=snapshot;state.connector=connector;state.delivery=delivery||{};state.commerce=commerce||{};state.smsOrders=smsOrders;render();
   }
   async function boot(){
-    setup();state.session=storedSession();try{await exchangeCentralToken()}catch(e){clearSession();return loginPanel('통합인증 연결에 실패했습니다. 다시 로그인해 주세요.')}
+    setup();state.session=storedSession();try{await exchangeCentralToken()}catch(e){clearSession();return loginPanel('로그인 연결에 실패했습니다. 다시 로그인해 주세요.')}
     if(new URLSearchParams(location.search).get('cmpmyi_return')==='1'){
       // Returned from top-level login started inside CMPMYI: share the session with the three
       // CMPMYI store frames (each frame still checks its own store authority) and go back.

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Validate a protected, orchestrator-issued Education merge even if unrelated main
 // commits followed it. This validates provenance; only deploy-education.yml deploys.
+import {completePullFiles} from './lib/list-all-pull-files.mjs';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import {educationReleaseChanged} from './education-release-continuity.mjs';
@@ -39,8 +40,8 @@ export async function verifyEducationReleaseSnapshot({repo,token,branch,taskId,r
  const candidates=Array.isArray(pulls)?pulls.filter(pr=>pr.head?.ref===branch&&pr.merged_at&&pr.state==='closed'):[];
  if(candidates.length!==1)fail('one exact previously merged official PR required');
  const pr=candidates[0];
- const changed=await api('/pulls/'+pr.number+'/files?per_page=100');
- if(!Array.isArray(changed)||changed.length===100||!validOfficialEducationCandidate(pr,changed.map(x=>x.filename)))
+ const changed=await completePullFiles(await api('/pulls/'+pr.number+'/files?per_page=100'),more=>api('/pulls/'+pr.number+'/files?per_page=100'+more)).catch(()=>null);
+ if(!Array.isArray(changed)||!validOfficialEducationCandidate(pr,changed.map(x=>x.filename)))
    fail('merged PR must have exhaustively inspected Education-owned files');
  const mergeSha=pr.merge_commit_sha;
  const associated=await api('/commits/'+mergeSha+'/pulls?per_page=100');

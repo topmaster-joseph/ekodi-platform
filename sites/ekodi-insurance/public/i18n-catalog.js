@@ -468,7 +468,7 @@ window.EKODI_INSURANCE_I18N={
 "내 ChatGPT 플랜 사용량으로 응답 · 에코디 비용 0원": "Answers use your ChatGPT plan · no cost to EKODI",
 "내 API 키로 응답 · 사용료는 본인 계정": "Answers use your API key · billed to your account",
 "연결 정보는 브라우저가 아닌 에코디 서버에 암호화해 보관합니다. 민감정보가 담긴 질문은 개인 AI로 보내지 않습니다.": "Connection details are encrypted and kept on EKODI servers, not in your browser. Questions containing sensitive information are not sent to a personal AI.",
-"에코디 로그인 후 사용할 수 있습니다.": "Available after you log in to EKODI.",
+"로그인 후 사용할 수 있습니다.": "Available after you log in to EKODI.",
 "내 AI 설정을 확인했습니다.": "Your AI settings are confirmed."
 },
 "patterns": [

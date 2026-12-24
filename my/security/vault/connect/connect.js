@@ -28,7 +28,7 @@ async function main(){
   await handoff().catch(()=>false);
   let {data}=await sb.auth.getSession();
   if(fresh&&data.session){await sb.auth.signOut();data={session:null}}
-  if(!data.session){status('에코디 로그인으로 이동합니다…');location.assign(authTarget());return}
+  if(!data.session){status('로그인으로 이동합니다…');location.assign(authTarget());return}
   chrome.runtime.sendMessage(EKODI_VAULT_EXTENSION_ID,{type:'ekodi-vault-session',accessToken:data.session.access_token,expiresAt:data.session.expires_at},(reply)=>{
     if(chrome.runtime.lastError||!reply?.ok){status('확장 프로그램에 연결하지 못했습니다. 설치 여부를 확인해 주세요.');return}
     status('연결되었습니다. 이 창을 닫고 로그인할 사이트에서 확장 프로그램을 눌러 주세요.');

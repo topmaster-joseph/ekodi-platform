@@ -20,7 +20,7 @@
     section = document.createElement('section');
     section.id = 'commerceReadiness';
     section.className = 'studio-shell';
-    section.innerHTML = `<div class="studio-intro"><div><p class="eyebrow">DIRECT SALE READINESS</p><h2>판매 준비상태를<br>서버가 직접 판정</h2><p>판매자 검증, 사업자 Store 검증, 상품 가격·게시·checkout gate, 결제 전체 스위치를 서로 분리해 확인합니다. Fulfillment와 결제 게이트도 독립 상태로 유지합니다.</p></div><div class="readiness-card"><small>직접판매 상태</small><strong data-readiness-head>로그인 후 확인</strong><p data-readiness-global>실제 결제는 계속 비활성 상태입니다.</p><button class="smallbtn" type="button" data-readiness-refresh>상태 새로고침</button></div></div><div class="module-grid" data-readiness-grid><article><span>LOCKED</span><h3>Google 로그인 필요</h3><p>회원 세션을 확인하면 판매자·Store·상품별 준비상태를 표시합니다.</p></article></div>`;
+    section.innerHTML = `<div class="studio-intro"><div><p class="eyebrow">DIRECT SALE READINESS</p><h2>판매 준비상태를<br>서버가 직접 판정</h2><p>판매자 검증, 사업자 Store 검증, 상품 가격·게시·checkout gate, 결제 전체 스위치를 서로 분리해 확인합니다. Fulfillment와 결제 게이트도 독립 상태로 유지합니다.</p></div><div class="readiness-card"><small>직접판매 상태</small><strong data-readiness-head>로그인 후 확인</strong><p data-readiness-global>실제 결제는 계속 비활성 상태입니다.</p><button class="smallbtn" type="button" data-readiness-refresh>상태 새로고침</button></div></div><div class="module-grid" data-readiness-grid><article><span>LOCKED</span><h3>로그인 필요</h3><p>회원 세션을 확인하면 판매자·Store·상품별 준비상태를 표시합니다.</p></article></div>`;
     anchor.insertAdjacentElement('afterend', section);
     section.querySelector('[data-readiness-refresh]')?.addEventListener('click', loadReadiness);
     return section;
@@ -111,7 +111,7 @@
     const section=ensureSection(); if (!section) return;
     const head=section.querySelector('[data-readiness-head]'); const grid=section.querySelector('[data-readiness-grid]');
     try {
-      if (!(await token())) { head.textContent='로그인 후 확인'; grid.replaceChildren(article('LOCKED','Google 로그인 필요','회원 세션을 확인하면 판매자·Store·상품별 준비상태를 표시합니다.')); return; }
+      if (!(await token())) { head.textContent='로그인 후 확인'; grid.replaceChildren(article('LOCKED','로그인 필요','회원 세션을 확인하면 판매자·Store·상품별 준비상태를 표시합니다.')); return; }
       head.textContent='서버 상태 확인 중...'; const result=await api('/api/readiness'); render(result.readiness || {});
     } catch (error) { head.textContent='상태 확인 실패'; grid.replaceChildren(article('RETRY','Mall API 상태를 확인해 주세요',error.message)); }
   }

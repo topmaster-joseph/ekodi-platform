@@ -93,7 +93,7 @@
         }
       }
       const authButton=document.getElementById('authButton');
-      if(attempt>=8&&authButton&&!authButton.disabled&&authButton.textContent?.includes('Google로 시작')){
+      if(attempt>=8&&authButton&&!authButton.disabled&&authButton.textContent?.includes('로그인')){
         location.replace(centralMyLogin());
         return;
       }

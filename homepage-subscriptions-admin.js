@@ -118,7 +118,7 @@ html:not([data-ekodi-hpsub-authorized="true"]) .sidebar [data-section="homepage-
   }
   async function rpc(name, body) {
     const token = await supabaseToken();
-    if (!token) throw Object.assign(new Error('통합 로그인 세션이 없습니다.'), { code: 'AUTH' });
+    if (!token) throw Object.assign(new Error('로그인 세션이 없습니다.'), { code: 'AUTH' });
     const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, { method: 'POST', headers: { apikey: SUPABASE_KEY, authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.message || `요청 실패 (${r.status})`);
@@ -189,7 +189,7 @@ html:not([data-ekodi-hpsub-authorized="true"]) .sidebar [data-section="homepage-
         await loadChurches();
       } catch (error) {
         listBox.innerHTML = '';
-        if (error.code === 'AUTH') setStatus(`통합 로그인 세션이 필요합니다. <a href="https://ekodi.kr/auth/?return_to=${encodeURIComponent('https://ekodi.kr/admin/#homepage-subscriptions')}">에코디 통합 로그인</a> 후 다시 열어 주세요.`, true);
+        if (error.code === 'AUTH') setStatus(`로그인 세션이 필요합니다. <a href="https://ekodi.kr/auth/?return_to=${encodeURIComponent('https://ekodi.kr/admin/#homepage-subscriptions')}">로그인</a> 후 다시 열어 주세요.`, true);
         else setStatus(`신청 목록을 불러오지 못했습니다. ${esc(error.message)}`, true);
       }
     })().finally(() => { loading = null; });

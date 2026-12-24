@@ -86,7 +86,7 @@ export async function mountEmailPassword({resetOnly=false}={}){
   });
   const panel=node('section','','ekodi-email-password');
   panel.id='ekodiEmailPassword';
-  panel.setAttribute('aria-label','이메일·비밀번호 EKODI 로그인');
+  panel.setAttribute('aria-label','이메일·비밀번호 로그인');
   const tabs=node('div','','ekodi-email-tabs');
   const loginTab=node('button','이메일 로그인');
   const signupTab=node('button','이메일 가입');

@@ -225,7 +225,7 @@ async function handleAssist(request, env) {
       ok: false,
       error: 'authentication_required',
       authenticated: false,
-      notice: 'Google 로그인 후 말씀대화를 이용할 수 있습니다.',
+      notice: '로그인 후 말씀대화를 이용할 수 있습니다.',
     }, 401);
   }
 

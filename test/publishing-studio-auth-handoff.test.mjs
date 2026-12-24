@@ -87,7 +87,7 @@ test('a guest with no central session is offered the canonical publishing login'
   const state = node('#sessionState');
   const [message, link] = state.children;
   assert.match(message.textContent, /로그인이 필요합니다/);
-  assert.equal(link.textContent, '통합 로그인');
+  assert.equal(link.textContent, '로그인');
   const url = new URL(link.href);
   assert.equal(url.origin + url.pathname, 'https://ekodi.kr/auth/');
   assert.equal(url.searchParams.get('site'), 'publishing', 'the studio must use the canonical publishing site key');
@@ -101,7 +101,7 @@ test('a signed-in person whose studio handoff failed is told that, not to log in
   const { node } = fixture({ me: UNAUTHORIZED, session: { status: 200, body: { authenticated: true } } });
   await settle();
   const [message, link] = node('#sessionState').children;
-  assert.match(message.textContent, /에코디 로그인은 확인되지만/);
+  assert.match(message.textContent, /로그인은 확인되지만/);
   assert.doesNotMatch(message.textContent, /로그인이 필요합니다/);
   assert.equal(link.textContent, '계정 연결 다시 확인');
   assert.equal(new URL(link.href).searchParams.get('site'), 'publishing');

@@ -52,7 +52,7 @@ test('subscription lifecycle is period-end cancellation and renewal failure beco
 
 test('billing state is private per authenticated Supabase user and admin pricing is separately authenticated', () => {
   assert.match(control, /async function identityFromRequest/);
-  assert.match(control, /if \(!identity\) return json\(\{ error:'Google 로그인 세션을 확인해 주세요.'/);
+  assert.match(control, /if \(!identity\) return json\(\{ error:'로그인 세션을 확인해 주세요.'/);
   assert.match(control, /async function adminPlans/);
   assert.match(control, /const session = await adminSession/);
   assert.match(control, /\/api\/author\/billing\/admin\/plans/);

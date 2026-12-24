@@ -184,7 +184,7 @@ export async function transact(db, user, b, now = Date.now()) {
 }
 async function identity(req, env) {
   const token = req.headers.get('authorization') || '';
-  check(/^Bearer [\w.-]+$/.test(token), '통합 로그인이 필요합니다.', 401);
+  check(/^Bearer [\w.-]+$/.test(token), '로그인이 필요합니다.', 401);
   const headers = {
     authorization: token,
     apikey: env.SUPABASE_PUBLISHABLE_KEY,
@@ -304,7 +304,7 @@ const clientScript = String.raw`(function client(){
     $('nav').innerHTML=['쿠폰','내역','매장','여행','도움말'].map(t=>button(t,'tab',t).replace('<button','<button aria-pressed="'+(t===tab)+'"')).join('');
     if(tab==='도움말'){main.innerHTML=help;return}
     if(tab==='여행'){main.innerHTML=card('<h1>청계에서 한 끼</h1><p>2026 무안 반값여행 모집은 마감됐습니다. 청계패스 할인과 군 환급은 별도입니다.</p><a href="https://ekodi.kr/travel/muan">에코디여행 · 무안 반값여행 안내</a><p></p><a href="https://www.muan.go.kr/www/openmuan/new/announcement?idx=34797&amp;mode=view">2026 무안 반값여행 공고</a><p></p>'+button('매장별 쿠폰 보기','tab','쿠폰','primary')+' <a href="/cgma/my/join">정회원 가입</a>');return}
-    if(!data){main.innerHTML=card('<h1>우리 동네 매장 할인</h1><p>청계패스에서 할인받고 매장에 직접 결제하세요.</p><a href="'+loginTarget()+'">에코디 로그인</a>　<a href="/cgma/my/join">정회원 가입</a>')+help;return}
+    if(!data){main.innerHTML=card('<h1>우리 동네 매장 할인</h1><p>청계패스에서 할인받고 매장에 직접 결제하세요.</p><a href="'+loginTarget()+'">로그인</a>　<a href="/cgma/my/join">정회원 가입</a>')+help;return}
     const {offers,stores,shops,purchases,sales}=data;
     if(tab==='내역'){main.innerHTML='<h1>내 이용내역</h1>'+button('새로고침','read')+(purchases.map(o=>order(o,false)).join('')||card('아직 이용내역이 없습니다.'));return}
     if(tab==='쿠폰'){

@@ -30,7 +30,7 @@ function schedule(){
 function responsePanel(){
  return '<section class="mnubiz-block" id="rsvp"><h2>참가 여부 회신</h2>'+
  '<p id="rsvp-status" role="status" aria-live="polite">회원 인증 확인 중입니다.</p>'+
- '<div id="rsvp-auth" hidden><a id="rsvp-login" class="mnubiz-btn primary" href="/auth/?site=space">Google 통합 로그인</a></div>'+
+ '<div id="rsvp-auth" hidden><a id="rsvp-login" class="mnubiz-btn primary" href="/auth/?site=space">로그인</a></div>'+
  '<div id="rsvp-unlinked" hidden><a class="mnubiz-btn" href="/mnubiz/?view=my&amp;member=profile">동문회 회원 정보 확인</a></div>'+
  '<form id="rsvp-form" hidden><p id="rsvp-name"></p><fieldset><legend>참가 여부</legend>'+
  '<label><input type="radio" name="choice" value="full" required> 전체 일정 참석</label>'+

@@ -504,7 +504,7 @@ await write('digital/index.html', fill(pageTemplate, {
       </div>
     </section>
     <section class="sb-card" id="sbLogin" hidden><div class="sb-login"><h2>로그인 · 비회원 구매</h2>
-      <a class="sb-btn" id="sbLoginLink" href="https://ekodi.kr/auth/">EKODI 계정으로 로그인</a>
+      <a class="sb-btn" id="sbLoginLink" href="https://ekodi.kr/auth/">로그인</a>
       <div class="sb-actions"><button type="button" class="sb-btn ghost" id="sbGuest">비회원 구매</button></div>
       <p>비회원은 주문서에서 이름·이메일·휴대폰 번호만 입력하면 구독을 신청할 수 있습니다. 아직 회원이 아니라면 로그인 화면에서 Google·네이버·카카오로 바로 가입할 수 있습니다.</p></div></section>` },
     'subscribe/order/index.html': { MODE: 'order', PAGE_TITLE: '주문서 · 홈페이지 구독', TOSS_SCRIPT: '<script src="https://js.tosspayments.com/v2/standard" defer></script>' + (testKey ? `<script>window.__SB_BILLING__={clientKey:${JSON.stringify(testKey)}};</script>` : ''), BODY: `

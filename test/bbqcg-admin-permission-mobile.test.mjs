@@ -18,7 +18,7 @@ test('BBQ administrator shows accurate account/role recovery, not same-page self
   const script=await storeAdminScript().text();
   assert.match(script,/이 계정에 매장 운영 권한이 없습니다/);
   assert.match(script,/현재 로그인 계정/);
-  assert.match(script,/다른 Google 계정으로 로그인/);
+  assert.match(script,/다른 계정으로 로그인/);
   assert.match(script,/select_account/);
   assert.doesNotMatch(script,/허용된 운영 홈으로/);
   const html=await storeAdminPage({slug:'bbqcg',name:'BBQ 무안청계점',mark:'ST'}).text();

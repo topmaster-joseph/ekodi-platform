@@ -469,7 +469,7 @@ function renderSiteAiCollaboration(){
   }
   if(record.error){
     status.textContent=record.error==='login'
-      ?'에코디 로그인 또는 사이트AI 인증을 다시 확인해야 합니다. 경영 로그인 권한은 변경되지 않았습니다.'
+      ?'로그인 또는 사이트AI 인증을 다시 확인해야 합니다. 경영 로그인 권한은 변경되지 않았습니다.'
       :record.error==='forbidden'
         ?'해당 사이트AI의 관리자 권한이 없습니다. 중앙에서 확인된 작업공간 소속과 사이트AI 관리권한은 서로 다를 수 있습니다.'
         :'해당 사이트AI 데스크 상태를 확인하지 못했습니다. 가동이나 장애로 판정하지 않습니다.';
