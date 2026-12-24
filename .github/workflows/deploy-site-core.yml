@@ -247,6 +247,7 @@ on:
       - 'ekodi-service-manifest.js'
       - 'config/language-registry.js'
       - 'marketing-canonical-projection.js'
+      - 'cgma-marketing-public-script.js'
       - 'workspace-route-policy.js'
       - 'workspace-admin-page.js'
       - 'mall-supplier-admin-view.js'

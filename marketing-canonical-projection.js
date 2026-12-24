@@ -1,3 +1,4 @@
+import { CGMA_MARKETING_PUBLIC_SCRIPT, CGMA_MARKETING_SCRIPT_PATH } from './cgma-marketing-public-script.js';
 const HIDDEN_UI_ORIGINS=Object.freeze(['https://marketing.ekodi.kr','https://jadam.ai.ekodi.kr','https://pizzamaru.ai.ekodi.kr','https://yogurt.ai.ekodi.kr','https://cgma.ai.ekodi.kr','https://cheonggye-market.pages.dev','https://jadam.ekodi.kr','https://pizzamaru.ekodi.kr','https://yogurt.ekodi.kr','https://marketing.jadam.ekodi.kr','https://marketing.pizzamaru.ekodi.kr','https://marketing.yogurt.ekodi.kr','https://marketing.cheonggye.ekodi.kr']);
 
 const PROJECTIONS = [
@@ -89,6 +90,8 @@ export async function proxyCanonicalMarketing(request,fetcher=fetch){
   const projection=marketingProjectionForPath(incoming.pathname);
   if(!projection)return null;
   if(!['GET','HEAD'].includes(request.method))return new Response('Method Not Allowed',{status:405,headers:{allow:'GET, HEAD','cache-control':'no-store'}});
+  // 상인회 마케팅 AI(2026-12-24): 서비스가 열려 있을 때만 화면을 바꾸는 스크립트. 닫혀 있으면 상인회 저장소의 안내 화면 그대로다.
+  if(incoming.pathname===CGMA_MARKETING_SCRIPT_PATH)return new Response(request.method==='HEAD'?null:CGMA_MARKETING_PUBLIC_SCRIPT,{headers:{'content-type':'text/javascript; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','x-ekodi-route':'marketing-canonical-projection'}});
   const target=sourceUrlFor(request.url,projection);
   const headers=new Headers();
   for(const name of ['accept','accept-language','user-agent']){const value=request.headers.get(name);if(value)headers.set(name,value)}
@@ -97,7 +100,8 @@ export async function proxyCanonicalMarketing(request,fetcher=fetch){
     const type=(upstream.headers.get('content-type')||'').toLowerCase();
     if(request.method==='HEAD')return new Response(null,{status:upstream.status,statusText:upstream.statusText,headers:projectedHeaders(upstream,projection,false)});
     if(type.includes('text/html')){
-      const body=rewriteMarketingCanonicalHtml(await upstream.text(),projection);
+      let body=rewriteMarketingCanonicalHtml(await upstream.text(),projection);
+      if(projection.tenant==='cgma'&&upstream.ok)body=body.replace('</body>',`<script src="${CGMA_MARKETING_SCRIPT_PATH}" defer></script></body>`);
       return new Response(body,{status:upstream.status,statusText:upstream.statusText,headers:projectedHeaders(upstream,projection,true)});
     }
     if(type.includes('javascript')){

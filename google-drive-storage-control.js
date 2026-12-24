@@ -11,6 +11,7 @@ import { handleCgmaCheckin, CGMA_CHECKIN_PATH } from './cgma-checkin-api.js';
 import { handleCgmaMinutes, CGMA_MINUTES_PATH } from './cgma-minutes-api.js';
 import { handleCgmaMyStore, CGMA_MY_STORE_PATH } from './cgma-my-store-api.js';
 import { handleCgmaLibrary, CGMA_LIBRARY_PATH } from './cgma-library-api.js';
+import { handleCgmaMarketing, CGMA_MARKETING_PATH } from './cgma-marketing-service.js';
 import { handleCgmaMemberStatus, CGMA_MEMBER_STATUS_PATH } from './cgma-member-status-api.js';
 
 const BASE = '/api/control/storage/google';
@@ -889,6 +890,13 @@ export async function handleGoogleDriveStorageControl(request, env) {
   // 청계면상인회 회의록(2026-12-23): 임원 공동 작성·회장 승인, 승인된 결정 사항만 정회원 마이페이지 「회의록」 탭에 공개.
   if (url.pathname === `${BASE}${CGMA_MINUTES_PATH}` || url.pathname.startsWith(`${BASE}${CGMA_MINUTES_PATH}/`)) {
     return handleCgmaMinutes(request, env, {
+      base:BASE, json, adminSession:cheonggyeAdminSession, supabaseJson:cheonggyeSupabaseJson,
+      workspaceSlugs:CHEONGGYE_WORKSPACE_SLUGS, adminRoles:CHEONGGYE_WORKSPACE_ADMIN_ROLES,
+    });
+  }
+  // 청계면상인회 마케팅 AI(2026-12-24): 비회원·정회원·고급구독 등급과 기능 스위치. 전체 스위치가 꺼져 있으면 임원 설정 화면만 열린다.
+  if (url.pathname.startsWith(`${BASE}${CGMA_MARKETING_PATH}/`)) {
+    return handleCgmaMarketing(request, env, {
       base:BASE, json, adminSession:cheonggyeAdminSession, supabaseJson:cheonggyeSupabaseJson,
       workspaceSlugs:CHEONGGYE_WORKSPACE_SLUGS, adminRoles:CHEONGGYE_WORKSPACE_ADMIN_ROLES,
     });

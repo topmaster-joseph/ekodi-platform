@@ -37,6 +37,10 @@ database_name = "ekodi-auth"
 database_id = "e38778f1-b059-4fe7-8816-300f3eec6e19"
 migrations_dir = "migrations"
 
+# 상인회 마케팅 AI 맞춤 홍보글(무료 Workers AI, 하루 한도는 cgma-marketing-service.js)
+[ai]
+binding = "AI"
+
 [[r2_buckets]]
 binding = "R2_BUCKET"
 bucket_name = "ekodi-storage"
