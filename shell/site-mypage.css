@@ -17,9 +17,6 @@
 .ekodi-mypage__title{margin:0 0 8px;font-size:17px;line-height:1.35;word-break:keep-all}
 .ekodi-mypage__top .ekodi-mypage__title{margin:0}
 .ekodi-mypage__note{margin:6px 0 0;color:#5b6678;font-size:12px;line-height:1.45;word-break:keep-all}
-.ekodi-mypage__facts{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:0 0 10px;font-size:14px}
-.ekodi-mypage__facts dt{color:#5b6678;font-weight:700}
-.ekodi-mypage__facts dd{margin:0;word-break:break-all}
 .ekodi-mypage__links,.ekodi-mypage__subtabs{display:flex;flex-wrap:wrap;gap:6px}
 .ekodi-mypage__subtabs{margin:0 0 8px}
 .ekodi-mypage__subtab{min-height:36px;padding:6px 12px;border:1px solid #d8e0ec;border-radius:999px;background:#fff;color:#344256;font:inherit;font-size:13px;font-weight:700;cursor:pointer;word-break:keep-all}
@@ -46,18 +43,6 @@
 /* SITE-MYPAGE-PERSONAL-001 (2026-12-19): 첫 화면 실제 내용(내 정보·내 참여 기록·참여관리 요약)과 휴대폰 한 줄 탭. */
 .ekodi-mypage__more{margin-left:auto;color:#1f3c88;font-size:13px;font-weight:700;text-decoration:none;word-break:keep-all}
 .ekodi-mypage__more:hover{text-decoration:underline}
-button.ekodi-mypage__more{min-height:34px;padding:5px 11px;border:1px solid #1f3c88;border-radius:8px;background:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
-button.ekodi-mypage__more:hover{background:#eef4ff;text-decoration:none}
-.ekodi-mypage__summary{margin:0 0 6px;color:#1f3c88;font-size:14px;font-weight:800;word-break:keep-all}
-.ekodi-mypage__sub{margin:10px 0 4px;color:#5b6678;font-size:13px;font-weight:800}
-.ekodi-mypage__list{margin:0;padding:0;list-style:none;border-top:1px solid #eef1f6}
-.ekodi-mypage__list li{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) auto;align-items:center;gap:2px 10px;padding:7px 2px;border-bottom:1px solid #eef1f6;font-size:13.5px;line-height:1.4}
-.ekodi-mypage__list li.ekodi-mypage__empty{display:block;color:#5b6678;font-size:13px}
-.ekodi-mypage__when{color:#5b6678;font-variant-numeric:tabular-nums;white-space:nowrap}
-.ekodi-mypage__what{min-width:0;font-weight:700;word-break:keep-all;overflow-wrap:anywhere}
-.ekodi-mypage__state{padding:1px 8px;border-radius:999px;background:#eef4ff;color:#1f3c88;font-size:12px;font-weight:800;white-space:nowrap}
-.ekodi-mypage__state[data-state="pending"]{background:#fff4dc;color:#8a5300}
-.ekodi-mypage__state[data-state="absent"]{background:#fdecec;color:#a12626}
 @media(max-width:620px){
   .ekodi-mypage__tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   .ekodi-mypage__tabs::-webkit-scrollbar{display:none}
@@ -65,8 +50,6 @@ button.ekodi-mypage__more:hover{background:#eef4ff;text-decoration:none}
   .ekodi-mypage__tab[data-ekodi-mypage-tab="my"]{flex:1 1 auto}
   .ekodi-mypage__tab-site{display:none}
   .ekodi-mypage__badge{padding:1px 5px;font-size:10.5px}
-  .ekodi-mypage__list li{grid-template-columns:minmax(0,1fr) auto}
-  .ekodi-mypage__when{grid-column:1/-1;font-size:12px}
 }
 
 /* SITE-MYPAGE-MEMBERS-001 (2026-12-19): 회원 공간 탭 — [내 정보] [회원 정보·공개 설정] [동문 명단] … 누르면 바로 아래에 보인다. */
@@ -79,3 +62,25 @@ button.ekodi-mypage__more:hover{background:#eef4ff;text-decoration:none}
 .ekodi-mypage__extras:empty{display:none}
 .ekodi-mypage__extras{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
 .ekodi-mypage__extras a{display:inline-flex;align-items:center;min-height:36px;padding:6px 12px;border:1px solid #d8e0ec;border-radius:999px;background:#fff;color:#1f3c88;font-size:13px;font-weight:700;text-decoration:none}
+
+/* SITE-MYPAGE-LINES-001 (2026-12-25): 사이트별 「내 정보」·「참여현황」을 각각 한 줄로. 넘치면 말줄임, 휴대폰은 덜 중요한 값을 숨긴다. */
+.ekodi-mypage__lines{box-sizing:border-box;padding:2px 14px;color:#172033;text-align:left}
+.ekodi-mypage__lines[hidden]{display:none!important}
+.ekodi-mypage__lines--native{width:100%;margin:0 0 6px}
+.ekodi-mypage__line{display:flex;flex-wrap:nowrap;align-items:center;gap:10px;min-width:0;min-height:40px;font-size:14px;line-height:1.4}
+.ekodi-mypage__line+.ekodi-mypage__line{border-top:1px solid #eef1f6}
+.ekodi-mypage__line-label{flex:0 0 4.6em;color:#5b6678;font-size:13px;font-weight:800;white-space:nowrap}
+.ekodi-mypage__line-text{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ekodi-mypage__line-value+.ekodi-mypage__line-value::before{content:"·";margin:0 6px;color:#9aa5b5;font-weight:400}
+.ekodi-mypage__line-value--strong{color:#1f3c88;font-weight:800}
+.ekodi-mypage__line-actions{flex:0 0 auto;display:flex;gap:12px}
+.ekodi-mypage__line-actions .ekodi-mypage__more{display:inline-flex;align-items:center;min-height:40px;margin:0;white-space:nowrap}
+@media(max-width:620px){
+  .ekodi-mypage__lines{padding:0 10px}
+  .ekodi-mypage__line{gap:5px;font-size:13px;letter-spacing:-.02em}
+  .ekodi-mypage__line-label{flex-basis:auto;font-size:12.5px}
+  .ekodi-mypage__line-value--minor,.ekodi-mypage__line-lead{display:none}
+  .ekodi-mypage__line-value+.ekodi-mypage__line-value::before{margin:0 3px}
+  .ekodi-mypage__line-actions{gap:8px}
+  .ekodi-mypage__line-actions .ekodi-mypage__more{min-height:44px;font-size:12.5px}
+}

@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {ORDER_SHEETS} from '../christmas-2026-order-sheets.js';
 import {buildSlides,openingState,worshipSheet} from '../christmas-261225-deck.js';
 import {christmasWorship} from '../christmas-261225-api.js';
-import {christmasWorshipPage,CHRISTMAS_WORSHIP_PATH,CHRISTMAS_STUDIO_SRC} from '../christmas-261225-page.js';
+import {christmasWorshipPage,CHRISTMAS_WORSHIP_PATH,CHRISTMAS_STUDIO_SRC,CHECKIN_QR_URL} from '../christmas-261225-page.js';
 import {isFirstPartyChurchStudioFrame} from '../platform-security-policy.js';
 import {connectChapelRoom,pushChapelRoom,CHAPEL_LIVE_PATH,CHRISTMAS_LIVE_PATH} from '../chapel-261224-room.js';
 import {messageBlocks} from '../christmas-2026-message.js';
@@ -160,4 +160,13 @@ test('WeChat viewers get the slide first, Chinese labels and no dependence on ne
  assert.match(html,/MicroMessenger/);assert.match(html,/观看直播视频/);assert.match(html,/北京时间上午10点/);
  assert.match(html,/self\.BroadcastChannel\?/);assert.match(html,/if\(AbortSignal\.timeout\)/);
  assert.doesNotMatch(html,/(?:src|href)="https?:/);
+});
+
+test('the attendance QR sits on the screen, moves like the camera and opens the Christmas meeting for check-in',async()=>{
+ const host=await christmasWorshipPage(CHRISTMAS_WORSHIP_PATH+'presenter/').text(),seen=await christmasWorshipPage(CHRISTMAS_WORSHIP_PATH).text();
+ for(const html of [host,seen])assert.match(html,/<div id="att" hidden><svg/);
+ assert.equal(CHECKIN_QR_URL,'https://ekodi.kr/checkin?site=church');
+ assert.match(host,/action:'open_session'/);assert.match(host,/2026-12-25T02:00:00\.000Z/);
+ assert.match(host,/id="attend"/);assert.match(host,/\/checkin\/manage\?site=church/);
+ assert.doesNotMatch(seen,/open_session/);
 });

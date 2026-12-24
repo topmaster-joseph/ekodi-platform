@@ -246,7 +246,7 @@ test('실화면 점검 보완(2026-12-19 오후): CSP 와 무관한 스타일, �
   assert.match(js, /document\.adoptedStyleSheets=\[\.\.\.document\.adoptedStyleSheets,\.\.\.sheets\]/);
   assert.match(js, /sheet\.replaceSync\(text\)/);
   // 같은 구조의 구분 탭을 가진 화면(상인회)은 겹쳐 그리지 않는다.
-  assert.match(js, /if\(document\.querySelector\('\[data-ekodi-site-mypage-native\]'\)\)return;/);
+  assert.match(js, /const native=document\.querySelector\('\[data-ekodi-site-mypage-native\]'\);/);
   assert.match(read('prototypes/cgma-my.html'), /id="topTabs" role="tablist" aria-label="마이페이지 구분" data-ekodi-site-mypage-native="cgma"/);
   // 이름: 서버 확인 이름 → 세션 → 이메일 앞부분
   assert.match(js, /const name=String\(my\.displayName\|\|meta\.display_name\|\|meta\.full_name\|\|meta\.name\|\|meta\.nickname\|\|String\(u\.email\|\|''\)\.split\('@'\)\[0\]/);
