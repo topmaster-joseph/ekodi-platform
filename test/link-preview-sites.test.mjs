@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { LINK_PREVIEW_DEFAULT_IMAGE, linkPreviewTags, replacementPreviewImage, shouldGuaranteeLinkPreview } from '../link-preview-guarantee.js';
+import { LINK_PREVIEW_SITES, linkPreviewSiteForPath } from '../link-preview-sites.js';
+import { injectLinkPreviewIntoHtml } from '../scripts/link-preview-postbuild.mjs';
+
+const found = () => ({ properties: new Set(), title: 'T', description: '', canonical: '' });
+const key = path => linkPreviewSiteForPath(path)?.key;
+const dir = new URL('../shell/assets/og/sites/', import.meta.url);
+
+test('a shared link resolves to the site it belongs to', () => {
+  assert.equal(key('/mission'), 'mission');
+  assert.equal(key('/mission/mission-trip'), 'mission');
+  assert.equal(key('/mission/christmas/2026'), 'christmas-2026-mission');
+  assert.equal(key('/church/christmas/2026/'), 'christmas-2026-church');
+  assert.equal(key('/ekodichurch/board/1'), 'church');
+  assert.equal(key('/live/church/'), 'church');
+  assert.equal(key('/live/'), 'live');
+  assert.equal(key('/village/dorim3'), 'village-dorim3');
+  assert.equal(key('/'), undefined);
+  assert.equal(key('/missionary'), undefined, 'a prefix matches whole path segments only');
+});
+
+test('the added tags carry the site image and site name; the platform home keeps the EKODI card', () => {
+  const tags = linkPreviewTags(found(), 'https://ekodi.kr/mission?utm=x');
+  assert.match(tags, /og:image" content="https:\/\/ekodi\.kr\/shell\/assets\/og\/sites\/mission\.jpg\?v=\d+"/);
+  assert.match(tags, /og:site_name" content="에코디선교회"/);
+  assert.ok(linkPreviewTags(found(), 'https://ekodi.kr/').includes(LINK_PREVIEW_DEFAULT_IMAGE));
+  assert.ok(linkPreviewTags(found(), 'https://seonammedi.kr/mission').includes(LINK_PREVIEW_DEFAULT_IMAGE), 'other domains have their own paths');
+});
+
+test('only the platform default and SVG images are replaced, never an image the page chose', () => {
+  assert.match(replacementPreviewImage(LINK_PREVIEW_DEFAULT_IMAGE, 'https://ekodi.kr/bible/'), /sites\/bible\.jpg/);
+  assert.match(replacementPreviewImage('https://ekodi.kr/lab/og-image.svg', 'https://ekodi.kr/lab'), /sites\/lab\.jpg/);
+  assert.equal(replacementPreviewImage('https://ekodi.kr/bible/og/devotion.jpg', 'https://ekodi.kr/bible/'), '');
+  assert.equal(replacementPreviewImage(LINK_PREVIEW_DEFAULT_IMAGE, 'https://ekodi.kr/'), '');
+});
+
+test('noindex pages stay untagged except the listed sites people share, and those get no canonical', () => {
+  const noindex = () => new Response('', { headers: { 'content-type': 'text/html', 'x-robots-tag': 'noindex, nofollow' } });
+  const allowed = path => shouldGuaranteeLinkPreview(noindex(), new Request('https://ekodi.kr' + path));
+  assert.equal(allowed('/guro'), true);
+  assert.equal(allowed('/mokdaehumun'), true);
+  assert.equal(allowed('/volunteer/activities/x'), true);
+  assert.equal(allowed('/guro/roster'), false);
+  assert.equal(allowed('/guro/admin'), false);
+  assert.equal(allowed('/church/preview'), false);
+  assert.doesNotMatch(linkPreviewTags({ ...found(), noindex: true }, 'https://ekodi.kr/guro'), /canonical/);
+  const html = '<html><head><title>에코디인쇄</title><meta name="robots" content="noindex,nofollow"></head><body></body></html>';
+  assert.match(injectLinkPreviewIntoHtml(html, '/print/').html, /sites\/print\.jpg/);
+  assert.equal(injectLinkPreviewIntoHtml(html, '/print/cards/').reason, 'noindex');
+});
+
+test('every site has exactly one 1200x630 image light enough for link previews', () => {
+  assert.deepEqual(readdirSync(dir).sort(), LINK_PREVIEW_SITES.map(site => site.key + '.jpg').sort());
+  for (const { key: name } of LINK_PREVIEW_SITES) {
+    const jpg = readFileSync(new URL(name + '.jpg', dir));
+    assert.ok(jpg.length < 300_000, name);
+    let at = 2;
+    while (jpg[at + 1] < 0xc0 || jpg[at + 1] > 0xc2) at += 2 + jpg.readUInt16BE(at + 2);
+    assert.deepEqual([jpg.readUInt16BE(at + 7), jpg.readUInt16BE(at + 5)], [1200, 630], name);
+  }
+});

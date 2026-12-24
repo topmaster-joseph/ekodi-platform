@@ -11,7 +11,8 @@ test('a page without preview tags gets them from its own title, description and 
   assert.match(tags, /<meta property="og:title" content="에코디 &amp; 말씀대화">/);
   assert.match(tags, /<meta property="og:description" content="매일 말씀과 대화">/);
   assert.match(tags, /<meta property="og:url" content="https:\/\/ekodi\.kr\/bible\/">/);
-  assert.ok(tags.includes(`<meta property="og:image" content="${LINK_PREVIEW_DEFAULT_IMAGE}">`));
+  assert.match(tags, /og:image" content="https:\/\/ekodi\.kr\/shell\/assets\/og\/sites\/bible\.jpg\?v=\d+">/);
+  assert.ok(linkPreviewTags(page({ title: 'EKODI' }), 'https://ekodi.kr/').includes(`<meta property="og:image" content="${LINK_PREVIEW_DEFAULT_IMAGE}">`));
   assert.match(tags, /og:image:width" content="1200"/);
   assert.match(tags, /<meta name="twitter:card" content="summary_large_image">/);
 });
