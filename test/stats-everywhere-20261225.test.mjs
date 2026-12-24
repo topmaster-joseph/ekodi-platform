@@ -29,7 +29,8 @@ test('stats page shows the 오늘의 지표 row above the menu',()=>{
 
 test('shared strip: loaded by the footer, on for 에코디/EKODI names or data-ekodi-stats="on", off switch, strict CSP',async()=>{
   const [strip,css,footer,agents]=await Promise.all([read('shell/stats-strip.js'),read('shell/stats-strip.css'),read('shell/user-ui-footer.js'),read('AGENTS.md')]);
-  assert.match(footer,/function loadStatsStrip\(\)/);assert.match(footer,/shell\/stats-strip\.js\?v=1/);
+  assert.match(footer,/function loadStatsStrip\(\)/);assert.match(footer,/shell\/stats-strip\.js\?v=2/);assert.match(footer,/ekodiStatsStripLoader/);assert.doesNotMatch(footer,/dataset\.ekodiStatsStrip=/);
+  assert.match(strip,/document\.querySelector\('section\['\+ATTR\+'\]'\)/);
   assert.match(strip,/\/\^\(에코디\|ekodi\)\/i/);assert.match(strip,/f==='off'\)return false/);assert.match(strip,/f==='on'\)return true/);
   assert.match(strip,/credentials:'omit'/);assert.doesNotMatch(strip,/innerHTML|\.style\.|cssText|eval\(/);
   for(const seg of ['admin','my','stats','pay'])assert.match(strip,new RegExp(`'${seg}'`));
