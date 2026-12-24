@@ -99,6 +99,8 @@ body.cgma-user-page>main#main.my-wrap{margin:4px auto 20px!important}
 .my-tabs{padding:6px;margin-bottom:6px;border-radius:12px}.my-cats,.my-subs{gap:4px}.my-tabs .my-cat{min-height:34px!important;height:34px;padding:0 12px;border-radius:8px}.my-min-head .my-tab{min-width:64px;min-height:36px!important}.my-min-head .my-lib-link{min-height:36px!important}
 .my-grp+.my-subs{margin-top:5px;padding-top:5px;border-top:1px solid #edf2ef}.my-subs .my-tab{min-height:30px;padding:0 11px;font-size:13px}
 @media(max-width:560px){.my-top .my-top-tab{min-height:40px;font-size:14px;padding:0 4px}.my-tabs .my-cat{padding:0 9px;font-size:13px}}
+/* SITE-MYPAGE-LINES-001 (2026-12-25): 공통 「내 정보·참여현황」 두 줄이 보이는 동안에는 같은 계정 줄을 겹쳐 보이지 않는다. */
+#home:has(#topTabs[data-ekodi-mypage-lines-shown="1"]) .my-who>span:first-child{display:none}
 [hidden]{display:none!important}
 </style></head>
 <body class="cgma-user-page">

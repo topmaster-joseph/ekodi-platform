@@ -61,7 +61,7 @@ test('마이페이지에서도 머리·바닥은 사용자 화면과 같다 — 
   assert.match(embed, /var kind=\/\^\\\/\[\^\/\]\+\\\/admin\(\\\/\|\$\)\/\.test\(p\)\?'admin':'public';/);
   assert.match(embed, /function placeMy\(\)\{var slot=document\.querySelector\('\[data-ekodi-newsletter-slot="my"\]'\);/);
   assert.match(embed, /if\(my\)\{placeMy\(\);window\.addEventListener\('ekodi:site-mypage',placeMy\)\}/);
-  assert.match(read('shell/site-mypage.js'), /letter\.dataset\.ekodiNewsletterSlot='my';panel\.append\(letter\);\n  if\(ownPage\)return;/);
+  assert.match(read('shell/site-mypage.js'), /letter\.dataset\.ekodiNewsletterSlot='my';panel\.append\(letter\);\n  const lines=accountLines\(data,s\);/);
 });
 
 test('경영동문회 「회원 공간」 링크는 모두 마이페이지 회원 공간 탭으로', () => {
