@@ -4,8 +4,9 @@ import {loadOrderSheets} from './christmas-2026-order-sheets.js';
 import {CHRISTMAS_MESSAGE_RECORD,CHRISTMAS_MESSAGE_TITLE,messageBlocks} from './christmas-2026-message.js';
 import {ensureCanonicalGoogleDoc} from './canonical-drive-writer.js';
 import {CHAPEL_OWNERS,digest} from './chapel-261224-api.js';
-import {buildSlides,openingState,publicState,worshipSheet} from './christmas-261225-deck.js';
+import {buildGroups,buildSlides,groupFields,openingState,publicState,validImage,worshipSheet} from './christmas-261225-deck.js';
 const root='church/christmas/20261225/';
+const MAX_IMAGE=6*1024*1024,LIMITS={kicker:120,title:120,body:4000,foot:300,script:20000};
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'cache-control':'private,no-store'}});
 const failCode=e=>String(e?.message||'').split(':')[0].replace(/[^A-Za-z0-9_]/g,'').slice(0,80)||'UNAVAILABLE';
 // Same private document as the 「성탄메시지」 tab; this module only reads it (empty text never creates one).
@@ -19,6 +20,11 @@ export async function christmasWorship(req,path,env,auth,sources,live=async()=>n
  const put=(name,v)=>bucket.put(root+name,JSON.stringify(v));
  try{
   if(path==='public'&&req.method==='GET')return reply(await read('state')||openingState());
+  // 올린 그림: 화면을 보는 누구나 받아야 하므로 공개하되, 내용 해시를 알아야만 열린다(목록은 없다).
+  if(req.method==='GET'&&/^image\/[0-9a-f]{64}$/.test(path)){
+   const file=await bucket.get(root+path);
+   return file?new Response(await file.arrayBuffer(),{headers:{'content-type':'image/jpeg','cache-control':'public,max-age=604800,immutable','x-content-type-options':'nosniff'}}):reply({},404);
+  }
   if(!req.headers.get('authorization')?.startsWith('Bearer '))return reply({error:'로그인이 필요합니다.',code:'LOGIN_REQUIRED'},401);
   let user;
   try{user=await auth()}catch(e){
@@ -26,6 +32,14 @@ export async function christmasWorship(req,path,env,auth,sources,live=async()=>n
    return reply({error:'로그인 확인 서버가 응답하지 않습니다. 잠시 후 다시 시도해 주세요.',code:'AUTH_UNAVAILABLE'},503);
   }
   if(!user?.email_confirmed_at||!user.id||!CHAPEL_OWNERS.includes(await digest(String(user.email||'').toLowerCase())))return reply({error:'진행자 계정이 아닙니다. 목사님 계정으로 다시 로그인해 주세요.',code:'PREACHER_ONLY'},403);
+  if(path==='image'&&req.method==='POST'&&req.headers.get('content-type')==='image/jpeg'){
+   if(Number(req.headers.get('content-length')||0)>MAX_IMAGE)return reply({error:'이미지가 너무 큽니다.',code:'IMAGE_SIZE'},413);
+   const bytes=new Uint8Array(await req.arrayBuffer());
+   if(!bytes.length||bytes.length>MAX_IMAGE||bytes[0]!==0xff||bytes[1]!==0xd8||bytes[2]!==0xff)return reply({error:'이미지를 읽지 못했습니다.',code:'IMAGE_FORMAT'},400);
+   const id=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(b=>b.toString(16).padStart(2,'0')).join('');
+   await bucket.put(root+'image/'+id,bytes,{httpMetadata:{contentType:'image/jpeg'}});
+   return reply({name:'u-'+id});
+  }
   if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json'))return reply({},405);
   const input=await req.json();
   async function answer(source,code=''){
@@ -60,9 +74,21 @@ export async function christmasWorship(req,path,env,auth,sources,live=async()=>n
    const edits=await read('edits')||{};
    if(input.reset===true)delete edits[input.key];
    else{
-    const title=String(input.title||'').trim(),body=String(input.body||'').trim();
-    if(!title||title.length>120||body.length>4000)return reply({error:'제목이 비었거나 문구가 너무 깁니다.',code:'FIELDS'},400);
-    edits[input.key]={title,body};
+    const base=groupFields(buildGroups(source).find(g=>g.key===input.key)),next={...edits[input.key]};
+    for(const [name,max] of Object.entries(LIMITS)){
+     if(input[name]===undefined)continue;
+     const value=String(input[name]).replace(/\r\n?/g,'\n').trim();
+     if(value.length>max||(name==='title'&&!value))return reply({error:'제목이 비었거나 문구가 너무 깁니다.',code:'FIELDS'},400);
+     next[name]=value;
+    }
+    if(input.images!==undefined){
+     if(!Array.isArray(input.images)||input.images.length>12||!input.images.every(validImage))return reply({error:'이미지를 다시 골라 주세요.',code:'IMAGES'},400);
+     next.images=input.images;
+    }
+    if(input.full!==undefined)next.full=input.full===true;
+    // 원본과 같은 칸은 저장하지 않는다. 그래야 순서지·성탄메시지 원본을 고쳤을 때 그 칸은 계속 따라간다.
+    for(const name of Object.keys(next))if(JSON.stringify(next[name])===JSON.stringify(base[name]))delete next[name];
+    if(Object.keys(next).length)edits[input.key]=next;else delete edits[input.key];
    }
    await put('edits',edits);
    return answer(source);

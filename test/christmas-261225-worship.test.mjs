@@ -96,3 +96,30 @@ test('presenter on a phone: compact controls, larger script box, nothing coverin
  assert.match(phone,/#read\{height:calc\(100dvh - 170px\)/);assert.match(phone,/\.ekodi-assist\{display:none!important\}/);
  assert.doesNotMatch(await christmasWorshipPage('/ekodichurch/christmas/261225/').text(),/\.ekodi-assist\{display:none!important\}\}@media screen/);
 });
+
+test('screens carry matching pictures, and the reader is named at the bottom',()=>{
+ const s=buildSlides(),pic=t=>s.find(x=>x.title===t).image;
+ assert.match(pic('기쁘다 구주 오셨네'),/img\/joy\.svg$/);assert.match(pic('참 반가운 성도여'),/shepherds/);assert.match(pic('고요한 밤 거룩한 밤'),/silent/);
+ const read=s.find(x=>x.title==='성경봉독');assert.equal(read.kicker,'');assert.match(read.foot,/\n정성 자매$/);
+ for(const x of s.filter(x=>x.image))assert.equal(christmasWorshipPage(x.image).headers.get('content-type'),'image/svg+xml;charset=utf-8');
+});
+test('picture, wording and script are edited together; the script stays private and untouched fields keep following the original',async()=>{
+ const w=world(),a=(await w.call('open',{})).data,at=t=>a.slides.findIndex(s=>s.title===t),point=a.slides[at('1. 첫 대지')];
+ const u='u-'+'a'.repeat(64);
+ let d=(await w.call('save',{key:point.key,rev:a.rev,...point.edit,script:'고친 비공개 원고',images:['silent']})).data;
+ const i=d.slides.findIndex(s=>s.key===point.key);assert.equal(d.slides[i].script,'고친 비공개 원고');
+ await w.call('move',{index:i,rev:d.rev});assert.match(w.pushed.slide.image,/silent/);assert.doesNotMatch(JSON.stringify(w.pushed),/비공개/);
+ w.text=message.replace('첫 대지','바뀐 대지');d=(await w.call('open',{})).data;assert.equal(d.slides[i].title,'1. 바뀐 대지');assert.equal(d.slides[i].script,'고친 비공개 원고');
+ const key=d.slides[at('기쁘다 구주 오셨네')].key;
+ d=(await w.call('save',{key,rev:d.rev,images:[u,u.replaceAll('a','b')],full:true})).data;assert.deepEqual(d.slides.filter(s=>s.key===key).map(s=>[s.full,s.lines.length,s.image.slice(-3)]),[[true,0,'aaa'],[true,0,'bbb']]);
+ for(const images of [['../x'],['https://x.invalid/a.jpg'],['constructor'],'joy'])assert.equal((await w.call('save',{key,rev:d.rev,images})).status,400);
+});
+test('uploads: preacher only, JPEG only, readable by address',async()=>{
+ const store=new Map(),env={R2_BUCKET:{get:async k=>store.has(k)?{arrayBuffer:async()=>store.get(k)}:null,put:async(k,v)=>{store.set(k,v)}}};
+ const send=(bytes,email='joseph@ekodi.kr')=>christmasWorship(new Request('https://ekodi.kr/',{method:'POST',headers:{authorization:'Bearer x','content-type':'image/jpeg'},body:bytes}),'image',env,async()=>({id:'u',email_confirmed_at:'t',email}),{});
+ const jpeg=new Uint8Array([0xff,0xd8,0xff,1,2]);
+ assert.equal((await send(jpeg,'other@ekodi.kr')).status,403);assert.equal((await send(new TextEncoder().encode('<svg onload=1>'))).status,400);assert.equal((await send(new Uint8Array(6*1024*1024+1).fill(0xff))).status,400);assert.equal(store.size,0);
+ const {name}=await(await send(jpeg)).json(),get=p=>christmasWorship(new Request('https://ekodi.kr/'),p,env,async()=>null,{});
+ const file=await get('image/'+name.slice(2));assert.equal(file.headers.get('content-type'),'image/jpeg');assert.deepEqual(new Uint8Array(await file.arrayBuffer()),jpeg);
+ assert.equal((await get('image/'+'0'.repeat(64))).status,404);
+});
