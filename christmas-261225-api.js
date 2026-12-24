@@ -81,9 +81,10 @@ export async function christmasWorship(req,path,env,auth,sources,live=async()=>n
      if(value.length>max||(name==='title'&&!value))return reply({error:'제목이 비었거나 문구가 너무 깁니다.',code:'FIELDS'},400);
      next[name]=value;
     }
-    if(input.images!==undefined){
-     if(!Array.isArray(input.images)||input.images.length>12||!input.images.every(validImage))return reply({error:'이미지를 다시 골라 주세요.',code:'IMAGES'},400);
-     next.images=input.images;
+    for(const name of ['images','extra']){
+     if(input[name]===undefined)continue;
+     if(!Array.isArray(input[name])||input[name].length>12||!input[name].every(validImage))return reply({error:'이미지는 한 순서에 12장까지 넣을 수 있습니다.',code:'IMAGES'},400);
+     next[name]=input[name];
     }
     if(input.full!==undefined)next.full=input.full===true;
     // 원본과 같은 칸은 저장하지 않는다. 그래야 순서지·성탄메시지 원본을 고쳤을 때 그 칸은 계속 따라간다.
