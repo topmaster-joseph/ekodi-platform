@@ -230,3 +230,12 @@ Owner decision 2026-12-12: every site is managed inside that site — its site a
 - Never re-create a site admin menu under `/admin` as an alias.
 - Exception: in EKODI CHURCH subscribed churches a super admin holds only the authority the church explicitly delegates.
 - Enforced by `npm run validate:admin-menu-audience` (`config/admin-menu-audience-policy.json` → `siteScopedManagement`).
+
+## Shared EKODI Statistics (mandatory, EKODI-STATS-001)
+
+Owner decision 2026-12-25: every site whose name starts with 에코디/EKODI, and every site configured with `data-ekodi-stats="on"`, always uses EKODI Statistics (`ekodi.kr/stats`) as its common data foundation.
+
+- Figures shown on EKODI sites (population, businesses, prices, rates, weather, regional comparisons) come from `/stats/api/*` — never hard-coded numbers, never a second scraper of the same source. Each figure keeps its source and reference period.
+- The shared footer loads `shell/stats-strip.js` ('에코디통계 한눈에'); a site opts out only with `data-ekodi-stats="off"` and a recorded reason.
+- New official sources are added as adapters in `stats-foundry/` behind the common `sourceFetch` (per-source breaker, budget, 30-day last-good copy, keys stripped from cache ids) and exposed through `/stats/api/brief` when they are useful to all sites.
+- Unconnected sources are shown as 미연동; no estimated or invented values.
