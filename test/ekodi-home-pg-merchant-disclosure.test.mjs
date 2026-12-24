@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [home, shared] = await Promise.all([
+const [home, shared, ambient] = await Promise.all([
   readFile(new URL('../index.html', import.meta.url), 'utf8'),
   readFile(new URL('../config/user-footer.js', import.meta.url), 'utf8'),
+  readFile(new URL('../homepage-ambient.css', import.meta.url), 'utf8'),
 ]);
 
 test('EKODI root exposes the registered business operator visibly for PG website precheck', () => {
@@ -40,4 +41,14 @@ test('EKODI PG precheck legal pages are linked without client-side rendering', (
   assert.match(home, /@media\(max-width:760px\).*\.ekodi-home-merchant-disclosure/s);
   assert.match(home, /@media\(max-width:410px\).*\.ekodi-home-merchant-disclosure/s);
   assert.equal((home.match(/<footer class="ekodi-home-merchant-disclosure"/g)||[]).length, 1);
+});
+
+test('root merchant footer is compact and keeps one service disclosure', () => {
+  const footer = home.match(/<footer class="ekodi-home-merchant-disclosure"[^>]*>[\s\S]*?<\/footer>/)?.[0];
+  assert.ok(footer);
+  assert.equal((footer.match(/ekodi-home-merchant-disclosure__context/g)||[]).length, 1);
+  assert.doesNotMatch(footer, /ekodi-home-merchant-disclosure__fine/);
+  assert.match(home, /__facts>div\{display:grid;grid-template-columns:[^}]+align-items:baseline/);
+  assert.match(ambient, /__facts\{grid-template-columns:minmax\(0,1fr\);gap:4px/);
+  assert.match(ambient, /__facts>div\{grid-column:1\/-1;display:grid;grid-template-columns:[^}]+align-items:baseline/);
 });
