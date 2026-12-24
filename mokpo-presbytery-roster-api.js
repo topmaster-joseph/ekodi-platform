@@ -114,7 +114,7 @@ export function mailFailureReason(error){
 async function authorize(request,env,opts){
   const principal=await (opts.principal||principalFromSupabaseRequest)(request);
   const email=String(principal?.email||'').trim().toLowerCase();
-  if(!email)return {error:fail('AUTH_REQUIRED','에코디 로그인이 필요합니다.',401)};
+  if(!email)return {error:fail('AUTH_REQUIRED','로그인이 필요합니다.',401)};
   if(!(await (opts.isAdmin||rosterAdminEmail)(env,email)))return {error:fail('ROSTER_ADMIN_REQUIRED','회원명부 열람 권한이 없습니다.',403)};
   return {email};
 }

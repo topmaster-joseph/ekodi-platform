@@ -60,5 +60,5 @@ test('payment goes through EKODIPAY links: gongbang ledger site + admin prefill,
   assert.match(app, /\/ekodipay\/link\/admin\?/);
   assert.match(app, /site:'gongbang'/);
   assert.match(app, /api\/quote\?/);
-  assert.match(read('experience/gongbang/index.html'), /app\.js\?v=7/);
+  assert.match(read('experience/gongbang/index.html'), /app\.js\?v=8/);
 });

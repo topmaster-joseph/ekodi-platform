@@ -543,7 +543,7 @@ function setupBoardAccountRegistration(){
       const result=await api('/api/customers/tenants/seonammedi/pre-register',{
         method:'POST',body:JSON.stringify({email,role:'board_admin',principalType:'member',capabilities:['seonammedi.notice.manage','seonammedi.voice.manage'],deniedCapabilities:['tenant.access.manage','tenant.finance.read','tenant.finance.manage','platform.admin','platform.production.deploy','seonammedi.finance.manage','seonammedi.page.manage']})
       });
-      text(status,result?.ok===false?'등록 결과를 확인해 주세요.':email+' 계정 등록 완료. 해당 계정으로 Google 로그인하면 관리 권한이 즉시 적용됩니다.');
+      text(status,result?.ok===false?'등록 결과를 확인해 주세요.':email+' 계정 등록 완료. 해당 계정으로 로그인하면 관리 권한이 즉시 적용됩니다.');
     }catch(error){text(status,'등록 실패: '+String(error.message||error));}
     finally{button.disabled=false;}
   });
@@ -556,7 +556,7 @@ async function init(refresh=false){
     restoreAdminRoute({replace:true});
     if(refresh)text($('scopeSummary'),adminRoleLabel(state.me)+' 권한으로 최신 상태를 확인했습니다.');
   }catch(error){
-    if(error.status===403){const main=$('main');main.replaceChildren();const box=document.createElement('section');box.className='card placeholder';const h=document.createElement('strong');h.textContent='관리 권한이 없습니다';const p=document.createElement('p');p.textContent='이 Google 계정에는 서남권국립의대 관리 권한이 등록되어 있지 않습니다.';const a=document.createElement('a');a.href=authUrl();a.textContent='다른 Google 계정으로 로그인';box.append(h,p,a);main.append(box);return}
+    if(error.status===403){const main=$('main');main.replaceChildren();const box=document.createElement('section');box.className='card placeholder';const h=document.createElement('strong');h.textContent='관리 권한이 없습니다';const p=document.createElement('p');p.textContent='이 Google 계정에는 서남권국립의대 관리 권한이 등록되어 있지 않습니다.';const a=document.createElement('a');a.href=authUrl();a.textContent='다른 계정으로 로그인';box.append(h,p,a);main.append(box);return}
     text($('adminIdentity'),'연결 오류');
     text($('scopeSummary'),'관리자 정보를 불러오지 못했습니다. 새로고침하거나 계정을 다시 연결해 주세요.');
     const voiceMessage=$('voiceMessage');if(voiceMessage){voiceMessage.classList.add('error');text(voiceMessage,error.data?.message||error.message||'관리자 정보를 불러오지 못했습니다. 다시 로그인해 주세요.')}

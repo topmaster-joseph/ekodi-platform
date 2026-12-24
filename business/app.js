@@ -111,7 +111,7 @@ function renderMetrics(metrics={}){
 function dataNoticeText(workspace,snapshot,error){
   if(!cfg.dataEnabled)return'격리 스테이징입니다. 운영 DB 연결과 외부 실행은 비활성화되어 있습니다.';
   if(!state.session)return'Google 인증 후 이 워크스페이스의 실제 집계 데이터를 읽습니다. 고객 이름·전화번호는 Business OS로 노출하지 않습니다.';
-  if(error?.status===403)return`${workspace.name} 워크스페이스의 데이터 권한이 없습니다. 에코디 통합인증의 조직·점포 권한을 확인하세요.`;
+  if(error?.status===403)return`${workspace.name} 워크스페이스의 데이터 권한이 없습니다. 로그인한 계정의 조직·점포 권한을 확인하세요.`;
   if(error)return'실데이터 집계 API를 읽지 못했습니다. 외부 실행은 계속 차단되어 있습니다.';
   if(snapshot){
     const parts=['실데이터 연결','orders 읽기 전용','고객 PII 미노출'];
@@ -138,7 +138,7 @@ function renderWorkspace(payload,snapshot=null,error=null){
 
 function fallbackBrief(){
   const name=state.current?.name||'현재 워크스페이스';
-  if(cfg.dataEnabled&&!state.session)return[{title:`${name} 실데이터는 로그인 후 읽습니다.`,body:'Google 통합인증을 거치면 권한 범위 안의 주문·고객행동·승인함 집계만 불러옵니다. 개인정보 원문과 외부 실행 권한은 가져오지 않습니다.'}];
+  if(cfg.dataEnabled&&!state.session)return[{title:`${name} 실데이터는 로그인 후 읽습니다.`,body:'로그인을 거치면 권한 범위 안의 주문·고객행동·승인함 집계만 불러옵니다. 개인정보 원문과 외부 실행 권한은 가져오지 않습니다.'}];
   return[{title:`${name} 데이터 연결 상태를 먼저 확인하세요.`,body:state.current?.dataMessage||'아직 Business OS 집계 API에 운영 데이터가 연결되지 않았습니다.'}];
 }
 function renderBrief(items,meta='connection-readiness'){
@@ -175,7 +175,7 @@ async function selectWorkspace(id,{push=true}={}){
 async function logout(){suppressCentralSession();clearSession();await selectWorkspace(state.current?.id||cfg.defaultWorkspace||'ekodibiz',{push:false})}
 async function boot(){
   normalizeLegacyUiQuery();state.session=storedSession();applyConfig();
-  try{await exchangeCentralToken()}catch(error){console.error(error);clearSession();$('dataNotice').textContent='통합인증 token을 Business OS 세션으로 바꾸지 못했습니다. 다시 로그인해 주세요.'}
+  try{await exchangeCentralToken()}catch(error){console.error(error);clearSession();$('dataNotice').textContent='로그인 정보를 Business OS에 연결하지 못했습니다. 다시 로그인해 주세요.'}
   syncAuthLink();
   try{const response=await fetch('/api/workspaces',{headers:{accept:'application/json'}});if(!response.ok)throw new Error(`workspaces_${response.status}`);const data=await response.json();state.workspaces=data.workspaces||[];const requested=routeWorkspaceId();const target=state.workspaces.some(item=>item.id===requested)?requested:(data.defaultWorkspace||state.workspaces[0]?.id);await selectWorkspace(target,{push:false})}
   catch(error){console.error(error);$('dataNotice').textContent='Business OS 워크스페이스 구성을 불러오지 못했습니다. 민감한 실행은 계속 차단됩니다.';renderBrief(fallbackBrief(),'safe fallback')}

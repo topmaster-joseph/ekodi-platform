@@ -8,13 +8,13 @@
       "id": "guest",
       "label": "로그인 전 일반사용자",
       "scope": "public",
-      "description": "공개 안내와 서비스 소개를 보고 Google 로그인으로 진입하는 방문자"
+      "description": "공개 안내와 서비스 소개를 보고 로그인으로 진입하는 방문자"
     },
     {
       "id": "member",
       "label": "로그인 사용자",
       "scope": "person",
-      "description": "Google 로그인 후 My EKODI와 허용된 공통서비스를 이용하는 회원"
+      "description": "로그인 후 My EKODI와 허용된 공통서비스를 이용하는 회원"
     },
     {
       "id": "operator",

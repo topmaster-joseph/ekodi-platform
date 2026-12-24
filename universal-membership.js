@@ -235,7 +235,7 @@ export async function aiEntitlementSnapshotForIdentity(request, env, identity) {
 
 async function entitlementSnapshot(request, env) {
   const identity = await userIdentity(request, env);
-  if (!identity) return json({ error:'EKODI 로그인 세션을 확인해 주세요.' }, 401, request, env);
+  if (!identity) return json({ error:'로그인 세션을 확인해 주세요.' }, 401, request, env);
   return aiEntitlementSnapshotForIdentity(request, env, identity);
 }
 
@@ -271,7 +271,7 @@ export async function membershipPortfolioForIdentity(request, env, identity) {
 
 async function portfolio(request, env) {
   const identity = await userIdentity(request, env);
-  if (!identity) return json({ error: 'EKODI 로그인 세션을 확인해 주세요.' }, 401, request, env);
+  if (!identity) return json({ error: '로그인 세션을 확인해 주세요.' }, 401, request, env);
   return portfolioForIdentity(request, env, identity);
 }
 
@@ -288,7 +288,7 @@ async function genericCatalog(request, env, site) {
 
 async function genericMe(request, env, site) {
   const identity = await userIdentity(request, env);
-  if (!identity) return json({ error: 'EKODI 로그인 세션을 확인해 주세요.' }, 401, request, env);
+  if (!identity) return json({ error: '로그인 세션을 확인해 주세요.' }, 401, request, env);
   await ensureFreeSchema(env.DB);
   const row = await materializeFree(env.DB, identity, site);
   return json({

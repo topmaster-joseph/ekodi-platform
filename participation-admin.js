@@ -113,7 +113,7 @@ html:not([data-ekodi-participation-authorized="true"]) .sidebar [data-section="p
     if (loading) return loading;
     loading = (async () => {
       const token = memberToken();
-      if (!token) { statusBox.textContent = '통합 로그인 세션이 없어 현황을 읽지 못했습니다. 아래 관리 화면에서 로그인하면 다시 새로고침해 주세요.'; rows = []; rowsBox.replaceChildren(); openSite(select.value || 'church'); return; }
+      if (!token) { statusBox.textContent = '로그인 세션이 없어 현황을 읽지 못했습니다. 아래 관리 화면에서 로그인하면 다시 새로고침해 주세요.'; rows = []; rowsBox.replaceChildren(); openSite(select.value || 'church'); return; }
       rows = await Promise.all(PARTICIPATION_SITES.map(async (s) => {
         try {
           const r = await fetch(`/checkin/api?tenant=${encodeURIComponent(s.tenant)}&overview=1`, { headers: { authorization: `Bearer ${token}` }, cache: 'no-store' });

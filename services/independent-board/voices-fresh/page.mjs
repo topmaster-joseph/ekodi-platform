@@ -148,7 +148,7 @@ export const freshVoiceClient = String.raw`
     editor.append(nickname,body,actions,feedback);
     toggle.onclick=async()=>{
       const token=await session();
-      if(!token){message('답글 작성을 위해 Google 로그인 후 다시 이동합니다.');beginLogin('reply',item.id);return}
+      if(!token){message('답글 작성을 위해 로그인 후 다시 이동합니다.');beginLogin('reply',item.id);return}
       editor.hidden=!editor.hidden;if(!editor.hidden)body.focus();
     };
     editor.addEventListener('submit',async event=>{
@@ -265,7 +265,7 @@ export const freshVoiceClient = String.raw`
   form.addEventListener('submit',async event=>{
     event.preventDefault();const submit=form.querySelector('button[type=submit]');submit.disabled=true;
     try{
-      const t=await session();if(!t){message('Google 로그인 확인이 필요합니다.');return}
+      const t=await session();if(!t){message('로그인 확인이 필요합니다.');return}
       const titleValue=el('freshTitle').value.replace(/\s+/g,' ').trim();if(!titleValue)throw Error('제목을 입력해 주세요.');
       const body=el('freshMessage').value.trim();if(!body)throw Error('의견을 입력해 주세요.');
       message('저장 중입니다.');
@@ -288,7 +288,7 @@ export const freshVoiceClient = String.raw`
         if(target){
           target.open=true;
           const toggle=target.querySelector('[data-reply-toggle]');
-          if(toggle){await toggle.click();message('Google 로그인 확인 완료. 답글을 작성해 주세요.')}
+          if(toggle){await toggle.click();message('로그인 확인 완료. 답글을 작성해 주세요.')}
         }
         const next=new URL(location.href);next.searchParams.delete('reply_to');
         history.replaceState(null,'',next.pathname+next.search);
@@ -296,14 +296,14 @@ export const freshVoiceClient = String.raw`
     }else if(new URLSearchParams(location.search).get('compose')==='1'){
       if(await session()){
         try{sessionStorage.removeItem(attemptKey)}catch{}
-        showEditor();message('Google 로그인 확인 완료. 의견을 작성해 주세요.');
+        showEditor();message('로그인 확인 완료. 의견을 작성해 주세요.');
       }else if(handoffError){
-        message('Google 로그인 복귀에 실패했습니다: '+handoffError);
+        message('로그인 복귀에 실패했습니다: '+handoffError);
       }else{
-        message('Google 로그인이 필요합니다. 계정 선택창을 여는 중입니다.');
-        if(!autoLoginOnce())message('Google 로그인 상태가 확인되지 않았습니다. 글쓰기 버튼으로 계정을 선택해 주세요.');
+        message('로그인이 필요합니다. 계정 선택창을 여는 중입니다.');
+        if(!autoLoginOnce())message('로그인 상태가 확인되지 않았습니다. 글쓰기 버튼으로 계정을 선택해 주세요.');
       }
-    }else if(handoffError)message('Google 로그인 복귀에 실패했습니다: '+handoffError);
+    }else if(handoffError)message('로그인 복귀에 실패했습니다: '+handoffError);
   }catch(e){
     if(!listReady){
       listSettled();

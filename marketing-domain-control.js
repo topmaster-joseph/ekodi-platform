@@ -284,7 +284,7 @@ function publicDomain(row) {
 
 async function subjectContext(request, env, tenantFromBody = '') {
   const identity = await identityFromRequest(request);
-  if (!identity) return { error: { status: 401, body: { error: 'Google 로그인 세션을 확인해 주세요.', code: 'LOGIN_REQUIRED' } } };
+  if (!identity) return { error: { status: 401, body: { error: '로그인 세션을 확인해 주세요.', code: 'LOGIN_REQUIRED' } } };
   const url = new URL(request.url);
   const tenant = tenantFromBody || url.searchParams.get('tenant') || '';
   const subject = await resolveSubject(env, identity, tenant);

@@ -59,8 +59,8 @@ function disabledPasswordResponse(kind = 'admin') {
   const admin = kind === 'admin';
   return new Response(JSON.stringify({
     error: admin
-      ? '관리자 비밀번호 로그인은 비활성화되었습니다. EKODI 통합인증센터의 사전 등록된 Google 계정으로 로그인해 주세요.'
-      : '고객 비밀번호 로그인은 비활성화되었습니다. EKODI 통합인증센터의 Google 계정으로 로그인해 주세요.',
+      ? '관리자 비밀번호 로그인은 비활성화되었습니다. 사전 등록된 계정으로 로그인해 주세요.'
+      : '고객 비밀번호 로그인은 비활성화되었습니다. 등록된 계정으로 로그인해 주세요.',
     code: admin ? 'GOOGLE_ADMIN_LOGIN_REQUIRED' : 'CENTRAL_CUSTOMER_LOGIN_REQUIRED',
   }), {
     status: 410,

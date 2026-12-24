@@ -10,7 +10,7 @@ test('Messenger user page removes developer-first UI and keeps legacy API DOM co
   const response=messengerUserPage();
   const html=await response.text();
   assert.equal(response.status,200);
-  for(const marker of ['궁금한 것을 편하게 말씀해 주세요.','무엇을 도와드릴까요?','대화 검색','담당자 연결','Google로 계속하기']) assert.match(html,new RegExp(marker));
+  for(const marker of ['궁금한 것을 편하게 말씀해 주세요.','무엇을 도와드릴까요?','대화 검색','담당자 연결','로그인<\/a>']) assert.match(html,new RegExp(marker));
   for(const id of ['workspace','threadList','newThreadBtn','newThreadDialog','newThreadForm','threadTitleInput','threadMessageInput','targetServiceInput','messageForm','messageInput','handoffBtn','status']) assert.match(html,new RegExp(`id="${id}"`));
   assert.doesNotMatch(html,/>FUNCTIONAL BETA</);
   assert.doesNotMatch(html,/연결 서비스<input|제목<input/);

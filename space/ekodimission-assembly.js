@@ -90,7 +90,7 @@ function loginPrompt(){
  tabs.replaceChildren();
  const back=location.pathname.startsWith('/mission')||location.pathname.startsWith('/ekodimission')?location.href:'https://ekodi.kr/mission/assembly/'+year;
  status.textContent='선교회 회원 전용 자료입니다.';
- content.innerHTML='<div class="assembly-login"><h2>로그인이 필요합니다</h2><p>총회 자료는 에코디에 로그인한 선교회 회원만 볼 수 있습니다.</p><a class="assembly-login-link" href="/auth/?site=mission&amp;return_to='+encodeURIComponent(back)+'">에코디 로그인</a></div>';
+ content.innerHTML='<div class="assembly-login"><h2>로그인이 필요합니다</h2><p>총회 자료는 에코디에 로그인한 선교회 회원만 볼 수 있습니다.</p><a class="assembly-login-link" href="/auth/?site=mission&amp;return_to='+encodeURIComponent(back)+'">로그인</a></div>';
 }
 let loading=false;
 async function load(){

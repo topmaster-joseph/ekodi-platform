@@ -8,7 +8,7 @@ function splitTags(v){return String(v||'').split(',').map(x=>x.trim()).filter(Bo
 function money(job){if(job.wage_type==='negotiable'||!job.wage_amount)return '급여 협의';const n=Number(job.wage_amount).toLocaleString('ko-KR');return job.wage_type==='hourly'?`시급 ${n}원`:job.wage_type==='monthly'?`월 ${n}원`:`${n}원`}
 function login(){if(!CONFIG.dataEnabled||!CONFIG.authUrl)return toast('격리 스테이징에서는 로그인과 운영 데이터 연결을 비활성화했습니다.');location.href=CONFIG.authUrl}
 async function exchangeCentralToken(){if(!sb)return;const p=new URLSearchParams(location.hash.slice(1)),token=p.get('ekodi_token'),type=p.get('ekodi_type')||'email';if(!token)return;try{const {error}=await sb.auth.verifyOtp({token_hash:token,type});if(error)throw error;history.replaceState(null,'',location.pathname+location.search);toast('EKODI Work에 연결되었습니다.')}catch(e){console.error(e);toast('로그인 연결을 완료하지 못했습니다.')}}
-function setSignedIn(on){const btn=$('#loginBtn');if(!CONFIG.dataEnabled){btn.textContent='격리 스테이징';btn.disabled=true;return}btn.disabled=false;btn.textContent=on?'로그아웃':'Google로 시작'}
+function setSignedIn(on){const btn=$('#loginBtn');if(!CONFIG.dataEnabled){btn.textContent='격리 스테이징';btn.disabled=true;return}btn.disabled=false;btn.textContent=on?'로그아웃':'로그인'}
 async function logout(){if(!sb)return;await sb.auth.signOut();state.session=null;state.profile=null;state.org=null;state.applications=[];state.employerApplications=[];setSignedIn(false);renderApplications();renderEmployerApplications();toast('로그아웃했습니다.')}
 function setView(name){$$('.view').forEach(x=>x.classList.toggle('active',x.id===`${name}View`));$$('.nav-link').forEach(x=>x.classList.toggle('active',x.dataset.view===name))}
 function dataNotice(text=''){const el=$('#dataNotice');el.textContent=text;el.classList.toggle('hide',!text)}

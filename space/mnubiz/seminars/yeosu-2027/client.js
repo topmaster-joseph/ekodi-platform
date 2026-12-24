@@ -42,7 +42,7 @@ async function boot(){
   const mod=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
   state.sb=mod.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{detectSessionInUrl:false,persistSession:true}});
   const hash=new URLSearchParams(location.hash.slice(1));const token=hash.get('ekodi_token');
-  if(token){const r=await state.sb.auth.verifyOtp({token_hash:token,type:hash.get('ekodi_type')||'email'});history.replaceState({},document.title,location.pathname+location.search);if(r.error)throw new Error('통합 로그인 확인에 실패했습니다.')}
+  if(token){const r=await state.sb.auth.verifyOtp({token_hash:token,type:hash.get('ekodi_type')||'email'});history.replaceState({},document.title,location.pathname+location.search);if(r.error)throw new Error('로그인 확인에 실패했습니다.')}
   const u=await state.sb.auth.getUser();
   if(u.error||!u.data?.user){$('rsvp-auth').hidden=false;status('동문회 회원은 로그인 후 참가 여부를 회신할 수 있습니다.');return}
   await rpc('mnubiz_alumni_me');

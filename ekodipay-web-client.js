@@ -248,7 +248,7 @@ export const WEB_PAY_CLIENT = String.raw`(function bootWebPay() {
       return;
     }
     document.querySelectorAll('button[data-requires-connection]').forEach(b => b.disabled = !token());
-    if (!token()) { status('에코디 계정으로 로그인하면 이 화면에서 이어서 이용할 수 있습니다.'); return; }
+    if (!token()) { status('로그인하면 이 화면에서 이어서 이용할 수 있습니다.'); return; }
     if (mode === 'seller') {
       const data = readiness.mallSellerReports ? await api('/seller/mall/account') : await api('/seller/workspaces');
       const workspaces = readiness.mallSellerReports ? [data.source] : data.workspaces;

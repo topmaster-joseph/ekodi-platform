@@ -54,7 +54,7 @@ test('guest-facing copy stays guide-first while member actions remain explicit',
   const worker=fs.readFileSync(new URL('../life-worker.js',import.meta.url),'utf8');
   assert.match(html,/오늘의 질문/);
   assert.match(html,/말씀대화로 깊이 보기/);
-  assert.match(app,/Google 로그인한 무료회원부터 질문 대화를 이용할 수 있습니다/);
+  assert.match(app,/로그인한 무료회원부터 질문 대화를 이용할 수 있습니다/);
   assert.match(worker,/LIFE_AUTH_REQUIRED/);
 });
 

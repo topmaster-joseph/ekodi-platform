@@ -33,7 +33,7 @@
     target.searchParams.set('return_to', location.href);
     a.href = target.toString();
     a.className = 'btn primary';
-    a.textContent = 'EKODI 계정으로 로그인';
+    a.textContent = '로그인';
     return a;
   }
 

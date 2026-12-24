@@ -45,7 +45,7 @@ async function aiReply(request,env){
   const message=String(body.message||'').trim().slice(0,4000);if(!message)return json({error:'이야기를 입력해 주세요.',code:'LIFE_EMPTY_MESSAGE'},400);
   const reflection=buildLifeReflection({message,topic:String(body.topic||'')});
   if(reflection.urgent)return json({ok:true,mode:'safety-first',reflection,reply:reflection.notice});
-  const token=bearer(request);if(!token)return json({error:'Google 로그인한 무료회원부터 이용할 수 있습니다.',code:'LIFE_AUTH_REQUIRED'},401,request);
+  const token=bearer(request);if(!token)return json({error:'로그인한 무료회원부터 이용할 수 있습니다.',code:'LIFE_AUTH_REQUIRED'},401,request);
   const cfg=config(env);let upstream;
   try{upstream=await fetch(`${cfg.coreApiUrl}/api/user-ai/assist`,{method:'POST',headers:{authorization:token,'content-type':'application/json'},body:JSON.stringify({site:'life',intent:'interactive',aiRequired:true,dataClass:'general',message:buildLifeAiPrompt({message,topic:reflection.topic.id,reflection})})})}
   catch{return json({ok:false,mode:'core-only',reflection,reply:reflection.nextQuestion,notice:'AI 연결이 어려워 기본 질문으로 계속합니다.'},200,request)}
@@ -63,14 +63,14 @@ export default{
     if(request.method==='GET'&&url.pathname==='/api/today')return json({...todayLifeQuestion(),topics:lifeTopics()},200,request);
     if(request.method==='GET'&&url.pathname==='/api/tenant')return json(await loadTenantProfile(request,env),200,request);
     if(request.method==='GET'&&url.pathname==='/api/journey'){
-      const auth=bearer(request);if(!auth.toLowerCase().startsWith('bearer '))return json({error:'Google 로그인이 필요합니다.',code:'LIFE_AUTH_REQUIRED'},401,request);
+      const auth=bearer(request);if(!auth.toLowerCase().startsWith('bearer '))return json({error:'로그인이 필요합니다.',code:'LIFE_AUTH_REQUIRED'},401,request);
       const cfg=config(env);if(!cfg.dataEnabled)return json({reflections:[]},200,request);
       let response;try{response=await fetch(`${cfg.supabaseUrl}/rest/v1/life_reflections?select=id,topic,question_text,root_question,scriptures,next_question,action_text,created_at&order=created_at.desc&limit=20`,{headers:{apikey:cfg.supabasePublishableKey,authorization:auth}})}catch{return json({error:'나의 질문을 불러오지 못했습니다.',code:'LIFE_JOURNEY_UNAVAILABLE'},503,request)}
       const data=await response.json().catch(()=>[]);if(!response.ok)return json({error:'나의 질문을 불러오지 못했습니다.',code:'LIFE_JOURNEY_READ_FAILED'},response.status,request);
       return json({reflections:Array.isArray(data)?data:[]},200,request);
     }
     if(request.method==='POST'&&url.pathname==='/api/reflect'){
-      if(!(await memberAuthorized(request,env)))return json({error:'Google 로그인한 무료회원부터 이용할 수 있습니다.',code:'LIFE_AUTH_REQUIRED'},401,request);
+      if(!(await memberAuthorized(request,env)))return json({error:'로그인한 무료회원부터 이용할 수 있습니다.',code:'LIFE_AUTH_REQUIRED'},401,request);
       const body=await readBody(request);if(!body)return json({error:'유효한 JSON 요청이 필요합니다.',code:'LIFE_INVALID_JSON'},400);
       return json({ok:true,reflection:buildLifeReflection({message:String(body.message||''),topic:String(body.topic||'')})});
     }

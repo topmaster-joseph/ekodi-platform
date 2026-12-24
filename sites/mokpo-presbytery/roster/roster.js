@@ -34,8 +34,8 @@
   function err(){return h('div',{class:'vw-err',role:'alert'});}
 
   function stepLogin(){
-    show(h('div',{class:'lg-wrap one'},card('1단계 · 에코디 로그인',[h('p',{class:'note',text:'회원명부는 에코디 최고관리자와 등록된 명부 관리자만 볼 수 있습니다. 먼저 에코디 통합로그인으로 들어가 주세요.'}),
-      h('a',{class:'vw-btn',href:'/auth/?site=space&return_to='+encodeURIComponent('https://ekodi.kr/mokpo-presbytery/roster/'),text:'에코디 통합로그인'})])));}
+    show(h('div',{class:'lg-wrap one'},card('1단계 · 로그인',[h('p',{class:'note',text:'회원명부는 에코디 최고관리자와 등록된 명부 관리자만 볼 수 있습니다. 먼저 로그인해 주세요.'}),
+      h('a',{class:'vw-btn',href:'/auth/?site=space&return_to='+encodeURIComponent('https://ekodi.kr/mokpo-presbytery/roster/'),text:'로그인'})])));}
 
   function stepCode(message){
     var e=err(),codeBox=h('div',{hidden:true}),send,input,ok,pick=h('select',{id:'rsSender','aria-label':'보내는 계정'}),hint=h('p',{class:'note'});

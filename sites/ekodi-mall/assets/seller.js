@@ -67,7 +67,7 @@
     if (memberEmail) memberEmail.textContent = signedIn
       ? `${session.user.email || 'Google 회원'} · 무료 플랜`
       : 'Google 인증 후 무료 플랜이 시작됩니다.';
-    if (status && !signedIn) status.textContent = 'Google 로그인 후 자기 이름으로 상품부터 등록할 수 있습니다.';
+    if (status && !signedIn) status.textContent = '로그인 후 자기 이름으로 상품부터 등록할 수 있습니다.';
   }
 
   function readSaved() {
@@ -372,7 +372,7 @@
       history.replaceState(null, '', location.pathname + location.search);
     } catch (error) {
       console.error('mall seller central auth', error);
-      if (status) status.textContent = 'Google 로그인 연결을 완료하지 못했습니다. 다시 로그인해 주세요.';
+      if (status) status.textContent = '로그인 연결을 완료하지 못했습니다. 다시 로그인해 주세요.';
     }
   }
 
