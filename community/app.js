@@ -25,7 +25,7 @@ const demoCircles=[
   {id:'demo3',name:'말씀과 산책 Circle',summary:'짧은 말씀을 읽고 함께 걸으며 일상과 신앙을 부담 없이 나누는 열린 모임입니다.',category:'faith',tags:['성경공부','기도','지역활동'],mode:'offline',schedule_text:'월 2회',member_count:6,match_score:0}
 ];
 function toast(text){const el=$('#toast');el.textContent=text;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2400)}
-function setSignedIn(on){$$('.signed-in-only').forEach(el=>{if(!on)el.hidden=true;else if(!el.hasAttribute('data-defer-signed-in'))el.hidden=false});$$('.signed-out-only').forEach(el=>{el.hidden=on});$('#loginBtn').textContent=on?'로그아웃':'Google로 시작';$('#profileBtn').hidden=!on}
+function setSignedIn(on){$$('.signed-in-only').forEach(el=>{if(!on)el.hidden=true;else if(!el.hasAttribute('data-defer-signed-in'))el.hidden=false});$$('.signed-out-only').forEach(el=>{el.hidden=on});$('#loginBtn').textContent=on?'로그아웃':'로그인';$('#profileBtn').hidden=!on}
 function login(){const auth=new URL('https://auth.ekodi.kr/');auth.searchParams.set('site','community');auth.searchParams.set('return_to',location.href.split('#')[0]);location.assign(auth.href)}
 async function logout(){await sb.auth.signOut();state.session=null;state.profile=null;state.circles=[];state.people=[];setSignedIn(false);renderCircles(demoCircles);renderDailyFlow();toast('로그아웃했습니다.')}
 async function exchangeCentralToken(){const p=new URLSearchParams(location.hash.slice(1)),token=p.get('ekodi_token'),type=p.get('ekodi_type')||'email';if(!token)return;try{const {error}=await sb.auth.verifyOtp({token_hash:token,type});if(error)throw error;history.replaceState(null,'',location.pathname+location.search);toast('Community에 연결되었습니다.')}catch(e){console.error(e);toast('로그인 연결을 완료하지 못했습니다. 다시 시도해 주세요.')}}

@@ -124,7 +124,7 @@ export function mountSiteAdminRoster({ container, tenant, request, heading = '�
         await request(`/api/customers/tenants/${encodeURIComponent(tenant)}/pre-register`, { method: 'POST', body: JSON.stringify({ displayName: name.value.trim(), email: email.value.trim().toLowerCase(), role: roleValue, visibility: visibility.value, expiresAt: EXTERNAL_ROLES.has(roleValue) ? expiresAt : '' }) });
         form.reset(); role.value = 'admin';
         await load();
-        say('관리자를 등록했습니다. 해당 Google 계정으로 로그인하면 바로 적용됩니다.');
+        say('관리자를 등록했습니다. 해당 계정으로 로그인하면 바로 적용됩니다.');
       } catch (error) { say(error.message || '등록하지 못했습니다.', true); }
       finally { submit.disabled = false; }
     });

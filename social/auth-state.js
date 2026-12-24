@@ -17,13 +17,13 @@ function apply(session){
   document.body.dataset.authState=signedIn?'member':'guest';
   if(!workspaceSwitch)return;
   if(!signedIn){
-    workspaceSwitch.textContent='Google로 시작';
+    workspaceSwitch.textContent='로그인';
     workspaceSwitch.href=loginHref();
     workspaceSwitch.title='로그인 후 내 Workspace와 소셜 연결 상태를 확인합니다.';
     workspaceSwitch.classList.add('guest-login');
   }else{
     workspaceSwitch.classList.remove('guest-login');
-    if(!workspaceSwitch.textContent||workspaceSwitch.textContent==='Google로 시작'){
+    if(!workspaceSwitch.textContent||workspaceSwitch.textContent==='로그인'){
       workspaceSwitch.textContent='Workspace 선택 ▾';
       workspaceSwitch.href='https://ekodi.kr/my/#workspaces';
       workspaceSwitch.title='My EKODI에서 Workspace 선택';

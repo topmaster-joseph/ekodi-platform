@@ -42,7 +42,7 @@ function renderIdentity(){
   if(!enabled){button.textContent='격리 스테이징';button.disabled=true;if(name)name.textContent='데이터 격리 모드';return}
   button.disabled=false;
   if(session){const meta=session.user.user_metadata||{};button.textContent='로그아웃';if(name)name.textContent=meta.full_name||meta.name||session.user.email?.split('@')[0]||'EKODI Member'}
-  else{button.textContent='Google로 시작';if(name)name.textContent='로그인 전'}
+  else{button.textContent='로그인';if(name)name.textContent='로그인 전'}
 }
 async function authAction(){if(!enabled)return;if(!session){location.assign(authUrl());return}await sb.auth.signOut();session=null;renderIdentity()}
 function dueValue(item){const t=Date.parse(item.due||'');return Number.isFinite(t)?t:Number.MAX_SAFE_INTEGER}

@@ -43,7 +43,7 @@ function renderIdentity(){
   $('#identityText').textContent=!enabled?'격리 환경에서는 개인 접근권한을 읽지 않습니다.':session?'현재 로그인 상태로 운영 중인 전문 플랫폼의 연결 상태를 확인합니다.':'로그인하면 이용 중인 전문 플랫폼 상태를 함께 확인합니다.';
   const button=$('#authButton');
   button.disabled=!enabled;
-  button.textContent=!enabled?'격리 스테이징':session?'로그아웃':'Google로 시작';
+  button.textContent=!enabled?'격리 스테이징':session?'로그아웃':'로그인';
 }
 function stageCard(stage,index){
   const connected=stage.state==='active'&&accessConnected(stage.ownerService);

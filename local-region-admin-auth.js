@@ -48,14 +48,14 @@ function clientMain(){
     const response=await fetch('/api/local-access/'+scope+'/me',{headers:{authorization:'Bearer '+token},cache:'no-store'});
     const data=await response.json().catch(()=>({}));
     if(response.status===401){clearSession();sessionStorage.removeItem(ADMIN_TOKEN_KEY);location.replace(authUrl());return}
-    if(!response.ok){showMessage('관리 권한이 없습니다',(data.email?'현재 로그인: '+data.email+' · ':'')+(data.error||'이 이메일에는 해당 관리공간 권한이 등록되어 있지 않습니다.'),[{href:pass?'/cgpass':'/cheonggye',label:'사용자 페이지'},{href:authUrl(true),label:'다른 Google 계정으로 로그인'}]);root.dataset.regionAuthPending='0';return}
+    if(!response.ok){showMessage('관리 권한이 없습니다',(data.email?'현재 로그인: '+data.email+' · ':'')+(data.error||'이 이메일에는 해당 관리공간 권한이 등록되어 있지 않습니다.'),[{href:pass?'/cgpass':'/cheonggye',label:'사용자 페이지'},{href:authUrl(true),label:'다른 계정으로 로그인'}]);root.dataset.regionAuthPending='0';return}
     root.dataset.regionAuthReady='1';root.dataset.regionAuthPending='0';root.dataset.regionRole=data.role||'';root.dataset.regionAccessScope=data.scope?.slug||scope;root.dataset.regionCanManageAccess=data.canManageAccess?'1':'0';root.dataset.regionEmail=data.email||'';
     root.__EKODI_REGION_ACCESS__=Object.freeze(data);
     document.querySelectorAll('[data-region-capability]').forEach(node=>{const cap=node.dataset.regionCapability||'';const allowed=(data.capabilities||[]).includes('*')||(data.capabilities||[]).includes(cap);node.hidden=!allowed});
     document.querySelectorAll('[data-region-auth-email]').forEach(node=>node.textContent=data.email||'');document.querySelectorAll('[data-region-auth-role]').forEach(node=>node.textContent=data.role||'');
     document.dispatchEvent(new CustomEvent('ekodi:region-access-ready',{detail:data}));
   }
-  check().catch(error=>{console.error('regional admin auth',error);showMessage('인증 확인 실패','관리자 로그인 상태를 확인하지 못했습니다. 다시 로그인해 주세요.',[{href:authUrl(),label:'Google 로그인'}]);root.dataset.regionAuthPending='0'});
+  check().catch(error=>{console.error('regional admin auth',error);showMessage('인증 확인 실패','관리자 로그인 상태를 확인하지 못했습니다. 다시 로그인해 주세요.',[{href:authUrl(),label:'로그인'}]);root.dataset.regionAuthPending='0'});
 }
 
 export function localRegionAdminAuthScript(){

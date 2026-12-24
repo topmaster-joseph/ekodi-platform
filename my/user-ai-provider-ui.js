@@ -14,7 +14,7 @@ async function sessionToken() {
 
 async function api(path, options = {}) {
   const token = await sessionToken();
-  if (!token) throw new Error('Google 로그인 후 사용할 수 있습니다.');
+  if (!token) throw new Error('로그인 후 사용할 수 있습니다.');
   const response = await fetch(`${API}${path}`, {
     cache:'no-store',
     ...options,
@@ -95,7 +95,7 @@ function connectionGuide(status) {
 }
 
 function renderGuest(host) {
-  host.innerHTML = '<div class="empty"><strong>Google 로그인 후 내 AI를 연결할 수 있습니다.</strong><p>연결하지 않아도 EKODI Core 기본 기능은 계속 사용할 수 있습니다.</p></div>';
+  host.innerHTML = '<div class="empty"><strong>로그인 후 내 AI를 연결할 수 있습니다.</strong><p>연결하지 않아도 EKODI Core 기본 기능은 계속 사용할 수 있습니다.</p></div>';
 }
 
 function fundingLabel(result) {

@@ -26,7 +26,7 @@ function status(text,kind=''){
   el.className=`finance-status ${kind}`.trim();el.textContent=text;
 }
 function signedOut(){
-  root.innerHTML=`<div class="finance-empty"><strong>로그인 후 나의 재무를 엽니다.</strong><p>개인재무 원장은 다른 Workspace와 분리되어 있으며, 연결하지 않은 금융기관 데이터는 읽지 않습니다.</p><a class="primary" href="${esc(authHref())}">Google로 시작</a></div>`;
+  root.innerHTML=`<div class="finance-empty"><strong>로그인 후 나의 재무를 엽니다.</strong><p>개인재무 원장은 다른 Workspace와 분리되어 있으며, 연결하지 않은 금융기관 데이터는 읽지 않습니다.</p><a class="primary" href="${esc(authHref())}">로그인</a></div>`;
   status('로그인 필요');
 }
 function summaryHtml(s){

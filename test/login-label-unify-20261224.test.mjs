@@ -8,7 +8,7 @@ const root = new URL('../', import.meta.url);
 // Not login copy: platform-operator consoles, account merge/detach terms, third-party consent,
 // the data-use notice in My profile, and the preserved Church source snapshot.
 const EXEMPT = /^(test|scripts|tools|docs|governance|config|deploy|artifacts|supabase|monitoring|sites\/ekodi-church|my\/profile)\/|^auth-site\/(auth|federated-login|oauth-consent)\.js$|^auth-site\/index\.html$|^(admin-(central-handoff|governance-policy|lazy-features|shell)|ai-ops-admin|campus-actions|common-services-admin|system-map-admin|social-account-admin|hub)\.(js|html)$/;
-const WORDING = /(?<!KG이니시스 )통합 ?(?:로그인|인증)|(?:에코디|EKODI) 로그인|(?:에코디|EKODI) 계정으로 로그인/;
+const WORDING = /(?<!KG이니시스 )통합 ?(?:로그인|인증)|(?:에코디|EKODI) 로그인|(?:에코디|EKODI) 계정으로 로그인|>(?:Google|구글)(?:로 시작(?:하기)?|로 로그인| 로그인| 계정으로 (?:계속|로그인))</;
 
 test('no user-facing screen labels login as unified or EKODI login', () => {
   const files = execFileSync('git', ['ls-files', '*.js', '*.html'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26 }).split('\n').filter(f => f && !EXEMPT.test(f));

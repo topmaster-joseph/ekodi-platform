@@ -50,7 +50,7 @@ async function api(path,init={}){
 }
 
 function setAuthUi(){
-  $('#authButton').textContent=enabled?(session?'로그아웃':'Google로 시작'):'운영 데이터 미연결';
+  $('#authButton').textContent=enabled?(session?'로그아웃':'로그인'):'운영 데이터 미연결';
   $('#authButton').disabled=!enabled;
   $('#loginGate').hidden=Boolean(session);
   $('#vaultWorkspace').hidden=!session;

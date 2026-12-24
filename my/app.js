@@ -329,7 +329,7 @@ function recentActivityUi(){
 }
 
 function authUi(){
- const label=session?'로그아웃':'Google로 시작';
+ const label=session?'로그아웃':'로그인';
  for(const b of [$('#authButton')])if(b){b.disabled=!enabled;b.textContent=enabled?label:'격리 스테이징'}
  syncSurfaceState();
 }
