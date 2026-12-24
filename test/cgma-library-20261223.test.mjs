@@ -106,8 +106,8 @@ test('마이페이지: 「자료실」 탭은 모두에게, 「문서 검토」�
   assert.ok(member.my[0].items.some(i => i.key === 'my-library' && i.localPanel === 'library'));
   assert.equal(member.site.length, 0);
   const officer = menuGroups({ memberMenu:{ groups:[{ id:'w', label:'업무', items:[{ key:'accounting', href:'/cgma/admin/accounting' }] }] } });
-  const docs = officer.site.find(g => g.id === 'cgma-docs');
-  assert.ok(docs && docs.items[0].key === 'doc-review' && docs.items[0].localPanel === 'doc-review');
+  const docs = officer.site.find(g => g.id === 'cgma-papers');
+  assert.ok(docs?.items.some(i => i.key === 'doc-review' && i.localPanel === 'doc-review'));
   const body = src.slice(src.indexOf('// ── 맞춤형 자료실'), src.indexOf('async function memberMinutes'));
   assert.doesNotMatch(body, /innerHTML/);
   assert.match(body, /LIBRARY_API='\/storage\/api\/control\/storage\/google\/cgma-library'/);

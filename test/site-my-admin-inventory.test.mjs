@@ -54,6 +54,12 @@ test('CGMA native groups preserve accounting and role-filtered deep links withou
   const paths=list.map(i=>i.href.split('?')[0]);
   assert.equal(new Set(paths).size,paths.length);
   for(const key of ['accounting','services','members','chrome'])assert.ok(paths.includes('/cgma/admin/'+key),key);
+  // 2026-12-25: 여섯 분류, 분류 이름·id·메뉴가 겹치지 않는다. 채널관리와 같은 화면인 marketing 은 빠진다.
+  assert.deepEqual(Array.from(groups.site,g=>g.label),['설정 및 운영','회원 · 상가','행사 · 참여','회계','문서 · 회의록','홍보 · 소통']);
+  assert.equal(new Set(groups.site.map(g=>g.id)).size,groups.site.length);
+  assert.equal(new Set(list.map(i=>i.key)).size,list.length);
+  assert.ok(list.some(i=>i.key==='publishing')&&!list.some(i=>i.key==='marketing'));
+  assert.ok(list.some(i=>i.key==='documents')&&list.some(i=>i.key==='doc-review'));
   const pick=(query,g=groups)=>native.initialTab(new URLSearchParams(query),g);
   assert.equal(pick('tab=site&admin=accounting'),'accounting');
   assert.equal(pick('tab=site&admin=members'),'site-members');

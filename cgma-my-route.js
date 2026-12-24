@@ -4,7 +4,7 @@
 //  - /cgma/admin/<전용키>  → 308 /cgma/my/?tab=<전용키>   (예전 주소·즐겨찾기 호환)
 //  - /cgma/admin/<전용키>?embed=my  마이페이지 탭 안 같은 출처 프레임용(관리자 머리·왼쪽 메뉴 없이 본문만)
 import { isPass, routePass } from './cgma-pass.js';
-import { siteDedicatedKeys } from './site-member-menu.js';
+import { siteDedicatedKeys, WORKSPACE_ADMIN_MY_GROUPS } from './site-member-menu.js';
 const PREFIX='/cgma/my';
 const ROUTE='cgma-my';
 // 머리·바닥은 상인회 사용자 화면과 같은 파일(/cgma/*.css, /cgma/site-shell.js)을 쓰므로 같은 출처만 허용한다.
@@ -16,7 +16,8 @@ export const CGMA_DEDICATED_ADMIN_KEYS=Object.freeze([...new Set([...siteDedicat
 // 공통메뉴지만 마이페이지 탭 프레임으로도 여는 화면(프레임이 아니면 기존 관리자 화면 그대로).
 // 2026-12-20: 사이트관리 「사이트 운영」 줄의 서비스 설정·관리자·권한도 마이페이지 프레임에서는 본문만.
 // (운영 홈은 넣지 않는다 — 마이페이지 사이트관리와 겹치고, 안의 「열기」가 /cgma/my/ 라 프레임 안에 마이페이지가 겹쳐 열린다.)
-export const CGMA_EMBED_COMMON_KEYS=Object.freeze(['services','members']);
+// 2026-12-25: 사이트관리에 보이는 공통 화면은 모두 본문만 연다(채널관리·문서함 등에 관리자 왼쪽 메뉴와 제목이 한 번 더 나오던 문제).
+export const CGMA_EMBED_COMMON_KEYS=Object.freeze([...new Set(WORKSPACE_ADMIN_MY_GROUPS.flatMap(g=>g.items.map(i=>i.key)))].filter(k=>k!=='overview'&&!siteDedicatedKeys('cgma').includes(k)));
 export function isCgmaMyPath(pathname){return isPass(pathname)||pathname===PREFIX||String(pathname||'').startsWith(PREFIX+'/')}
 function headers(extra={}){return {'cache-control':'no-store','x-content-type-options':'nosniff','x-ekodi-route':ROUTE,'x-robots-tag':'noindex, nofollow',...extra}}
 export async function routeCgmaMy(request,env){
