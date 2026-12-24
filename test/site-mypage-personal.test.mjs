@@ -1,6 +1,6 @@
 // SITE-MYPAGE-PERSONAL-001 (2026-12-19 소유자 지시)
 // 1) 마이페이지는 회원·운영진이 있는 단위 사이트에만 — 허브·통합·모듈·전문기능 사이트는 사이트 마이페이지가 없다.
-// 2) 마이페이지 첫 화면은 링크 모음이 아니라 실제 내용(내 정보·내 참여 기록·참여관리 요약).
+// 2) 마이페이지 첫 화면은 링크 모음이 아니라 실제 내용(내 정보·참여현황 각각 한 줄 — SITE-MYPAGE-LINES-001).
 // 3) 「사이트관리」는 그 사이트의 실제 관리 메뉴 이름을 탭으로 보이고 바로 아래(같은 출처 프레임)에 화면을 연다.
 // 4) 휴대폰에서도 [마이페이지·등급] [사이트관리] [플랫폼관리 ↗] 가 한 줄.
 import test from 'node:test';
@@ -133,7 +133,7 @@ test('참여 모듈 사이트: 마이페이지 첫 화면 내 참여 기록, 사
   assert.match(runtime, /adminRoot:`\$\{canonicalPath\(tenant\.slug\)\}\/admin`,myUrl,displayName:who\.name,workspaceAdmin:true/);
 });
 
-test('첫 화면 스크립트: 링크 대신 실제 내용, 휴대폰 한 줄 탭, 참여관리 바로 열기', () => {
+test('첫 화면 스크립트: 링크 대신 실제 내용, 휴대폰 한 줄 탭', () => {
   const js = read('shell/site-mypage.js');
   assert.doesNotThrow(() => new vm.Script(js));
   assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML|eval\(/);
@@ -141,13 +141,9 @@ test('첫 화면 스크립트: 링크 대신 실제 내용, 휴대폰 한 줄 �
   assert.doesNotMatch(js, /T\('사이트 홈으로'/);
   assert.match(js, /fetch\('\/checkin\/api\?tenant='\+encodeURIComponent\(tenant\)\+query/);
   assert.match(js, /presence\(part\.tenant,'&mine=1',token\)/);
-  assert.match(js, /manager\?presence\(part\.tenant,'&overview=1',token\)/);
-  assert.match(js, /T\('내 참여 기록','My participation'\)/);
-  assert.match(js, /T\('참여관리 요약','Attendance overview'\)/);
-  assert.match(js, /fact\(T\('가입일','Joined'\),day\(u\.created_at\)\)/);
-  assert.match(js, /fact\(T\('최근 로그인','Last sign-in'\),when\(u\.last_sign_in_at\)\)/);
-  assert.match(js, /action\.addEventListener\('click',\(\)=>openSiteItem\('checkin'\)\)/);
-  assert.match(js, /hub\?\.__ekodiHubOpenKey\?\.\(key\)/);
+  assert.match(js, /T\('참여현황','Participation'\)/);
+  assert.match(js, /T\('가입 ','Joined '\)\+joined/);
+  assert.match(js, /T\('로그인 ','sign-in '\)\+recent/);
   assert.match(js, /timeZone:'Asia\/Seoul'/);
   assert.match(read('shell/site-admin-hub.js'), /host\.__ekodiHubOpenKey=key=>\{const hit=all\.find\(i=>i\.key===key\);if\(hit\)open\(hit\);\};/);
   const css = read('shell/site-mypage.css');
@@ -185,4 +181,19 @@ test('단체 관리자 화면(목포노회·함무시찰회): 그 화면의 메�
   assert.match(read('organization-admin-page.js'), /ORGANIZATION_ADMIN_TABS_CSS\+ORGANIZATION_ADMIN_EMBED_CSS/);
   assert.match(read('organization-admin-page.js'), /html\[data-ekodi-admin-embed="my"\] \.oa-top,html\[data-ekodi-admin-embed="my"\] \.oa-side\{display:none!important\}/);
   assert.match(read('platform-router-entry-worker.js'), /if\(isOrganizationAdminPath\(url\.pathname\)\)\{if\(\['GET','HEAD'\]\.includes\(request\.method\)&&url\.searchParams\.get\('embed'\)==='my'\)return organizationAdminPage\(url\.pathname,\{embed:true\}\);return injectEkodiShell\(organizationAdminPage\(url\.pathname\),'space','admin'\);\}/);
+});
+
+test('SITE-MYPAGE-LINES-001: 모든 사이트 마이페이지에 내 정보·참여현황 한 줄씩, 자체 화면·자체 탭 화면도 같다', () => {
+  const js = read('shell/site-mypage.js');
+  const css = read('shell/site-mypage.css');
+  assert.match(css, /\.ekodi-mypage__line\{display:flex;flex-wrap:nowrap;/);
+  assert.match(css, /\.ekodi-mypage__line-text\{[^}]*overflow:hidden;text-overflow:ellipsis;white-space:nowrap\}/);
+  assert.match(js, /if\(ownPage\)\{state\.lines\?\.remove\(\);state\.lines=lines;state\.tabs\.after\(lines\);return;\}/, '교회·선교회·동행');
+  assert.match(js, /if\(state\.lines\)setHidden\(state\.lines,id!=='my'\)/, '사이트관리 탭에서는 숨긴다');
+  assert.match(js, /if\(native\)return runNative\(\);/, '상인회·상권조합');
+  assert.match(js, /data\?\.myPage\?String\(my\.roleLabel/, '등급은 서버가 답했을 때만');
+  assert.match(js, /const keepNode=[^\n]*\[data-ekodi-mobile-header-spacer\]/, '고정 머리글 빈칸은 숨기지 않는다');
+  assert.doesNotMatch(js, /overview=1/, '마이페이지에는 관리 요약이 없다');
+  assert.match(read('space/mokdaehumun/my.js'), /'data-section':k==='manage'\?'site':'my'/);
+  assert.match(read('prototypes/cgma-my.html'), /#topTabs\[data-ekodi-mypage-lines-shown="1"\]\) \.my-who>span:first-child\{display:none\}/);
 });

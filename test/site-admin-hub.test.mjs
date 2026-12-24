@@ -110,7 +110,7 @@ test('picking a hub menu keeps the menu bar and opened screen in view without ma
 // MYPAGE-MEMBER-ONLY-001 (2026-12-20 소유자 지시): 마이페이지는 관리자도 회원 화면만, 관리기능은 사이트관리·플랫폼관리에서만.
 test('my page shows the member view only, even for admins', () => {
   const my = read('shell/site-mypage.js');
-  assert.match(my, /renderParticipation\(host,part,s,false\)/, 'no attendance-manage card on My page');
+  assert.doesNotMatch(my, /overview=1|참여관리 요약'/, 'no attendance-manage card on My page');
   assert.match(my, /MANAGE_SECTIONS=new Set\(\['admin'/, 'member-space admin pane is not a My page tab');
   assert.doesNotMatch(my, /이 사이트의 관리 메뉴는 위/);
   const menu = read('shell/site-member-menu.js');
