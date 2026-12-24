@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'supabase/migrations/20261212233000_site_admin_registry_service_sites.sql'
+      - 'supabase/migrations/20261225030000_default_super_admins_every_site.sql'
       - 'scripts/sql/site-admin-registry-postflight.sql'
       - 'scripts/deploy-site-admin-registry-schema.sh'
       - '.github/workflows/deploy-site-admin-registry-schema.yml'
@@ -42,6 +43,9 @@ jobs:
           # Owner-approved permission write (2026-12-13): the reviewed blob is pinned exactly.
           test "$(git hash-object supabase/migrations/20261212233000_site_admin_registry_service_sites.sql)" = '59a42816b9d6476d0fd93c5bea0a226d74e299f0'
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column|function)|truncate|delete[[:space:]]+from|grant[[:space:]]|revoke[[:space:]])' supabase/migrations/20261212233000_site_admin_registry_service_sites.sql
+          # SITE-ADMIN-REGISTRY-003 (owner rule 2026-12-25): default super admins on every site.
+          test "$(git hash-object supabase/migrations/20261225030000_default_super_admins_every_site.sql)" = 'c1303b41b6ec87dae40fb304d5de54ac42cbf87d'
+          ! grep -v '^[[:space:]]*--' supabase/migrations/20261225030000_default_super_admins_every_site.sql | grep -Eiq '(drop[[:space:]]+(table|column|function)|truncate|delete[[:space:]]+from|grant[[:space:]]+[a-z ,]+[[:space:]]+to[[:space:]]+(anon|authenticated|public))'
           bash -n scripts/deploy-site-admin-registry-schema.sh
           node --test test/site-admin-registry-schema-20261213.test.mjs
   production:
