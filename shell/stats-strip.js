@@ -7,7 +7,7 @@
 (()=>{
 'use strict';
 if(window.__EKODI_STATS_STRIP_BOOTED)return;window.__EKODI_STATS_STRIP_BOOTED=true;
-const VERSION='1',ORIGIN='https://ekodi.kr',API=ORIGIN+'/stats/api/brief',ATTR='data-ekodi-stats-strip';
+const VERSION='2',ORIGIN='https://ekodi.kr',API=ORIGIN+'/stats/api/brief',ATTR='data-ekodi-stats-strip';
 const PRIVATE=new Set(['admin','auth','api','my','control','work','oauth','mail','messenger','mcp','login','logout','callback','pay','checkout','sign','stats','trend']);
 const flag=()=>String(document.documentElement.dataset.ekodiStats||document.body?.dataset?.ekodiStats||'').trim().toLowerCase();
 function siteName(){const m=document.querySelector('meta[property="og:site_name"],meta[name="application-name"]');
@@ -21,7 +21,8 @@ function eligible(){
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=String(text);return n;}
 function anchor(){return document.querySelector('[data-ekodi-user-ui-footer]')||document.querySelector('footer')||null;}
 function render(data){
-  if(!data?.ok||!Array.isArray(data.items)||!data.items.length||document.querySelector('['+ATTR+']'))return;
+  // 2026-12-25 fix: the loader <script> carries data-ekodi-stats-strip-loader, the card is section['+ATTR+']; never confuse the two.
+  if(!data?.ok||!Array.isArray(data.items)||!data.items.length||document.querySelector('section['+ATTR+']'))return;
   const en=String(document.documentElement.lang||'').toLowerCase().startsWith('en');
   const box=el('section','ekodi-stats-strip');box.setAttribute(ATTR,'v'+VERSION);box.setAttribute('aria-label',en?'EKODI Statistics at a glance':'에코디통계 한눈에');
   const head=el('div','ekodi-stats-strip__head');head.append(el('strong','',en?'EKODI Statistics':'에코디통계 한눈에'));
