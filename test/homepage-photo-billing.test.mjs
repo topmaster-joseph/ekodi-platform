@@ -21,7 +21,7 @@ const jpeg = btoa(String.fromCharCode(...new Uint8Array(2000).map((_, i) => i % 
 
 test('photo route generates once, caches, and only for published sites', async () => {
   let calls = 0;
-  const env = { HOMEPAGE_AI_PHOTOS: 'on', AI: { run: async (model, input) => { calls += 1; assert.equal(model, '@cf/black-forest-labs/flux-1-schnell'); assert.equal(input.steps, 8); return { image: jpeg }; } } };
+  const env = { HOMEPAGE_AI_PHOTOS: 'on', AI: { run: async (model, input) => { calls += 1; assert.equal(model, '@cf/black-forest-labs/flux-1-schnell'); assert.equal(input.steps, 8); assert.deepEqual(Object.keys(input).sort(), ['prompt', 'steps'], 'model rejects extra fields such as seed'); return { image: jpeg }; } } };
   const cache = fakeCache();
   const req = () => new Request('https://ekodi.kr/hp-abcd1234/photo/hero');
   const r1 = await serveHomepagePhoto(req(), env, 'hp-abcd1234', 'hero', { fetchSite: async () => site, cache });

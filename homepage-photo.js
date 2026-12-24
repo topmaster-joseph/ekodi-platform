@@ -1,6 +1,7 @@
 // 홈페이지 구독 사이트의 맞춤 실사 연출 사진 (2026-12-09 최고관리자 지시: 실사 이미지 수준의 가성비 맞춤형 홈페이지).
 // - 고객이 사진을 올리기 전까지 분야·사이트별로 다른 실사풍 사진을 Workers AI(flux-1-schnell, 무료 뉴런 한도)로 만든다.
-// - 같은 사이트·같은 자리(seed 고정)는 같은 사진이 나오도록 하고, 엣지 캐시에 1년 보관해 다시 만들지 않는다.
+// - flux-1-schnell은 seed 입력을 받지 않는다(2026-12-25 운영 실측 5006 오류). 사이트마다 장면 조합을 다르게 고르고,
+//   만든 사진은 엣지 캐시에 1년 보관해 다시 만들지 않는다.
 // - 공개된 사이트만, 정해진 3자리(hero·g1·g2)만 만든다. 실패하면 깨진 이미지 대신 차분한 그라데이션을 돌려준다.
 // - 화면에는 "AI로 만든 연출 사진 · 실제 사진으로 바꿀 수 있음"을 밝힌다. 고객 이름·문구는 프롬프트에 넣지 않는다.
 import { runWorkersAi } from './ekodi-workers-ai.js';
@@ -81,7 +82,7 @@ export async function serveHomepagePhoto(request, env, slug, role, { fetchSite, 
   const plan = homepagePhotoPlan(site, slug, resolveHomepageDesign(site, slug).field.id)[role];
   let bytes;
   try {
-    const out = await runWorkersAi(env, HOMEPAGE_PHOTO_MODEL, { prompt: plan.prompt, steps: 8, seed: plan.seed }, { capability: 'marketing', module: 'homepage-photo', waitUntil });
+    const out = await runWorkersAi(env, HOMEPAGE_PHOTO_MODEL, { prompt: plan.prompt, steps: 8 }, { capability: 'marketing', module: 'homepage-photo', waitUntil });
     bytes = base64Bytes(out?.image);
     if (bytes.length < 1000) throw new Error(`empty_image_${typeof out}_${Object.keys(out || {}).join('.')}`);
   } catch (error) {
