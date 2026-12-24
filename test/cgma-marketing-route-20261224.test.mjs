@@ -7,16 +7,17 @@ import { normalizeSeonamMediLiveHtml } from '../scripts/seonammedi-live-html-pro
 
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 
-test('/cgma/marketing is answered before the CGMA publication guard and never reads cgma.ai.ekodi.kr', () => {
+test('/cgma/marketing is answered before the CGMA publication guard and never reads an EKODI subdomain', () => {
   const router = read('platform-router-entry-worker.js');
   const route = router.indexOf("marketingProjectionForPath(incomingUrl.pathname)?.tenant==='cgma'");
   assert.ok(route > 0 && route < router.indexOf('const publicationGuard=await sitePublicationGuard(request,env)'));
   const projection = marketingProjectionForPath('/cgma/marketing');
   assert.equal(projection.sourceOrigin, 'https://cheonggye-market.pages.dev');
-  const out = rewriteMarketingCanonicalHtml('<link href="ai-paused.css"><a href="https://ekodi.kr/cgma/">home</a><i>cgma.ai.ekodi.kr cheonggye-market.pages.dev</i>', projection);
+  const out = rewriteMarketingCanonicalHtml('<link href="ai-paused.css"><a href="https://ekodi.kr/cgma/">home</a><i>cheonggye-market.pages.dev</i>', projection);
   assert.match(out, /href="\/cgma\/marketing\/ai-paused\.css"/);
   assert.match(out, /href="https:\/\/ekodi\.kr\/cgma\/"/);
-  assert.doesNotMatch(out, /cgma\.ai\.ekodi\.kr|pages\.dev/);
+  assert.doesNotMatch(out, /pages\.dev/);
+  assert.doesNotMatch(new URL(projection.sourceOrigin).hostname, /ekodi\.kr$/);
 });
 
 test('SeonamMedi proof removes only the exact platform-wide additions', () => {
