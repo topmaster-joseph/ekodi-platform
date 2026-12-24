@@ -88,7 +88,9 @@ for(let attempt=1;attempt<=attempts;attempt++){
           'board/ui/central-category.js',
           // 2026-10-20 SITE-MOUNT-RELATIVE-LINKS-001: these two site-owned shell assets moved from "./x" to
           // "/seonammedi/x" so deep paths (/notices/<id>) load them; the customer host strips the mount prefix.
-          'central-category-menu.css','central-category-runtime.js'];
+          'central-category-menu.css','central-category-runtime.js',
+          // Published public content file preloaded by the home page (2026-12-24).
+          'data.json'];
         const expectedProjected=projectedSeonamMediPublishedHtmlForProof(published,origin);
         const match=compareSeonamMediPublishedHtml(expectedProjected,normalized.html,allowlisted);
         if(!match.matched){
