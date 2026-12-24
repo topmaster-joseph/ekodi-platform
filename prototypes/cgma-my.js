@@ -620,12 +620,31 @@ function render(data,user){
   else if(wanted==='store'||wanted?.startsWith('store-')||params.get('section')==='store'){wantedStore=wanted||'';selectSection('store',{push:true})}
   else selectSection('my',{push:false});
 }
-function signedOut(){const href=loginUrl();$('loginBtn').href=href;$('authBtn').href=href;$('authBtn').textContent='Google 로그인';show('login')}
+// 머리(「로그인」 또는 「사용자명」·「로그아웃」)는 상인회 공통 /cgma/cgma-mypage-nav.js만 그린다(CGMA-HEADER-UNIFY-001) — 상태가 바뀌면 알린다.
+function syncHeader(){window.dispatchEvent(new Event('cgma:auth'))}
+function clearSession(){try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i)||'';if(TOKEN_KEY.test(k))localStorage.removeItem(k)}}catch{}}
+// 접속 토큰(1시간)이 지났어도 갱신 토큰이 있으면 이어서 쓴다 — 머리에는 이름이 보이는데 본문은 로그인하라는 어긋남을 막는다.
+// 서버가 갱신을 거절하면(4xx) 끝난 로그인이므로 지우고, 네트워크 오류면 그대로 둔다.
+async function refreshSession(){
+  let saved=null;
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i)||'';if(!TOKEN_KEY.test(k))continue;const raw=JSON.parse(localStorage.getItem(k)||'null');const s=raw?.currentSession||raw?.session||raw;if(s?.refresh_token){saved=s;break}}}catch{}
+  if(!saved)return null;
+  let r;try{r=await fetch(SB+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:SB_KEY,'content-type':'application/json'},body:JSON.stringify({refresh_token:saved.refresh_token}),signal:AbortSignal.timeout(10000)})}catch{return null}
+  // 같은 브라우저의 다른 탭이 먼저 갱신했으면 그 세션을 쓴다.
+  const other=session();if(other)return other;
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok||!d.access_token){if(r.status===400||r.status===401||r.status===403)clearSession();return null}
+  const s={access_token:d.access_token,refresh_token:d.refresh_token||saved.refresh_token,token_type:d.token_type||'bearer',expires_in:d.expires_in,expires_at:d.expires_at||Math.floor(Date.now()/1000)+Number(d.expires_in||3600),user:d.user||saved.user||{}};
+  try{localStorage.setItem(TOKEN_STORAGE,JSON.stringify(s))}catch{}
+  return s;
+}
+function signedOut(){$('loginBtn').href=loginUrl();syncHeader();show('login')}
 async function boot(){
   if(window.top!==window.self)return;
   try{await consumeHandoff()}catch(error){$('errorText').textContent=error.message;show('error');return}
-  const s=session();
+  const s=session()||await refreshSession();
   if(!s){signedOut();return}
+  syncHeader();
   // Only public pass destinations. Never take a target URL from the query.
   const passQuery=new URLSearchParams(location.search);
   const passView=passQuery.get('passView');
@@ -636,25 +655,12 @@ async function boot(){
     location.replace(next.href);
     return;
   }
-  // 2026-12-19 회장 요청: 「더보기」 속 마이페이지 대신 로그아웃 앞에 사용자 이름(→ 마이페이지).
-  const meta=s.user?.user_metadata||{};const who=String(meta.full_name||meta.name||'').trim()||String(s.user?.email||'').split('@')[0]||'마이페이지';
-  const me=$('myUserLink');if(me){me.textContent=who.slice(0,20);me.setAttribute('aria-label',who.slice(0,20)+' 마이페이지');me.hidden=false}
-  const auth=$('authBtn');auth.textContent='로그아웃';auth.href='/cgma/';auth.addEventListener('click',e=>{e.preventDefault();try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i)||'';if(TOKEN_KEY.test(k))localStorage.removeItem(k)}}catch{}location.href='/cgma/'});
   try{
     const [r,state]=await Promise.all([fetch(ACCESS,{headers:{authorization:'Bearer '+s.access_token,accept:'application/json'},cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(10000)}),fetchMemberState()]);
-    if(r.status===401){signedOut();return}
+    if(r.status===401){clearSession();signedOut();return}
     const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||('오류 '+r.status));
     memberState=state;
     render(data,s.user);
   }catch(error){$('errorText').textContent=error?.message||'네트워크 오류';show('error')}
 }
-// 머리 「더보기」: 사용자 화면(/cgma/)과 같은 추가 메뉴를 연다(사용자 화면의 구획 전환 스크립트 없이 링크로 이동).
-function moreMenu(){
-  const toggle=$('cgmaMoreToggle'),menu=$('cgmaMoreMenu');if(!toggle||!menu)return;
-  const set=open=>{menu.hidden=!open;toggle.setAttribute('aria-expanded',String(open));
-    if(open){const header=toggle.closest('header');if(header){const r=header.getBoundingClientRect(),t=toggle.getBoundingClientRect(),w=menu.getBoundingClientRect().width;menu.style.left=Math.max(8,Math.min(t.right-r.left-w,r.width-w-8))+'px';menu.style.right='auto';menu.style.top=(t.bottom-r.top+4)+'px';}}};
-  toggle.addEventListener('click',()=>set(menu.hidden));
-  document.addEventListener('click',e=>{if(!e.target.closest('#cgmaMoreMenu,#cgmaMoreToggle'))set(false);});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){set(false);toggle.focus();}});
-}
-moreMenu();fitFrame();boot();
+fitFrame();boot();
