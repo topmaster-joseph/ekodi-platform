@@ -53,7 +53,7 @@ test('SITE-MY-DEDICATED-MENU-001: dedicated pages show the My page dedicated men
     assert.deepEqual(groups,['my-home',...DEDICATED.map(group=>group.id),'admin-common']);
     assert.equal(groupLinks(root).find(item=>item.dataset.adminNavGroup==='my-home').href,'/ekodichurch/my/');
     assert.equal(groupLinks(root).find(item=>item.dataset.adminNavGroup==='admin-common').href,'/ekodichurch/admin/services');
-    assert.equal(groupLinks(root).find(item=>item.dataset.adminNavGroup==='people').href,'/ekodichurch/admin/care');
+    assert.equal(groupLinks(root).find(item=>item.dataset.adminNavGroup==='people').href,'/ekodichurch/my/?tab=site&admin=roster');
     assert.equal(tabsRoot.hidden,false);
     assert.deepEqual(tabsRoot.children.map(item=>item.dataset.adminDetail),['attendance','care']);
     assert.equal(tabsRoot.children.find(item=>item.dataset.adminDetail==='care').attributes['aria-current'],'page');

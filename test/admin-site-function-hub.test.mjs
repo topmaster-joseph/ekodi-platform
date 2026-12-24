@@ -62,7 +62,7 @@ test('server catalog reuses the site-admin tab calculation for every site (super
   const church = catalog.sites.find((s) => s.subject === 'ekodi-church');
   assert.equal(church.siteEntry, '/ekodichurch/my/?tab=site');
   const keys = siteFunctionItems(church).map((i) => i.key);
-  for (const k of ['care', 'attendance', 'ledger', 'roster', 'sosik', 'publishing', 'marketing']) assert.ok(keys.includes(k), k);
+  for (const k of ['attendance', 'ledger', 'roster', 'sosik', 'publishing', 'marketing']) assert.ok(keys.includes(k), k);
   for (const s of catalog.sites) for (const i of siteFunctionItems(s)) assert.match(i.href, /^\/(?!\/)/);
   const pizza = catalog.sites.find((s) => s.subject === 'pizzamaru');
   assert.ok(siteFunctionItems(pizza, 'commerce').length > 0);

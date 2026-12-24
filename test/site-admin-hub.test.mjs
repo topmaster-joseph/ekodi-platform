@@ -21,7 +21,7 @@ test('church hub carries only church dedicated menus, links common menus once, a
   // SITE-MY-DEDICATED-ONLY-001 (2026-12-14 소유자 지시): 마이페이지에는 전용메뉴만, 공통메뉴는 관리자 화면 링크 하나.
   // SITE-NEWSLETTER-WEEKLY-001 (2026-12-19): 전용메뉴 + 모든 사이트 공통 「소식지 관리」 하나.
   // SITE-LEDGER-HUB-001 (2026-12-20): 수입지출 원장·교인명부도 사이트관리 안에.
-  assert.deepEqual(keys(all).sort(), [...CHURCH_ADMIN_MENU.filter((g) => g.scope === 'dedicated').flatMap((g) => g.tabs.map((t) => t.key)).filter((k) => k !== 'worship'), 'ledger', 'roster', 'sosik'].sort());
+  assert.deepEqual(keys(all).sort(), [...CHURCH_ADMIN_MENU.filter((g) => g.scope === 'dedicated').flatMap((g) => g.tabs.map((t) => t.key)).filter((k) => k !== 'worship' && k !== 'care'), 'ledger', 'roster', 'sosik'].sort());
   // CHURCH-MY-ADMIN-CLEANUP-001 (2026-12-20): 「예배 · 말씀」은 교회 사이트관리의 「예배설정」 탭과 같아 버튼 줄에서 뺀다.
   assert.ok(!keys(all).includes('worship'));
   for (const common of ['services', 'access', 'chrome']) assert.ok(!keys(all).includes(common), common);
@@ -37,6 +37,10 @@ test('church hub carries only church dedicated menus, links common menus once, a
   assert.equal(siteAdminHubMenu('ekodi-church', { role: '' }), null);
   const treasurer = keys(siteAdminHubMenu('ekodi-church', { role: 'church_treasurer' }));
   assert.ok(treasurer.includes('offerings') && !treasurer.includes('access') && !treasurer.includes('care'));
+  // CHURCH-ROSTER-CARE-001 (2026-12-25): 돌봄은 교인명부로 합쳐져 돌봄 담당에게도 교인명부가 보이고, 재정 담당에게는 보이지 않는다.
+  assert.ok(!treasurer.includes('roster'));
+  assert.ok(keys(siteAdminHubMenu('ekodi-church', { role: 'care_staff' })).includes('roster'));
+  assert.ok(!keys(siteAdminHubMenu('ekodimission', { role: 'care_staff' })).includes('roster'));
 });
 
 test('mission hub uses mission admin pages and the prep room', () => {

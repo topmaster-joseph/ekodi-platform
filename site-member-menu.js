@@ -108,13 +108,14 @@ const MISSION_ADMIN_BASE = '/ekodimission/admin';
 const newsletterHubGroup = (subject, label = '소식') => group('newsletter', label, [hubItem('sosik', '소식지 관리', 'marketing', '', newsletterAdminHref(subject))]);
 // SITE-LEDGER-HUB-001 (2026-12-20 소유자 지시): 수입지출 원장·교인/회원명부(원본 구글시트)는 헤더가 아니라
 // 마이페이지 「사이트관리」 안에 둔다. 화면은 같은 출처 프레임(?embed=my)으로 본문만 연다.
-const ledgerHubItems = (home, rosterLabel) => [hubItem('ledger', '수입지출 원장', 'financeManage', '', `${home}/ledger?embed=my`), hubItem('roster', rosterLabel, 'memberRoster', '', `${home}/roster?embed=my`)];
+const ledgerHubItems = (home, rosterLabel, rosterAlso = '') => [hubItem('ledger', '수입지출 원장', 'financeManage', '', `${home}/ledger?embed=my`),
+  Object.freeze({ ...hubItem('roster', rosterLabel, 'memberRoster', '', `${home}/roster?embed=my`), also: rosterAlso })];
 // CHURCH-MY-ADMIN-CLEANUP-001 (2026-12-20 소유자 지시): 「예배 · 말씀」은 교회 마이페이지 사이트관리의 「예배설정」 탭과 같은 화면이므로
 // 사이트관리 버튼 줄에는 넣지 않는다(교회 관리자 화면 탐색에는 그대로 남는다).
-const CHURCH_HUB_DUPLICATES = new Set(['worship']);
+const CHURCH_HUB_DUPLICATES = new Set(['worship', 'care']);
 const churchHubGroups = [...CHURCH_ADMIN_MENU.filter((g) => g.scope === 'dedicated')
   .map((g) => group(g.id, g.label, g.tabs.filter((t) => !CHURCH_HUB_DUPLICATES.has(t.key)).map((t) => hubItem(t.key, t.label, t.capability, CHURCH_ADMIN_BASE, t.href)))).filter((g) => g.items.length),
-  group('ledgers', '원장', ledgerHubItems('/ekodichurch', '교인명부')), newsletterHubGroup('ekodi-church')];
+  group('ledgers', '원장', ledgerHubItems('/ekodichurch', '교인명부', 'care')), newsletterHubGroup('ekodi-church')];
 const missionHubGroups = [
   // SITE-ADMIN-HUB-FLAT-002 (2026-12-20 소유자 지시): 「운영 홈」처럼 누르면 다시 세부 메뉴(업무·운영 지표·빠른 실행)가 나오는
   // 메뉴는 두지 않고, 그 세부 메뉴를 같은 줄 버튼으로 바로 둔다. 「토요모임」은 바로 아래 프레임에 토요모임 준비 내용만 연다.
@@ -146,7 +147,8 @@ export function siteAdminHubMenu(subject, { role = '', platformAdmin = false } =
   const effectiveRole = platformAdmin ? 'super_admin' : normalizeTenantAdminRole(role);
   if (!site || !effectiveRole) return null;
   const groups = site.groups.map((g) => ({ id: g.id, label: g.label, items: g.items
-    .filter((i) => { const capability = TENANT_ADMIN_CAPABILITIES[i.capability]; return Boolean(capability) && tenantAdminCan(effectiveRole, capability); })
+    // also: 둘 중 하나의 권한이면 보인다(교회 교인명부는 명부 관리 또는 돌봄 권한 — 보이는 항목은 서버가 다시 가린다).
+    .filter((i) => [i.capability, i.also].some((name) => { const capability = TENANT_ADMIN_CAPABILITIES[name]; return Boolean(capability) && tenantAdminCan(effectiveRole, capability); }))
     .map((i) => ({ key: i.key, label: i.label, href: i.href, top: i.top })) })).filter((g) => g.items.length);
   const commonHref = COMMON_HUB_CAPABILITIES.some((c) => TENANT_ADMIN_CAPABILITIES[c] && tenantAdminCan(effectiveRole, TENANT_ADMIN_CAPABILITIES[c])) ? site.commonHref : null;
   return groups.length || commonHref ? Object.freeze({ version: SITE_MEMBER_MENU_VERSION, subject: key, label: site.label, role: effectiveRole, commonHref, groups }) : null;
