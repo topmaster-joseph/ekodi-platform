@@ -152,3 +152,13 @@ test('a passage goes to every screen with the page turn, leaves with the next, a
  await w.call('move',{index:5});assert.equal(w.pushed.verse,null);assert.equal((await w.call('public',undefined,{})).data.verse,null);
  for(const bad of [{...verse,label:'비공개 메모'},{...verse,lines:[]},{...verse,lines:[[8,'가'.repeat(601)]]},{...verse,lines:Array.from({length:31},(_,i)=>[i,'가'])},{...verse,lines:['글']},'글'])assert.equal(cleanVerse(bad),null);
 });
+
+test('evidence links after the manuscript reach only the preacher, apart from the script',async()=>{
+ const w=world(),link='https://example.org/source?a=1';
+ const a=await w.call('import',{text:sample+'\n1919년 근거: '+link});
+ assert.match(a.data.notes,/출처\n1919년 근거: https:/);
+ assert.ok(!a.data.rows.some(r=>r.script.includes(link)));
+ const pub=await w.call('public',undefined,{});assert.ok(!JSON.stringify(pub.data).includes('example.org'));
+ const host=await chapelPage('/ekodichurch/chapel/261224/presenter/').text(),guest=await chapelPage('/ekodichurch/chapel/261224/').text();
+ assert.match(host,/id="notes"/);assert.doesNotMatch(guest,/id="notes"/);
+});
