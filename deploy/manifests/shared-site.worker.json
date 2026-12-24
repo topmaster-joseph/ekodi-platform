@@ -122,6 +122,14 @@
         "rollbackVerify": false
       },
       {
+        "url": "https://ekodi.kr/ekodichurch/roster/statistics?embed=my",
+        "statuses": [200],
+        "redirect": "manual",
+        "expect": ["교세통계", "data-sheet-ledger-admin=\"roster/ekodichurch\"", "church-statistics-ui.js"],
+        "headerExpect": ["x-ekodi-route: ledger-roster", "x-frame-options: SAMEORIGIN"],
+        "rollbackVerify": false
+      },
+      {
         "url": "https://ekodi.kr/admin/search-visibility-admin.js?growth-search=release-canary-001",
         "statuses": [
           200
