@@ -4,6 +4,7 @@ import { TURN_MAX_HOLDER_CHECKS, holdsTurn, olderThan, orchestratorQueue, requir
 import { lanesForChangedFiles } from './lib/worker-bundle-graph.mjs';
 import { requiresHumanAuthorSchemaRelease, requiresCreatorAuthorRelease, releaseSpecForHumanAuthorSchema, releaseSpecForCreatorAuthor } from './lib/human-author-release-lane.mjs';
 import { unapprovedReleaseRunIds, staleParkedReleaseRunIds } from './lib/converge-unapproved-runs.mjs';
+import { listAllCheckRuns } from './lib/list-all-check-runs.mjs';
 import { fileURLToPath } from 'node:url';
 import { readFileSync as readConstitutionFile } from 'node:fs';
 import { protectedConstitutionFiles, CONSTITUTION_APPROVAL_LABEL } from './lib/constitution-release-gate.mjs';
@@ -127,10 +128,14 @@ async function statusMap(sha){
   if(!r.ok)fail('status lookup failed '+r.status);
   return new Map((data.statuses||[]).map(s=>[s.context,s]));
 }
+// Every page, not the first 100 (CHECK-RUNS-PAGINATION-001).
+async function checkRunsFor(sha){
+  return listAllCheckRuns(async more=>{const {r,data}=await api('/commits/'+sha+'/check-runs?per_page=100'+more);return {ok:r.ok,status:r.status,data}});
+}
 async function verifiedCheckRuns(sha){
-  const {r,data}=await api('/commits/'+sha+'/check-runs?per_page=100');
+  const r=await checkRunsFor(sha);
   if(!r.ok)fail('check-runs lookup failed '+r.status);
-  const runs=Array.isArray(data.check_runs)?data.check_runs:[];
+  const runs=r.runs;
   return required.every(name=>runs.some(run=>
     run.name===name &&
     run.app?.slug==='github-actions' &&
@@ -142,9 +147,9 @@ async function verifiedCheckRuns(sha){
 // required check still queued or running on this exact head, cannot turn green
 // inside this run. Stop with the reason instead of idling until the timeout.
 async function requiredChecksStillRunning(sha){
-  const {r,data}=await api('/commits/'+sha+'/check-runs?per_page=100');
+  const r=await checkRunsFor(sha);
   if(!r.ok)return true;
-  const runs=Array.isArray(data.check_runs)?data.check_runs:[];
+  const runs=r.runs;
   return runs.some(run=>required.includes(run.name)&&run.app?.slug==='github-actions'&&run.status!=='completed');
 }
 // CONVERGE-STUCK-CHECK-001: a required check whose job never closes (seen on
@@ -226,9 +231,9 @@ async function handOffConvergence(reason){
 }
 async function healStuckRequiredChecks(sha){
   if(stuckHealDone)return false;
-  const {r,data}=await api('/commits/'+sha+'/check-runs?per_page=100');
+  const r=await checkRunsFor(sha);
   if(!r.ok)return false;
-  const runs=Array.isArray(data.check_runs)?data.check_runs:[];
+  const runs=r.runs;
   const suites=new Map();
   for(const run of runs){
     if(!required.includes(run?.name)||run.status==='completed')continue;
