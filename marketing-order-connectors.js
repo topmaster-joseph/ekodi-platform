@@ -95,7 +95,7 @@ async function storeContext(request, env, storeId, requireManager=true) {
   const store = normalizeStoreId(storeId);
   if (!store) return { error:'유효한 점포가 필요합니다.', status:400 };
   const who = await identity(request);
-  if (!who) return { error:'EKODI 로그인과 Marketing workspace 권한이 필요합니다.', status:401 };
+  if (!who) return { error:'로그인과 Marketing workspace 권한이 필요합니다.', status:401 };
   const template = await env.DB.prepare(`SELECT workspace_type,workspace_key,tenant_slug,store_id,template_key,identity_salt
     FROM marketing_workspace_templates WHERE workspace_type='store' AND workspace_key=? LIMIT 1`).bind(store).first();
   const storeAccess = who.workspaces.find(row => String(row?.store_id || '').toLowerCase() === store && String(row?.workspace_key || '') === `store:${store}`);

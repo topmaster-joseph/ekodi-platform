@@ -493,7 +493,7 @@ export function page(route,posts,categoryId=''){
 }
 export function loginRequiredPage(route){
   const login='https://ekodi.kr/auth/?site=church&return_to='+encodeURIComponent('https://ekodi.kr'+route.basePath);
-  return new Response(boardIdentityShell(route,`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>로그인이 필요합니다</title></head><body><main><p><a href="${route.basePath}">← 게시판</a></p><h1>로그인이 필요합니다</h1><p>에코디교회 소식의 자세한 내용은 에코디 통합인증으로 로그인한 뒤 볼 수 있습니다.</p><p><a href="${htmlEscape(login)}">로그인하기</a></p></main></body></html>`),{status:401,headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}});
+  return new Response(boardIdentityShell(route,`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>로그인이 필요합니다</title></head><body><main><p><a href="${route.basePath}">← 게시판</a></p><h1>로그인이 필요합니다</h1><p>에코디교회 소식의 자세한 내용은 로그인한 뒤 볼 수 있습니다.</p><p><a href="${htmlEscape(login)}">로그인하기</a></p></main></body></html>`),{status:401,headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}});
 }
 export function postPage(route,post){
   if(!post)return new Response('Not Found',{status:404});
@@ -953,10 +953,10 @@ function tierDenied(instance,who,kind,{html=false,route=null}={}){
   const status=loginRequired?401:403;
   if(html&&route){
     const message=loginRequired
-      ?'게시판과 주요일정은 에코디 통합인증으로 로그인한 뒤 확인할 수 있습니다.'
+      ?'게시판과 주요일정은 로그인한 뒤 확인할 수 있습니다.'
       :'글쓰기는 선교회 등록회원만 할 수 있습니다. 선교회 홈에서 회원 등록을 신청해 주세요.';
     const login='/auth/?site=mission&return_to='+encodeURIComponent('https://ekodi.kr/mission');
-    return new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>로그인이 필요합니다</title></head><body><main><h1>${loginRequired?'로그인이 필요합니다':'선교회 등록회원 전용'}</h1><p>${message}</p><p><a href="${loginRequired?login:'/mission'}">${loginRequired?'에코디 로그인':'선교회 홈으로'}</a></p></main></body></html>`,
+    return new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>로그인이 필요합니다</title></head><body><main><h1>${loginRequired?'로그인이 필요합니다':'선교회 등록회원 전용'}</h1><p>${message}</p><p><a href="${loginRequired?login:'/mission'}">${loginRequired?'로그인':'선교회 홈으로'}</a></p></main></body></html>`,
       {status,headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex, nofollow'}});
   }
   const response=boardJson(instance,{error,tier:accessTier(who),required:kind==='read'?'account':'member'},status);

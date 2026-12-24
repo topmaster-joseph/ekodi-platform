@@ -44,7 +44,7 @@ export function mailHubFooter() {
 
 export function mailHubBar(active) {
   const tabs = MAIL_HUB_LINKS.map((l) => `<a href="${l.href}" target="_top" data-mhub="${l.key}"${l.key === active ? ' aria-current="page"' : ''}>${l.label}</a>`).join('');
-  return `<nav class="mhub" aria-label="에코디 업무함" data-mhub-active="${active}" data-ekodi-keep-links><a class="mhub-brand" href="/mail/" target="_top">EKODI 업무함</a><div class="mhub-tabs">${tabs}</div><div class="mhub-account" data-ekodi-page-account><a class="mhub-me" id="mhubMe" href="/my/" target="_top" aria-label="마이페이지"></a><a href="https://ekodi.kr/auth/?site=mail&amp;select_account=1&amp;return_to=https%3A%2F%2Fekodi.kr%2Fmail%2F" target="_top" id="switchAccount" title="다른 에코디 계정으로 로그인">계정 바꾸기</a><a href="#logout" role="button" id="mhubLogout">로그아웃</a></div></nav>`;
+  return `<nav class="mhub" aria-label="에코디 업무함" data-mhub-active="${active}" data-ekodi-keep-links><a class="mhub-brand" href="/mail/" target="_top">EKODI 업무함</a><div class="mhub-tabs">${tabs}</div><div class="mhub-account" data-ekodi-page-account><a class="mhub-me" id="mhubMe" href="/my/" target="_top" aria-label="마이페이지"></a><a href="https://ekodi.kr/auth/?site=mail&amp;select_account=1&amp;return_to=https%3A%2F%2Fekodi.kr%2Fmail%2F" target="_top" id="switchAccount" title="다른 계정으로 로그인">계정 바꾸기</a><a href="#logout" role="button" id="mhubLogout">로그아웃</a></div></nav>`;
 }
 
 const LOGOUT_URL = 'https://renzehysxirjilvdxacv.supabase.co/auth/v1/logout?scope=local';

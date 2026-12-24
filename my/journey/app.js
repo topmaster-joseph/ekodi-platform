@@ -40,7 +40,7 @@ function renderIdentity(){
   const email=session?.user?.email||'';
   $('#journeyStatus').textContent=!enabled?'Isolated':session?'Signed in':'Guest';
   $('#identityName').textContent=session?(meta.full_name||meta.name||email.split('@')[0]||'EKODI Member'):'로그인 전';
-  $('#identityText').textContent=!enabled?'격리 환경에서는 개인 접근권한을 읽지 않습니다.':session?'현재 EKODI 로그인 상태로 운영 중인 전문 플랫폼의 연결 상태를 확인합니다.':'로그인하면 이용 중인 전문 플랫폼 상태를 함께 확인합니다.';
+  $('#identityText').textContent=!enabled?'격리 환경에서는 개인 접근권한을 읽지 않습니다.':session?'현재 로그인 상태로 운영 중인 전문 플랫폼의 연결 상태를 확인합니다.':'로그인하면 이용 중인 전문 플랫폼 상태를 함께 확인합니다.';
   const button=$('#authButton');
   button.disabled=!enabled;
   button.textContent=!enabled?'격리 스테이징':session?'로그아웃':'Google로 시작';

@@ -688,7 +688,7 @@ function boot(root) {
     form.append(controls, feedback);
     const permissionMessage = error => /HTTP (401|403)/.test(String(error?.message))
       ? `이 계정에는 ${kind.org} ${dayName === '주일' ? '주일모임' : '토요모임'} 수정 권한이 없습니다.`
-      : String(error?.message) === 'login_required' ? '에코디 통합 로그인 후 이용해 주세요.' : '';
+      : String(error?.message) === 'login_required' ? '로그인 후 이용해 주세요.' : '';
     async function approved(date) {
       const response = await fetch(`/api/public/scripture/common?date=${encodeURIComponent(date)}`, { cache: 'no-store' });
       if (response.status === 404) return null;

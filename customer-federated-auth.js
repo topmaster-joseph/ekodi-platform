@@ -244,7 +244,7 @@ async function federatedLogin(request, env) {
   const body = await readJson(request);
   const tenantSlug = normalizeTenant(body?.tenant);
   const identity = await supabaseUser(String(body?.accessToken || ''));
-  if (!tenantSlug || !identity) return json({ error: '통합인증 세션을 확인해 주세요.' }, 401, request, env);
+  if (!tenantSlug || !identity) return json({ error: '로그인 세션을 확인해 주세요.' }, 401, request, env);
 
   const tenant = await env.DB.prepare('SELECT id, slug, name, domain, status FROM customer_tenants WHERE slug = ?').bind(tenantSlug).first();
   if (!tenant || tenant.status !== 'active') return json({ error: '등록된 고객사가 아닙니다.' }, 404, request, env);
@@ -286,7 +286,7 @@ export async function handleFederatedCustomerAuth(request, env) {
   if (request.method === 'POST' && path === '/api/customer/federated-login') return federatedLogin(request, env);
   if (request.method === 'POST' && path === '/api/customer/accept-central-invite') {
     return json({
-      error: '초대 링크 방식은 종료되었습니다. 관리자가 고객의 에코디 계정 이메일과 권한을 등록한 뒤 에코디 계정으로 로그인해 주세요.',
+      error: '초대 링크 방식은 종료되었습니다. 관리자가 고객의 에코디 계정 이메일과 권한을 등록한 뒤 로그인해 주세요.',
       code: 'GOOGLE_ACCESS_GRANT_REQUIRED',
     }, 410, request, env);
   }

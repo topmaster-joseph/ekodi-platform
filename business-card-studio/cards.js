@@ -247,7 +247,7 @@ function cardTitle(){const c=STORE[active];return (String(c.title).replace(/\s+/
 async function saveDesign(){
   if($('saveDesign').disabled)return;
   const a=sbSession();
-  if(!a){setStatus('내 시안 저장은 에코디 통합 로그인 후 사용할 수 있습니다.',true);location.href='/auth/?site=print&return_to='+encodeURIComponent(location.href);return;}
+  if(!a){setStatus('내 시안 저장은 로그인 후 사용할 수 있습니다.',true);location.href='/auth/?site=print&return_to='+encodeURIComponent(location.href);return;}
   const button=$('saveDesign');button.disabled=true;setStatus('내 시안 보관함에 저장하는 중입니다…');
   try{
     const blob=await cardPdfBlob(),hash=await sha256(blob),title=cardTitle();

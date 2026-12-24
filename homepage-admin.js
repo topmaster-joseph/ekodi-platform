@@ -333,7 +333,7 @@ async function load() {
   if (!panel) return;
   if (loading) return loading;
   if (!token()) {
-    status('관리자 인증이 필요합니다.', '통합인증센터에서 로그인한 뒤 사이트 관리를 다시 열어 주세요.', 'warning');
+    status('관리자 인증이 필요합니다.', '로그인한 뒤 사이트 관리를 다시 열어 주세요.', 'warning');
     return;
   }
 

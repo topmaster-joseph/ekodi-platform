@@ -240,7 +240,7 @@ export function renderGuide() {
 <tr><td>에코디 조직(에코디비즈·에코디출판)</td><td>에코디 펀딩 화면에서 바로 결제합니다. 후원금은 에코디비즈가 받고 환불도 책임집니다.</td></tr>
 <tr><td>에코디 회원·단체</td><td><b>직접후원</b> — 후원 버튼을 누르면 개설자의 결제·후원 안내 페이지로 이동합니다. 후원금은 개설자가 직접 받고, 영수증·환불·리워드 이행도 개설자가 책임집니다. 에코디는 결제와 정산을 대행하지 않으며, 진행률은 개설자가 보고한 금액 기준입니다.</td></tr></table>
 <h2>다른 홈페이지에 붙이기</h2><p>모금 중인 펀딩은 진행 카드를 교회·단체·가게 홈페이지에 한 줄로 붙일 수 있습니다. 펀딩 만들기 화면에서 삽입 코드를 복사하세요.</p>
-<h2>펀딩을 열려면</h2><ol><li>에코디 계정으로 로그인해 <a href="${STUDIO_PATH}">펀딩 만들기</a>에서 계획서를 작성합니다.</li><li>심사를 요청하면 에코디비즈가 내용과 반환 정책을 확인합니다.</li><li>승인되면 시작일부터 공개됩니다. 회원 펀딩은 직접후원 방식이므로 개설자의 결제·후원 안내 페이지 주소가 꼭 필요합니다.</li></ol>
+<h2>펀딩을 열려면</h2><ol><li>로그인해 <a href="${STUDIO_PATH}">펀딩 만들기</a>에서 계획서를 작성합니다.</li><li>심사를 요청하면 에코디비즈가 내용과 반환 정책을 확인합니다.</li><li>승인되면 시작일부터 공개됩니다. 회원 펀딩은 직접후원 방식이므로 개설자의 결제·후원 안내 페이지 주소가 꼭 필요합니다.</li></ol>
 <h2>후원자 보호</h2><p class="story">${escapeHtml(DEFAULT_REFUND_POLICY)}</p></main>`, { description: '에코디 펀딩의 종류(후원형·기부형)와 직접후원 방식, 개설 절차, 후원자 보호 규칙', canonical: GUIDE_PATH });
 }
 
@@ -502,7 +502,7 @@ function studioClient(cfg) {
   }
   (async () => {
     try {
-      const s = await auth.session(); if (!s?.accessToken) { $('loginBox').classList.remove('hide'); say('펀딩을 만들려면 에코디 계정으로 로그인해 주세요.'); return; }
+      const s = await auth.session(); if (!s?.accessToken) { $('loginBox').classList.remove('hide'); say('펀딩을 만들려면 로그인해 주세요.'); return; }
       token = s.accessToken; me = await api('/studio/me');
       $('who').textContent = me.email + (me.isOperator ? ' · 운영자' : ' · 에코디 회원');
       $('ownerBox').classList.toggle('hide', !me.isOperator); $('directBox').classList.toggle('hide', Boolean(me.isOperator));
@@ -615,7 +615,7 @@ export function renderStudio({ digitalApproved = false } = {}) {
   const kindOptions = Object.entries(KINDS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
   const panes = [['basic', '기본 정보'], ['story', '소개'], ['goal', '목표·기간'], ['rewards', '후원 선택지'], ['refund', '반환 정책'], ['share', '직접후원·공유']];
   return shell('펀딩 만들기 · 에코디 펀딩', `<main class="studio"><div class="row"><h1 style="margin:0">펀딩 만들기</h1><span id="who" class="muted"></span></div>
-<div id="state" class="notice">로그인 상태를 확인하고 있습니다…</div><div id="loginBox" class="hide"><button id="loginBtn">에코디 계정으로 로그인</button></div>
+<div id="state" class="notice">로그인 상태를 확인하고 있습니다…</div><div id="loginBox" class="hide"><button id="loginBtn">로그인</button></div>
 <div id="app" class="hide"><div class="mine-bar"><b>내 펀딩</b><div id="mine" class="chips"></div><button id="btnNew" class="ghost">+ 새 펀딩</button></div>
 <div id="editor" class="card hide"><div class="row"><h2 id="formTitle" style="margin:0">새 펀딩 계획서</h2><span id="reviewNote" class="muted"></span></div>
 <form id="form"><div class="tabs ptabs">${panes.map(([k, v], i) => `<button type="button" data-pane="${k}"${i ? '' : ' class="on"'}>${v} <span class="dot hide"></span></button>`).join('')}</div>

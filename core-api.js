@@ -282,7 +282,7 @@ export async function handleCoreApi(request, env) {
 
   if (!env.DB) return json(request, env, { error: 'Core 데이터베이스 연결이 설정되지 않았습니다.', code: 'CORE_DATABASE_UNAVAILABLE' }, 503);
   const resolved = await resolveCorePrincipal(request, env);
-  if (!resolved) return json(request, env, { error: 'EKODI 통합인증이 필요합니다.', code: 'CORE_AUTH_REQUIRED' }, 401);
+  if (!resolved) return json(request, env, { error: '로그인이 필요합니다.', code: 'CORE_AUTH_REQUIRED' }, 401);
 
   if (url.pathname === `${CORE_API_PREFIX}/permission`) {
     const serviceId = String(url.searchParams.get('service') || '').trim().toLowerCase();

@@ -46,11 +46,11 @@ async function load(){
       state.replaceChildren();
       const message=document.createElement('span');
       message.textContent=centralSession
-        ? '에코디 로그인은 확인되지만 출판 스튜디오 연결이 되지 않았습니다. '
+        ? '로그인은 확인되지만 출판 스튜디오 연결이 되지 않았습니다. '
         : '출판 스튜디오 이용을 위해 로그인이 필요합니다. ';
       const signIn=document.createElement('a');
       signIn.href=studioLoginUrl();
-      signIn.textContent=centralSession?'계정 연결 다시 확인':'통합 로그인';
+      signIn.textContent=centralSession?'계정 연결 다시 확인':'로그인';
       const retry=document.createElement('button');
       retry.type='button';retry.className='ghost';retry.textContent='다시 확인';
       retry.addEventListener('click',load);

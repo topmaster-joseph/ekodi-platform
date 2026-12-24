@@ -175,7 +175,7 @@ def home():
 <div class="timeline"><div><b>2026. 10. 20.(화) 제135회 정기회</b><span>양동제일교회당</span></div><div class="next"><b>다음 정기회</b><span>일정 확정 후 게시합니다.</span></div></div></div></section>
 <section id="library"><div class="wrap"><div class="sh"><div><span class="kicker">자료실 · 행정 참고</span><h2>신청·보고 기준 자료실</h2></div><p>총회·노회·선교부의 양식과 지침을 한곳에서 찾습니다. 공식 원본과 확인 상태를 함께 표시합니다.</p></div>
 <div class="grid"><a class="card" href="/mokpo-presbytery/library/"><span class="pill on">자료실 열기</span><h3>신청·보고 문서 게시판</h3><p>제출 대상별·업무별 분류, 검색, 원게시글·원첨부 링크, 개정일과 원본 확인 상태</p><span class="go">자료실 바로가기 →</span></a><div class="card"><span class="pill lock">원본 확인 원칙</span><h3>카페 자료를 기준으로</h3><p>노회 공식 카페의 원본문서와 첨부를 확인한 뒤 공개 허가를 받은 자료만 보존합니다. 현재 미확인 항목은 구분합니다.</p><a href="https://cafe.daum.net/pckmp" target="_blank" rel="noopener noreferrer" class="go">목포노회 공식 카페 →</a></div></div></div></section>
-<section id="workspace"><div class="wrap"><div class="sh"><div><span class="kicker">회원 업무공간</span><h2>권한을 받은 분의 업무공간</h2></div><p>EKODI 통합로그인으로 들어가며, 공간마다 부여된 권한만큼만 열립니다.</p></div>
+<section id="workspace"><div class="wrap"><div class="sh"><div><span class="kicker">회원 업무공간</span><h2>권한을 받은 분의 업무공간</h2></div><p>로그인해서 들어가며, 공간마다 부여된 권한만큼만 열립니다.</p></div>
 <div class="grid"><a class="card" href="/mokpo-presbytery/admin"><span class="pill on">로그인</span><h3>노회 운영관리</h3><p>노회 공지·임원·회계·출석 관리</p><span class="go">들어가기 →</span></a><a class="card" href="/mokpo-presbytery/mission/viewer/"><span class="pill on">로그인</span><h3>선교부</h3><p>선교부 화면 안에서 권한별 열람·수정·승인</p><span class="go">로그인 →</span></a><div class="card locked" aria-disabled="true"><span class="pill lock">잠금</span><h3>회원명단</h3><p>최고관리자와 사전에 지정된 명단 관리자만 열람합니다.</p><span class="meta">권한이 없는 계정에서는 선택할 수 없습니다.</span></div></div></div></section>
 </main>'''
     nav = [('노회 소개', '#about', False), ('소식·공지', '#news', False), ('시찰회', '#sichal', False), ('부서·위원회', '#departments', False), ('소속 교회', '#churches', False), ('회의·일정', '#schedule', False), ('자료실', '#library', False), ('업무공간', '#workspace', True)]
@@ -287,7 +287,7 @@ def viewer_page():
 {ROLE_BAR}
 <section class="hero hero-center"><div class="wrap"><div><span class="kicker">선교부 로그인</span><h1>권한에 따라 보고, 고치고, 승인합니다</h1><p class="lead">로그인하면 선교부 화면의 각 메뉴 안에서 내 권한에 맞는 내용과 기능이 나타납니다. 서기는 수정, 부장은 승인, 부원은 열람합니다. 부장·부원 비밀번호는 각자의 휴대폰번호 끝 4자리입니다.</p></div></div></section>
 <main><section><div class="wrap"><div class="lg-wrap">
-<div class="lg-card"><h2>서기 (수정 권한)</h2><p class="note">에코디 통합로그인(이메일)으로 들어갑니다. 선교부 관리자로 등록된 계정만 수정할 수 있습니다.</p><a class="vw-btn" href="/auth/?site=space&amp;return_to=https%3A%2F%2Fekodi.kr%2Fmokpo-presbytery%2Fmission%2F">에코디 통합로그인</a></div>
+<div class="lg-card"><h2>서기 (수정 권한)</h2><p class="note">이메일로 로그인합니다. 선교부 관리자로 등록된 계정만 수정할 수 있습니다.</p><a class="vw-btn" href="/auth/?site=space&amp;return_to=https%3A%2F%2Fekodi.kr%2Fmokpo-presbytery%2Fmission%2F">로그인</a></div>
 <form class="lg-card" id="vwLogin" novalidate data-supabase="{SUPABASE_URL}" data-key="{SUPABASE_PUBLISHABLE_KEY}" data-slug="mokpo-mission" data-return="/mokpo-presbytery/mission/#budget">
 <h2>부장 · 부원</h2><p class="note">이름과 비밀번호(본인 휴대폰번호 끝 4자리)로 들어갑니다. 5번 틀리면 30분 잠깁니다.</p>
 <label for="vwName">이름</label><input id="vwName" type="text" autocomplete="username" maxlength="40" placeholder="홍길동">
@@ -317,7 +317,7 @@ def roster_page():
 .rs-table{{overflow-x:auto;padding:0 12px 14px}}.rs-table table{{border-collapse:collapse;width:100%;font-size:13.5px;min-width:860px}}.rs-table th,.rs-table td{{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}}.rs-table th{{background:var(--soft);white-space:nowrap}}
 .rp-link{{background:none;border:1px solid var(--line);border-radius:8px;padding:5px 10px;font:inherit;font-size:13px;cursor:pointer}}.rs-move{{display:inline-flex;gap:6px}}
 </style>
-<section class="hero hero-center"><div class="wrap"><div><span class="kicker">관리자 전용 · 2중확인</span><h1>목포노회 회원명부</h1><p class="lead">제135회 정기회 회원명부 기준입니다. 에코디 로그인 후 이메일 인증코드를 한 번 더 확인해야 열립니다. 확인되지 않은 명단은 미분류로 두고, 확인되면 시찰로 옮깁니다.</p></div></div></section>
+<section class="hero hero-center"><div class="wrap"><div><span class="kicker">관리자 전용 · 2중확인</span><h1>목포노회 회원명부</h1><p class="lead">제135회 정기회 회원명부 기준입니다. 로그인 후 이메일 인증코드를 한 번 더 확인해야 열립니다. 확인되지 않은 명단은 미분류로 두고, 확인되면 시찰로 옮깁니다.</p></div></div></section>
 <main><section><div class="wrap"><div id="rosterApp" data-supabase="{SUPABASE_URL}" data-key="{SUPABASE_PUBLISHABLE_KEY}"><noscript><p class="note">이 화면은 자바스크립트가 필요합니다.</p></noscript></div></div></section></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
 <script src="/mokpo-presbytery/roster/roster.js" defer></script>'''

@@ -35,7 +35,7 @@
   }
   function loginBox(text) {
     const u = new URL(`${ORIGIN}/auth/`); u.searchParams.set('site', 'publishing'); u.searchParams.set('return_to', location.href);
-    return el('div', { className: 'ws-empty' }, el('p', { textContent: text }), el('a', { className: 'button primary', href: u.href, textContent: '에코디 계정으로 로그인' }));
+    return el('div', { className: 'ws-empty' }, el('p', { textContent: text }), el('a', { className: 'button primary', href: u.href, textContent: '로그인' }));
   }
   function notice(text, retry) {
     const box = el('div', { className: 'ws-empty' }, el('p', { textContent: text }));

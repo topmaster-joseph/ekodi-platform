@@ -58,7 +58,7 @@ async function bootstrap(){
     if(error)throw error;
     state.session=data.session||null;
     if(!state.session){
-      setUi('로그인하지 않음','EKODI 로그인','signed-out','로그인하지 않아도 로컬 조건으로 기회를 찾을 수 있습니다.');
+      setUi('로그인하지 않음','로그인','signed-out','로그인하지 않아도 로컬 조건으로 기회를 찾을 수 있습니다.');
       emit({signedIn:false,mode:'signed-out',centralIdentityEnabled:true});
       return;
     }
@@ -66,7 +66,7 @@ async function bootstrap(){
     announce(state.profile,state.session);
   }catch(error){
     console.warn('support central identity unavailable',error);
-    setUi('로컬 모드','EKODI 로그인','degraded','중앙 계정 연결에 실패해도 기회 탐색은 계속 사용할 수 있습니다.');
+    setUi('로컬 모드','로그인','degraded','중앙 계정 연결에 실패해도 기회 탐색은 계속 사용할 수 있습니다.');
     emit({signedIn:false,mode:'degraded',centralIdentityEnabled:true});
   }
 }
@@ -75,7 +75,7 @@ if(action){
     if(state.session&&state.client){
       try{await state.client.auth.signOut()}catch(error){console.warn('support sign out',error)}
       state.session=null;state.profile=null;
-      setUi('로그인하지 않음','EKODI 로그인','signed-out','이 브라우저의 Support 로그인 연결을 해제했습니다.');
+      setUi('로그인하지 않음','로그인','signed-out','이 브라우저의 Support 로그인 연결을 해제했습니다.');
       emit({signedIn:false,mode:'signed-out',centralIdentityEnabled:true});
       return;
     }

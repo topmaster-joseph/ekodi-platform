@@ -1197,7 +1197,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     state.snapshot=snapshot;state.connector=connector;state.delivery=delivery||{};state.commerce=commerce||{};state.smsOrders=smsOrders;render();
   }
   async function boot(){
-    setup();state.session=storedSession();try{await exchangeCentralToken()}catch(e){clearSession();return loginPanel('통합인증 연결에 실패했습니다. 다시 로그인해 주세요.')}
+    setup();state.session=storedSession();try{await exchangeCentralToken()}catch(e){clearSession();return loginPanel('로그인 연결에 실패했습니다. 다시 로그인해 주세요.')}
     if(new URLSearchParams(location.search).get('cmpmyi_return')==='1'){
       // Returned from top-level login started inside CMPMYI: share the session with the three
       // CMPMYI store frames (each frame still checks its own store authority) and go back.

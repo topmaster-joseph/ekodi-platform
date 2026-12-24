@@ -32,7 +32,7 @@ export async function authenticate(request, env, fetcher = fetch) {
     const r = await fetcher(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: SUPABASE_KEY, authorization: `Bearer ${token}` }, cache: 'no-store' });
     identity = r.ok ? await r.json().catch(() => null) : null;
   } catch { identity = null; }
-  if (!identity?.id || !identity?.email || !identity?.email_confirmed_at) return deny('에코디 로그인을 확인할 수 없습니다. 다시 로그인해 주세요.', 401);
+  if (!identity?.id || !identity?.email || !identity?.email_confirmed_at) return deny('로그인을 확인할 수 없습니다. 다시 로그인해 주세요.', 401);
   const email = String(identity.email).toLowerCase();
   return { data: { userId: String(identity.id), email, isOperator: operators(env).has(email) } };
 }

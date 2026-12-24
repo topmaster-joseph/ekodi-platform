@@ -131,7 +131,7 @@
     if (!window.EKODIPrintOrders || typeof window.EKODIPrintOrders.open!=='function')
       return status('원스톱 주문 화면을 불러오지 못했습니다. 페이지를 새로고침해 주세요.',true);
     window.EKODIPrintOrders.open({kind:category,format:d.label,quantity:d.quantity,design:d});
-    status('견적·제작 요청서로 이동했습니다. 최종 접수는 통합 로그인 후 명시적으로 진행됩니다.');
+    status('견적·제작 요청서로 이동했습니다. 최종 접수는 로그인 후 명시적으로 진행됩니다.');
   }
   $('designForm').addEventListener('input',(event)=>{if(event.target.id!=='approve')changed();});
   $('designForm').addEventListener('change',(event)=>{if(event.target.id!=='approve')changed();});

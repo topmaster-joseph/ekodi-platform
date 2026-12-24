@@ -10,7 +10,7 @@ const UI={
  ko:{loading:'선교여행 정보를 불러오는 중입니다.',failed:'선교여행 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',notFound:'해당 선교여행을 찾을 수 없습니다.',
   tabs:{proposal:'선교 제안서',schedule:'일정 및 지도',transport:'교통 및 숙박',partners:'현지 협력기관',budget:'예산 및 회계',community:'의견수렴',apply:'참가신청',prep:'준비현황',education:'교육·안전',prayer:'기도·후원',records:'활동기록',admin:'관리'},
   period:'여행기간',fee:'참가비(제안)',capacity:'모집인원',readiness:'준비현황',people:'명',proposed:'제안',confirmed:'확정',negotiating:'협의 중',tbd:'미정',unavailable:'운항 불가',estimate:'추정',
-  login:'에코디 로그인',loginNeed:'로그인 후 이용할 수 있습니다.',share:'공유하기',copy:'링크 복사',copied:'링크를 복사했습니다.',print:'인쇄 · PDF 저장',
+  login:'로그인',loginNeed:'로그인 후 이용할 수 있습니다.',share:'공유하기',copy:'링크 복사',copied:'링크를 복사했습니다.',print:'인쇄 · PDF 저장',
   background:'추진 배경',purpose:'선교 목적과 필요성',values:'네 가지 핵심 가치',audience:'참가 대상',effects:'기대효과',vision:'중장기 일본 선교 비전',history:'변경이력',
   day:'일차',place:'장소',transit:'이동',prep:'준비',cost:'예상 비용',owner:'담당',official:'공식 홈페이지',map:'지도',route:'이동경로 보기',distance:'직선거리',estimateNote:'추정',
   comment:'의견',comments:'의견·질문',write:'의견 남기기',send:'등록',sources:'출처',checked:'확인일',domestic:'국내 이동',alternatives:'여행기간 대안',lodging:'숙박',criteria:'선정 기준',noLodging:'검증된 숙소 후보가 아직 없습니다.',

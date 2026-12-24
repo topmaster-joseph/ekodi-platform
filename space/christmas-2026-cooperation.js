@@ -41,7 +41,7 @@ document.querySelectorAll('[data-coop-form]').forEach(form=>{
    const d=await r.json().catch(()=>({}));
    if(!r.ok||d.ok!==true)throw Error(ERR[d.error]||T('접수하지 못했습니다. 잠시 후 다시 시도하거나 010-3501-8542로 연락해 주세요.','Could not submit. Please try again or call 010-3501-8542.'));
    out.innerHTML='';const p=document.createElement('p');p.className='coop-ok';p.textContent=T('정상 접수되었습니다. 담당자가 확인 후 연락드립니다.','Received. Our team will contact you.');out.append(p);
-   if(d.receipt){const r2=document.createElement('p');r2.textContent=T('접수번호: ','Receipt: ')+d.receipt;const h=document.createElement('p');h.className='coop-note';h.textContent=T('접수번호를 보관해 주세요. 수정·취소는 같은 이메일의 에코디 계정으로 로그인해 성탄 페이지 「내 신청현황」에서 연결할 수 있습니다. 문의: 010-3501-8542','Keep this number. To edit or cancel, sign in with the same email and link it under “My registrations”. Contact: 010-3501-8542');out.append(r2,h);}
+   if(d.receipt){const r2=document.createElement('p');r2.textContent=T('접수번호: ','Receipt: ')+d.receipt;const h=document.createElement('p');h.className='coop-note';h.textContent=T('접수번호를 보관해 주세요. 수정·취소는 같은 이메일 계정으로 로그인해 성탄 페이지 「내 신청현황」에서 연결할 수 있습니다. 문의: 010-3501-8542','Keep this number. To edit or cancel, sign in with the same email and link it under “My registrations”. Contact: 010-3501-8542');out.append(r2,h);}
    form.querySelectorAll('input:not([type=hidden]):not([type=radio]):not([type=checkbox]),textarea').forEach(i=>{i.value=i.name==='people'?'1':''});form.querySelectorAll('input[type=checkbox]').forEach(i=>i.checked=false);
   }catch(err){out.textContent=err.message;}finally{btn.disabled=false;}
  });

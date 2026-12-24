@@ -405,7 +405,7 @@ function enterWorkspace(key){
 function identityUi(){
  const email=session?.user?.email||'',meta=session?.user?.user_metadata||{},current=activeWorkspace();
  $('#identityName').textContent=session?(profile?.display_name||meta.full_name||meta.name||email.split('@')[0]||'EKODI Member'):'로그인 전';
- $('#identityEmail').textContent=session?'EKODI 통합 로그인 연결됨':'Google 인증 후 연결됩니다.';
+ $('#identityEmail').textContent=session?'로그인됨':'Google 인증 후 연결됩니다.';
  $('#workspaceKey').textContent=current?.workspace_key||(session?'workspace: connected':'workspace:…');
  $('#workspaceSummary').textContent=current?`${current.workspace_name||'내 Workspace'} · ${plan(current.plan)} · ${current.role||'member'}`:'로그인하면 마지막으로 사용한 공간을 기억하고 다른 공간으로 즉시 전환할 수 있습니다.';
  const paidCount=[...access.values()].filter(a=>paid(a.plan)).length;
@@ -508,7 +508,7 @@ function serviceCard(item,{recommended=false,discovery=false}={}){
  const {id,name,url}=item,a=access.get(id)||{},rows=workspaces.get(id)||[],on=connected(id),open=OPEN_SSO_SITES.has(id),ready=on||open,current=activeWorkspace();
  const best=rows.find(w=>w.workspace_key===current?.workspace_key)||rows.find(w=>paid(w.plan))||rows[0],p=best?.plan||a.plan||'free',route=serviceRoute(id,url);
  const inCurrent=Boolean(current?.services?.includes(id))||open;
- const description=recommended?'최근 관심과 현재 맥락을 바탕으로 제안합니다. 추가하기 전에는 홈에 고정하지 않습니다.':open?'현재 Workspace를 유지한 채 바로 열 수 있는 공용 서비스입니다.':on?(inCurrent?'현재 Workspace와 연결된 서비스입니다.':'통합 로그인으로 연결된 서비스입니다.'):'필요할 때 자유롭게 시작할 수 있습니다.';
+ const description=recommended?'최근 관심과 현재 맥락을 바탕으로 제안합니다. 추가하기 전에는 홈에 고정하지 않습니다.':open?'현재 Workspace를 유지한 채 바로 열 수 있는 공용 서비스입니다.':on?(inCurrent?'현재 Workspace와 연결된 서비스입니다.':'로그인으로 연결된 서비스입니다.'):'필요할 때 자유롭게 시작할 수 있습니다.';
  const badge=item.state==='pinned'?'고정':recommended?'추천':ready?plan(p):'Available';
  const pinAction=item.state==='pinned'?'unpin':'pin',pinLabel=item.state==='pinned'?'고정 해제':'항상 보기';
  const primary=ready?'열기':'둘러보기';
