@@ -67,7 +67,7 @@ export function redirectProviders() {
 // login, so the Kakao path is labelled for both. The recorded provider stays 'kakao'.
 // Daum users get their own clearly named entry that starts the same Kakao flow.
 export const BUTTON_LABELS = { kakao: '카카오', daum: '다음(Daum)' };
-export const DAUM_HINT = '다음 아이디는 카카오계정으로 로그인됩니다. 아직 통합하지 않았다면 카카오계정 통합 후 이용해 주세요.';
+export const DAUM_HINT = '다음 아이디는 카카오계정으로 로그인됩니다.';
 export function buttonText(provider, purpose, alreadyLinked = false) {
   const key = provider?.variant || provider?.id;
   const name = BUTTON_LABELS[key] || provider?.name || PROVIDER_LABELS[provider?.id] || '';
