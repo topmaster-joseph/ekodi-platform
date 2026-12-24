@@ -25,6 +25,11 @@ export function parseManuscript(raw){
  });
  return rows.every(r=>r.script)?{text,rows}:null;
 }
+// 「설교자 참고 자료」 뒤의 출처·근거 링크. 설교자에게만 원고와 따로 보여 주고 공개 화면에는 보내지 않는다.
+export function manuscriptNotes(text){
+ const m=/^설교자 참고 자료[^\n]*\n?/m.exec(text);
+ return m?text.slice(m.index+m[0].length).trim():'';
+}
 export function replaceScript(parsed,index,script){
  const next=normalize(script),row=parsed.rows[index];
  if(!row||!next||next.length>=5000||next.match(HEAD)||/^설교자 참고 자료/m.test(next))return null;
@@ -98,7 +103,7 @@ export async function chapel(req,path,env,auth,docs,live=async()=>null){
     return fallback(copy,e);
    }
   }
-  const answer=async(s,fields=deck)=>reply({rev:await digest(s.parsed.text),source:s.source,code:s.code||'',docUrl:s.docUrl||'',rows:s.parsed.rows.map(({heading,script},j)=>({heading,script,fields:fields[j]}))});
+  const answer=async(s,fields=deck)=>reply({rev:await digest(s.parsed.text),source:s.source,code:s.code||'',docUrl:s.docUrl||'',notes:manuscriptNotes(s.parsed.text),rows:s.parsed.rows.map(({heading,script},j)=>({heading,script,fields:fields[j]}))});
 
   if(path==='import'){
    if(typeof input.text!=='string'||input.text.length>200000)return reply({error:'원고를 읽을 수 없습니다.',code:'CHAPEL_FORMAT'},400);
