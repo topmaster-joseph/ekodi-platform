@@ -1,0 +1,126 @@
+// SITE-ADMIN-HUB-SPLIT-001 (2026-12-25 소유자 지시)
+// 「사이트관리」 바로 아래 1차 메뉴는 실제 기능 이름, 2차 메뉴는 그 화면 안에 있던 탭·구역이다. 누르면 설명 없이 내용이 바로 보인다.
+// 이 표는 이미 권한이 걸러진 메뉴(adminHub)를 다시 배치만 한다 — 메뉴를 새로 만들거나 권한을 주지 않는다.
+//  - from  : 원래 메뉴 키. 그 계정에 없는 메뉴면 자리도 생기지 않는다. 표에 없는 새 메뉴는 맨 뒤에 그대로 남는다.
+//  - view  : 공통 모듈(shell/site-admin-hub.js)이 같은 출처 프레임 안에서 적용하는 보기.
+//      hide  숨길 선택자(겹치는 제목·설명·안쪽 탭 줄·다른 2차 메뉴의 구역)
+//      click 켤 안쪽 탭, active 이미 켜졌는지 보는 선택자, off 끌 안쪽 탭, open 펼쳐 둘 접힌 구역
+//      form  등록이 끝나면(양식이 다시 그려지면) 같은 화면의 첫 2차 메뉴(목록)로 돌아간다
+//      studio 화면 높이에 맞춰 쓰는 작업 화면(방송 준비실) — 높이를 내용에 맞추지 않는다
+const pane = (from, key, label, view = {}) => ({ from, key, label, view });
+const main = (id, label, panes) => ({ id, label, panes });
+
+const PREP_TAB = (id) => `.panel-tabs [data-panel="${id}"]`;
+const prep = (view) => ({ ...view, hide: ['.panel-tabs', '#reviewCard .preview-head', '.output-card>p', '.status-card>small', ...(view.hide || [])] });
+// 성탄·송년 토요모임 신청 관리: 구역(section) 하나씩만 보인다.
+const YEAREND_SECTIONS = ['sa-list', 'sa-notice', 'sa-share', 'sa-edit', 'sa-photo'];
+const yearend = (keep) => ({ hide: ['.se-admin-head h1', '[data-sa-body]>section>h2', 'section[aria-labelledby="sa-photo"]>.se-note', '.se-find>summary',
+  ...(keep === 'sa-list' ? [] : ['section[aria-label="참석 현황"]']), ...YEAREND_SECTIONS.filter((s) => s !== keep).map((s) => `section[aria-labelledby="${s}"]`)],
+  ...(keep === 'sa-share' ? { open: '.se-find' } : {}) }); // 순서지 고치기는 펼쳐 둔다
+const ACTIVITY_SETTINGS = ['section[aria-label="성탄행사 운영 설정"]', '#coopPartnerAdmin'];
+const ACTIVITY_LIST = ['.activity-table-wrap', '.activity-payment-summary', '#activitySearch', '#activityStatusFilter', '#activityCheckinFilter', '#activityMessageButton', '#activityShareButton', '#mainPanel>.empty'];
+const activity = (view) => ({ ...view, hide: ['.activity-context>strong', '.activity-add h2', '.activity-add>summary', '.activity-add .editor-shell>.empty', 'section[aria-label="성탄행사 운영 설정"]>h3', ...view.hide] });
+const channel = (id) => ({ click: `[data-cct-tab="${id}"]`, hide: ['.cct-tabs', '.channel-workbench>.empty', '.cct-links>h2', '.csb>p', '#channel-overview>p', '#channel-account-section>p', '#channelAccountForm>.empty', '#channelAiForm>.empty'] });
+const finance = (id) => ({ click: `[data-bank-tab="${id}"]`, hide: ['[data-bank-tabs]', '#mainPanel>.panel-head h2', '#mainPanel>.bank-help'] });
+const ledger = (view) => ({ ...view, hide: ['.accounting-title-row', '.accounting-eyebrow', '.sla-head h2', '.sla-add>summary', ...view.hide] });
+const LEDGER_LIST = { hide: ['.sla-add'] };
+const LEDGER_NEW = { hide: ['.sla-head', '.sla-search', '.sla-table-wrap'], open: '.sla-add', form: true };
+const DOC_HIDE = ['#mainPanel>h2', '.confirmation-new>summary', '.confirmation-new~.empty'];
+const confirmation = (kind, form) => ({ click: `[data-confirmation-kind="${kind}"]`, active: `[data-confirmation-kind="${kind}"].primary`,
+  hide: ['#mainPanel>.actions', '.confirmation-new>summary', '.confirmation-new>.empty', ...(form ? ['#mainPanel>h2', '#mainPanel>.table-wrap', '#mainPanel>h2+.empty'] : ['.confirmation-new'])],
+  ...(form ? { open: '.confirmation-new', form: true } : {}) });
+const minutes = (view) => ({ click: `.mn-tabs [data-view="${view}"]`, hide: ['.mn-head'] });
+const services = (hide) => ({ hide: ['.tenant-service-overview', '.tenant-service-preview', '.tenant-service-recommendation', '.tenant-notification-metrics>h3', '.tenant-notification-metrics>h3+p', '.tenant-o2o>h3', '.tenant-o2o>h3+p', ...hide] });
+const PLAIN = { hide: ['#mainPanel>h2', '#mainPanel>h2+.empty:has(+form)', '#mainPanel>h2+.empty:has(+.service-list)', '.service-list+.empty'] };
+const members = (view) => ({ ...view, hide: ['#mainPanel>.panel-head', '.table-wrap~.empty', ...view.hide] });
+
+export const SITE_ADMIN_HUB_LAYOUTS = Object.freeze({
+  ekodimission: [
+    main('saturday', '토요모임', [
+      pane('saturday', 'saturday', '모임 목록', prep({ off: '.panel-tabs [aria-expanded="true"]' })),
+      pane('saturday', 'saturday-edit', '모임 정보 입력', prep({ click: PREP_TAB('panelService'), hide: ['#reviewCard'] })),
+      pane('saturday', 'saturday-output', '자료 만들기', prep({ click: PREP_TAB('panelOutputs'), hide: ['#reviewCard'] })),
+    ]),
+    main('season', '성탄 · 송년', [
+      pane('yearend', 'yearend', '송년모임 신청자', yearend('sa-list')),
+      pane('yearend', 'yearend-notice', '공지문', yearend('sa-notice')),
+      pane('yearend', 'yearend-share', '나눔 순서지', yearend('sa-share')),
+      pane('yearend', 'yearend-edit', '송년모임 설정', yearend('sa-edit')),
+      pane('yearend', 'yearend-photo', '식당 사진', yearend('sa-photo')),
+      pane('christmas', 'christmas', '성탄 신청자', activity({ hide: [...ACTIVITY_SETTINGS, '.activity-add'] })),
+      pane('christmas', 'christmas-settings', '성탄 행사 설정', activity({ hide: [...ACTIVITY_LIST, '.activity-add'] })),
+    ]),
+    main('activities', '행사 · 신청자', [
+      pane('activities', 'activities', '신청자 명단', activity({ hide: [...ACTIVITY_SETTINGS, '.activity-add'] })),
+      pane('activities', 'activities-new', '참가자 추가', activity({ hide: [...ACTIVITY_LIST, ...ACTIVITY_SETTINGS], open: '.activity-add', form: true })),
+    ]),
+    main('live', '방송', [pane('live-broadcast', 'live-broadcast', '방송 준비실', { studio: true }), pane('live-channel', 'live-channel', '채널설정', { studio: true })]),
+    main('channels', '채널관리', [
+      pane('publishing', 'publishing', '채널 계정', channel('overview')),
+      pane('publishing', 'publishing-live', '방송 송출', channel('live')),
+      pane('publishing', 'publishing-auto', '자동게시', channel('settings')),
+      pane('publishing', 'publishing-jobs', '게시 기록', channel('jobs')),
+      pane('publishing', 'publishing-links', '링크 확인', channel('links')),
+      pane('publishing', 'publishing-growth', '검색 · 홍보', channel('growth')),
+    ]),
+    main('sosik', '소식지', [pane('sosik', 'sosik', '소식지 관리', { hide: ['#nlTitle', '.lead'] })]),
+    main('mail', '메일', [pane('mail', 'mail', '메일', { hide: ['#mainPanel>.empty+.empty', '#mainPanel>.table-wrap+.empty'] })]),
+    main('ledger', '수입 · 지출', [pane('ledger', 'ledger', '수입지출 원장', ledger(LEDGER_LIST)), pane('ledger', 'ledger-new', '항목 등록', ledger(LEDGER_NEW))]),
+    main('finance', '통장 · 장부', [
+      pane('finance', 'finance', '계좌', finance('accounts')), pane('finance', 'finance-ledger', '거래내역', finance('ledger')),
+      pane('finance', 'finance-reports', '회계보고서', finance('reports')), pane('finance', 'finance-transfers', '이체', finance('transfers')),
+    ]),
+    main('confirmations', '지급 · 수령', [
+      pane('confirmations', 'confirmations', '지급확인서', confirmation('payment', false)), pane('confirmations', 'confirmations-new', '지급 작성', confirmation('payment', true)),
+      pane('confirmations', 'receipts', '수령확인서', confirmation('receipt', false)), pane('confirmations', 'receipts-new', '수령 작성', confirmation('receipt', true)),
+    ]),
+    main('roster', '회원명부', [pane('roster', 'roster', '명부', ledger(LEDGER_LIST)), pane('roster', 'roster-new', '회원 등록', ledger(LEDGER_NEW))]),
+    main('documents', '문서함', [
+      pane('documents', 'documents', '문서 목록', { hide: [...DOC_HIDE, '.confirmation-new'] }),
+      pane('documents', 'documents-new', '문서 등록', { hide: [...DOC_HIDE, '#docSearch', '.doc-table', '#docOverviewLink', '#docSearch+.empty'], open: '.confirmation-new', form: true }),
+    ]),
+    main('edocs', '전자문서 · 서명', [pane('edocs', 'edocs', '전자문서 · 서명', { hide: ['.cgma-edoc-intro'] })]),
+    main('minutes', '회의록', [pane('minutes', 'minutes', '회의록 목록', minutes('list')), pane('minutes', 'minutes-new', '새 회의록', minutes('new')), pane('minutes', 'minutes-settings', '회의록 설정', minutes('settings'))]),
+    main('services', '서비스설정', [
+      pane('services', 'services', '서비스 사용', services(['.tenant-o2o', '.tenant-notification-metrics'])),
+      pane('services', 'services-qr', '현장 QR', services(['.tenant-services', '.tenant-notification-metrics'])),
+      pane('services', 'services-notice', '알림 현황', services(['.tenant-services', '.tenant-o2o'])),
+    ]),
+    main('appearance', '사이트 모양', [pane('chrome', 'chrome', '헤더 · 푸터', PLAIN), pane('design', 'design', '디자인', PLAIN), pane('languages', 'languages', '다국어', PLAIN)]),
+    main('members', '사용자 · 권한', [
+      pane('members', 'members', '사용자 목록', members({ hide: ['#memberAccessForm'] })),
+      pane('members', 'members-new', '사용자 등록', members({ hide: ['.access-filter-tabs', '#memberFilterEmpty', '#mainPanel>.table-wrap'], form: true })),
+    ]),
+  ],
+});
+// 2026-12-25 화면 전수 확인: 스스로 하는 일이 없는 메뉴는 뺀다. 업무(안내 한 줄만 있는 빈 화면), 운영 홈·운영 상태·변경 기록(다른 메뉴로 가는 링크 모음),
+// 마케팅 AI(채널관리와 같은 화면). 예전 주소(?admin=marketing)는 채널관리로 이어진다.
+export const SITE_ADMIN_HUB_DROPPED = Object.freeze({ ekodimission: Object.freeze({ work: '', overview: '', status: '', records: '', marketing: 'publishing' }) });
+
+export function layoutSiteAdminHub(adminHub, subject = '') {
+  const layout = Object.hasOwn(SITE_ADMIN_HUB_LAYOUTS, subject) ? SITE_ADMIN_HUB_LAYOUTS[subject] : null;
+  if (!layout || !Array.isArray(adminHub?.groups)) return adminHub;
+  const dropped = SITE_ADMIN_HUB_DROPPED[subject] || {};
+  const source = new Map(adminHub.groups.flatMap((g) => (g.items || []).map((i) => [i.key, i])));
+  // 대신 열 화면(예: 채널관리)이 이 계정에 없으면 원래 메뉴를 그대로 남긴다.
+  const placed = new Set(Object.keys(dropped).filter((k) => !dropped[k] || source.has(dropped[k])));
+  const groups = [];
+  for (const m of layout) {
+    const items = [];
+    for (const p of m.panes) {
+      const item = source.get(p.from);
+      if (!item) continue;
+      placed.add(p.from);
+      // 읽기만 허용된 계정(접근권한 표)에는 등록 양식을 보이지 않고, 이름에 (읽기)를 그대로 붙인다.
+      if (item.readOnly && p.view.form) continue;
+      items.push({ key: p.key, label: item.readOnly ? `${p.label} (읽기)` : p.label, href: item.href, top: item.top === true, view: p.view, ...(item.readOnly ? { readOnly: true } : {}) });
+    }
+    if (items.length) groups.push({ id: m.id, label: m.label, items });
+  }
+  for (const g of adminHub.groups) {
+    const rest = (g.items || []).filter((i) => !placed.has(i.key));
+    if (rest.length) groups.push({ ...g, id: `more-${g.id}`, items: rest });
+  }
+  const aliases = Object.fromEntries(Object.entries(dropped).filter(([, to]) => to && groups.some((g) => g.items.some((i) => i.key === to))));
+  return Object.freeze({ ...adminHub, groups, aliases });
+}

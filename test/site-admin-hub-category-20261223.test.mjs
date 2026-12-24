@@ -21,6 +21,7 @@ test('화면: 분류 버튼(ekodi-admin-hub__group) → 세부 탭(ekodi-admin-h
   const src = readFileSync(new URL('../shell/site-admin-hub.js', import.meta.url), 'utf8');
   assert.match(src, /el\('button','ekodi-admin-hub__group',g\.label\)/);
   assert.match(src, /el\('button','ekodi-admin-hub__item',i\.label\)/);
-  assert.match(src, /b\.onclick=\(\)=>\{if\(list\.length===1\)open\(list\[0\]\);else drawItems\(g\.id\);\};/);
+  // SITE-ADMIN-HUB-SPLIT-001 (2026-12-25): 분류를 누르면 첫 세부 메뉴의 내용까지 바로 열린다.
+  assert.match(src, /keepInView\(\);return;\}open\(list\[0\]\);\};/);
   assert.doesNotMatch(src, /el\('button','ekodi-admin-hub__group',i\.label\)/, '세부 메뉴를 한 줄에 펼치던 방식(FLAT) 없음');
 });
