@@ -24,11 +24,16 @@ for(const route of routes){
   for(const [name,value] of Object.entries(expectedHeaders))if(response.headers.get(name)!==value)failures.push(`${route}: ${name}=${response.headers.get(name)} expected ${value}`);
   const html=await response.text();
   for(const marker of REQUIRED_SHELL_MARKERS){
+    // The LIVE page is served by the Shared Site with /ekodimission references; Operating Space pages are
+    // projected to /mission. Both addresses serve the same asset, so either exact form is valid.
     const projected=missionPublicReferences(marker);
-    if(!html.includes(projected))failures.push(`${route}: missing ${projected}`);
+    if(!html.includes(projected)&&!html.includes(marker))failures.push(`${route}: missing ${projected}`);
   }
   if(/>\s*언어\s*</.test(html))failures.push(`${route}: visible 언어 label found`);
-  if(/준비\s*중/.test(html))failures.push(`${route}: preparing language text found`);
+  // Same scope as validateMissionHtml: only the header must not show a placeholder. The LIVE body legitimately
+  // says '자료 준비 중' until the worship materials are loaded.
+  const header=html.match(/<header\b[\s\S]*?<\/header>/i)?.[0]||'';
+  if(/준비\s*중/.test(header))failures.push(`${route}: preparing language text found`);
 }
 
 for(const [asset,validator] of [

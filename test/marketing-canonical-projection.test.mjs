@@ -13,7 +13,7 @@ const expected = new Map([
   ['/jadam/marketing','https://jadam.ai.ekodi.kr'],
   ['/pizzamaru/marketing','https://pizzamaru.ai.ekodi.kr'],
   ['/yogurt/marketing','https://yogurt.ai.ekodi.kr'],
-  ['/cgma/marketing','https://cgma.ai.ekodi.kr'],
+  ['/cgma/marketing','https://cheonggye-market.pages.dev'],
 ]);
 
 test('all canonical Marketing paths resolve to hidden execution origins',()=>{

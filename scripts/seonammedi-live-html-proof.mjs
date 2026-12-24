@@ -4,6 +4,7 @@
  * specific, already-audited first-party or Cloudflare edge transformation.
  */
 import { verificationMetaTags } from '../search-engine-verification.js';
+import { linkPreviewTags } from '../link-preview-guarantee.js';
 
 const origins=new Set(['https://ekodi.kr/seonammedi','https://seonammedi.kr']);
 const adminExtension='<link rel="stylesheet" href="/site-publication-admin.css" data-ekodi-site-publication-admin-style><script src="/site-publication-admin.js" defer data-ekodi-site-publication-admin data-site-id="seonammedi"></script>';
@@ -48,6 +49,32 @@ function stripCloudflareJsDetections(html){
   return {html:out,count};
 }
 
+// Platform-wide first-party additions (2026-12): each is removed only as this exact text, at this exact place.
+const siteMenuClose='<script src="https://ekodi.kr/shell/site-menu-close.js" defer data-ekodi-site-menu-close="v1"></script>';
+const siteAiDesk='<link rel="stylesheet" href="/site-ai-desk.css" data-ekodi-site-ai-desk-style><script src="/site-ai-desk.js" defer data-ekodi-site-ai-desk data-site-key="seonammedi"></script>';
+const contentGuardHead=/<link rel="stylesheet" href="\/__ekodi\/content-guard\.css\?v=(v\d+)" data-ekodi-content-guard-style="\1"><script src="\/__ekodi\/content-guard\.js\?v=\1" defer data-ekodi-content-guard="\1" data-ekodi-trace="([0-9A-F]{12})"><\/script>(?=\s*<\/head>)/;
+
+// EKODI-LINK-PREVIEW-001 adds the missing Open Graph tags right before </head>. Rebuild that string from the
+// published page with the same function and remove only an exact match.
+function stripLinkPreview(html,published,page){
+  if(!published)return html;
+  const head=String(published).match(/<head\b[^>]*>[\s\S]*?<\/head\s*>/i)?.[0]||'';
+  const found={properties:new Set(),title:head.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]||'',description:'',canonical:head.match(/<link\b[^>]*rel="canonical"[^>]*href="([^"]*)"/i)?.[1]||''};
+  for(const tag of head.match(/<meta\b[^>]*>/gi)||[]){
+    const key=(tag.match(/\b(?:property|name)="([^"]+)"/i)?.[1]||'').toLowerCase();
+    if(key.startsWith('og:')||key.startsWith('twitter:'))found.properties.add(key);
+    if(key==='description'&&!found.description)found.description=tag.match(/\bcontent="([^"]*)"/i)?.[1]||'';
+  }
+  const path=page.replace(/index\.html$/,'');
+  for(const url of ['https://ekodi.kr/seonammedi/'+path,'https://seonammedi.kr/'+path]){
+    const exact=linkPreviewTags(found,url);
+    for(const tags of [exact,exact.replaceAll('https://ekodi.kr/seonammedi/','https://seonammedi.kr/')]){
+      if(tags&&html.split(tags+'</head>').length===2)return html.replace(tags+'</head>','</head>');
+    }
+  }
+  return html;
+}
+
 function assertOrigin(origin){
   if(!origins.has(origin))throw new Error('unexpected_seonammedi_html_verification_origin');
 }
@@ -75,7 +102,7 @@ export function projectedSeonamMediPublishedHtmlForProof(sourceHtml,origin){
     .replace(/https:\/\/xn--3e0b8b58jw4co4mnpll3k\.kr(?=[\/"'<\s?#]|$)/gi,'https://seonammedi.kr');
 }
 
-export function normalizeSeonamMediLiveHtml(rawHtml,{origin,page}){
+export function normalizeSeonamMediLiveHtml(rawHtml,{origin,page,published=''}){
   assertOrigin(origin);
   const pageName=String(page||'');
   if(!['index.html','admin/index.html','finance/index.html','notices/index.html'].includes(pageName)){
@@ -110,12 +137,24 @@ export function normalizeSeonamMediLiveHtml(rawHtml,{origin,page}){
     if(/(?:google|naver)-site-verification/.test(html))throw new Error('unexpected_search_verification_injection');
   }
 
+  if(html.split(siteMenuClose).length>2)throw new Error('multiple_site_menu_close_injections');
+  html=html.replace(new RegExp(siteMenuClose.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=\\s*<\\/body>)'),'');
   if(pageName==='admin/index.html'){
+    const guard=html.match(contentGuardHead);
+    if(guard){
+      const mark=` data-ekodi-content-guard="${guard[1]}" data-ekodi-trace="${guard[2]}"`;
+      const root=html.match(/<html\b[^>]*>/i)?.[0]||'';
+      if(!root.includes(mark))throw new Error('content_guard_root_mark_mismatch');
+      html=html.replace(root,root.replace(mark,'')).replace(guard[0],'');
+    }
+    if(html.split(siteAiDesk).length>2)throw new Error('multiple_site_ai_desk_injections');
+    html=html.replace(adminExtension+siteAiDesk,adminExtension);
     const count=html.split(adminExtension).length-1;
     if(count!==1)throw new Error('seonammedi_admin_publication_extension_contract_mismatch');
     html=html.replace(adminExtension,'');
   }else if(html.includes('data-ekodi-site-publication-admin-style')){
     throw new Error('unexpected_site_publication_injection_outside_admin');
   }
+  html=stripLinkPreview(html,published,pageName);
   return Object.freeze({html,beacons,jsDetections:jsd.count,adminExtensionRemoved:pageName==='admin/index.html'});
 }

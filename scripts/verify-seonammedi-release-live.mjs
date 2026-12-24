@@ -65,7 +65,7 @@ for(let attempt=1;attempt<=attempts;attempt++){
         throw new Error(name+'_published_artifact_digest_mismatch');
       // Ignore only strictly identified first-party publication-admin and
       // Cloudflare Web Analytics injections. Unknown HTML changes fail.
-      const normalized=normalizeSeonamMediLiveHtml(page.text,{origin,page:relative});
+      const normalized=normalizeSeonamMediLiveHtml(page.text,{origin,page:relative,published});
       const actualHash=createHash('sha256').update(normalized.html).digest('hex');
       if(actualHash!==expectedHash){
         const customerHost=new URL(origin).hostname.toLowerCase();

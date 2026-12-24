@@ -1004,6 +1004,13 @@ const ekodiSharedSiteEntry=withChapelLive({
       try{myPage=await routeCgmaMy(request,env)}catch(error){record(500);throw error}
       return finalize(myPage);
     }
+    // /cgma/marketing follows the same rule: the CGMA gateway accepts only the marketing projection, so the
+    // Shared Site publication page (cgma is 'maintenance' here) must not replace it (2026-12-24: it became a 404).
+    if(resolvedHost(request,env)===PUBLIC_HOST&&marketingProjectionForPath(incomingUrl.pathname)?.tenant==='cgma'){
+      let marketingPage;
+      try{marketingPage=await proxyCanonicalMarketing(request)}catch(error){record(500);throw error}
+      return finalize(marketingPage);
+    }
     // The CGMA member accounting page (login-gated, data via member token) follows the same rule:
     // Shared Site serves it directly, never the CGMA publication maintenance page.
     if(resolvedHost(request,env)===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isCgmaAccountingMemberPath(incomingUrl.pathname)){
