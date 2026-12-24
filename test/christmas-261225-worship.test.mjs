@@ -170,3 +170,9 @@ test('the attendance QR sits on the screen, moves like the camera and opens the 
  assert.match(host,/id="attend"/);assert.match(host,/\/checkin\/manage\?site=church/);
  assert.doesNotMatch(seen,/open_session/);
 });
+
+test('service pages stay free of the statistics card and offer the multi-channel guide to the presenter only',async()=>{
+ const host=await christmasWorshipPage(CHRISTMAS_WORSHIP_PATH+'presenter/').text(),seen=await christmasWorshipPage(CHRISTMAS_WORSHIP_PATH).text();
+ for(const html of [host,seen])assert.match(html,/<html[^>]*data-ekodi-stats="off"/);
+ assert.match(host,/facebook\.com\/live\/producer/);assert.doesNotMatch(seen,/facebook\.com\/live\/producer/);
+});
