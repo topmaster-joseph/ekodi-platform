@@ -92,6 +92,13 @@ body.cgma-user-page>main#main.my-wrap{width:min(1180px,calc(100% - 16px))!import
 .my-subs{margin-top:8px;padding-top:8px;border-top:1px dashed #e6ece9}.my-tabs:empty{display:none}.my-store-off{background:#fafbfa}.my-store-off .my-store-row{color:#5b6b65}
 .my-store-row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 0;border-top:1px solid #eef2f0}.my-store-row small{color:#5b6b65}
 .my-store .my-tab:disabled{opacity:.5;cursor:not-allowed}
+/* 2026-12-25 회장 지시: 화면 배치를 촘촘하게 — 계정 줄은 한 줄, 구분·분류·세부 탭 높이와 여백을 줄인다. */
+body.cgma-user-page>main#main.my-wrap{margin:4px auto 20px!important}
+.my-who{margin:0 0 6px;gap:2px 12px}.my-quick{display:flex;gap:12px}
+.my-top{margin:0 0 6px;gap:5px}.my-top .my-top-tab{min-height:40px;font-size:15px;border-radius:10px}.my-top .my-top-tab[aria-selected="true"]::after{display:none}
+.my-tabs{padding:6px;margin-bottom:6px;border-radius:12px}.my-cats,.my-subs{gap:4px}.my-tabs .my-cat{min-height:34px!important;height:34px;padding:0 12px;border-radius:8px}.my-min-head .my-tab{min-width:64px;min-height:36px!important}.my-min-head .my-lib-link{min-height:36px!important}
+.my-grp+.my-subs{margin-top:5px;padding-top:5px;border-top:1px solid #edf2ef}.my-subs .my-tab{min-height:30px;padding:0 11px;font-size:13px}
+@media(max-width:560px){.my-top .my-top-tab{min-height:40px;font-size:14px;padding:0 4px}.my-tabs .my-cat{padding:0 9px;font-size:13px}}
 [hidden]{display:none!important}
 </style></head>
 <body class="cgma-user-page">
@@ -123,8 +130,7 @@ body.cgma-user-page>main#main.my-wrap{width:min(1180px,calc(100% - 16px))!import
     <p class="my-loading" id="loading">로그인 상태를 확인하고 있습니다…</p>
     <section class="my-card" id="login" hidden><h1>마이페이지</h1><p>로그인하면 내 권한에 맞는 상인회 메뉴가 보입니다.</p><a class="my-btn" id="loginBtn" href="/auth/?site=cgma&amp;direct=1">로그인</a></section>
     <section id="home" hidden>
-      <div class="my-who"><a href="/cgma/my/pass">청계패스 · 내 쿠폰</a> <a href="/cgma/my/sales">내 매장 · 판매 확인</a></div>
-      <div class="my-who"><span><strong id="whoName"></strong> <span id="whoRole"></span></span></div>
+      <div class="my-who"><span><strong id="whoName"></strong> <span id="whoRole"></span></span><span class="my-quick"><a href="/cgma/my/pass">청계패스 · 내 쿠폰</a> <a href="/cgma/my/sales">내 매장 · 판매 확인</a></span></div>
       <div class="my-top" id="topTabs" role="tablist" aria-label="마이페이지 구분" data-ekodi-site-mypage-native="cgma"></div>
       <nav class="my-tabs" id="tabs" aria-label="마이페이지 메뉴"></nav>
       <article class="my-card" id="bylawsPanel" aria-label="상인회 정관" aria-live="polite" style="padding:16px;line-height:1.75;overflow-wrap:anywhere" hidden></article>
@@ -136,6 +142,6 @@ body.cgma-user-page>main#main.my-wrap{width:min(1180px,calc(100% - 16px))!import
   <footer data-ekodi-footer></footer>
   <script src="/cgma/site-shell.js?v=20261213-footer-align"></script>
   <script src="/cgma/cgma-mypage-nav.js?v=20261224-header" defer></script>
-  <script type="module" src="/cgma/my/app.js?v=20261224-header-1224"></script>
+  <script type="module" src="/cgma/my/app.js?v=20261225-compact"></script>
   <script src="/sosik/embed.js" defer></script>
 </body></html>

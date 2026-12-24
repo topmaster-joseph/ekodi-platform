@@ -57,5 +57,6 @@ test('2026-12-23: 사이트 운영·사이트 설정은 「설정 및 운영」 
   assert.ok(g.site[0].items.some(i => i.key === 'chrome') && g.site[0].items.some(i => i.key === 'site-services'));
   assert.equal(g.store[0].items[0].localPanel, 'store');
   assert.match(src, /function syncTopTabs\(\)/);
-  assert.match(src, /b\.addEventListener\('click',\(\)=>\{siteCat=g\.id;drawSubTabs\(\)\}\)/, '분류를 누르면 세부 탭이 열린다');
+  assert.match(src, /if\(g!==open\)select\(g\.items\[0\]\.key\)/, '2026-12-25: 분류를 누르면 첫 세부 메뉴가 바로 열린다');
+  assert.doesNotMatch(src, /siteCat/, '켜진 분류를 따로 기억하지 않는다(두 분류가 같이 켜지던 원인)');
 });
