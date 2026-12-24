@@ -33,4 +33,14 @@ test('live viewer shows the midnight prayer standby text only for church/mission
   assert.equal(ctx.w(at('2026-11-30T01:31:00+09:00')),false);
   assert.match(src,/idleViewerText\('현재 방송 없음 · 방송이 시작되면 자동으로 연결됩니다\.'\)/);
   ctx.cfg.tenant='ekodimission';assert.equal(typeof ctx.t('x'),'string');
+  // 2026-12-24 owner: Christmas worship standby text on 25 Dec, without replacing the night prayer before it.
+  const xmas='지금은 성탄축하예배 방송 준비중입니다';
+  for(const tenant of ['ekodichurch','ekodimission']){ctx.cfg.tenant=tenant;
+    assert.equal(ctx.t('x',at('2026-12-24T23:00:00+09:00')),ctx.M);
+    assert.equal(ctx.t('x',at('2026-12-25T01:00:00+09:00')),ctx.M);
+    assert.equal(ctx.t('x',at('2026-12-25T01:30:00+09:00')),xmas);
+    assert.equal(ctx.t('x',at('2026-12-25T10:50:00+09:00')),xmas);
+    assert.equal(ctx.t('x',at('2026-12-25T13:00:00+09:00')),'x');
+    assert.equal(ctx.t('x',at('2026-12-26T10:50:00+09:00')),'x');}
+  ctx.cfg.tenant='other';assert.equal(ctx.t('x',at('2026-12-25T10:50:00+09:00')),'x');
 });
