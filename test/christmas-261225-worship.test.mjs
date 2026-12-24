@@ -123,3 +123,8 @@ test('uploads: preacher only, JPEG only, readable by address',async()=>{
  const file=await get('image/'+name.slice(2));assert.equal(file.headers.get('content-type'),'image/jpeg');assert.deepEqual(new Uint8Array(await file.arrayBuffer()),jpeg);
  assert.equal((await get('image/'+'0'.repeat(64))).status,404);
 });
+
+test('on a PC the script box and the screen share one grid row, so they are always the same size',async()=>{
+ const css=await christmasWorshipPage(CHRISTMAS_WORSHIP_PATH+'presenter/').text();
+ assert.match(css,/"read screen"/);assert.match(css,/#read,#editbox\{grid-area:read;align-self:stretch;height:0;min-height:100%\}/);assert.match(css,/#slide,#studio\{grid-area:screen/);
+});
