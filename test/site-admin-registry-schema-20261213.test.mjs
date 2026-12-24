@@ -26,3 +26,21 @@ test('SITE-ADMIN-REGISTRY-002 runs only through the receipt-gated lane (dev dry-
   const post = read('scripts/sql/site-admin-registry-postflight.sql');
   for (const k of ['guro_customer_site', 'mnubiz_customer_site', 'volunteer_roster', 'volunteer_mirror']) assert.ok(post.includes(`'${k}'`), k);
 });
+
+test('SITE-ADMIN-REGISTRY-003: both EKODI super admins on every site, now and for every new site', () => {
+  const sql = read('supabase/migrations/20261225030000_default_super_admins_every_site.sql');
+  const rule = read('supabase/migrations/20261206010000_platform_admin_single_rule.sql');
+  const pair = "array['topmaster.joseph@gmail.com','joseph@ekodi.kr']";
+  assert.ok(sql.includes(pair), 'default pair');
+  assert.ok(rule.includes(pair), 'same pair the platform-admin rule already recognises — no widening');
+  assert.match(sql, /create trigger tenants_default_site_admins\s+after insert on public\.tenants\s+for each row execute function public\.ekodi_register_default_site_admins\(\)/);
+  assert.match(sql, /revoke all on function public\.ekodi_default_site_admin_emails\(\) from public, anon, authenticated;/);
+  assert.match(sql, /revoke all on function public\.ekodi_register_default_site_admins\(\) from public, anon, authenticated;/);
+  assert.match(sql, /-- Backfill every existing tenant\.[\s\S]*from public\.tenants t\s+cross join unnest\(public\.ekodi_default_site_admin_emails\(\)\)/);
+  assert.doesNotMatch(sql.replace(/--.*$/gm, ''), /\b(delete\s+from|truncate|drop\s+(table|column|function))\b/i);
+  const sh = read('scripts/deploy-site-admin-registry-schema.sh');
+  assert.match(sh, /migrations=\(supabase\/migrations\/20261212233000_site_admin_registry_service_sites\.sql supabase\/migrations\/20261225030000_default_super_admins_every_site\.sql\)/);
+  const post = read('scripts/sql/site-admin-registry-postflight.sql');
+  for (const k of ['every_tenant_has_both_super_admins', 'default_admin_trigger', 'default_admin_helpers_not_public']) assert.ok(post.includes(`'${k}'`), k);
+  assert.match(read('scripts/converge-orchestrated-pr-merge.mjs'), /file==='supabase\/migrations\/20261225030000_default_super_admins_every_site\.sql'/);
+});

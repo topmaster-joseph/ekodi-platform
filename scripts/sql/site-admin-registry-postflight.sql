@@ -7,5 +7,13 @@ select jsonb_build_object(
   'volunteer_mirror', to_regclass('public.volunteer_site_admin_grants') is null
      or (select count(*) from public.volunteer_site_admin_grants where status='active')
       <= (select count(*) from public.site_access_registry r join public.tenants t on t.id=r.tenant_id
-           where t.slug='volunteer' and r.status='active' and r.role='tenant_admin')
+           where t.slug='volunteer' and r.status='active' and r.role='tenant_admin'),
+  -- SITE-ADMIN-REGISTRY-003: both default super admins on every tenant, trigger in place, helpers not public.
+  'every_tenant_has_both_super_admins', not exists (
+    select 1 from public.tenants t cross join unnest(public.ekodi_default_site_admin_emails()) e
+     where not exists (select 1 from public.site_access_registry r where r.tenant_id=t.id and lower(r.email)=e
+                        and r.role::text='tenant_admin' and r.status in ('active','pre_registered'))),
+  'default_admin_trigger', exists (select 1 from pg_trigger where tgname='tenants_default_site_admins' and tgrelid='public.tenants'::regclass),
+  'default_admin_helpers_not_public', not has_function_privilege('authenticated','public.ekodi_default_site_admin_emails()','execute')
+     and not has_function_privilege('authenticated','public.ekodi_register_default_site_admins()','execute')
 ) as result;

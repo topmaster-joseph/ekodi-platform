@@ -6,7 +6,8 @@ set -euo pipefail
 project="$1"
 case "$project" in lxcxwbdwwojjkgybbqii|renzehysxirjilvdxacv) ;; *) exit 1;; esac
 : "${SUPABASE_ACCESS_TOKEN:?protected credential required}"
-migration=supabase/migrations/20261212233000_site_admin_registry_service_sites.sql
+# SITE-ADMIN-REGISTRY-003 (owner rule 2026-12-25): default super admins on every site, applied after -002.
+migrations=(supabase/migrations/20261212233000_site_admin_registry_service_sites.sql supabase/migrations/20261225030000_default_super_admins_every_site.sql)
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 query() {
@@ -19,7 +20,7 @@ query() {
     return 1
   fi
 }
-{ echo 'begin;'; cat "$migration"; echo 'commit;'; } > "$tmp/transaction.sql"
+{ echo 'begin;'; for m in "${migrations[@]}"; do cat "$m"; echo; done; echo 'commit;'; } > "$tmp/transaction.sql"
 if [ "$project" = renzehysxirjilvdxacv ]; then
   query "$tmp/transaction.sql" false "$tmp/write.json"
   query scripts/sql/site-admin-registry-postflight.sql true "$tmp/post.json"
@@ -28,7 +29,7 @@ if [ "$project" = renzehysxirjilvdxacv ]; then
   echo 'Site admin registry verified on production.'
 else
   # Development has no guro/mnubiz/volunteer data: prove the transaction is valid, then roll it back.
-  { echo 'begin;'; cat "$migration"; echo 'rollback;'; } > "$tmp/dryrun.sql"
+  { echo 'begin;'; for m in "${migrations[@]}"; do cat "$m"; echo; done; echo 'rollback;'; } > "$tmp/dryrun.sql"
   query "$tmp/dryrun.sql" false "$tmp/dry.json"
   echo 'Development dry run (rolled back) succeeded.'
 fi
