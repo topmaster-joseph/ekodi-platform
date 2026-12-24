@@ -225,3 +225,12 @@ test('personal papers live only in the super-admin box: moved out of four sites,
   assert.match(page, /documentsPersonal\(\)\?'personal':workspace/);
   assert.match(page, /href="\/ekodimission\/admin\/documents\?view=personal">내 개인 서류/);
 });
+
+test('church archive: only the representative ID is released, both editable resumes stay', () => {
+  const db = d1().raw;
+  db.exec('CREATE TABLE church_report_audit_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, actor_email TEXT, action TEXT, resource TEXT, detail TEXT, created_at TEXT)');
+  const sql = read('migrations/202612250300_church_representative_id_archive.sql');
+  db.exec(sql); db.exec(sql);
+  assert.deepEqual(db.prepare("SELECT id FROM church_documents WHERE status='active' ORDER BY id").all().map(r => r.id), ['cdoc-representative-02', 'cdoc-representative-03']);
+  assert.equal(db.prepare('SELECT count(*) n FROM church_report_audit_logs').get().n, 1);
+});
