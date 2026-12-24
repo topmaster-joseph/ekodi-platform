@@ -1,5 +1,5 @@
 import { ekodiAuthLock } from './auth-lock.js?v=20261215-1';
-import { lockLogin, unlockLogin, watchGoogleButton } from './login-lock.js?v=20261107-login-lock-1';
+import { isLoginBusy, lockLogin, unlockLogin, watchGoogleButton } from './login-lock.js?v=20261107-login-lock-1';
 import { ensureMemberConsent } from './member-consent.js?v=20261203-member-consent-1';
 const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const PUBLISHABLE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
@@ -93,7 +93,8 @@ function implicitEkodiRealm(id){
   // Unknown realm IDs cannot mint new production web subdomains; use registered manifest or portal.
   return null;
 }
-const manifestConfig=await manifestRealm(site);
+// A realm listed above needs no manifest lookup; asking anyway delayed the login buttons.
+const manifestConfig=Object.hasOwn(realms,site)?null:await manifestRealm(site);
 const baseConfig=realms[site]||manifestConfig||implicitEkodiRealm(site)||realms.portal;
 const config={...baseConfig,operatingModel:manifestConfig?.operatingModel||baseConfig.operatingModel||'',userAccessPolicy:manifestConfig?.userAccessPolicy||baseConfig.userAccessPolicy||null};
 const commonServiceEntry=config.operatingModel==='shared-service';
@@ -213,7 +214,7 @@ try{
   try{({createClient}=await timeout(import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm'),6000,'supabase_fallback_timeout'));}
   catch(error){
     console.error('Supabase client unavailable',error);
-    $('serviceName').textContent=config.name;
+    $('serviceName').textContent=window.EKODI_LOGIN_SITE_NAME||config.name;
     $('serviceBadge').textContent='연결 실패';
     notice('로그인 모듈을 불러오지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.','error');
     show('googleRetry',true);show('cancelSignedOut',true);
@@ -227,7 +228,7 @@ let routing=false;
 let handlingCredential=false;
 let lastHandoffError=null;
 
-$('serviceName').textContent=config.name;
+$('serviceName').textContent=window.EKODI_LOGIN_SITE_NAME||config.name;
 $('serviceBadge').textContent='EKODI';
 $('signedOutCopy').textContent=commonServiceEntry?`${config.name}의 실제 기능은 로그인한 무료회원 이상에게 제공됩니다. 로그인 후 원래 이용하던 서비스 위치로 돌아갑니다.`:'EKODI에서 한 번 로그인하면 다른 EKODI 서비스에서도 같은 로그인 상태를 사용합니다.';
 show('signedOut',true);show('signedIn',false);show('reviewConsole',false);show('membershipPanel',false);show('identityPanel',false);show('workspacePanel',false);show('requestActions',false);show('freeActions',false);show('approvedActions',false);
@@ -394,9 +395,18 @@ async function handleCredential(response,challenge){
     showRetry(message);
   }
 }
+const CHOOSE_TEXT='사용하실 로그인 방식을 선택해 주세요.';
+function googleSkeleton(){
+  const box=document.createElement('div');box.className='login-skeleton';box.setAttribute('aria-hidden','true');
+  box.append(document.createElement('span'));
+  return box;
+}
 async function renderGoogle(){
-  const host=$('googleButtonHost');host.replaceChildren();show('googleButtonHost',true);show('googleRetry',false);show('cancelSignedOut',false);
-  $('serviceBadge').textContent='로그인';notice('Google 계정으로 계속해 주세요.');
+  const host=$('googleButtonHost');host.replaceChildren();host.append(googleSkeleton());show('googleButtonHost',true);show('googleRetry',false);show('cancelSignedOut',false);
+  $('serviceBadge').textContent='로그인';if(!isLoginBusy())notice(CHOOSE_TEXT);
+  document.documentElement.dataset.loginEntry='choose';
+  // Load Google's library alongside the challenge, not after it.
+  if(!PREOPENED_BRIDGE)loadGoogleLibrary().catch(()=>{});
   try{
     const challenge=await identity('/challenge',{method:'POST'});
     if(PREOPENED_BRIDGE){
@@ -419,6 +429,7 @@ async function renderGoogle(){
     if(SPACE_CHOOSE_ACCOUNT)googleButtonOptions.use_fedcm_for_button=false;
     if(SINGLES_CHOOSE_ACCOUNT)googleButtonOptions.use_fedcm_for_button=false;
     if(ADMIN_TOOL_CHOOSE_ACCOUNT)googleButtonOptions.use_fedcm_for_button=false;
+    host.replaceChildren();
     window.google.accounts.id.renderButton(host,googleButtonOptions);
     googleWatch=watchGoogleButton(host,()=>handlingCredential)||googleWatch;
     if(CHOOSE_ACCOUNT)show('cancelSignedOut',true);
@@ -426,14 +437,16 @@ async function renderGoogle(){
     if(SPACE_CHOOSE_ACCOUNT)show('cancelSignedOut',true);
     if(SINGLES_CHOOSE_ACCOUNT)show('cancelSignedOut',true);
     if(ADMIN_TOOL_CHOOSE_ACCOUNT)show('cancelSignedOut',true);
+    // The other methods are usable while Google loads: never talk over one that is signing in.
+    if(isLoginBusy())return;
     if(DIRECT_LOGIN&&!ADMIN_DIRECT_TARGET){
-      notice('사용하실 로그인 방식을 선택해 주세요. 어떤 방식으로 로그인해도 같은 EKODI ID로 연결됩니다.');
+      notice('사용하실 로그인 방식을 선택해 주세요.');
     }else if(DIRECT_LOGIN){
       notice('Google 계정 선택창을 여는 중입니다.');
       window.google.accounts.id.prompt(notification=>{
         if(notification?.isNotDisplayed?.()||notification?.isSkippedMoment?.())notice('Google 계정 선택창을 바로 열 수 없습니다. 아래 Google 버튼으로 계속해 주세요.');
       });
-    }else notice((CHOOSE_ACCOUNT||CHURCH_CHOOSE_ACCOUNT||SPACE_CHOOSE_ACCOUNT||SINGLES_CHOOSE_ACCOUNT||ADMIN_TOOL_CHOOSE_ACCOUNT)?'사용할 계정의 로그인 버튼을 눌러 주세요. 자동 로그인은 진행하지 않습니다.':'사용하실 로그인 방식을 선택해 주세요. 어떤 방식으로 로그인해도 같은 EKODI ID로 연결됩니다.');
+    }else notice((CHOOSE_ACCOUNT||CHURCH_CHOOSE_ACCOUNT||SPACE_CHOOSE_ACCOUNT||SINGLES_CHOOSE_ACCOUNT||ADMIN_TOOL_CHOOSE_ACCOUNT)?'사용할 계정의 로그인 방식을 선택해 주세요.':CHOOSE_TEXT);
   }catch(error){
     console.error('prepare central identity',error);
     if(PREOPENED_BRIDGE)document.documentElement.dataset.adminDirectBridge='fallback';
@@ -442,8 +455,7 @@ async function renderGoogle(){
 }
 async function prepare(){
   routing=false;
-  show('signedOut',true);show('signedIn',false);show('googleButtonHost',false);show('googleRetry',false);show('cancelSignedOut',false);
-  $('serviceBadge').textContent='확인 중';notice('로그인 상태를 확인하고 있습니다.');
+  show('signedOut',true);show('signedIn',false);show('googleRetry',false);show('cancelSignedOut',false);
   let existing=null;
   try{existing=await session()}catch(error){console.warn('central session bootstrap',error)}
   if(CHOOSE_ACCOUNT){await renderGoogle();return}
@@ -484,7 +496,7 @@ function askContinueOrSwitch(existing){
     await renderGoogle();
     // 3A-1: 계정 전환 뒤에도 켜진 모든 로그인 방식(카카오·네이버·이메일 등)을 다시 보여 준다.
     window.dispatchEvent(new CustomEvent('ekodi:auth-signed-out'));
-    notice('아래에서 사용할 다른 계정의 로그인 방식을 선택해 주세요. 어떤 방식이든 같은 EKODI ID로 연결됩니다.');
+    notice('사용할 계정의 로그인 방식을 선택해 주세요.');
   };
   go?.focus?.();
 }

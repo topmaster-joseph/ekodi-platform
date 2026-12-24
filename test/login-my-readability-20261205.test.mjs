@@ -34,11 +34,12 @@ test('glance layer hides kicker labels and lead copy, never status lines or form
   assert.match(css, /#memberConsentManage::before\{content:/);
 });
 
-test('the seamless login card itself shows the 3 steps and folds the email form behind one button', () => {
+test('the seamless login card opens on the login methods and folds the email form behind one button', () => {
   const html = read('auth-site/index.html');
   const signedOut = html.slice(html.indexOf('<div id="signedOut">'));
-  assert.ok(signedOut.indexOf('class="card-flow"') < signedOut.indexOf('id="googleButtonHost"'));
-  assert.match(html, /html:not\(\[data-seamless-sso="1"\]\) \.card-flow\{display:none\}/);
+  // Owner request 2026-12-24: the 3-step strip is gone; the first thing in the card is the method list.
+  assert.doesNotMatch(html, /card-flow|에코디 ID 하나/);
+  assert.match(signedOut, /^<div id="signedOut">\s*<div id="googleButtonHost"/);
   assert.match(html, /\.ekodi-email-password\[hidden\],\.ekodi-email-toggle\[hidden\]\{display:none!important\}/);
   const email = read('auth-site/email-password.js');
   assert.match(email, /'✉ 이메일로 로그인 · 가입','ekodi-email-toggle'/);

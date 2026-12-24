@@ -22,7 +22,7 @@ const notice=(id,text,type='')=>{const el=$(id);if(!el)return;el.textContent=tex
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const timeout=(promise,ms,label)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(label||'timeout')),ms))]);
 
-$('serviceName').textContent='마케팅AI';
+$('serviceName').textContent=window.EKODI_LOGIN_SITE_NAME||'마케팅AI';
 $('signedOutCopy').textContent='Google 계정으로 무료회원이 됩니다. 개인 공간은 바로 사용할 수 있고, 사업장·단체 공간은 별도 권한으로 연결됩니다.';
 $('requestAccess').textContent=explicitPro?'Marketing AI Pro 사용신청':'사업장 Pro 사용신청';
 $('requestNote').placeholder='운영 중인 채널, 필요한 자동화 기능, 요청사항 등을 적어 주세요.';

@@ -4,10 +4,16 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta name="robots" content="noindex,nofollow,noarchive" />
-  <meta name="description" content="EKODI 서비스 공통 통합 인증 및 고유 EKODI ID" />
+  <meta name="description" content="로그인 방식을 선택해 주세요." />
   <title>EKODI 로그인</title>
   <link rel="modulepreload" href="/auth-supabase.js?v=2.120.0">
   <link rel="modulepreload" href="/auth-router.js?v=20261107-login-lock-1">
+  <link rel="modulepreload" href="/client-auth.js?v=20261219-previous-page-1">
+  <link rel="modulepreload" href="/federated-login.js?v=20261107-login-lock-1">
+  <link rel="modulepreload" href="/email-password.js?v=20261107-login-lock-1">
+  <link rel="modulepreload" href="/login-lock.js?v=20261107-login-lock-1">
+  <link rel="modulepreload" href="/auth-lock.js?v=20261215-1">
+  <link rel="modulepreload" href="/member-consent.js?v=20261203-member-consent-1">
   <link rel="preconnect" href="https://renzehysxirjilvdxacv.supabase.co" crossorigin />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://accounts.google.com" />
@@ -46,10 +52,16 @@
     .flow-methods i{font-style:normal;font-weight:900;font-size:10px;width:16px;height:16px;border-radius:5px;display:grid;place-items:center;font-family:Arial,sans-serif}
     .m-g{background:#fff;color:#4285f4;border:1px solid #dadce0}.m-k{background:#fee500;color:#191919}.m-n{background:#03c75a;color:#fff}.m-e{background:#edf3ee;color:#174f38}
     .principles,#signedOutCopy{display:none!important}
-    .card-flow{list-style:none;margin:0 0 14px;padding:0;display:flex;gap:6px}
-    .card-flow li{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;padding:8px 4px;border-radius:10px;background:#f1f5f1;color:#24352b;font-size:12px;font-weight:700;white-space:nowrap}
-    .card-flow li span{color:#174f38;font-size:14px}
-    html:not([data-seamless-sso="1"]) .card-flow{display:none}
+    /* LOGIN-DIRECT-CHOOSER-20261224: "<site> 로그인" + every login method at once, nothing else.
+       The method list keeps one skeleton until all methods are known, then appears in one step. */
+    html[data-seamless-sso="1"] #serviceBadge{display:none}
+    html[data-seamless-sso="1"] #signedOut:not(.hide){display:block}
+    html[data-seamless-sso="1"] .auth-card:has(#signedIn.hide) #serviceName::after{content:' 로그인'}
+    html[data-seamless-sso="1"] #serviceName{word-break:keep-all;overflow-wrap:anywhere}
+    #googleButtonHost:not(.hide){min-height:44px}
+    .method-skeleton{margin-top:10px}.method-skeleton span{height:57px}
+    html[data-login-entry="passing"] [data-login-skeleton]{display:none}
+    html[data-login-methods="loading"] :is(#federatedButtonHost,#ekodiEmailToggle){display:none!important}
     .ekodi-email-toggle{width:100%;margin-top:10px;min-height:50px;display:flex;align-items:center;justify-content:center;gap:8px;background:#fff;color:#24352b;border:1px solid #ccd2cd;border-radius:12px;font-weight:700}
     .ekodi-email-toggle[aria-expanded="true"]{background:#eef3ef}
     .ekodi-email-password[hidden],.ekodi-email-toggle[hidden]{display:none!important}
@@ -74,13 +86,13 @@
       <div class="service-line"><div><small>접속 서비스</small><strong id="serviceName">EKODI</strong></div><span id="serviceBadge">인증 필요</span></div>
 
       <div id="signedOut">
-        <ol class="card-flow" aria-label="로그인 3단계"><li><span aria-hidden="true">①</span>수단 선택</li><li><span aria-hidden="true">②</span>에코디 ID 하나</li><li><span aria-hidden="true">③</span>보던 화면</li></ol>
-        <div id="googleButtonHost" class="google-button-host" aria-label="현재 사용 가능한 로그인 수단"><div class="login-skeleton" data-login-skeleton aria-hidden="true"><span></span><span></span><span></span></div></div>
+        <div id="googleButtonHost" class="google-button-host" aria-label="현재 사용 가능한 로그인 수단"><div class="login-skeleton" data-login-skeleton aria-hidden="true"><span></span></div></div>
+        <div id="methodSkeleton" class="login-skeleton method-skeleton" data-login-skeleton aria-hidden="true"><span></span><span></span><span></span><span></span></div>
         <div id="federatedButtonHost" class="federated-button-host hide" aria-label="추가 로그인 수단"></div>
         <button id="googleRetry" class="google-btn hide" type="button"><span class="gmark">G</span><span>다시 시도</span></button>
         <button id="cancelSignedOut" class="cancel-btn hide" type="button">취소하고 돌아가기</button>
         <p class="micro" id="signedOutCopy">현재 활성화된 로그인 수단으로 본인을 확인하면 고유 EKODI ID와 연결되고, 이후에는 통합 로그인 상태를 재사용합니다.</p>
-        <div id="authStatus" class="notice loading" role="status" aria-live="polite"><span>로그인 화면을 불러오는 중입니다…<br>잠시만 기다려 주세요.</span></div>
+        <div id="authStatus" class="notice loading" role="status" aria-live="polite"><span>잠시만 기다려 주세요…</span></div>
       </div>
 
       <div id="signedIn" class="hide">
