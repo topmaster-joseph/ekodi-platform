@@ -1,4 +1,5 @@
--- Re-release 2026-12-25: SITE-ADMIN-REGISTRY-003 reached main through a recovery commit without a PR (#13265 merged empty), so the protected lane was never dispatched.
+-- 2026-12-25: the read-only postflight role cannot execute ekodi_default_site_admin_emails() (revoked from public),
+-- so the pair is inlined here; the write itself was applied (run 51644519227, production HTTP 201).
 -- SITE-ADMIN-REGISTRY-002 postflight (read-only): existing site admins are now visible to
 -- current_site_activity_contexts() (customer-site tenants) and the volunteer roster exists.
 select jsonb_build_object(
@@ -11,7 +12,7 @@ select jsonb_build_object(
            where t.slug='volunteer' and r.status='active' and r.role='tenant_admin'),
   -- SITE-ADMIN-REGISTRY-003: both default super admins on every tenant, trigger in place, helpers not public.
   'every_tenant_has_both_super_admins', not exists (
-    select 1 from public.tenants t cross join unnest(public.ekodi_default_site_admin_emails()) e
+    select 1 from public.tenants t cross join unnest(array['topmaster.joseph@gmail.com','joseph@ekodi.kr']::text[]) e
      where not exists (select 1 from public.site_access_registry r where r.tenant_id=t.id and lower(r.email)=e
                         and r.role::text='tenant_admin' and r.status in ('active','pre_registered'))),
   'default_admin_trigger', exists (select 1 from pg_trigger where tgname='tenants_default_site_admins' and tgrelid='public.tenants'::regclass),
