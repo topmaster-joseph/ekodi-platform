@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 test('switch-account link asks for an account instead of reusing the session', () => {
   const s=readFileSync('local-region-admin-auth.js','utf8');
   assert.match(s,/function authUrl\(chooseAccount=false\)\{[^}]*if\(chooseAccount\)url\.searchParams\.set\('select_account','1'\)/);
-  assert.match(s,/\{href:authUrl\(true\),label:'다른 Google 계정으로 로그인'\}/);
+  assert.match(s,/\{href:authUrl\(true\),label:'다른 계정으로 로그인'\}/);
   assert.match(s,/font-size:28px;margin:8px 0 10px;color:#10202c/);
   const client=readFileSync('auth-site/client-auth.js','utf8');
   assert.match(client,/const ADMIN_TOOL_CHOOSE_ACCOUNT=site==='portal'&&params\.get\('select_account'\)==='1'/);
