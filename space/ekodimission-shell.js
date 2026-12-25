@@ -535,13 +535,22 @@ function formatActivityShare(organization,activity,date,url,action='신청하기
     if(historyList)new MutationObserver(renderRows).observe(historyList,{childList:true});
     const meeting=document.querySelector('[data-mission-saturday]');
     if(meeting){
-      const slot=meeting.querySelector('.mission-saturday-feedback-head')||meeting.querySelector('.activity-copy');
+      const regular=meeting.querySelector('.mission-saturday-feedback-head')||meeting.querySelector('.activity-copy');
       const update=()=>{
         const date=meeting.dataset.meetingDate;
-        if(date)buttonFor(slot,location.origin+'/ekodimission?meeting='+encodeURIComponent(date)+'#saturday','토요모임',date,'신청하기');
+        if(!date)return;
+        // A special Saturday folds the reply area away, so its share button sits beside 「신청하기」 and carries the event page.
+        const event=meeting.querySelector('[data-mission-saturday-actions][data-event-href]');
+        if(event)buttonFor(event,new URL(event.dataset.eventHref,location.origin).href,meeting.querySelector('.activity-copy h3')?.textContent?.trim()||'토요모임',date,'참석 신청');
+        else buttonFor(regular,location.origin+'/ekodimission?meeting='+encodeURIComponent(date)+'#saturday','토요모임',date,'신청하기');
       };
       new MutationObserver(update).observe(meeting,{attributes:true,attributeFilter:['data-meeting-date']});
       update();
+    }
+    const saturdayEvent=document.querySelector('[data-saturday-event] [data-se-share-slot]');
+    if(saturdayEvent){
+      const date=saturdayEvent.closest('[data-saturday-event]').dataset.saturdayEvent;
+      buttonFor(saturdayEvent,location.origin+'/ekodimission/saturday/'+date,document.title.split(' · ')[0],date,'참석 신청');
     }
     if(/^\/ekodimission\/(?:activities\/|apply\/)/.test(location.pathname)||document.body.hasAttribute('data-activity-archive')){
       // Event templates use different hero variants; every public activity needs a share action.

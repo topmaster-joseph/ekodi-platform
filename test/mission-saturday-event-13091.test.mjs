@@ -203,3 +203,26 @@ test('pages, home notice, my page and site management link to the same event',as
   const hub=siteAdminHubMenu('ekodimission',{platformAdmin:true});
   assert.ok(hub.groups.flatMap(g=>g.items).some(i=>i.key==='yearend'&&i.href==='/ekodimission/saturday/2026-12-26/manage?embed=my'&&!i.top));
 });
+
+test('the 4:20 church departure is added once to the live row and stays under the manager\'s control',async t=>{
+  const {call,db,env}=setup(t);
+  await call();
+  // the row exactly as production has it: every field except the later departure line, with a manager edit
+  db.raw.prepare("UPDATE ekodi_mission_saturday_event_details SET public_json=json_set(json_remove(public_json,'$.departure'),'$.theme','고친 주제')").run();
+  const next=()=>{const DB={raw:db.raw,prepare:db.prepare,batch:db.batch};env.DB=DB}; // a fresh isolate
+  next();
+  let event=(await call()).data.event;
+  assert.deepEqual([event.departure,event.theme],['에코디교회에서 오후 4시 20분 출발','고친 주제']);
+  assert.equal((await call('PUT',{path:'/admin',as:'boss',body:{...event,departure:'',expected:null,budget:null,mealPrice:null,cafePrice:null,registrationOpen:true}})).status,200);
+  next();
+  assert.equal((await call()).data.event.departure,'','a cleared line is not refilled');
+});
+
+test('logged-out visitors see apply and share on the home card and event page, and a clear returning-applicant label',async()=>{
+  const home=await read('space/ekodimission-saturday.js'),shell=await read('space/ekodimission-shell.js'),page=await read('space/ekodimission-saturday-event.page');
+  assert.match(home,/label:'신청하기',event:true/);assert.match(home,/special\.event\?'#apply':''/);
+  for(const field of ['departure','address','mapUrl'])assert.ok(home.includes('data.event.'+field),field);
+  assert.match(shell,/\[data-mission-saturday-actions\]\[data-event-href\]/);assert.match(shell,/\[data-saturday-event\] \[data-se-share-slot\]/);
+  assert.match(page,/data-se-share-slot/);assert.match(page,/data-se="departure"/);
+  assert.doesNotMatch(page,/다른 기기에서 신청했습니다/);assert.match(page,/이미 신청하셨나요\? 내 신청 확인·수정/);
+});

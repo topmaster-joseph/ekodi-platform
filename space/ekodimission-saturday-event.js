@@ -37,7 +37,7 @@
     const put=(key,value)=>{const n=$('[data-se="'+key+'"]');if(n)n.textContent=value||''};
     put('theme',event.theme);put('title',event.title);put('when',day(event.date)+' '+clock(event.time)+(event.endsAt?'~'+clock(event.endsAt):''));put('venue',event.venue);
     put('intro',event.intro);put('place',event.venue+(event.address?' · '+event.address:''));put('venueNote',event.venueNote);
-    for(const key of ['afterPlace','program','scripture','contact']){put(key,event[key]);$('[data-se-row="'+key+'"]').hidden=!event[key]}
+    for(const key of ['departure','afterPlace','program','scripture','contact']){put(key,event[key]);$('[data-se-row="'+key+'"]').hidden=!event[key]}
     if('shareOpen' in event)$('[data-se-share]').hidden=!event.shareOpen;
     $('[data-se-info]').hidden=false;
     document.title=event.title+' 참석 신청 · 에코디선교회';
@@ -168,7 +168,11 @@
   const linked=normal(new URLSearchParams(location.hash.slice(1)).get('code'));
   code=linked.length===10?linked:readStore();
   if(code.length!==10)code='';
-  void load().then(()=>{if(linked&&own)writeStore(code)});
+  void load().then(()=>{
+    if(linked&&own)writeStore(code);
+    // 홈의 「신청하기」로 들어오면 내용이 채워진 뒤 신청서 위치를 다시 맞춘다.
+    if(location.hash==='#apply')$('#apply').scrollIntoView({block:'start'});
+  });
   // 로그인 확인이 늦게 끝나면 한 번 더 읽는다. 이미 입력 중인 내용은 건드리지 않는다.
   window.addEventListener('ekodi:mission-auth-changed',()=>{
     const now=token(),before=lastToken;if(now===before)return;lastToken=now;
