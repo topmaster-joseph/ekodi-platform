@@ -34,7 +34,7 @@ test('선교회 라이브 화면: 안내(순서지·PPT·나눔원고)·진행 �
     for (const id of ['churchLiveGuide', 'churchGuideOrderList', 'churchGuideSlidesTab', 'churchGuideScriptTab', 'churchGuideScriptBody', 'churchHostGuide', 'churchHostNext', 'slidesOverlaySource', 'orderOverlaySource']) assert.match(html, new RegExp(`id="${id}"`), id);
     assert.match(html, /토요모임 진행 안내/); assert.match(html, /선교회 모임준비실 · 순서지 검토·공개/);
     assert.match(html, /href="\/tenant-live-church\.css"/); assert.doesNotMatch(html, /교회 마이페이지 · 예배자료/);
-    assert.match(html, /tenant-live\.js\?v=20261224-christmas-standby/);
+    assert.match(html, /tenant-live\.js\?v=20261225-site-session-refresh/);
     assert.doesNotMatch(church, /churchGuideScriptTab/); assert.match(church, /id="slidesOverlaySource"/);
   });
 });
