@@ -130,7 +130,7 @@ test('page shows type tabs with features and the live calculator', () => {
     for (const f of t.features) assert.ok(html.includes(f), f);
   }
   for (const needle of ['프랜차이즈형', '음식업종형', '건축·인테리어형', '9,900원', '49,900원', '월 예상 구독료', 'id="calcMonthly"',
-    '신청이 정상 접수되었습니다', '010-3501-8542', 'joseph@ekodibiz.kr', '213-13-01959', '/mail/api/contact', EKODIBIZ_HOMEPAGE_CONTACT_SOURCE])
+    '신청이 정상 접수되었습니다', '010-3501-8542', 'ekodibiz@gmail.com', '213-13-01959', '/mail/api/contact', EKODIBIZ_HOMEPAGE_CONTACT_SOURCE])
     assert.ok(html.includes(needle), needle);
   assert.match(html, /id="consent" type="checkbox" required/);
   assert.match(html, /class="trap"[^>]*>Website <input id="website"/);
