@@ -2,6 +2,7 @@ import { evaluateMissionAction } from './ai-governance-runtime.js';
 import { CHANNEL_AUTOMATION_TEMPLATES, channelAutomationEntitlement } from './channel-automation-policy.js';
 import { channelCredentialReady, channelStateHash, decryptChannelCredential, encryptChannelCredential, randomChannelId, randomChannelToken } from './channel-credential-vault.js';
 import { exchangeYoutubeCode, listYoutubeChannels, uploadYoutubeVideo, uploadYoutubeVideoBytes, youtubeAuthorizeUrl, youtubeOAuthConfigured } from './channel-youtube-adapter.js';
+import { defaultPolicyRow, deleteAutopostContent, listAutopostContents, siteAutopostDefault, updateAutopostContent } from './channel-autopost-manage.js';
 import { channelAutomationActor, resolveChannelAutomationSubject } from './channel-automation-subject.js';
 import { automationEntitlement, listAutomationProfiles, upsertAutomationProfile } from './channel-automation-runtime.js';
 import { disconnectManagedConnection, handleYoutubeCallback, listManagedConnections, managedCredential, selectYoutubeConnection, startYoutubeConnection, youtubeConnectionReady } from './channel-oauth-control.js';
@@ -109,7 +110,7 @@ async function automationSnapshot(request,env,subject) {
     env.DB.prepare('SELECT id,channel_id,schedule_kind,scheduled_at,recurrence_rule,status,requested_by,attempt_count,max_attempts,next_attempt_at,external_post_url,last_error,published_at,created_at FROM marketing_publication_jobs WHERE subject_type=? AND subject_key=? ORDER BY created_at DESC LIMIT 50').bind(subject.type,subject.key).all(),
     getPolicy(env,subject),
   ]);
-  return json(request,env,{subject:{type:subject.type,key:subject.key,workspaceId:subject.workspaceId||'',workspaceSlug:subject.workspaceSlug||''},entitlement,profiles,connections,channels:(channels.results||[]).map(row=>({...row,config:safeParse(row.config_json,{})})),jobs:jobs.results||[],policy:{mode:policy.mode,maxDailyPosts:Number(policy.max_daily_posts||5),allowedProviders:safeParse(policy.allowed_providers_json,[]),quietHours:safeParse(policy.quiet_hours_json,{})},youtubeOAuthAvailable:youtubeConnectionReady(env)});
+  return json(request,env,{subject:{type:subject.type,key:subject.key,workspaceId:subject.workspaceId||'',workspaceSlug:subject.workspaceSlug||''},entitlement,profiles,connections,channels:(channels.results||[]).map(row=>({...row,config:safeParse(row.config_json,{})})),jobs:jobs.results||[],policy:{mode:policy.mode,source:policy.source,maxDailyPosts:Number(policy.max_daily_posts||5),allowedProviders:safeParse(policy.allowed_providers_json,[]),quietHours:safeParse(policy.quiet_hours_json,{})},youtubeOAuthAvailable:youtubeConnectionReady(env)});
 }
 
 async function audit(env, subject, jobId, action, detail = '', actor = '') {
@@ -120,7 +121,7 @@ async function audit(env, subject, jobId, action, detail = '', actor = '') {
 async function getPolicy(env, subject) {
   const row = await env.DB.prepare('SELECT mode,max_daily_posts,allowed_providers_json,quiet_hours_json FROM marketing_publish_policies WHERE subject_type=? AND subject_key=?')
     .bind(subject.type, subject.key).first();
-  return row || { mode:'review', max_daily_posts:5, allowed_providers_json:'[]', quiet_hours_json:'{}' };
+  return row ? {...row,source:'saved'} : defaultPolicyRow(subject); // SITE-AUTOPOST-MANAGE-001: 저장 전에는 사이트별 기본값
 }
 
 async function upsertBrand(request, env, identity, subject) {
@@ -182,7 +183,7 @@ function policyWindowOpen(policy) {
 }
 async function readPolicy(request,env,subject){
   const policy=await getPolicy(env,subject);
-  return json(request,env,{policy:{mode:policy.mode,maxDailyPosts:Number(policy.max_daily_posts||5),allowedProviders:safeParse(policy.allowed_providers_json,[]),quietHours:safeParse(policy.quiet_hours_json,{})}});
+  return json(request,env,{policy:{mode:policy.mode,source:policy.source,maxDailyPosts:Number(policy.max_daily_posts||5),allowedProviders:safeParse(policy.allowed_providers_json,[]),quietHours:safeParse(policy.quiet_hours_json,{})}});
 }
 async function updateChannelControl(request,env,identity,subject,id){
   const body=await readJson(request);if(!body)return json(request,env,{error:'INVALID_JSON'},400);
@@ -1061,6 +1062,20 @@ export default {
     if (url.pathname === '/v1/brand' && request.method === 'PUT') return upsertBrand(request,env,identity,subject);
     if (url.pathname === '/v1/policy' && request.method === 'GET') return readPolicy(request,env,subject);
     if (url.pathname === '/v1/policy' && request.method === 'PUT') return upsertPolicy(request,env,identity,subject);
+    // SITE-AUTOPOST-MANAGE-001: 저장한 정책을 지우면 사이트별 기본값으로 돌아간다.
+    if (url.pathname === '/v1/policy' && request.method === 'DELETE') {
+      await env.DB.prepare('DELETE FROM marketing_publish_policies WHERE subject_type=? AND subject_key=?').bind(subject.type,subject.key).run();
+      await audit(env,subject,null,'publish_policy_reset','default',identity.email);
+      return readPolicy(request,env,subject);
+    }
+    if (url.pathname === '/v1/contents' && request.method === 'GET') return json(request,env,{contents:await listAutopostContents(env.DB,subject),defaults:siteAutopostDefault(subject)});
+    const contentMatch=url.pathname.match(/^\/v1\/contents\/(\d+)$/);
+    if (contentMatch && ['PUT','DELETE'].includes(request.method)) {
+      const id=Number(contentMatch[1]);
+      const result=request.method==='DELETE'?await deleteAutopostContent(env.DB,subject,id):await updateAutopostContent(env.DB,subject,id,await readJson(request));
+      if(result.status===200)await audit(env,subject,null,request.method==='DELETE'?'autopost_content_deleted':'autopost_content_updated',safeJson(result.body),identity.email);
+      return json(request,env,result.body,result.status);
+    }
     const channelSiteMatch=url.pathname.match(/^\/v1\/channels\/(\d+)\/sites$/);
     if(channelSiteMatch){
       if(!siteBindingReady)return json(request,env,{error:'CHANNEL_SITE_BINDINGS_NOT_READY'},503);
