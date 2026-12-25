@@ -52,7 +52,7 @@ h1,h2{text-wrap:balance}
 .business-card .more::after{content:"→";display:inline-block;margin-left:6px;transition:transform .18s ease}
 .business-card:hover .more::after{transform:translateX(3px)}
 .business-card[data-service]{grid-column:span 2;display:grid;grid-template-columns:44% minmax(0,1fr);grid-template-rows:1fr auto auto auto 1fr;column-gap:24px;padding:0 24px 0 0;background:#eff5f0;border-color:#cfded4}
-.business-card[data-service] img{grid-row:1/-1;width:100%;height:100%;min-height:210px;margin:0;aspect-ratio:auto}
+.business-card[data-service] img{grid-row:1/-1;width:100%!important;height:100%;min-height:210px;margin:0;aspect-ratio:auto}
 .business-card[data-service]>:not(img){grid-column:2}
 .business-card[data-service] b{align-self:end}.business-card[data-service] .more{margin:0;align-self:start}
 .photo-note{margin:14px 0 0;color:var(--muted);font-size:13px}
