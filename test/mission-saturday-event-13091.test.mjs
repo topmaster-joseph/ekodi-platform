@@ -252,3 +252,13 @@ test('the confirmed restaurant clears only the original unconfirmed notice',asyn
   set('주차는 건물 뒤편입니다.');
   assert.equal((await call()).data.event.venueNote,'주차는 건물 뒤편입니다.');
 });
+
+test('an application made before the list notice is named (masked) for the signed-in operator only',async t=>{
+  const {call}=setup(t);
+  await call('POST',{code:CODE_A,body:form('먼저온이')});
+  const pub=(await call('GET',{path:'/applicants'})).data;
+  assert.deepEqual([pub.total,pub.unnamed,pub.rows],[1,1,[]]);
+  const boss=(await call('GET',{path:'/applicants',as:'boss'})).data;
+  assert.equal(boss.unnamed,0);assert.equal(boss.rows[0].name,'먼○○이');assert.equal(boss.rows[0].operatorOnly,true);
+  assert.match(boss.rows[0].phone,/^010-\*{4}-\d{4}$/);
+});
