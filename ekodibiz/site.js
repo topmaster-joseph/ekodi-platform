@@ -254,6 +254,7 @@ function applyLocale({persist=false,announce=false}={}){
   document.querySelectorAll('[data-i18n]').forEach(el=>{const value=t[el.dataset.i18n];if(value!=null)el.textContent=value});
   document.querySelectorAll('[data-i18n-html]').forEach(el=>{const value=t[el.dataset.i18nHtml];if(value!=null)el.innerHTML=value});
   document.querySelectorAll('[data-i18n-aria]').forEach(el=>{const value=t[el.dataset.i18nAria];if(value!=null)el.setAttribute('aria-label',value)});
+  document.querySelectorAll('[data-biz-locale]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.bizLocale===locale)));
   $('#businessInquiry').href=gmailHref(t.generalSubject);
   $('#footerEmail')?.setAttribute('href',gmailHref(t.generalSubject));renderRoute(false);
   if(persist)persistLocale();
@@ -263,5 +264,10 @@ window.addEventListener('ekodi:locale-change',event=>{
   const next=normalizeLocale(event.detail?.locale);if(!next||next===locale)return;
   locale=next;applyLocale({persist:true,announce:false});
 });
+// LANG-KO-EN-001: the visible switch offers Korean and English only.
+document.querySelectorAll('[data-biz-locale]').forEach(el=>el.addEventListener('click',()=>{
+  const next=normalizeLocale(el.dataset.bizLocale);if(!next||next===locale)return;
+  locale=next;applyLocale({persist:true,announce:true});
+}));
 window.addEventListener('hashchange',()=>renderRoute(true));
 applyLocale();
