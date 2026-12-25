@@ -516,3 +516,6 @@ html.xmas-show-open{overflow:hidden}
 .christmas-page .xmas-video-status{margin:.6rem 0 0;font-size:.9rem;overflow-wrap:anywhere}
 @media(max-width:600px){.christmas-page .xmas-video-actions .button{flex:1 1 calc(50% - .3rem);text-align:center;justify-content:center}}
 @media(max-width:860px){.christmas-page .christmas-tabs a[data-christmas-tab="messages"]{grid-column:span 2}}
+/* 2026-12-26: 탭 줄(휴대폰 3줄)에 제목이 가리지 않게, 탭을 누른 뒤 패널 전체에 테두리가 생기지 않게 */
+.christmas-page #videos[data-christmas-panel]{scroll-margin-top:calc(var(--christmas-tabs-top,0px) + 150px)}
+.christmas-page [data-christmas-panel]:focus,.christmas-page [data-christmas-panel]:focus-visible{outline:none}

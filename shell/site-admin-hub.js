@@ -39,8 +39,9 @@ function session(){
 const safeHref=href=>typeof href==='string'&&href.startsWith('/')&&!href.startsWith('//');
 function announce(subject,count,data){try{window.dispatchEvent(new CustomEvent('ekodi:site-admin-hub',{detail:{subject,count,platformAdmin:data?.platformAdmin===true}}));}catch{}}
 
-function mount(host,data){
-  const subject=host.dataset.ekodiSiteAdminHub;
+// options(최고관리자 화면 전용): subject, syncUrl:false(이 화면 주소를 바꾸지 않음), wanted(처음 열 메뉴 키), onSelect(메뉴를 열 때 알림).
+function mount(host,data,options={}){
+  const subject=options.subject||host.dataset.ekodiSiteAdminHub;
   const hub=data?.adminHub;
   const groups=(Array.isArray(hub?.groups)?hub.groups:[]).map(g=>({...g,items:(g.items||[]).filter(i=>safeHref(i.href))})).filter(g=>g.items.length);
   host.replaceChildren();host.classList.add('ekodi-admin-hub');
@@ -51,7 +52,7 @@ function mount(host,data){
   // 탭 이름(사이트관리)과 겹치므로, 버튼 줄이 바로 보이게 한다. 공통메뉴는 플랫폼관리·{사이트}/admin 에서 연다.
   const top=el('div','ekodi-admin-hub__top');
   // 마이페이지 구분 탭 안에서는 「전체관리」가 옆 탭으로 따로 있으므로 링크를 겹쳐 두지 않는다.
-  if(data?.platformAdmin===true&&!host.closest('[data-ekodi-site-mypage]')){const a=el('a','ekodi-admin-hub__platform','최고관리자 전용 · 전체관리 ↗');a.href=PLATFORM_ADMIN_ENTRY;top.append(a);}
+  if(data?.platformAdmin===true&&!options.subject&&!host.closest('[data-ekodi-site-mypage]')){const a=el('a','ekodi-admin-hub__platform','최고관리자 전용 · 전체관리 ↗');a.href=PLATFORM_ADMIN_ENTRY;top.append(a);}
   if(!top.childElementCount)top.hidden=true;
   const groupBar=el('div','ekodi-admin-hub__groups');groupBar.setAttribute('role','tablist');groupBar.setAttribute('aria-label','사이트관리 메뉴');
   const itemBar=el('div','ekodi-admin-hub__items');itemBar.setAttribute('role','tablist');itemBar.setAttribute('aria-label','세부 메뉴');
@@ -213,7 +214,8 @@ function mount(host,data){
     for(const b of groupBar.children)b.setAttribute('aria-selected',String(b.dataset.hubGroup===item.group));
     for(const b of itemBar.children)b.setAttribute('aria-selected',String(b.dataset.hubItem===item.id));
     // 숨은 채로 준비만 할 때는 주소를 바꾸지 않는다(마이페이지를 열었는데 주소가 tab=site 로 바뀌어 새로고침하면 사이트관리가 열리던 문제).
-    if(!host.closest('[hidden]'))try{const next=new URL(location.href);next.searchParams.set('tab',host.closest('[data-ekodi-site-mypage]')?'site':'admin');next.searchParams.set('admin',item.key);history.replaceState(history.state,'',next.pathname+next.search+next.hash);}catch{}
+    if(options.syncUrl!==false)if(!host.closest('[hidden]'))try{const next=new URL(location.href);next.searchParams.set('tab',host.closest('[data-ekodi-site-mypage]')?'site':'admin');next.searchParams.set('admin',item.key);history.replaceState(history.state,'',next.pathname+next.search+next.hash);}catch{}
+    try{options.onSelect?.(item);}catch{}
     if(load){
       const target=new URL(item.href,location.origin),src=target.pathname+target.search;
       let here='';try{here=frame.contentWindow.location.pathname;}catch{}
@@ -234,7 +236,7 @@ function mount(host,data){
     b.onclick=()=>{if(current?.group===g.id&&frame.getAttribute('src')&&!frame.hidden){keepInView();return;}open(list[0]);};
     groupBar.append(b);
   }
-  let wanted=new URLSearchParams(location.search).get('admin');
+  let wanted=options.wanted??new URLSearchParams(location.search).get('admin');
   // 교회 돌봄·후속은 교인명부로 합쳐졌다(예전 주소 ?admin=care).
   if(wanted==='care'&&!all.some(i=>i.key==='care'))wanted='roster';
   // 합쳐진 메뉴의 예전 주소(예: ?admin=marketing → 채널관리).
@@ -252,6 +254,9 @@ function mount(host,data){
   host.__ekodiHubOpenKey=key=>{const hit=all.find(i=>i.key===key);if(hit)open(hit);};
   announce(subject,all.length,data);
 }
+
+// SITE-ADMIN-SAME-DESIGN-001 (2026-12-26 소유자 지시): 최고관리자 「사이트별 기능」도 이 부품으로 그려 사이트관리와 디자인이 같다.
+window.EKODISiteAdminHub=Object.freeze({mount});
 
 let lastKey='';
 async function run(){
