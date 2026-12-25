@@ -2,6 +2,7 @@ import { homepageProSummaryByAudience, homepageProSuitesHtml, PRO_MATRIX_CSS } f
 import {DESIGN_FIELDS,DESIGN_LAYOUTS,DESIGN_ENTITLEMENTS} from './homepage-design-catalog.js';
 import {homepageDesignLibraryResponse,homepageDesignPlanTable} from './homepage-design-view.js';
 import {homepageDesignOwnerClient,HOMEPAGE_OWNER_EDITOR_VERSION} from './homepage-design-client.js';
+import { homepageOwnerMypagePath, homepageOwnerMypageResponse } from './homepage-owner-mypage.js';
 // EKODIBIZ 홈페이지 구독 서비스 — 화면 탭(신청·요금제·업종별 기능·이용 기준) + 단계형 신청(유형→요금제 설명→결제·추가→상담/바로 구독)
 // Canonical public page: https://ekodi.kr/homepage , 관리자: https://ekodi.kr/homepage/admin
 // 기존 신청·자동 개설 RPC를 재사용하고 공통 문의 API로 담당자에게 제안·후속 업무를 알린다.
@@ -195,6 +196,9 @@ export function ekodiBizHomepageRoute(request, url) {
   if (/^\/homepage\/designs\/?$/.test(url.pathname)) return homepageDesignLibraryResponse(url,{head});
   if (isEkodiBizHomepageServicePath(url.pathname)) return ekodiBizHomepageServiceResponse({ head });
   if (isEkodiBizHomepageAdminPath(url.pathname)) return ekodiBizHomepageAdminResponse({ head });
+  // 2026-12-26: 사이트별 마이페이지(자료등록 /homepage/my/hp-…/materials · 운영관리 /homepage/my/hp-…/manage)
+  const mine = homepageOwnerMypagePath(url.pathname);
+  if (mine) return homepageOwnerMypageResponse({ ...mine, head, clientHelpers: CLIENT_HELPERS });
   return null;
 }
 
@@ -220,7 +224,7 @@ var HP_AUD={personal:'개인',business:'매장·기업',institution:'기관·학
 function hpWon(n){return n==null?'-':Number(n).toLocaleString('ko-KR')+'원';}
 async function hpPublish(slug,value){if(!window.confirm(value?slug+' 홈페이지를 공개할까요? 첫 결제를 확인한 뒤 공개해 주세요.':slug+' 홈페이지를 비공개로 전환할까요?'))return false;await hpRpc('homepage_subscription_publish',{p_slug:slug,p_published:value});return true;}
 function hpAdminRow(r){var url=r.site_slug?'https://ekodi.kr/'+encodeURIComponent(r.site_slug):'';
-  var tell=(r.published&&r.email&&r.site_slug)?'<a class="ghost" data-hp-tell="1" href="mailto:'+encodeURIComponent(r.email)+'?subject='+encodeURIComponent('[에코디] 홈페이지가 공개되었습니다')+'&body='+encodeURIComponent(r.display_name+'님, 홈페이지가 공개되었습니다.\\n\\n주소: https://ekodi.kr/'+r.site_slug+'\\n사진·글 올리기: https://ekodi.kr/homepage#mine\\n\\n궁금한 점은 이 메일로 답장해 주세요.\\n에코디비즈 드림')+'">공개 안내 메일</a>':'';
+  var tell=(r.published&&r.email&&r.site_slug)?'<a class="ghost" data-hp-tell="1" href="mailto:'+encodeURIComponent(r.email)+'?subject='+encodeURIComponent('[에코디] 홈페이지가 공개되었습니다')+'&body='+encodeURIComponent(r.display_name+'님, 홈페이지가 공개되었습니다.\\n\\n주소: https://ekodi.kr/'+r.site_slug+'\\n자료등록: https://ekodi.kr/homepage/my/'+r.site_slug+'/materials\\n운영관리: https://ekodi.kr/homepage/my/'+r.site_slug+'/manage\\n\\n궁금한 점은 이 메일로 답장해 주세요.\\n에코디비즈 드림')+'">공개 안내 메일</a>':'';
   var btn=r.site_slug?(r.published?'<button type="button" class="ghost" data-hp-publish="'+hpEsc(r.site_slug)+'" data-hp-value="false">비공개로 전환</button>':'<button type="button" class="primary" data-hp-publish="'+hpEsc(r.site_slug)+'" data-hp-value="true">공개</button>'):'';
   return '<article class="hp-row'+(r.published?' is-pub':(r.site_slug?' is-wait':''))+'"><div><strong>'+hpEsc(r.display_name)+'</strong><p class="note">'+(r.mode==='subscribe'?'바로 구독':'상담')+' · '+hpEsc(HP_STATUS[r.status]||r.status)+' · '+hpEsc(HP_AUD[r.audience]||r.audience)+' · '+hpEsc(r.plan)+' · 월 '+hpWon(r.monthly_estimate)+' · '+hpEsc(r.email||'')+(r.phone?' · '+hpEsc(r.phone):'')+'</p></div><div class="hp-side">'+(url?'<a href="'+hpEsc(url)+'" target="_blank" rel="noopener">'+hpEsc(r.site_slug)+'</a>':'')+btn+tell+'</div>'+hpSalesPanel(r)+'</article>';}
 function hpBindPublish(root,after){root.addEventListener('click',async function(e){var b=e.target.closest('[data-hp-publish]');if(!b)return;b.disabled=true;try{if(await hpPublish(b.getAttribute('data-hp-publish'),b.getAttribute('data-hp-value')==='true'))await after();else b.disabled=false;}catch(err){b.disabled=false;alert('처리하지 못했습니다: '+err.message);}});}`;
@@ -490,7 +494,7 @@ export function ekodiBizHomepageServiceHtml() {
       <p class="note">상담 신청: 담당자가 1영업일 이내 연락드립니다. 바로 구독 신청: 신청 즉시 홈페이지 주소(ekodi.kr/hp-…)가 자동으로 만들어지고, 첫 결제 안내를 이메일·문자로 보내드립니다. 첫 결제 확인 후 공개됩니다. 결제 전까지 요금은 청구되지 않습니다.</p>
       <div id="status" class="status" role="status" aria-live="polite"></div>
     </form>
-    <div id="done" class="done" role="status"><strong id="doneTitle">신청이 정상 접수되었습니다.</strong><p id="doneText">담당자가 1영업일 이내 연락드리겠습니다.</p><details><summary>신청 구성 이용 제안</summary><pre id="doneProposal" style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit"></pre></details><p>기타 문의: 담당자 ${o.manager} · ${o.phone} · <a href="mailto:${o.email}">${o.email}</a></p></div>
+    <div id="done" class="done" role="status"><strong id="doneTitle">신청이 정상 접수되었습니다.</strong><p id="doneText">담당자가 1영업일 이내 연락드리겠습니다.</p><p id="doneMyWrap" hidden><a id="doneMy" class="cta" href="/homepage/my">자료등록 시작하기 →</a> <a id="doneManage" href="/homepage/my">운영관리</a></p><details><summary>신청 구성 이용 제안</summary><pre id="doneProposal" style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit"></pre></details><p>기타 문의: 담당자 ${o.manager} · ${o.phone} · <a href="mailto:${o.email}">${o.email}</a></p></div>
   </section>
 
   <section id="plansPanel" class="page-panel" role="tabpanel" aria-labelledby="ptab-plans" hidden>
@@ -536,7 +540,7 @@ export function ekodiBizHomepageServiceHtml() {
 
   <section id="minePanel" class="page-panel" role="tabpanel" aria-labelledby="ptab-mine" hidden>
     <h2 id="mine">내 홈페이지</h2>
-    <p>신청할 때 쓴 이메일 계정으로 로그인하면 신청 상태를 보고, 홈페이지 내용(제목·소개·연락처·주소·시간·링크)을 직접 고칠 수 있습니다. 관리자 계정이면 공개 대기 목록도 함께 보입니다.</p>
+    <p>신청할 때 쓴 이메일 계정으로 로그인하면 사이트마다 <b>자료등록</b>(정보·사진·로고·원고)과 <b>운영관리</b>(제작 진행·소식·수정 요청) 화면을 쓸 수 있습니다. <a href="/homepage/my">사이트별 마이페이지 열기 →</a></p>
     <div id="mineBody" aria-live="polite"><p class="note">이 탭을 열면 내 신청을 불러옵니다.</p></div>
   </section>
 </main>
@@ -613,7 +617,8 @@ export function ekodiBizHomepageServiceHtml() {
       var data=await r.json().catch(function(){return{};});if(!r.ok)throw new Error(data.error||'신청서 전송에 실패했습니다.');
       $('doneProposal').textContent=$('salesPreview').textContent;
       $('doneTitle').textContent=sub?'구독 신청이 정상 접수되었습니다.':'신청이 정상 접수되었습니다.';
-      $('doneText').textContent=sub?(prov&&prov.site_url?'홈페이지 주소가 자동으로 만들어졌습니다: '+prov.site_url+' — 첫 결제 확인 후 공개됩니다. ':'')+'선택하신 '+PRICING.plans[c.plan].name+' (월 '+won(c.monthly)+') 기준으로 1영업일 이내 첫 결제 안내를 이메일·문자로 보내드립니다. 지금 「내 홈페이지」에서 로그인하면 사진·글을 바로 올릴 수 있습니다.':'담당자가 1영업일 이내 연락드리겠습니다.';
+      $('doneText').textContent=sub?(prov&&prov.site_url?'홈페이지 주소가 자동으로 만들어졌습니다: '+prov.site_url+' — 첫 결제 확인 후 공개됩니다. ':'')+'선택하신 '+PRICING.plans[c.plan].name+' (월 '+won(c.monthly)+') 기준으로 1영업일 이내 첫 결제 안내를 이메일·문자로 보내드립니다. 지금 「자료등록」 화면에서 로그인하면 사진·로고·원고를 바로 올릴 수 있습니다.':'담당자가 1영업일 이내 연락드리겠습니다.';
+      var mySlug=prov&&prov.site_url?(String(prov.site_url).match(/hp-[a-z0-9]{8}/)||[])[0]:'';if(sub&&mySlug){$('doneMy').href='/homepage/my/'+mySlug+'/materials';$('doneManage').href='/homepage/my/'+mySlug+'/manage';$('doneMyWrap').hidden=false;}
       f.style.display='none';d.style.display='block';d.scrollIntoView({behavior:'smooth',block:'center'});
     }catch(err){if(prov&&prov.ok&&prov.request_id){$('doneTitle').textContent='신청이 저장되었습니다.';$('doneText').textContent='접수번호: '+prov.request_id+' · 담당자 알림 전달이 지연되고 있습니다. 관리자는 저장된 신청을 확인할 수 있습니다. 중복 신청 없이 기다려 주세요.';$('doneProposal').textContent=$('salesPreview').textContent;f.style.display='none';d.style.display='block';d.scrollIntoView({behavior:'smooth',block:'center'});}else{s.className='status error';s.textContent=(err&&err.message||'신청서 전송에 실패했습니다.')+' 계속 안 되면 ${o.phone} 로 연락 주세요.';btns.forEach(function(x){x.disabled=false;});}}
   });
@@ -625,6 +630,7 @@ export function ekodiBizHomepageServiceHtml() {
   function linksToLines(a){return (Array.isArray(a)?a:[]).map(function(x){return x.label+' | '+x.url;}).join('\\n');}
   function card(r){var h='<article class="mine-card"><h3>'+hpEsc(r.display_name)+'</h3><p class="note">'+(r.mode==='subscribe'?'바로 구독':'상담')+' · '+hpEsc(HP_STATUS[r.status]||r.status)+' · '+hpEsc(r.plan)+' · 월 '+hpWon(r.monthly_estimate)+'</p>';
     if(r.site_slug){h+='<p>홈페이지 주소: <a href="https://ekodi.kr/'+hpEsc(r.site_slug)+'" target="_blank" rel="noopener">ekodi.kr/'+hpEsc(r.site_slug)+'</a> '+(r.published?'(공개 중)':'(공개 대기 — 첫 결제 확인 후 공개)')+'</p>'+
+      '<p class="my-links" data-my-links><a class="cta" href="/homepage/my/'+hpEsc(r.site_slug)+'/materials">자료등록</a> <a class="ghost-link" href="/homepage/my/'+hpEsc(r.site_slug)+'/manage">운영관리</a></p>'+
       '<form data-slug="'+hpEsc(r.site_slug)+'"><label>제목 <input name="headline" maxlength="120" value="'+hpEsc(r.headline||'')+'"></label><label>소개 <textarea name="intro" maxlength="1200">'+hpEsc(r.intro||'')+'</textarea></label>'+
       '<div class="row"><label>전화 <input name="phone" maxlength="20" inputmode="tel" value="'+hpEsc(r.phone||'')+'"></label><label>주소·장소 <input name="address" maxlength="200" value="'+hpEsc(r.address||'')+'"></label></div>'+
       '<label>운영시간·일정 <input name="hours" maxlength="200" value="'+hpEsc(r.hours||'')+'"></label><label>링크 (한 줄에 하나: 이름 | https://주소) <textarea name="links" placeholder="인스타그램 | https://instagram.com/...">'+hpEsc(linksToLines(r.links))+'</textarea></label>'+
