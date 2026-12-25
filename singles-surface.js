@@ -278,7 +278,7 @@ function singlesTermsPage(){
    '본인확인: 「정보통신망 이용촉진 및 정보보호 등에 관한 법률」 제23조의3에 따라 지정된 본인확인기관의 인증 결과를 사용합니다.'])],
   ['제11조 (약관의 변경과 문의)',ol([
    '이 약관은 법률 검토와 관할 기관(무안군) 질의 회신을 반영한 운영 약관입니다. 회원에게 불리한 변경은 시행 7일 전에 알립니다.',
-   '운영자: EKODIBIZ(대표 정찬균) · 사업자등록번호 213-13-01959 · 통신판매업신고 2023-전남무안-0153 · 문의 <a href="mailto:joseph@ekodibiz.kr">joseph@ekodibiz.kr</a>'])]
+   '운영자: EKODIBIZ(대표 정찬균) · 사업자등록번호 213-13-01959 · 통신판매업신고 2023-전남무안-0153 · 문의 <a href="mailto:ekodibiz@gmail.com">ekodibiz@gmail.com</a>'])]
  ];
  const parts=sections.map(([h,b])=>'<section class="singles-privacy-item"'+(h.startsWith('제6조')?' id="refund"':'')+'><h2>'+h+'</h2>'+b+'</section>').join('');
  return '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="description" content="에코디 동행 이용약관. 동행은 결혼 상대를 소개·알선하지 않는 교제·만남 공동체입니다."><title>동행 이용약관 · EKODI 동행</title><link rel="stylesheet" href="/singles/styles.css"></head><body class="romantic-inner"><a class="skip" href="#main">본문 바로가기</a><header class="mast"><div class="mast-inner"><a class="logo" href="/singles"><strong>EKODI</strong><span>동행</span></a><nav aria-label="주요 메뉴"><a href="/singles">처음으로</a><a href="/singles/privacy">동행 개인정보 안내</a></nav></div></header><main id="main" class="singles-privacy singles-terms"><p class="eyebrow">EKODI · TERMS</p><h1>동행 이용약관</h1><p class="singles-privacy-review" role="status">공개 운영 · 기준일 2026-11-06(2026-12-10 서비스 성격 개정) · 법률 검토·무안군 회신 반영</p>'+parts+'<p class="singles-privacy-links"><a class="outline" href="/singles/privacy">동행 개인정보 안내</a><a class="primary" href="/singles">동행으로 돌아가기</a></p></main>'+singlesFooter()+'</body></html>';
