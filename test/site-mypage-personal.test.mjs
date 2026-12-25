@@ -24,32 +24,31 @@ const copyOf = (src, name) => {
   return JSON.parse(m[1].replace(/'/g, '"'));
 };
 
-test('마이페이지 대상: 단위 사이트는 있음(새 사이트 기본 있음), 허브·통합·모듈·전문기능 사이트는 없음', () => {
+test('마이페이지 대상: 모든 사이트(새 사이트 기본 있음), 사이트가 아닌 주소만 없음', () => {
   for (const unit of ['ekodi-church', 'ekodichurch', 'ekodimission', 'cgma', 'cgmurrc', 'mnubiz', 'jubilee', 'open', 'guro', 'seonammedi',
     'mokpo-presbytery', 'pyeonggongmok', 'raonsiuteo', 'singles', 'bbqcg', 'cafe', 'jadam', 'pizzamaru', 'yogurt', 'ekodi-biz', 'ekodibiz', 'brand-new-tenant']) {
     assert.equal(siteHasMyPage(unit), true, unit);
   }
-  for (const hub of ['hub', 'homepage', 'promotion', 'cmpmyi', 'business-coop', 'cheonggye', 'cheonggye-local', 'community', 'space', 'my']) {
-    assert.equal(siteHasMyPage(hub), false, hub);
-    assert.equal(SITE_MYPAGE_EXCLUDED[hub === 'cheonggye-local' ? 'cheonggye' : hub], 'hub', hub);
-  }
-  for (const mod of ['ai', 'bible', 'books', 'print', 'trade', 'invest', 'insurance', 'stats', 'trend', 'history', 'edu', 'mall', 'ekodimall', 'qtin', 'gongbang', 'live', 'messenger']) {
-    assert.equal(siteHasMyPage(mod), false, mod);
-    assert.equal(SITE_MYPAGE_EXCLUDED[mod], 'module', mod);
-  }
-  assert.equal(siteHasMyPage(''), false);
-  assert.ok(Object.values(SITE_MYPAGE_EXCLUDED).every((kind) => kind === 'hub' || kind === 'module'));
+  // SITE-MYPAGE-EVERY-SITE-001 (2026-12-25): 허브·통합·모듈·전문기능 사이트도 모두 있다.
+  for (const every of ['hub', 'homepage', 'promotion', 'cmpmyi', 'business-coop', 'community', 'local-commerce', 'delivery', 'notifications', 'sosik',
+    'ai', 'modu-ai', 'bible', 'books', 'publishing', 'journal', 'author', 'edu', 'education', 'learn', 'research', 'life', 'work', 'office', 'energy',
+    'insurance', 'invest', 'money', 'ekodipay', 'trade', 'business', 'management', 'support', 'messenger', 'mail', 'live', 'video', 'cloud', 'social',
+    'stats', 'trend', 'history', 'policy', 'pillars', 'cabinet', 'proposal', 'print', 'mall', 'ekodimall', 'funding', 'experience', 'travel',
+    'volunteer', 'developer', 'qtin', 'gongbang']) assert.equal(siteHasMyPage(every), true, every);
+  // 남은 제외는 사이트가 아닌 주소(통합 계정 화면·별칭·비공개)뿐.
+  assert.deepEqual(Object.keys(SITE_MYPAGE_EXCLUDED).sort(), ['cheonggye', 'ekodibooks', 'marketing', 'media', 'meet', 'my', 'org', 'pay', 'shop', 'space', 'stores']);
+  for (const no of [...Object.keys(SITE_MYPAGE_EXCLUDED), 'cheonggye-local', '']) assert.equal(siteHasMyPage(no), false, no);
 });
 
-test('마이페이지 없는 사이트: 로그인 이름은 통합 계정 화면(/my/), 자체 화면이 있는 기능 사이트는 그 화면, 탭 스크립트는 붙지 않는다', () => {
-  assert.equal(siteMyPageUrl('hub', '/hub'), '/my/');
+test('로그인 이름이 가는 곳: 그 사이트 마이페이지, 자체 화면이 있으면 그 화면, 사이트가 아닌 주소는 통합 계정 화면(/my/)', () => {
+  assert.equal(siteMyPageUrl('hub', '/hub'), '/hub?view=my');
   assert.equal(siteMyPageUrl('cheonggye-local', '/cheonggye'), '/my/');
-  assert.equal(siteMyPageUrl('trade', '/trade'), '/my/');
+  assert.equal(siteMyPageUrl('trade', '/trade'), '/trade?view=my');
   assert.equal(siteMyPageUrl('invest', '/invest'), '/invest/my/', '에코디투자 자체 화면');
   assert.equal(siteMyPageUrl('mnubiz', '/mnubiz'), '/mnubiz/?view=my');
   assert.equal(siteMyPageUrl('guro', '/guro'), '/guro/?view=my');
-  for (const no of ['https://ekodi.kr/hub?view=my', 'https://ekodi.kr/print/?view=my', 'https://ekodi.kr/invest/my/', 'https://ekodi.kr/bible/?view=my']) assert.equal(siteMyPageTabsForUrl(no), false, no);
-  for (const ok of ['https://ekodi.kr/guro/?view=my', 'https://ekodi.kr/mokpo-presbytery/?view=my', 'https://ekodi.kr/singles/my/']) assert.equal(siteMyPageTabsForUrl(ok), true, ok);
+  for (const no of ['https://ekodi.kr/cheonggye/?view=my', 'https://ekodi.kr/pay/?view=my', 'https://ekodi.kr/my/?view=my']) assert.equal(siteMyPageTabsForUrl(no), false, no);
+  for (const ok of ['https://ekodi.kr/hub?view=my', 'https://ekodi.kr/print/?view=my', 'https://ekodi.kr/invest/my/', 'https://ekodi.kr/bible/?view=my', 'https://ekodi.kr/guro/?view=my', 'https://ekodi.kr/mokpo-presbytery/?view=my', 'https://ekodi.kr/singles/my/']) assert.equal(siteMyPageTabsForUrl(ok), true, ok);
 });
 
 test('화면 사본(탭 스크립트·공통 머리글)은 서버 목록과 같다', () => {
@@ -58,6 +57,10 @@ test('화면 사본(탭 스크립트·공통 머리글)은 서버 목록과 같�
   const header = read('shell/unified-user-auth.js');
   assert.deepEqual(copyOf(mypage, 'NO_MYPAGE').sort(), server, 'shell/site-mypage.js');
   assert.deepEqual(copyOf(header, 'NO_MYPAGE').sort(), server, 'shell/unified-user-auth.js');
+  const entry = read('shell/site-mypage-entry.js');
+  assert.deepEqual(copyOf(entry, 'NO_MYPAGE').sort(), server, 'shell/site-mypage-entry.js');
+  assert.equal(entry.match(/const OWN_MY=\{[^}]*\};/)[0], header.match(/const OWN_MY=\{[^}]*\};/)[0], '자체 마이페이지 주소도 같다');
+  for (const file of ['shell/user-ui-footer.js', 'shell/site-menu-close.js']) assert.match(read(file), /src='\/shell\/site-mypage-entry\.js'/, file);
   assert.match(mypage, /if\(!ownPage&&!viewMode\)return;\nif\(NO_MYPAGE\.has\(first\)&&!\(params\.get\('tab'\)==='site'/);
   assert.match(header, /if\(OWN_MY\[first\]\)return OWN_MY\[first\];\n  if\(NO_MYPAGE\.has\(first\)\)return '\/my\/';/);
   assert.match(header, /function ensureSiteMypage\(\)\{\n  const parts=location\.pathname\.split\('\/'\)\.filter\(Boolean\);\n  if\(NO_MYPAGE\.has\(String\(parts\[0\]\|\|''\)\.toLowerCase\(\)\)&&new URLSearchParams\(location\.search\)\.get\('tab'\)!=='site'\)return;/);
@@ -127,7 +130,7 @@ test('참여 모듈 사이트: 마이페이지 첫 화면 내 참여 기록, 사
   assert.equal(p.myPage.canManage, false);
   assert.deepEqual(p.myPage.participation, { site: 'mnubiz', tenant: 'mnubiz', name: '경영동문회' });
   assert.equal(p.adminHub, null, '일반 회원은 사이트관리 탭 없음');
-  assert.equal(siteMyPageProjection({ subjectKey: 'hub', platformAdmin: true }).myPage.enabled, false);
+  assert.equal(siteMyPageProjection({ subjectKey: 'hub', platformAdmin: true }).myPage.enabled, true);
   const runtime = read('site-chrome-runtime.js');
   assert.equal((runtime.match(/workspaceAdmin:true/g) || []).length, 1, '공통 사이트 관리자 화면은 활성 테넌트에서만');
   assert.match(runtime, /adminRoot:`\$\{canonicalPath\(tenant\.slug\)\}\/admin`,myUrl,displayName:who\.name,workspaceAdmin:true/);
@@ -196,4 +199,17 @@ test('SITE-MYPAGE-LINES-001: 모든 사이트 마이페이지에 내 정보·참
   assert.doesNotMatch(js, /overview=1/, '마이페이지에는 관리 요약이 없다');
   assert.match(read('space/mokdaehumun/my.js'), /'data-section':k==='manage'\?'site':'my'/);
   assert.match(read('prototypes/cgma-my.html'), /#topTabs\[data-ekodi-mypage-lines-shown="1"\]\) \.my-who>span:first-child\{display:none\}/);
+});
+
+test('SITE-MYPAGE-EVERY-SITE-001: ?view=my 화면은 본문을 모두 비우고 머리글에 가리지 않는다', () => {
+  const js = read('shell/site-mypage.js');
+  assert.match(js, /filter\(n=>n!==root&&\(\(outerHead&&n\.tagName==='HEADER'\)\|\|\(!keepNode\(n\)&&!frameNode\(n\)\)\)\)/);
+  assert.match(js, /for\(const ms of \[0,1200,3500,8000\]\)setTimeout\(settle,ms\)/);
+  assert.doesNotMatch(js, /root\.style\.(?:remove|set)Property\('padding-top'/, '공통 머리글이 넣는 여백은 그대로 둔다');
+  assert.match(read('shell/site-mypage.css'), /\.ekodi-mypage\{grid-column:1\/-1;/);
+});
+
+test('SITE-MYPAGE-EVERY-SITE-001: 머리글 이름은 지금 주소의 사이트 마이페이지로 간다(구분값이 다른 무역 등도)', () => {
+  const header = read('shell/unified-user-auth.js');
+  assert.match(header, /\(access\.myUrl\.split\(\/\[\/\?\]\/\)\[1\]\|\|''\)\.toLowerCase\(\)===first\?access\.myUrl:''/);
 });

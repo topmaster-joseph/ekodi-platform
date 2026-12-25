@@ -172,25 +172,17 @@ const OWN_MY_PAGES = Object.freeze({ 'ekodi-church': '/ekodichurch/my/', ekodimi
 export const NO_TRAILING_SLASH = new Set(['stats', 'trend', 'history', 'hub', 'trade', 'promotion']);
 const RESERVED_FIRST = new Set(['', 'my', 'auth', 'admin', 'api', 'shell', 'workspace-api', 'privacy', 'terms', 'checkin']);
 
-// SITE-MYPAGE-PERSONAL-001 (2026-12-19 소유자 지시): 마이페이지는 회원·운영진이 있는 단위 사이트(교회·선교회·상인회·
-// 동문회·협동조합·매장·단체 등)에만 둔다. 여러 사이트를 모으는 허브·통합 사이트와, 기능 하나를 제공하는 모듈·전문기능
-// 사이트는 사이트 마이페이지가 없다 — 로그인 이름은 통합 계정 화면(/my/)으로 가고, 사이트 마이페이지 탭도 붙지 않는다.
-// (자체 화면 /{사이트}/my 가 있는 기능 사이트(투자·공방)는 그 화면을 그대로 쓴다.)
+// SITE-MYPAGE-EVERY-SITE-001 (2026-12-25 소유자 지시): 마이페이지가 없던 허브·통합·모듈·전문기능 사이트도 모두 자기 마이페이지를
+// 갖는다(2026-12-19 「허브·모듈에는 두지 않는다」 대체). 아래 목록은 사이트가 아닌 주소뿐이다 — 이름은 통합 계정 화면(/my/)으로 간다.
 // 화면 사본: shell/site-mypage.js·shell/unified-user-auth.js·site-member-menu-guarantee.js — 같은 목록인지 테스트가 확인한다.
 // 처음 보는 사이트(새 고객 사이트)는 기본으로 마이페이지가 있다.
 export const SITE_MYPAGE_EXCLUDED = Object.freeze({
-  // 허브·통합: 여러 사이트·서비스를 모아 보여 주는 곳
-  hub: 'hub', my: 'hub', space: 'hub', homepage: 'hub', promotion: 'hub', cmpmyi: 'hub', 'business-coop': 'hub', cheonggye: 'hub',
-  stores: 'hub', org: 'hub', community: 'hub', 'local-commerce': 'hub', delivery: 'hub', notifications: 'hub', sosik: 'hub',
-  // 모듈·전문기능: 기능 하나를 제공하는 서비스 사이트
-  ai: 'module', 'modu-ai': 'module', bible: 'module', books: 'module', ekodibooks: 'module', publishing: 'module', journal: 'module',
-  author: 'module', edu: 'module', education: 'module', learn: 'module', research: 'module', life: 'module', work: 'module',
-  office: 'module', energy: 'module', insurance: 'module', invest: 'module', money: 'module', pay: 'module', ekodipay: 'module',
-  trade: 'module', business: 'module', management: 'module', support: 'module', messenger: 'module', mail: 'module', live: 'module',
-  video: 'module', meet: 'module', cloud: 'module', media: 'module', social: 'module', stats: 'module', trend: 'module',
-  history: 'module', policy: 'module', pillars: 'module', cabinet: 'module', proposal: 'module', print: 'module', mall: 'module',
-  ekodimall: 'module', shop: 'module', funding: 'module', experience: 'module', travel: 'module', volunteer: 'module',
-  developer: 'module', qtin: 'module', gongbang: 'module', marketing: 'module',
+  // 통합 계정 화면 자신과, 다른 주소로 넘어가는 옛 주소·별칭(space→/my/, stores→/cmpmyi, pay→/ekodipay/, ekodibooks→/books/)
+  my: 'hub', space: 'alias', stores: 'alias', pay: 'alias', ekodibooks: 'alias',
+  // 공개된 사이트 화면이 없는 곳(비공개·404, meet 첫 화면은 관리자 화면으로 이동) — 2026-12-25 실주소 확인
+  cheonggye: 'closed', org: 'closed', media: 'closed', marketing: 'closed', meet: 'closed',
+  // 여러 매장의 운영 작업 화면(열 때마다 고른 매장이 달라진다) — 각 매장 사이트에 마이페이지가 있다.
+  shop: 'operator',
 });
 const EXCLUDED_SUBJECT_ALIASES = Object.freeze({ 'cheonggye-local': 'cheonggye' });
 export function siteHasMyPage(value = '') {

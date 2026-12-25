@@ -395,7 +395,7 @@ export async function handleSiteChromeApi(request,env){
     const body={subjectKey,canManage:manage,platformAdmin,adminUrl:manage?servicePath:null,myUrl};
     if(myView){
       const role=platformAdmin?'super_admin':manage?'tenant_admin':await siteRoleFor(env,who,{id:'',slug:subjectKey}).catch(()=>'');
-      Object.assign(body,siteMyPageProjection({subjectKey,role,platformAdmin,canManage:manage,adminRoot:servicePath,myUrl,displayName:who.name}));
+      Object.assign(body,siteMyPageProjection({subjectKey,label:SERVICE_SITE_LABELS[subjectKey]||'',role,platformAdmin,canManage:manage,adminRoot:servicePath,myUrl,displayName:who.name}));
     }
     return siteAccessWithModules(env,body,who.email);
   }
