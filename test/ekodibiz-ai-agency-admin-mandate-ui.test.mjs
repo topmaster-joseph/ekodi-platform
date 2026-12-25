@@ -83,7 +83,8 @@ test('term is entered without preset and operator cycle options follow exact sel
   for(const surface of [html,adminHtml]){
     assert.match(surface,/계약 담당자<\/a>/);
     assert.match(surface,/업체 관리자<\/a>/);
-    assert.doesNotMatch(surface,/대학 계약조회<\/a>/);
+    // The site-wide EKODIBIZ header owns that label; the agency's own navigation must not repeat it.
+    assert.doesNotMatch(surface.replace(/<header class="topbar"[\s\S]*?<\/header>/,''),/대학 계약조회<\/a>/);
     assert.doesNotMatch(surface,/운영자 관리<\/a>/);
   }
 });

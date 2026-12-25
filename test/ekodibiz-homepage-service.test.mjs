@@ -255,9 +255,9 @@ test('church is a first-class homepage audience with per-plan church features (2
 
 test('footer keeps the registration number and address segments unbroken on narrow screens', () => {
   const html = ekodiBizHomepageServiceHtml();
-  assert.match(html, /<span class="fi">사업자등록번호 213-13-01959<\/span>/);
-  assert.match(html, /\.foot-info \.fi\{white-space:nowrap\}/);
-  assert.match(html, /@media\(max-width:640px\)\{\.foot-info \.fi\{display:block\}/);
+  assert.match(html, /<span>사업자등록번호 213-13-01959<\/span>/);
+  assert.match(html, /\.foot-info>span\{display:inline-block;white-space:nowrap\}/);
+  assert.match(html, /@media\(max-width:760px\)\{\.foot-info>\.fb\{display:block\}/);
 });
 
 test('plan cards describe each plan for the selected audience; no generic 9,900 sentence in the type guide', async () => {
