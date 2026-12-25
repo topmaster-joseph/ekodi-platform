@@ -1,3 +1,4 @@
+import { homepageProSummaryByAudience, homepageProSuitesHtml, PRO_MATRIX_CSS } from './homepage-pro-suites.js';
 import {DESIGN_FIELDS,DESIGN_LAYOUTS,DESIGN_ENTITLEMENTS} from './homepage-design-catalog.js';
 import {homepageDesignLibraryResponse,homepageDesignPlanTable} from './homepage-design-view.js';
 import {homepageDesignOwnerClient,HOMEPAGE_OWNER_EDITOR_VERSION} from './homepage-design-client.js';
@@ -152,23 +153,17 @@ export const HOMEPAGE_AUDIENCES = Object.freeze([
 ]);
 
 // 교회 유형 요금제별 기능(2026-12-10, 최고관리자 위임으로 확정). status: auto=자동 개설, setup=개설 후 설정, planned=준비 중(제공 전 미청구).
+// 2026-12-25 소유자 지시: 교회 구독은 목양·교적·방송 사역 맞춤 고급 서비스 — 요금제별 성능·용량 차이는 homepage-church-ministry.js 한 곳에서 정한다.
 export const HOMEPAGE_CHURCH_PLAN_FEATURES = Object.freeze({
-  S1: Object.freeze([['교회 소개·담임목사 인사', 'auto'], ['예배 시간 안내', 'auto'], ['오시는 길·주차 안내', 'auto'], ['예배당·모임 사진 6장', 'auto'], ['월 1회 수정', 'auto']]),
-  S2: Object.freeze([['S1 전체', 'auto'], ['주보 게시(사진·PDF)', 'setup'], ['설교 영상 유튜브 연결', 'setup'], ['교회 소식·행사 일정', 'auto'], ['네이버·구글 검색 등록', 'auto'], ['월 3회 수정', 'auto']]),
-  S3: Object.freeze([['S2 전체', 'auto'], ['새가족 등록·상담/심방 신청 접수와 휴대폰 알림', 'setup'], ['교회 소식 AI 초안 월 4건', 'setup'], ['소셜 자동게시 1채널(게시 전 승인)', 'setup'], ['월 5회 수정', 'auto']]),
-  S4: Object.freeze([['S3 전체', 'auto'], ['다국어 예배 안내 1개 언어', 'setup'], ['헌금 안내(교회 계좌·QR 표시, 대행 없음)', 'setup'], ['교인 전용 공간(로그인)', 'planned'], ['월 10회 수정', 'auto']]),
+  S1: Object.freeze([['교회 소개·예배 시간·오시는 길', 'auto'], ['예배당·모임 사진 6장', 'auto'], ['저장공간 1GB · 사역자 계정 1명', 'auto'], ['월 1회 수정', 'auto']]),
+  S2: Object.freeze([['S1 전체 + 주보 게시·교회 소식', 'auto'], ['새가족 등록 접수', 'setup'], ['교적 50명 · 명단 출석', 'setup'], ['유튜브 예배 영상·라이브 연결', 'setup'], ['저장공간 5GB · 계정 2명 · 월 3회 수정', 'auto']]),
+  S3: Object.freeze([['S2 전체', 'auto'], ['목양: 심방·상담 신청, 교인별 돌봄 기록', 'setup'], ['교적 300명 · QR 출석 · 교세통계 항목', 'setup'], ['에코디 라이브 월 8시간 · 720p · 다시보기 30일', 'setup'], ['저장공간 20GB · 계정 5명 · 월 5회 수정', 'auto']]),
+  S4: Object.freeze([['S3 전체', 'auto'], ['목양: 구역·목장별 권한 열람, 새가족 정착 4주 후속', 'setup'], ['교적 1,000명 · 출석 추이 · 연말 교세 보고서', 'setup'], ['라이브 월 30시간 · 1080p · 다시보기 1년 · 순서지·PPT 겹치기', 'setup'], ['실시간 통역 자막 1개 언어', 'planned'], ['저장공간 100GB · 계정 15명 · 월 10회 수정', 'auto']]),
 });
 
 // 유형별 요금제 설명(2026-12-10): 같은 S1~S4라도 유형에 맞는 쓰임새로 안내한다.
-export const HOMEPAGE_PLAN_FOR_AUDIENCE = Object.freeze({
-  personal: { S1: '나를 소개하는 명함 한 장', S2: '활동·작품 소식을 꾸준히', S3: '강의·의뢰 문의를 받는 곳', S4: '수강·회원까지 관리' },
-  business: { S1: '가게 소개·위치·연락처', S2: '메뉴·소식·사진 + 검색 노출', S3: '예약·견적 접수와 홍보', S4: '온라인 주문·결제·단골 관리' },
-  institution: { S1: '기관 소개·찾아오는 길', S2: '공지·행사 소식 게시', S3: '신청·문의 접수와 알림', S4: '회원·참여자 관리와 다국어' },
-  church: { S1: '예배 시간·오시는 길', S2: '주보·설교 영상·교회 소식', S3: '새가족 등록·심방 신청', S4: '다국어 예배 안내·헌금 안내' },
-  community: { S1: '단체 소개·연락처', S2: '모임 소식·활동 사진', S3: '참여 신청·문의 접수', S4: '회원 공간·회비 안내' },
-  organization: { S1: '조직 소개·연락처', S2: '공지·소식·자료 게시', S3: '참가 신청·문의 접수', S4: '회원 관리·다국어 안내' },
-  event: { S1: '행사 한 페이지 안내', S2: '일정·소식·현장 사진', S3: '참가 신청 접수와 알림', S4: '유료 참가 결제·명단 관리' },
-});
+// 2026-12-25: 유형별 요금제 설명은 유형별 전문 기능 묶음(homepage-pro-suites.js)의 요약에서 가져온다.
+export const HOMEPAGE_PLAN_FOR_AUDIENCE = Object.freeze(homepageProSummaryByAudience());
 
 export const HOMEPAGE_ADDON_TEXT = Object.freeze([
   ['추가 페이지', '페이지당 월 2,000원'],
@@ -264,7 +259,7 @@ export function ekodiBizHomepageServiceHtml() {
   <meta name="description" content="월 9,900원부터. 제작비 0원, 부가세 포함 월 9,900원부터 월 단위로 이용합니다. 업종별 기능 안내와 예상 구독료 계산, 상담 신청.">
   <link rel="canonical" href="${EKODIBIZ_HOMEPAGE_SERVICE_URL}">
   <meta name="robots" content="index,follow">
-  <style>
+  <style>${PRO_MATRIX_CSS}
     :root{color-scheme:light dark;--bg:#f7f7f3;--card:#fff;--text:#17211c;--muted:#59635d;--line:#dfe4df;--accent:#1f6b4f;--soft:#eef5f0;--ok:#1f6b4f;--err:#a3302a}
     @media(prefers-color-scheme:dark){:root{--bg:#101512;--card:#18201b;--text:#edf4ef;--muted:#b0bbb4;--line:#344038;--accent:#8fd2ad;--soft:#202c25;--ok:#8fd2ad;--err:#ff9b93}}
     *{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;line-height:1.7}
@@ -514,8 +509,11 @@ export function ekodiBizHomepageServiceHtml() {
     <p>기본형부터 시작할 수 있습니다. 아래 구성과 추가 기능은 필요에 따라 선택합니다.</p>
     <div role="tablist" aria-label="업종·유형 선택" class="type-tabs">${tabs}</div>
     ${panels}
-    <h3 id="church">교회 요금제별 기능</h3>
-    <div class="table-wrap"><table data-homepage-church-plans><thead><tr><th scope="col">요금제</th><th scope="col">교회에 제공하는 기능</th></tr></thead><tbody>${Object.entries(HOMEPAGE_CHURCH_PLAN_FEATURES).map(([k, rows]) => `<tr><th scope="row">${esc(HOMEPAGE_PRICING.plans[k].name)}<br><small>월 ${won(HOMEPAGE_PRICING.plans[k].monthly)}</small></th><td data-label="교회 기능"><ul class="feat status-list">${rows.map(([f, st]) => `<li><span class="st st-${st}">${FEATURE_STATUS[st].label}</span> ${esc(f)}</li>`).join('')}</ul></td></tr>`).join('')}</tbody></table></div>
+    <h3 id="pro">유형별 전문 기능</h3>
+    <p class="cm-lead">홈페이지에 그 분야의 일을 돕는 전문 도구를 함께 드립니다. 요금제가 오를수록 더 많은 인원·건수, 더 넓은 저장공간을 씁니다.</p>
+    <span id="church"></span>
+    ${homepageProSuitesHtml({ open: '', labelNames: Object.fromEntries(Object.entries(HOMEPAGE_PRICING.plans).map(([k, v]) => [k, v.name])), planNames: Object.fromEntries(Object.entries(HOMEPAGE_PRICING.plans).map(([k, v]) => [k, `${v.name} · 월 ${won(v.monthly)}`])), statusLabels: Object.fromEntries(Object.entries(FEATURE_STATUS).map(([k, v]) => [k, v.label])) })}
+    <p class="note">명부·교적·상담처럼 민감한 기록은 그 단체가 정한 역할만 볼 수 있고, 열람할 때마다 기록이 남습니다. 상담 내용 전문은 저장하지 않습니다.</p>
     <p class="note">교회는 비영리·종교단체 30% 할인이 적용됩니다. 준비 중인 기능은 제공 전까지 요금을 청구하지 않습니다.</p>
   </section>
 
@@ -553,7 +551,7 @@ export function ekodiBizHomepageServiceHtml() {
   var PRICING=${JSON.stringify(P)};
   var AUDIENCES=${JSON.stringify(HOMEPAGE_AUDIENCES)};
   var PLAN_FOR=${JSON.stringify(HOMEPAGE_PLAN_FOR_AUDIENCE)};
-  function planForAudience(){var m=PLAN_FOR[audience().id]||PLAN_FOR.personal;[].slice.call(document.querySelectorAll('[data-plan-for]')).forEach(function(el){el.textContent=m[el.getAttribute('data-plan-for')]||'';});[].slice.call(document.querySelectorAll('[data-plan-info-for]')).forEach(function(el){el.textContent=(m[el.getAttribute('data-plan-info-for')]||'')+'에 맞습니다.';});}
+  function planForAudience(){var m=PLAN_FOR[audience().id]||PLAN_FOR.personal;[].slice.call(document.querySelectorAll('[data-plan-for]')).forEach(function(el){el.textContent=m[el.getAttribute('data-plan-for')]||'';});[].slice.call(document.querySelectorAll('[data-plan-info-for]')).forEach(function(el){el.textContent=(m[el.getAttribute('data-plan-info-for')]||'')+'에 맞습니다.';});var pro=document.querySelector('[data-homepage-pro="'+audience().id+'"]');if(pro)pro.open=true;}
   var estimate=${estimateHomepageSubscription.toString()};
   var salesBuild=${buildHomepageSalesPlan.toString()};
   function $(id){return document.getElementById(id);}

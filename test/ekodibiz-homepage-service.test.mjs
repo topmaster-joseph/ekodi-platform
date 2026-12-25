@@ -247,10 +247,9 @@ test('church is a first-class homepage audience with per-plan church features (2
   assert.equal(church.submitAs, 'community', 'stored under the existing DB audience');
   assert.deepEqual(Object.keys(HOMEPAGE_CHURCH_PLAN_FEATURES), ['S1', 'S2', 'S3', 'S4']);
   const html = ekodiBizHomepageServiceHtml();
-  assert.match(html, /data-homepage-church-plans/);
   assert.match(html, /audience:audience\(\)\.submitAs\|\|audience\(\)\.id/);
   assert.match(html, /segment:audience\(\)\.id/);
-  assert.match(html, /대행 없음/);
+  assert.match(html, /data-homepage-church-ministry/);
   for (const rows of Object.values(HOMEPAGE_CHURCH_PLAN_FEATURES)) for (const [, st] of rows) assert.ok(['auto', 'setup', 'planned'].includes(st));
 });
 
@@ -268,7 +267,7 @@ test('plan cards describe each plan for the selected audience; no generic 9,900 
   assert.ok(!html.includes('모든 유형에서 기본형 월 9,900원으로 시작할 수 있습니다'));
   assert.match(html, /data-plan-for="S2"/);
   assert.match(html, /planForAudience\(\);update\(\);/);
-  assert.match(html, /주보·설교 영상·교회 소식/);
+  assert.match(html, /주보·영상 \+ 교적 50명/);
 });
 
 test('plan card prices stay on one line without forcing the page wider on phones', () => {
