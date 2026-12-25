@@ -13,7 +13,7 @@ test('homepage subscription is one business card linking directly to its native 
   assert.ok(card, 'homepage subscription appears alongside the other business areas');
   assert.equal(card[1], EKODIBIZ_HOMEPAGE_SERVICE_PATH);
   assert.ok(card[2].includes('홈페이지 제작·구독 안내'));
-  assert.equal((cards.match(/class="business-card"/g) || []).length, 9);
+  assert.equal((cards.match(/class="business-card"/g) || []).length, 10);
   for (const slug of ['software', 'solar', 'mall', 'consulting', 'trade', 'publishing', 'ai-ops', 'marketing']) {
     assert.ok(cards.includes('href="#business/' + slug + '"'), slug);
   }
