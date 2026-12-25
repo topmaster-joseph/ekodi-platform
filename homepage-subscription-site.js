@@ -69,18 +69,18 @@ p,li,dd{color:var(--muted)}dd a{color:var(--accent)}dl{display:grid;grid-templat
 /* 2026-12-25: 공용 작업공간 셸(workspace.css)이 body 글자·배경을 어두운 테마로 덮어 제목이 흰 바탕에 안 보이던 문제 — 구독 사이트는 자기 디자인 색을 끝까지 유지한다. */
 html[data-ekodi-shell-surface] body.design-site.design-site,html body.design-site.design-site{background:var(--bg)!important;color:var(--text)!important}
 .design-site :where(h1,h2,h3,h4){color:var(--text)}
-footer{width:min(880px,calc(100% - 32px));margin:0 auto 24px;padding:18px 0;border-top:1px solid var(--line);text-align:center;color:var(--muted);font-size:13px}footer a{color:var(--accent)}
+footer{width:min(1120px,calc(100% - 32px));margin:0 auto 24px;padding:28px 0 18px;border-top:1px solid var(--line);color:var(--muted);font-size:14px;line-height:1.7}footer a{color:var(--accent)}footer p{margin:.3rem 0}.hp-foot-main{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px 40px;align-items:start}.hp-foot-name{display:block;font-size:1.15rem;color:var(--text);letter-spacing:-.02em}.hp-foot-tag{margin:.2rem 0 0}.hp-foot-info{list-style:none;margin:0;padding:0;display:grid;gap:4px}.hp-foot-info b{display:inline-block;min-width:4.5em;color:var(--text);font-weight:600}.hp-foot-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.hp-foot-links a{display:inline-flex;align-items:center;min-height:40px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;text-decoration:none;font-size:13px;font-weight:600}.hp-foot-bottom{margin-top:22px;padding-top:14px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 18px;font-size:12px}.hp-foot-bottom p{margin:0}@media(max-width:700px){.hp-foot-main{grid-template-columns:1fr}.hp-foot-bottom{flex-direction:column}}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .hero{display:block;width:100%;max-height:420px;object-fit:cover;border-radius:18px;margin-bottom:16px}
 .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.gallery figure{margin:0}.gallery img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block}.gallery figcaption{font-size:12px;color:var(--muted)}
 .events{list-style:none;padding:0;margin:0}.events li{padding:8px 0;border-bottom:1px solid var(--line)}.events p{margin:.2rem 0 0}.post{padding:10px 0;border-bottom:1px solid var(--line)}.post h3{margin:0}.post .date{margin:0;font-size:12px}`;
 
-function shell({ title, description, canonical, robots, jsonLd = '', body, design = null, note = '' }) {
+function shell({ title, description, canonical, robots, jsonLd = '', body, design = null, note = '', footer = '' }) {
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${esc(title)}</title><meta name="description" content="${esc(description)}"><meta name="robots" content="${robots}"><link rel="canonical" href="${esc(canonical)}">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(canonical)}"><meta property="og:type" content="website">
 <style>${CSS}${HOMEPAGE_DESIGN_CSS}</style>${jsonLd ? `<script type="application/ld+json">${jsonLd}</script>` : ''}</head><body data-ekodi-stats="off" data-ekodi-customer-site="homepage-subscription"${design ? ` class="design-site" data-font="${design.font}" data-density="${design.density}" data-radius="${design.radius}" style="${designVariables(design)}"` : ''}>${body}
-<footer data-site-shell="footer">${note ? `<p data-homepage-photo-note>${esc(note)}</p>` : ''}이 홈페이지는 <a href="https://ekodi.kr/homepage">에코디비즈 홈페이지 구독</a>으로 운영됩니다.</footer></body></html>`;
+${footer || `<footer data-site-shell="footer">${note ? `<p data-homepage-photo-note>${esc(note)}</p>` : ''}<p class="hp-foot-credit">이 홈페이지는 <a href="https://ekodi.kr/homepage">에코디 홈페이지 구독</a>으로 운영됩니다 · © ${new Date().getFullYear()} EKODI(에코디)</p></footer>`}</body></html>`;
 }
 
 const MEDIA_PATH = /^hp-[a-z0-9]{8}\/[A-Za-z0-9._-]{1,120}$/;
@@ -116,7 +116,7 @@ export function renderHomepageSiteHtml(site, slug, mediaBase = '', { aiPhotos = 
   const sectionLabels={personal:['활동·연락 안내','작품과 활동'],franchise:['지점 이용 안내','공간과 서비스'],brand:['방문·이용 안내','브랜드와 공간'],food:['방문·이용 안내','음식과 공간'],build:['작업 상담 안내','공간과 작업'],service:['이용·교육 안내','서비스와 교육 현장'],farm:['구매·방문 안내','산지와 상품'],nonprofit:['모임·참여 안내','공동체 활동'],institution:['기관 이용 안내','교육·사업 현장'],organization:['조직·참여 안내','주요 활동'],event:['행사 안내','행사와 장소']}[design.field.id]||['안내','사진'];
   const sections={};
   if(info)sections.contact=renderDesignModule(moduleId('contact'),{id:'info',title:sectionLabels[0],items:[phone&&{title:'전화',body:phone},address&&{title:a.schema==='Event'?'장소':'주소',body:address},hours&&{title:a.schema==='Event'?'일정':'운영시간',body:hours}].filter(Boolean)},design);
-  if(gallery.length)sections.gallery=renderDesignModule(moduleId('gallery'),{title:sectionLabels[1],items:gallery.map(g=>({image:g.url,caption:g.caption||name}))},design);
+  if(gallery.length)sections.gallery=renderDesignModule(moduleId('gallery'),{title:sectionLabels[1],items:gallery.map((g,i)=>({image:g.url,caption:g.caption,alt:g.caption||`${name} 사진 ${i+1}`}))},design);
   if(events.length)sections.events=renderDesignModule(moduleId('events'),{title:'일정',items:events.map(e=>({title:e.title,date:kdate(e.event_date)+(e.event_time?' '+e.event_time:''),body:[e.place,e.note].filter(Boolean).join(' · ')}))},design);
   if(posts.length)sections.news=renderDesignModule(moduleId('news'),{id:'posts',title:'소식',items:posts.map(x=>({title:x.title,body:x.body,date:kdate(x.created_at)}))},design);
   const ordered=[...design.order,...Object.keys(sections)].filter((role,i,all)=>all.indexOf(role)===i&&sections[role]);
@@ -125,7 +125,13 @@ export function renderHomepageSiteHtml(site, slug, mediaBase = '', { aiPhotos = 
 ${renderDesignModule(moduleId('hero'),{kicker:a.label,title:site.headline||name,body:site.intro,image:hero,imageAlt:name,artwork:!hero,actions},design)}
 ${ordered.map(role=>sections[role]).join('')}
 </main>`;
-  return { status: 200, html: shell({ title: `${name} · EKODI`, description: site.intro || name, canonical, robots: 'index,follow', jsonLd: homepageSiteJsonLd(site, canonical), body, design, note: usesAiPhotos ? HOMEPAGE_PHOTO_NOTE : '' }) };
+  // 2026-12-25 소유자 지시 「구독 홈페이지 푸터를 개선해」: 고객 사이트의 푸터는 고객이 주인공 — 이름·연락처·바로가기·고객 저작권을 앞에,
+  // 에코디 제작 표기와 AI 사진 안내는 맨 아래 한 줄로 작게. EKODI 저작 표기를 포함해 공용 푸터가 따로 덧붙이지 않게 한다.
+  const year = new Date().getFullYear();
+  const footInfo = [phone && `<li><b>전화</b><a href="tel:${esc(tel(phone))}">${esc(phone)}</a></li>`, address && `<li><b>${a.schema === 'Event' ? '장소' : '주소'}</b>${esc(address)}</li>`, hours && `<li><b>${a.schema === 'Event' ? '일정' : '운영시간'}</b>${esc(hours)}</li>`].filter(Boolean).join('');
+  const footLinks = actions.map((x) => `<a href="${esc(x.url)}"${/^https:/.test(x.url) ? ' rel="noopener"' : ''}>${esc(x.label)}</a>`).join('');
+  const footer = `<footer data-site-shell="footer" data-homepage-footer="v2"><div class="hp-foot-main"><div><strong class="hp-foot-name">${esc(name)}</strong>${a.label ? `<p class="hp-foot-tag">${esc(a.label)}</p>` : ''}${footLinks ? `<nav class="hp-foot-links" aria-label="바로가기">${footLinks}</nav>` : ''}</div>${footInfo ? `<ul class="hp-foot-info">${footInfo}</ul>` : ''}</div><div class="hp-foot-bottom"><p class="hp-foot-copy">© ${year} ${esc(name)}</p><p class="hp-foot-credit">${usesAiPhotos ? `<span data-homepage-photo-note>${esc(HOMEPAGE_PHOTO_NOTE)}</span> · ` : ''}제작 <a href="https://ekodi.kr/homepage">에코디 홈페이지 구독</a> · © ${year} EKODI(에코디)</p></div></footer>`;
+  return { status: 200, html: shell({ title: `${name} · EKODI`, description: site.intro || name, canonical, robots: 'index,follow', jsonLd: homepageSiteJsonLd(site, canonical), body, design, footer }) };
 }
 
 export async function renderHomepageSubscriptionSite(request, env, slug, fetchImpl = fetch) {

@@ -33,7 +33,7 @@ test('published site is a generic one-page site with contact, safe links and str
   assert.equal(status, 200);
   assert.match(html, /index,follow/);
   assert.ok(html.includes('<link rel="canonical" href="https://ekodi.kr/hp-abcd1234">'));
-  for (const s of ['테스트상회', 'tel:01012345678', '전남 무안군 청계면', '매일 10:00~20:00', 'https://instagram.com/x', '에코디비즈 홈페이지 구독']) assert.ok(html.includes(s), s);
+  for (const s of ['테스트상회', 'tel:01012345678', '전남 무안군 청계면', '매일 10:00~20:00', 'https://instagram.com/x', '에코디 홈페이지 구독']) assert.ok(html.includes(s), s);
   assert.ok(!html.includes('javascript:'), 'unsafe link dropped');
   assert.ok(!/목포대/.test(html), 'no restaurant-specific copy');
   const ld = JSON.parse(html.split('<script type="application/ld+json">')[1].split('</script>')[0]);
@@ -97,4 +97,21 @@ test('subscription page labels every advertised feature with its real status', (
 test('subscription page CSP allows only the Supabase project origin besides self', () => {
   const csp = ekodiBizHomepageServiceResponse().headers.get('content-security-policy');
   assert.match(csp, /connect-src 'self' https:\/\/renzehysxirjilvdxacv\.supabase\.co;/);
+});
+
+test('customer footer v2: customer first, EKODI credit small, no repeated captions', () => {
+  const site = { published: true, audience: 'business', display_name: '테스트상회', headline: '동네 가게', intro: '소개', phone: '010-1234-5678', address: '전남 무안군 청계면', hours: '매일 10:00~20:00', links: [{ label: '인스타그램', url: 'https://instagram.com/x' }] };
+  const { html } = renderHomepageSiteHtml(site, 'hp-abcdef12', '', { aiPhotos: true });
+  const foot = html.slice(html.indexOf('<footer'));
+  assert.match(foot, /data-homepage-footer="v2"/);
+  assert.match(foot, /<strong class="hp-foot-name">테스트상회<\/strong>/);
+  assert.match(foot, /<li><b>전화<\/b><a href="tel:01012345678">010-1234-5678<\/a><\/li>/);
+  assert.match(foot, /<nav class="hp-foot-links" aria-label="바로가기">.*전화하기.*지도 보기.*인스타그램/);
+  assert.match(foot, new RegExp(`<p class="hp-foot-copy">© ${new Date().getFullYear()} 테스트상회</p>`));
+  // the shared footer adds its own EKODI copyright only when none is present: keep one in the credit line
+  assert.match(foot, /© \d{4} EKODI\(에코디\)/);
+  assert.match(foot, /data-homepage-photo-note/);
+  assert.ok(foot.indexOf('hp-foot-copy') < foot.indexOf('hp-foot-credit'), 'customer copyright before EKODI credit');
+  assert.doesNotMatch(html, /<figcaption>테스트상회<\/figcaption>/, 'AI photos no longer repeat the site name as caption');
+  assert.match(html, /alt="테스트상회 사진 1"/);
 });
