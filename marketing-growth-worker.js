@@ -2,6 +2,7 @@ import { runScheduledMetricsCollection } from './marketing-metrics-collector.js'
 import { mallPromotionBoard } from './mall-promotion-board.js';
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import { runMallAutonomousProfitLoop } from './mall-autonomous-profit-loop.js';
+import { unexpectedYoutubeChannel } from './channel-quick-connect-ui.js';
 import { ownedTenantAutopostSubject, runOwnedTenantAutopostCycle } from './owned-tenant-autopost-loop.js';
 import { d1SchemaReady } from './d1-schema-readiness.js';
 import { mallGrowthDashboardSnapshot } from './mall-growth-dashboard.js';
@@ -369,7 +370,9 @@ async function upsertPublishChannel(env, subject, {provider,channelType,displayN
   const autoProviders=ownedAutoSubject?['facebook','instagram','threads','youtube']:['facebook','instagram','threads'];
   const defaults=autoSubject?{autoPublishEnabled:autoProviders.includes(provider),maxPostsPerDay:1,minHoursBetweenPosts:6,publishWindowStart:'08:00',publishWindowEnd:'22:00',timezone:'Asia/Seoul',maxAttempts:5}:{autoPublishEnabled:false,maxPostsPerDay:0,minHoursBetweenPosts:0,publishWindowStart:'08:00',publishWindowEnd:'22:00',timezone:'Asia/Seoul',maxAttempts:5};
   const stored=safeParse(current?.config_json,{}),kept=stored.removedAt?{}:stored; // 삭제했던 채널을 다시 연결하면 새 채널로 시작한다.
-  const config={...defaults,...kept,credentialMode:'oauth-vault',oauthConnectionId:connectionId};
+  // CHANNEL-QUICK-CONNECT-001: 이 사이트의 채널이 아닌 채널이 연결되면 잘못 올라가지 않게 자동게시를 끈 채로 둔다(관리자가 켜면 그대로 존중).
+  const held=provider==='youtube'&&!kept.autoPublishSource&&unexpectedYoutubeChannel(subject,externalId)?{autoPublishEnabled:false,autoPublishSource:'manual'}:{};
+  const config={...defaults,...kept,...held,credentialMode:'oauth-vault',oauthConnectionId:connectionId};
   const auto=config.autoPublishEnabled!==false;
   const status=auto?'active':'paused';
   await env.DB.prepare(`INSERT INTO marketing_publish_channels(subject_type,subject_key,provider,channel_type,display_name,external_account_id,credential_ref,status,config_json,last_check_at,last_error,created_at,updated_at)

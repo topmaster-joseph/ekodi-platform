@@ -1,6 +1,7 @@
 // CHANNEL-STATUS-BOARD-010 · 최고관리자 '사이트별 채널 자동화 현황'.
 // 각 사이트 관리자 현황판과 같은 부품(channel-status-board-ui.js)·같은 API로 사이트마다 그려, 여기서 바로 켜고 끈다.
 import { CHANNEL_STATUS_BOARD_CSS, channelStatusRows, channelStatusBoardHtml, bindChannelStatusBoard } from './channel-status-board-ui.js';
+import { EXPECTED_YOUTUBE_CHANNELS, QUICK_CONNECT_CSS, QUICK_CONNECT_PATHS } from './channel-quick-connect-ui.js';
 import { CHANNEL_CENTER_TABS_CSS, channelLinkCheckRows, channelLinkCheckHtml } from './channel-center-tabs-ui.js';
 
 const API = '/marketing-publish-api';
@@ -20,6 +21,12 @@ function toggleSiteFrame(button) {
   frame.scrollIntoView({ block:'nearest', behavior:'smooth' });
 }
 const token = () => (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('ekodi-auth-token')) || '';
+
+// CHANNEL-QUICK-CONNECT-001: 채널을 아는데 아직 연결되지 않은 사이트. 누르면 그 사이트 사이트관리의 「빠른 연결」로 간다.
+export function pendingYoutubeSites(boards = []) {
+  return Object.entries(EXPECTED_YOUTUBE_CHANNELS).filter(([key]) => !(boards.find(b => b.key === key)?.rows || []).some(r => r.provider === 'youtube' && r.state !== 'reconnect'))
+    .map(([key, channel]) => ({ key, name:channel.name, handle:channel.handle, href:QUICK_CONNECT_PATHS[key] }));
+}
 
 async function api(site, path, options = {}) {
   const q = site ? `${path.includes('?') ? '&' : '?'}subject_type=tenant&subject_key=${encodeURIComponent(site)}` : '';
@@ -71,6 +78,8 @@ export async function loadSiteBoards(root) {
     root.querySelectorAll('[data-scb-filter]').forEach(button => { const n = button.querySelector('.cct-count'); if (n) { n.textContent = String(counts[button.dataset.scbFilter] ?? ''); n.classList.toggle('bad', ['needs','links'].includes(button.dataset.scbFilter) && Number(counts[button.dataset.scbFilter]) > 0); } });
     const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
     root.querySelector('.scb-list').innerHTML = boards.map(b => `<div class="scb-site" data-site="${esc(b.key)}" data-needs="${b.needs}">${b.html}${/\/publishing$/.test(b.adminHref) ? `<button type="button" class="scb-manage" data-scb-manage="${esc(b.adminHref)}" data-scb-label="${esc(b.label)} 채널관리 화면 펼치기">${esc(b.label)} 채널관리 화면 펼치기</button>` : ''}${b.adminHref ? `<a class="scb-open" href="${esc(b.adminHref)}">채널관리 열기 →</a>` : ''}</div>`).join('');
+    const pending = pendingYoutubeSites(boards);
+    if (pending.length) root.querySelector('.scb-list').insertAdjacentHTML('afterbegin', `<section class="cqc"><h2>연결이 필요한 유튜브 채널</h2>${pending.map(p => `<div class="cqc-row"><div><strong>${esc(p.name)}</strong><small>${esc(p.handle)}</small></div><a class="button primary" href="${esc(p.href)}">연결하러 가기</a></div>`).join('')}</section>`);
     const shown = new Set(boards.map(b => b.key)), more = Object.entries(MORE_SITES).filter(([key]) => !shown.has(key));
     if (more.length) root.querySelector('.scb-list').insertAdjacentHTML('beforeend', `<div class="scb-more"><h3>채널을 아직 연결하지 않은 사이트</h3><div class="cct-tabs">${more.map(([, [label, href]]) => `<button type="button" data-scb-manage="${esc(href)}" data-scb-label="${esc(label)}">${esc(label)}</button>`).join('')}</div></div>`);
     root.querySelectorAll('[data-scb-manage]').forEach(button => { button.onclick = () => toggleSiteFrame(button); });
@@ -88,7 +97,7 @@ function mount() {
   if (!panel || document.getElementById('ekodiSiteChannelBoards')) return Boolean(panel);
   const root = document.createElement('div');
   root.id = 'ekodiSiteChannelBoards';
-  root.innerHTML = `<style>${CHANNEL_STATUS_BOARD_CSS}${CHANNEL_CENTER_TABS_CSS}#ekodiSiteChannelBoards{margin:0 0 20px;min-width:0;max-width:100%;box-sizing:border-box}#ekodiSocialAccountRegistry,#ekodiSiteChannelBoards *{min-width:0;box-sizing:border-box}#ekodiSiteChannelBoards .cct-count{min-width:20px}.scb-reload,.scb-manage{min-height:40px;padding:6px 14px;border:1px solid #cfd8cb;border-radius:9px;background:#fff;color:#24412f;font:700 14px/1.3 inherit;font-family:inherit;cursor:pointer}.scb-manage{margin:0 10px 6px 0}.scb-frame{display:block;width:100%;height:min(85vh,1000px);margin:8px 0;border:1px solid #cfd8cb;border-radius:12px;background:#fff}.scb-more h3{margin:12px 0 8px;font-size:1rem}.scb-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.scb-head h2{margin:0;font-size:1.15rem}.scb-status{color:#475467;font-size:.9rem}.scb-site{margin:0 0 18px}#ekodiSiteChannelBoards .csb{margin-bottom:8px}.scb-site[hidden],.scb-list[hidden],.scb-links[hidden]{display:none!important}.scb-open{display:inline-block;margin:0 0 6px;font-weight:700;color:#0b5cab}</style>
+  root.innerHTML = `<style>${QUICK_CONNECT_CSS}${CHANNEL_STATUS_BOARD_CSS}${CHANNEL_CENTER_TABS_CSS}#ekodiSiteChannelBoards{margin:0 0 20px;min-width:0;max-width:100%;box-sizing:border-box}#ekodiSocialAccountRegistry,#ekodiSiteChannelBoards *{min-width:0;box-sizing:border-box}#ekodiSiteChannelBoards .cct-count{min-width:20px}.scb-reload,.scb-manage{min-height:40px;padding:6px 14px;border:1px solid #cfd8cb;border-radius:9px;background:#fff;color:#24412f;font:700 14px/1.3 inherit;font-family:inherit;cursor:pointer}.scb-manage{margin:0 10px 6px 0}.scb-frame{display:block;width:100%;height:min(85vh,1000px);margin:8px 0;border:1px solid #cfd8cb;border-radius:12px;background:#fff}.scb-more h3{margin:12px 0 8px;font-size:1rem}.scb-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.scb-head h2{margin:0;font-size:1.15rem}.scb-status{color:#475467;font-size:.9rem}.scb-site{margin:0 0 18px}#ekodiSiteChannelBoards .csb{margin-bottom:8px}.scb-site[hidden],.scb-list[hidden],.scb-links[hidden]{display:none!important}.scb-open{display:inline-block;margin:0 0 6px;font-weight:700;color:#0b5cab}</style>
     <div class="scb-head"><h2>사이트별 채널관리</h2><button type="button" class="scb-reload">새로고침</button><span class="scb-status" role="status"></span></div>
     <div class="cct-tabs" role="tablist" aria-label="사이트별 채널관리 보기">
       <button type="button" role="tab" data-scb-filter="all" aria-selected="true">전체 <span class="cct-count"></span></button>

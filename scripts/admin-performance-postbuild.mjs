@@ -159,6 +159,7 @@ const staticVersionInputs = [
   'site-channel-boards-admin.js',
   'channel-status-board-ui.js',
   'channel-center-tabs-ui.js',
+  'channel-quick-connect-ui.js',
 ];
 function normalizeVersionedAdminAsset(value) {
   const asset = String(value || '').split(/[?#]/)[0].replace(/^\.\//, '').replace(/^\//, '').replace(/^admin\//, '');
