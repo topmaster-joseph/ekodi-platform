@@ -167,7 +167,7 @@
   });
   // 「신청현황」은 로그인·신청 마감과 관계없이 항상 보인다.
   const tabs=[...root.querySelectorAll('[data-se-tab]')];
-  const reloadApplicants=window.EKODIActivityApplicants?.mount($('[data-se-applicants]'),endpoint.replace('/event?','/event/applicants?'),{onCount:n=>{$('[data-se-count]').textContent=' '+n}});
+  const reloadApplicants=window.EKODIActivityApplicants?.mount($('[data-se-applicants]'),endpoint.replace('/event?','/event/applicants?'),{headers,onCount:n=>{$('[data-se-count]').textContent=n+'건'}});
   function selectTab(name){
     for(const tab of tabs){const on=tab.dataset.seTab===name;tab.setAttribute('aria-selected',String(on));tab.tabIndex=on?0:-1;$('[data-se-panel="'+tab.dataset.seTab+'"]').hidden=!on}
   }
@@ -191,6 +191,7 @@
   });
   // 로그인 확인이 늦게 끝나면 한 번 더 읽는다. 이미 입력 중인 내용은 건드리지 않는다.
   window.addEventListener('ekodi:mission-auth-changed',()=>{
+    void reloadApplicants?.();
     const now=token(),before=lastToken;if(now===before)return;lastToken=now;
     // 로그아웃하면 화면에 남은 계정의 신청 내용을 지운다.
     if(before&&!now){own=null;form.reset();$('[data-se-done]').hidden=true;void load();return}
