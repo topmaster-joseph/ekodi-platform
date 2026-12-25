@@ -22,5 +22,7 @@ test('home offers exactly KO and EN, reflects the current language and keeps log
   assert.match(js,/setAttribute\('aria-pressed',String\(el\.dataset\.bizLocale===locale\)\)/);
   assert.match(js,/applyLocale\(\{persist:true,announce:true\}\)/);
   // Logout must reach the identity provider so the session is revoked, not only hidden.
-  assert.match(worker,/connect-src 'self' https:\/\/renzehysxirjilvdxacv\.supabase\.co;/);
+  // The payment adapter is the deployed entry point and sets the final header, so both must agree.
+  const adapter=await read('ekodibiz-payment-architecture.js');
+  for(const source of [worker,adapter])assert.match(source,/connect-src 'self' https:\/\/renzehysxirjilvdxacv\.supabase\.co;/);
 });
