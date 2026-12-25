@@ -11,7 +11,7 @@
 // database; the browser never sees another member's data.
 export const CHECKIN_ROUTE='checkin';
 const PREFIX='/checkin';
-export const CHECKIN_VERSION='2026-12-25.v8';
+export const CHECKIN_VERSION='2026-12-26.v9';
 export const CHECKIN_SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const PUBLISHABLE='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 
@@ -32,7 +32,7 @@ export const CHECKIN_SITES=Object.freeze({
 // site-member-menu subjects → check-in site keys.
 export const CHECKIN_SUBJECT_SITE=Object.freeze({'ekodi-church':'church',ekodimission:'mission',cgma:'cgma','ekodi-biz':'biz',mnubiz:'mnubiz',jubilee:'jubilee',open:'open'});
 const PRESENCE_API=`${'https://renzehysxirjilvdxacv.supabase.co'}/functions/v1/presence-attendance-api`;
-const API_QUERY=new Set(['tenant','open','mine','qr','session_id','overview','search','attendees']);
+const API_QUERY=new Set(['tenant','open','mine','qr','session_id','overview','search','attendees','admin']);
 
 const CSP=`default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' ${CHECKIN_SUPABASE_URL}; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'`;
 // The 최고관리자 참여관리 panel (ekodi.kr/admin, same origin) embeds the manager console.
@@ -102,6 +102,11 @@ export function manageHtml(){
 <section id="ckConsole" hidden>
   <div class="ck-row"><select id="ckSessions" aria-label="모임 선택"></select><button type="button" id="ckReload">새로고침</button></div>
   <form id="ckNew" class="ck-row"><input name="title" maxlength="160" required placeholder="새 모임·행사 이름 (예: 주일모임)"><input name="starts_at" type="datetime-local" required aria-label="시작 시각"><button>모임 열기</button></form>
+  <form id="ckEdit" class="ck-admin" hidden>
+    <strong>선택한 모임 수정</strong>
+    <div class="ck-row"><input name="title" maxlength="160" required aria-label="모임 이름"><input name="starts_at" type="datetime-local" required aria-label="시작 시각"><select name="status" aria-label="출석 접수 상태"><option value="open">접수 중</option><option value="closed">마감</option></select><button>수정 저장</button><button type="button" id="ckDelete" class="ck-ghost">모임 삭제</button></div>
+    <p class="ck-note">최고관리자는 지난 모임도 언제든지 등록·수정·삭제할 수 있습니다. 위 「모임 열기」에 지난 날짜를 넣으면 지난 모임이 등록됩니다.</p>
+  </form>
   <div id="ckQrPanel" hidden>
     <h2>출석 요청 <span id="ckPendingCount"></span></h2>
     <div class="ck-row"><button type="button" id="ckApproveMatched">명단 일치 모두 승인</button></div>
@@ -116,6 +121,7 @@ export function manageHtml(){
     <p class="ck-note">모든 QR 출석은 「출석 요청」으로 들어오고, 승인해야 출석으로 기록됩니다. 교회 교적과 연결된 분은 교회 출결 내역에도 반영됩니다. 현장 QR을 새로 만들면 이전 현장 QR은 쓸 수 없습니다(주보 QR은 그대로). 잘못 승인한 경우 아래 「출석자 관리」에서 체크해제·삭제하거나 <a id="ckOperator" href="#">현장 출결 관리</a>에서 연결 해제할 수 있습니다.</p>
     <h2>출석자 관리 <span id="ckAttCount"></span></h2>
     <p class="ck-note">체크해제·체크선택으로 출석을 바로 고치고, 잘못 들어온 기록은 삭제할 수 있습니다. 교회 출결에도 같이 반영됩니다.</p>
+    <form id="ckAddAtt" class="ck-row" hidden><input name="name" maxlength="120" required list="ckPeople" autocomplete="off" placeholder="출석자 이름" aria-label="출석자 이름"><datalist id="ckPeople"></datalist><select name="status" aria-label="출석 상태"><option value="present">출석</option><option value="late">지각</option><option value="excused">공결</option></select><button>출석 등록</button></form>
     <ul id="ckAttendees" class="ck-reqs"></ul>
     <h2>최근 승인된 QR 출석</h2><ul id="ckRecent" class="ck-list"></ul>
   </div>
@@ -242,7 +248,7 @@ async function loadGiving(year){const t=await token();
 
 export const CHECKIN_MANAGE_JS=`import {SITES,consumeHandoff,token,loginUrl,api,$,when} from './common.js?v=${CHECKIN_VERSION}';
 const q=new URLSearchParams(location.search);let key=SITES[q.get('site')||'']?q.get('site'):'church';let site=SITES[key];
-let selected=q.get('s')||'',qr=null,timer=0,busy=false;
+let selected=q.get('s')||'',qr=null,timer=0,busy=false,superadmin=false,adminSessions=[],sessions=[];
 const embed=q.get('embed')==='1';if(embed)document.documentElement.dataset.ckEmbed='1';
 $('ckSitePick').replaceChildren(...Object.entries(SITES).map(([k,v])=>Object.assign(document.createElement('option'),{value:k,textContent:v.name,selected:k===key})));
 $('ckSitePick').onchange=e=>{const u=new URL(location.href);u.searchParams.set('site',e.target.value);u.searchParams.delete('s');location.href=u.toString()};
@@ -259,10 +265,25 @@ async function loadSessions(){const r=await api(site.tenant,'GET',null);
  if(r.status===401){say('로그인이 필요합니다.');$('ckLogin').href=loginUrl();$('ckLogin').hidden=false;return false}
  if(r.status===403){say('현재 계정은 '+site.name+' 출석 관리 권한이 없습니다.');return false}
  if(r.status!==200){say('출석 서비스에 연결하지 못했습니다. (HTTP '+r.status+')');return false}
- const list=(r.data.sessions||[]);say(site.name+' 관리자 권한 확인 완료');$('ckConsole').hidden=false;
+ let list=(r.data.sessions||[]);await loadAdmin();if(superadmin)list=adminSessions;sessions=list;say(site.name+(superadmin?' 최고관리자':' 관리자')+' 권한 확인 완료');$('ckConsole').hidden=false;
  $('ckSessions').innerHTML=list.length?list.map(x=>'<option value="'+x.id+'">'+x.title.replace(/[<>&"]/g,'')+' · '+when(x.starts_at)+(x.status==='open'?'':' (마감)')+'</option>').join(''):'<option value="">열린 모임이 없습니다 — 아래에서 모임을 여세요</option>';
  if(!list.some(x=>x.id===selected))selected=(list.find(x=>x.status==='open')||list[0]||{}).id||'';
- $('ckSessions').value=selected;return true}
+ $('ckSessions').value=selected;fillEdit();return true}
+// EKODI-PRESENCE-SUPERADMIN-001: 최고관리자 — 모임·출석자를 언제든지 등록·수정·삭제. 권한은 서버가 매번 다시 확인한다.
+const ADMIN_MSG={superadmin_required:'최고관리자만 할 수 있습니다',session_not_found:'모임을 찾을 수 없습니다',invalid_session:'모임 이름과 시각을 확인해 주세요',name_required:'이름을 입력해 주세요',name_ambiguous:'같은 이름이 여러 명입니다. 이름 뒤에 구분을 붙여 등록해 주세요(예: 홍길동B)',attendance_not_found:'출석 기록을 찾을 수 없습니다'};
+async function loadAdmin(){const r=await api(site.tenant,'GET',null,'&admin=1');superadmin=r.status===200&&r.data.superadmin===true;adminSessions=superadmin?r.data.sessions||[]:[];
+ $('ckAddAtt').hidden=!superadmin;if(superadmin)$('ckPeople').replaceChildren(...(r.data.people||[]).map(n=>Object.assign(document.createElement('option'),{value:n})))}
+function localTime(v){const d=new Date(v);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)}
+function fillEdit(){const x=sessions.find(v=>v.id===selected);$('ckEdit').hidden=!superadmin||!x;if(!x)return;const f=$('ckEdit');f.elements.title.value=x.title;f.elements.starts_at.value=localTime(x.starts_at);f.elements.status.value=x.status==='open'?'open':'closed'}
+async function admin(action,data,done){if(busy)return false;busy=true;try{const r=await api(site.tenant,'POST',{action,data});
+ if(r.status!==200){say('처리하지 못했습니다. '+(ADMIN_MSG[r.data.error]||'('+(r.data.error||r.status)+')'));return false}
+ say(done);return true}finally{busy=false}}
+$('ckEdit').onsubmit=async e=>{e.preventDefault();const f=e.target.elements;
+ if(await admin('admin_session_save',{session_id:selected,title:f.title.value.trim(),starts_at:new Date(f.starts_at.value).toISOString(),status:f.status.value},'모임을 수정했습니다.')){const m=access.textContent;await loadSessions();await loadQr(false);say(m)}};
+$('ckDelete').onclick=async()=>{const x=sessions.find(v=>v.id===selected);if(!x||!confirm('「'+x.title+' · '+when(x.starts_at)+'」 모임과 이 모임의 출석 기록·요청을 모두 삭제할까요? 되돌릴 수 없습니다.'))return;
+ if(await admin('admin_session_delete',{session_id:selected},'모임을 삭제했습니다.')){const m=access.textContent;selected='';qr=null;await loadSessions();await loadQr(false);say(m)}};
+$('ckAddAtt').onsubmit=async e=>{e.preventDefault();const f=e.target.elements;const name=f.name.value.trim();
+ if(await admin('admin_attendance_save',{session_id:selected,name,status:f.status.value},name+'님을 등록했습니다.')){f.name.value='';await loadAttendees();await loadQr(false)}};
 function renderRequests(){const reqs=qr.requests||[];$('ckPendingCount').textContent=reqs.length?'('+reqs.length+'건)':'';
  $('ckApproveMatched').disabled=!reqs.some(x=>x.roster_source);
  $('ckRequests').replaceChildren(...(reqs.length?reqs.map(x=>{const li=document.createElement('li');
@@ -282,7 +303,7 @@ async function loadQr(rotate){if(!selected){$('ckQrPanel').hidden=true;return}
  $('ckQrHint').textContent=qr.status==='open'?'현장 화면용 QR · 이 모임에만 출석 요청':'마감된 모임입니다 — 출석 요청을 받지 않습니다';
  if(changed)draw($('ckQr'),checkinUrl(),220);
  $('ckCounts').textContent='전체 출석 '+qr.attended+'명 · 승인된 QR 출석 '+qr.qr_attended+'명 · 승인 대기 '+qr.qr_pending+'건';
- renderRequests();loadAttendees().catch(()=>{});
+ renderRequests();if(!$('ckAttendees').contains(document.activeElement)||document.activeElement.tagName!=='SELECT')loadAttendees().catch(()=>{});
  $('ckRecent').innerHTML=(qr.recent||[]).map(x=>'<li>'+String(x.name||'').replace(/[<>&"]/g,'')+' · '+when(x.at)+(x.status==='late'?' · 지각':'')+'</li>').join('')||'<li>아직 승인된 QR 출석이 없습니다</li>';
  history.replaceState(null,'','?site='+key+'&s='+selected+(embed?'&embed=1':''))}
 // EKODI-PRESENCE-MANAGE-001: 출석자 체크해제·체크선택·삭제.
@@ -296,6 +317,9 @@ async function loadAttendees(){if(!selected)return;const r=await api(site.tenant
   const info=document.createElement('span');info.textContent=(x.name||'이름 없음')+' · '+(ST[x.status]||x.status)+' · '+when(x.at);
   const del=document.createElement('button');del.type='button';del.className='ck-ghost';del.textContent='삭제';
   del.onclick=()=>{if(confirm((x.name||'이 분')+'님의 이 모임 출석 기록을 삭제할까요? 되돌릴 수 없습니다.'))manage([{attendance_id:x.id,op:'delete'}])};
+  if(superadmin&&x.status!=='retracted'){const pick=document.createElement('select');pick.setAttribute('aria-label',(x.name||'')+' 출석 상태');
+   pick.append(...['present','late','excused'].map(v=>Object.assign(document.createElement('option'),{value:v,textContent:ST[v],selected:v===x.status})));
+   pick.onchange=async()=>{await admin('admin_attendance_save',{attendance_id:x.id,status:pick.value},(x.name||'')+'님을 '+ST[pick.value]+'(으)로 수정했습니다.');await loadAttendees()};li.append(box,info,pick,del);return li}
   li.append(box,info,del);return li}):[Object.assign(document.createElement('li'),{textContent:'아직 출석자가 없습니다'})]))}
 async function manage(items){if(busy)return;busy=true;try{const r=await api(site.tenant,'POST',{action:'attendance_manage',data:{items}});
  if(r.status!==200){say('처리하지 못했습니다. ('+(r.data.error||r.status)+')');return}
@@ -303,7 +327,7 @@ async function manage(items){if(busy)return;busy=true;try{const r=await api(site
  say(res.filter(x=>x.result).map(x=>L[x.result]).join(', ')+' 완료'+(err.length?' · 처리 못함 '+err.length+'건':''))}finally{busy=false}
  await loadQr(false)}
 function poll(){clearInterval(timer);timer=setInterval(()=>{if(!document.hidden&&selected&&!busy)loadQr(false).catch(()=>{})},15000)}
-$('ckSessions').onchange=e=>{selected=e.target.value;qr=null;loadQr(false)};
+$('ckSessions').onchange=e=>{selected=e.target.value;fillEdit();qr=null;loadQr(false)};
 $('ckReload').onclick=async()=>{await loadSessions();await loadQr(false)};
 $('ckApproveMatched').onclick=()=>{const items=(qr.requests||[]).filter(x=>x.roster_source).map(x=>({observation_id:x.id,decision:'approve'}));if(items.length&&confirm('명단과 일치하는 '+items.length+'건을 모두 승인할까요?'))review(items)};
 $('ckRotate').onclick=async()=>{if(!confirm('현장 QR을 새로 만들면 이전 현장 QR은 쓸 수 없습니다(주보 QR은 그대로). 계속할까요?'))return;await loadQr(true);say('새 현장 QR을 만들었습니다.')};
@@ -330,12 +354,13 @@ export const CHECKIN_CSS=`*{box-sizing:border-box}[hidden]{display:none!importan
 .ck-join{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:4px 16px 2px;margin-top:12px}.ck-join h2{margin-top:.8em}.ck-join p{margin:.4em 0;color:#374151}.ck-btn-alt{background:#fff;color:#0f766e;border:2px solid #0f766e}
 .ck-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.ck-tabs a{padding:6px 12px;border-radius:999px;border:1px solid #d1d5db;color:#374151;text-decoration:none;background:#fff}.ck-tabs a[aria-current]{background:#0f766e;color:#fff;border-color:#0f766e}
 .ck-row{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.ck-row>*{font:inherit;padding:9px 12px;border-radius:10px;border:1px solid #d1d5db;background:#fff}.ck-row select,.ck-row input[name=title]{flex:1 1 220px}.ck-row button{background:#0f766e;color:#fff;border-color:#0f766e;cursor:pointer}
-.ck-qrbox{display:flex;flex-direction:column;align-items:center;gap:6px;background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:16px;text-align:center}.ck-qrbox img,.ck-qrbox canvas{width:260px;max-width:70vw;height:auto}
+.ck-qrbox{overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:center;gap:6px;background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:16px;text-align:center}.ck-qrbox img,.ck-qrbox canvas{width:260px;max-width:70vw;height:auto}
 .ck-counts{margin:10px 0;font-weight:700;color:#0f766e}.ck-note{font-size:.88rem;color:#6b7280}.ck-list{padding-left:1.2em;margin:0}
 .ck-full{position:fixed;inset:0;z-index:50;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;text-align:center}.ck-full strong{font-size:1.6rem}.ck-full img,.ck-full canvas{max-width:80vmin;height:auto}
 .ck-choices{display:grid;gap:8px;margin-top:10px}.ck-choices .ck-btn{margin:0;border:0;font:inherit;cursor:pointer}.ck-links{display:flex;gap:14px;flex-wrap:wrap}
 .ck-qrgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin:10px 0}.ck-qrbox .ck-row{justify-content:center}.ck-qrbox a{padding:9px 12px;border-radius:10px;border:1px solid #d1d5db;color:#0f766e;text-decoration:none}
 .ck-reqs{list-style:none;padding:0;margin:6px 0;display:grid;gap:6px}.ck-reqs li{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:8px 10px}.ck-reqs span{flex:1 1 220px}.ck-reqs input[type=checkbox]{width:22px;height:22px;accent-color:#0f766e}.ck-reqs button{font:inherit;padding:7px 12px;border-radius:10px;border:1px solid #0f766e;background:#0f766e;color:#fff;cursor:pointer}.ck-reqs button.ck-ghost{background:#fff;color:#991b1b;border-color:#fca5a5}
+.ck-admin{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:10px 12px;margin:8px 0}.ck-admin .ck-row{margin:6px 0}.ck-row button.ck-ghost{background:#fff;color:#991b1b;border-color:#fca5a5}.ck-reqs select,#ckAddAtt input{font:inherit;padding:7px 8px;border-radius:10px;border:1px solid #d1d5db;background:#fff}#ckAddAtt input{flex:1 1 180px}
 .ck-sitepick{display:flex;gap:8px;align-items:center;margin:0 0 10px;font-weight:700}.ck-sitepick select{font:inherit;padding:8px 10px;border-radius:10px;border:1px solid #d1d5db;background:#fff;min-width:180px}
 html[data-ck-embed] .ck-kicker,html[data-ck-embed] h1,html[data-ck-embed] .ck-sitepick,html[data-ck-embed] .ck-foot{display:none}html[data-ck-embed] .ck-wrap{padding-top:6px;max-width:none}
 .ck-foot{max-width:820px;margin:20px auto;padding:0 14px;color:#6b7280;font-size:.8rem}
