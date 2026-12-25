@@ -27,11 +27,11 @@ test('refund policy carries the statutory periods, refund deadline and operator 
     '213-13-01959', '2023-전남무안-0153', 'joseph@ekodibiz.kr', '백련동1길 17-4']) {
     assert.ok(html.includes(needle), needle);
   }
-  assert.doesNotMatch(html, /<script/i, 'legal page stays static and script-free');
+  assert.doesNotMatch(html.replace('<script src="/shell/unified-user-auth.js" defer></script>', ''), /<script/i, 'legal page stays static; only the shared login module is allowed');
   assert.doesNotMatch(html, /ekodibiz@gmail\.com/, 'refund support contact uses business email only');
   assert.equal((html.match(/<header\b/g) || []).length, 1, 'single EKODIBIZ header');
   assert.equal((html.match(/<footer\b/g) || []).length, 1, 'single EKODIBIZ footer');
-  assert.match(html, /<header class="topbar" data-site-shell="header" role="banner">/);
+  assert.match(html, /<header class="topbar" data-site-shell="header" data-ekodi-auth-header="native" role="banner">/);
   assert.match(html, /<footer class="footer" data-site-shell="footer"/);
   assert.match(html, /href="\/ekodibiz\/#business"/, 'service-local business navigation works from refund path');
   assert.match(html, /href="mailto:joseph@ekodibiz\.kr"/, 'support email link is actionable');

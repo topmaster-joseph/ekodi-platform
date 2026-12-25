@@ -41,7 +41,7 @@ function canonicalSession(){
 function loginSite(){
   const service=String(document.documentElement.dataset.ekodiService||document.body?.dataset?.ekodiService||'').trim().toLowerCase();
   const first=location.pathname.split('/').filter(Boolean)[0]?.toLowerCase()||'';
-  const aliases={ekodi:'portal',my:'my',ekodichurch:'church',ekodimission:'mission',ekodibiz:'biz',ekodimall:'mall',seonammedi:'seonammedi',cgma:'cgma'};
+  const aliases={ekodi:'portal',my:'my',ekodichurch:'church',ekodimission:'mission',ekodibiz:'biz',homepage:'space',ekodimall:'mall',seonammedi:'seonammedi',cgma:'cgma'};
   // AUTH-RETURN-PREVIOUS-PAGE-001: 여러 사이트가 함께 쓰는 공통 화면틀(ekodi·community)로 그려진 사이트(예: 경영동문회)는 그 틀의
   // 로그인 영역이 아니라 이 페이지 기준으로 고른다 — 아니면 커뮤니티 첫화면으로 돌아갔다. space 영역은 같은 출처 어느 화면으로든 돌아온다.
   const sharedFrame=service==='ekodi'||(service==='community'&&first&&first!=='community');
@@ -56,6 +56,9 @@ function originalPageLogin(){
   return auth.href;
 }
 function activeUserHeader(){
+  // UNIFIED-AUTH-NATIVE-HEADER-001: 공통 머리글 모듈 없이 자체 머리글만 쓰는 화면(에코디비즈)은 이 표지로 공통 로그인 표시만 받는다.
+  const native=document.querySelector('header[data-ekodi-auth-header="native"]');
+  if(native&&native.getClientRects().length)return native;
   if(window.EKODIUserUIHeader?.getState?.().enabled!==true)return null;
   for(const header of document.querySelectorAll('header[data-ekodi-user-header-root],header[data-ekodi-user-header-fixed]')){
     if(header.closest('[data-ekodi-shell-root]'))continue;
