@@ -32,12 +32,14 @@ export const EKODIBIZ_MENU = Object.freeze([
 const current = (id, active) => (id === active ? ' aria-current="page"' : '');
 
 export function ekodiBizHeaderHtml(active = '') {
-  return `<header class="topbar" data-site-shell="header" role="banner">
+  return `<header class="topbar" data-site-shell="header" data-ekodi-auth-header="native" role="banner">
   <a class="brand" href="/ekodibiz" aria-label="에코디비즈 홈"><svg viewBox="0 0 64 64" width="26" height="26" fill="none" aria-hidden="true" focusable="false"><path d="M 8 16 H 22 C 33 16 29 25 41 25 H 56 M 8 48 H 22 C 33 48 29 39 41 39 H 56" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>EKODIBIZ</span></a>
+  <div class="header-actions" data-ekodi-header-actions><span class="ekodi-unified-auth" data-ekodi-unified-auth="v1"><a class="ekodi-unified-auth__link" href="/auth/?site=space">로그인</a></span></div>
   <nav aria-label="에코디비즈 주요 메뉴">
 ${EKODIBIZ_MENU.map((m) => `    <a href="${m.href}"${current(m.id, active)}>${m.label}</a>`).join('\n')}
   </nav>
-</header>`;
+</header>
+<script src="/shell/unified-user-auth.js" defer></script>`;
 }
 
 export function ekodiBizFooterHtml(active = '') {
@@ -56,13 +58,14 @@ export const EKODIBIZ_CHROME_CSS = `
     :root{--biz-header-h:64px}html{scroll-padding-top:calc(var(--biz-header-h) + 12px)}
     .topbar{position:sticky;top:0;z-index:20;width:100%;min-height:64px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px max(16px,calc((100vw - 1040px)/2));border-bottom:1px solid var(--line);background:var(--card)}
     .topbar .brand{display:inline-flex;align-items:center;gap:8px;font-size:16px;font-weight:900;letter-spacing:.08em;white-space:nowrap;color:var(--text);text-decoration:none}
-    .topbar .brand svg{flex:none;color:var(--accent)}.topbar nav{display:flex;gap:2px}.topbar nav a{display:inline-flex;min-height:44px;align-items:center;justify-content:center;padding:8px 10px;border-radius:9px;font-size:14px;line-height:1.3;color:var(--text);text-decoration:none;word-break:keep-all}
+    .topbar .brand svg{flex:none;color:var(--accent)}.topbar nav{display:flex;gap:2px;margin-left:auto}.header-actions{order:3;flex:none;display:flex;align-items:center}.header-actions .ekodi-unified-auth{margin:0;max-width:none;font-size:14px}.header-actions .ekodi-unified-auth[data-ekodi-unified-auth] a{display:inline-flex!important;align-items:center;min-height:40px;padding:0 6px;font-weight:700!important;color:var(--accent);text-decoration:none;white-space:nowrap}.topbar nav a{display:inline-flex;min-height:44px;align-items:center;justify-content:center;padding:8px 10px;border-radius:9px;font-size:14px;line-height:1.3;color:var(--text);text-decoration:none;word-break:keep-all}
     .topbar nav a[aria-current="page"],.topbar nav a:hover,.topbar nav a:focus-visible{background:var(--soft);color:var(--accent)}.topbar nav a[aria-current="page"]{font-weight:800}
     .footer{width:min(1040px,calc(100% - 32px));margin:0 auto 28px;padding:24px 0;border-top:1px solid var(--line);text-align:center;color:var(--muted);font-size:14px}
     .foot-brand{margin:0 0 .4rem}.foot-brand strong{display:block;color:var(--text);letter-spacing:.08em}.foot-brand span{font-size:12px}
     .foot-info{margin:.2rem 0;word-break:keep-all;line-height:1.75}.foot-info .fi{white-space:nowrap}.foot-info .fa{white-space:normal}.foot-info .fi+.fi::before{content:"·";margin:0 .5em;color:var(--muted)}
     .foot-info a{color:var(--accent)}.footer nav{display:flex;flex-wrap:wrap;justify-content:center;gap:0 12px}.footer nav a{display:inline-flex;min-height:44px;align-items:center;color:var(--accent);text-underline-offset:3px}.footer nav a[aria-current="page"]{font-weight:800}
-    @media(max-width:640px){:root{--biz-header-h:88px}.topbar{display:block;min-height:0;padding:4px 12px 6px}.topbar .brand{display:flex;min-height:32px;font-size:15px}.topbar nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.topbar nav a{padding:4px 2px;border:1px solid var(--line);font-size:13px;text-align:center}}
+    @media(max-width:860px){:root{--biz-header-h:100px}.topbar{flex-wrap:wrap;row-gap:0}.header-actions{order:0;margin-left:auto}.topbar nav{flex:1 1 100%;margin:0}}
+    @media(max-width:640px){:root{--biz-header-h:88px}.topbar{flex-wrap:wrap;gap:0;min-height:0;padding:4px 12px 6px}.topbar .brand{display:flex;min-height:32px;font-size:15px}.header-actions{order:0;margin-left:auto}.header-actions .ekodi-unified-auth[data-ekodi-unified-auth] a{min-height:32px}.topbar nav{flex:1 1 100%;margin:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.topbar nav a{padding:4px 2px;border:1px solid var(--line);font-size:13px;text-align:center}}
     @media(max-width:340px){.topbar{padding-inline:8px}.topbar nav{gap:3px}.topbar nav a{font-size:12px;letter-spacing:-.03em}}
     @media(max-width:640px){.foot-info .fi{display:block}.foot-info .fi+.fi::before{content:none}}`;
 
