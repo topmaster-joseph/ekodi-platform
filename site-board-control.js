@@ -1154,6 +1154,7 @@ export async function handleSiteBoardRequest(request,env){
     }
     const policy=siteAccessPolicy(instance.site_id);
     const payload={authenticated:who.authenticated,role:who.role,manage:who.manage,account:who.authenticated?who.email:''};
+    if(who.authenticated&&instance.site_id==='ekodimission'){const name=await displayNameOf(env,instance,who.personId);if(name)payload.displayName=name;}
     if(policy){
       payload.tier=accessTier(who);
       payload.boardMember=Boolean(who.boardMember||who.manage);
