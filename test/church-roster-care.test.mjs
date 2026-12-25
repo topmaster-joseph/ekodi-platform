@@ -176,3 +176,11 @@ test('교세통계 page and menu belong to the church roster administrators', as
   const keys = role => siteAdminHubMenu('ekodi-church', { role }).groups.flatMap(g => g.items).map(i => i.key);
   assert.ok(keys('tenant_admin').includes('statistics') && !keys('care_staff').includes('statistics') && !keys('church_finance').includes('statistics'));
 });
+
+test('embedded ledger pages open as body only: the shared shell is not layered inside the My page frame', async () => {
+  const { isEmbeddedLedgerPage } = await import('../site-shell-worker.js');
+  const page = headers => new Response('', { headers });
+  assert.ok(isEmbeddedLedgerPage(page({ 'x-ekodi-route': 'ledger-roster', 'x-frame-options': 'SAMEORIGIN' })));
+  assert.ok(!isEmbeddedLedgerPage(page({ 'x-ekodi-route': 'ledger-roster', 'x-frame-options': 'DENY' })));
+  assert.ok(!isEmbeddedLedgerPage(page({ 'x-ekodi-route': 'other', 'x-frame-options': 'SAMEORIGIN' })));
+});
