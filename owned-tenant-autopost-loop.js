@@ -49,9 +49,12 @@ function channelConfig(row = {}) {
   };
 }
 
-export function autopostContentEligible(row = {}) {
+// 날짜가 적힌 쇼츠는 만든 지 3일이 지나면 자동으로 올리지 않는다(채널을 늦게 연결해도 지난 영상이 밀려 올라가지 않게).
+const SHORTS_FRESH_MS = 3 * 86400000;
+export function autopostContentEligible(row = {}, now = Date.now()) {
   if (!['approved','auto_approved'].includes(String(row.approval_state || ''))) return false;
   const data = safeParse(row.content_json,{});
+  if (data.shortsKey && row.created_at && now - Date.parse(row.created_at) > SHORTS_FRESH_MS) return false;
   return data.autopostEligible === true && data.autopostDisabled !== true;
 }
 
@@ -68,14 +71,15 @@ export function autopostChannelCompatible(content = {}, channel = {}) {
 }
 
 async function recentEligibleContent(env, subject, limit = 80) {
-  const result = await env.DB.prepare(`SELECT id,title,content_type,caption,asset_url,link_url,content_json,approval_state,updated_at
+  const result = await env.DB.prepare(`SELECT id,title,content_type,caption,asset_url,link_url,content_json,approval_state,created_at,updated_at
     FROM marketing_content_items
     WHERE subject_type=? AND subject_key=? AND approval_state IN ('approved','auto_approved')
     ORDER BY updated_at DESC,id DESC LIMIT ?`)
     .bind(subject.subjectType,subject.subjectKey,Math.max(1,Math.min(200,Number(limit)||80))).all();
-  return (result.results || []).filter(autopostContentEligible);
+  return (result.results || []).filter(row=>autopostContentEligible(row));
 }
 
+const humanApproved = row => String(row?.approval_state || '') === 'approved';
 async function activeChannels(env, subject) {
   const result = await env.DB.prepare(`SELECT id,workspace_id,provider,channel_type,display_name,external_account_id,status,config_json
     FROM marketing_publish_channels
@@ -106,14 +110,16 @@ async function subjectStatus(env, subject) {
   // 직영 기본(ownedDefault) 사이트는 구독 없이 켜고, 정책을 일부러 바꾸지 않았으면 자율 게시로 본다.
   const planReady = subject.ownedDefault === true || (subscription?.status === 'active' && ['auto','enterprise'].includes(String(subscription?.plan_id || '').toLowerCase()));
   const autonomous = policy?.mode === 'autonomous' || (subject.ownedDefault === true && !policy?.mode);
+  // 「검토 후 게시」: 관리자가 사이트관리에서 승인한 콘텐츠만 올린다(SITE-AUTOPOST-MANAGE-001).
+  const publishable = autonomous ? content : content.filter(humanApproved);
   const allowedProviders = safeParse(policy?.allowed_providers_json,[]);
   const allowedSet = new Set(Array.isArray(allowedProviders) ? allowedProviders.map(item=>clean(item,40).toLowerCase()) : []);
   const usableChannels = channels.filter(row => !allowedSet.size || allowedSet.has(clean(row.provider,40).toLowerCase()));
   let state = 'ready';
   if (!planReady) state = 'plan_required';
-  else if (!autonomous) state = 'policy_review';
+  else if (!autonomous && !publishable.length) state = 'policy_review';
   else if (!usableChannels.length) state = 'channel_required';
-  else if (!content.length) state = 'content_required';
+  else if (!publishable.length) state = 'content_required';
   else if (pending > 0) state = 'pending';
   return {
     order:subject.order,
@@ -131,6 +137,7 @@ async function subjectStatus(env, subject) {
     activeChannels:channels.length,
     usableChannels:usableChannels.length,
     eligibleContent:content.length,
+    approvedOnly:!autonomous,
     pendingJobs:pending,
     explicitContentGate:'content_json.autopostEligible=true',
   };
@@ -159,7 +166,7 @@ export async function getOwnedTenantAutopostStatus(env) {
 
 async function alreadyScheduled(env, subject, contentId, channelId) {
   const row = await env.DB.prepare(`SELECT id,status FROM marketing_publication_jobs
-    WHERE subject_type=? AND subject_key=? AND content_id=? AND channel_id=?
+    WHERE subject_type=? AND subject_key=? AND content_id=? AND channel_id=? AND NOT (status='cancelled' AND last_error='CONTENT_HOLD')
     ORDER BY id DESC LIMIT 1`).bind(subject.subjectType,subject.subjectKey,contentId,channelId).first();
   return row || null;
 }
@@ -174,7 +181,7 @@ async function queueOne(env, subject, reason) {
   const allowedSet = new Set(Array.isArray(allowed) ? allowed.map(item=>clean(item,40).toLowerCase()) : []);
   const channels = (await activeChannels(env,subject))
     .filter(row=>!allowedSet.size || allowedSet.has(clean(row.provider,40).toLowerCase()));
-  const content = await recentEligibleContent(env,subject);
+  const content = (await recentEligibleContent(env,subject)).filter(row=>!status.approvedOnly || humanApproved(row));
   let selected = null;
 
   outer:
@@ -241,7 +248,8 @@ export async function enableOwnedDefaultChannels(env, rollout = OWNED_TENANT_AUT
   return enabled;
 }
 
-// 쇼츠 공장 목록을 읽어, 채널이 연결된 직영 사이트에만 자동승인 콘텐츠로 등록한다(같은 key는 한 번만).
+// 쇼츠 공장 목록을 읽어 자동승인 콘텐츠로 등록한다(같은 key는 한 번만). 직영 기본 사이트는 채널을 연결하기 전에도
+// 사이트관리에서 미리 검토·수정·삭제할 수 있게 등록하고, 게시는 채널이 연결된 뒤에만 된다(SITE-AUTOPOST-MANAGE-001).
 export async function ingestShortsManifest(env, {rollout = OWNED_TENANT_AUTOPOST_ROLLOUT, fetcher = fetch, now = Date.now()} = {}) {
   const response = await fetcher(`${SHORTS_MANIFEST_URL}?t=${Math.floor(now/600000)}`,{headers:{accept:'application/json'}});
   if (!response?.ok) return {ok:false,status:'manifest_unavailable',inserted:0};
@@ -253,8 +261,10 @@ export async function ingestShortsManifest(env, {rollout = OWNED_TENANT_AUTOPOST
     if (!subject || !shortsAssetAllowed(entry.assetUrl)) continue;
     if (now - Date.parse(entry.createdAt || 0) > 3*86400000) continue;
     const key = clean(entry.key,120);
-    const channel = await env.DB.prepare(`SELECT id FROM marketing_publish_channels WHERE subject_type=? AND subject_key=? AND provider='youtube' AND status='active' LIMIT 1`).bind(subject.subjectType,subject.subjectKey).first();
-    if (!channel) continue;
+    if (subject.ownedDefault !== true) {
+      const channel = await env.DB.prepare(`SELECT id FROM marketing_publish_channels WHERE subject_type=? AND subject_key=? AND provider='youtube' AND status='active' LIMIT 1`).bind(subject.subjectType,subject.subjectKey).first();
+      if (!channel) continue;
+    }
     const exists = await env.DB.prepare(`SELECT id FROM marketing_content_items WHERE subject_type=? AND subject_key=? AND content_json LIKE ? LIMIT 1`).bind(subject.subjectType,subject.subjectKey,`%"shortsKey":"${key}"%`).first();
     if (exists) continue;
     const at = nowIso();
