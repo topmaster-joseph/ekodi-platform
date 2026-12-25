@@ -219,5 +219,6 @@ test('SITE-MYPAGE-TIDY-001: 큐티인·공방·체험·메신저도 두 줄과 �
   assert.match(js, /const VIEW_HIDE=\{qtin:'body>header\.top,body>\.bar'\};/);
   assert.match(js, /const OWN_FOCUS=\{gongbang:'#gb-view'\};/);
   assert.match(js, /function reviveHeader\(\)/);
+  assert.match(js, /for\(const ms of \[0,1200,3500\]\)setTimeout\(settle,ms\);/, '로그인 전 화면도 정리');
   assert.match(js, /if\(!touched&&window\.scrollY>0\)window\.scrollTo\(0,0\);/, '이용자가 움직인 뒤에는 화면을 옮기지 않는다');
 });
