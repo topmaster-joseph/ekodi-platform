@@ -52,6 +52,8 @@ export async function verifyOwnerDesignUi({source=process.env.EKODI_HOMEPAGE_OWN
      if(method==='OPTIONS'&&url.startsWith('https://renzehysxirjilvdxacv.supabase.co/'))return route.fulfill({status:204,headers,body:''});
      if(kind==='rpc')return route.fulfill({status:200,headers,body:JSON.stringify(ownerFixtureRpc(new URL(url).pathname.split('/').at(-1),request.postDataJSON()||{},state))});
      if(kind==='auth-fixture')return route.fulfill({status:200,headers,body:JSON.stringify({id:'00000000-0000-4000-8000-000000000001',email:EMAIL,role:'authenticated'})});
+     if(kind==='profile-fixture')return route.fulfill({status:200,headers,body:JSON.stringify({profile:{display_name:'검증 전용'}})});
+     if(kind==='access-fixture')return route.fulfill({status:200,headers,body:'{}'});
      if(kind==='session-fixture')return route.fulfill({status:200,headers,body:JSON.stringify({authenticated:true,email:EMAIL,role:'member',user:{id:'00000000-0000-4000-8000-000000000001',email:EMAIL}})});
      if(source==='repo'&&new URL(url).origin===ORIGIN&&new URL(url).pathname==='/favicon.ico')return route.fulfill({status:204,body:''});
      // Offline (repo) proof has no image server; the page's own decorative images are not network evidence.

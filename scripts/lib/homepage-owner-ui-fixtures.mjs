@@ -9,8 +9,11 @@ export function fixtureRouteKind(url,method='GET',isNavigation=false){
  if(u.origin===OWNER_FIXTURE_DB_ORIGIN){
   if(method==='POST'&&u.pathname.startsWith('/rest/v1/rpc/')&&RPCS.has(u.pathname.slice('/rest/v1/rpc/'.length)))return 'rpc';
   if(method==='GET'&&u.pathname==='/auth/v1/user')return 'auth-fixture';
+  // The shared login header reads the signed-in name; answered inertly, the fixture token never leaves the browser.
+  if(method==='GET'&&u.pathname==='/functions/v1/profile-api/me')return 'profile-fixture';
   return 'block-provider';
  }
+ if(u.origin==='https://ekodi.kr'&&u.pathname==='/workspace-api/v1/site-chrome/access'&&method==='GET')return 'access-fixture';
  if(u.origin==='https://ekodi.kr'&&u.pathname==='/api/session'&&method==='GET')return 'session-fixture';
  // Cloudflare's own bot-challenge beacons (since 2026-12-04 12:28Z) are edge traffic, not EKODI writes:
  // abort them without forwarding, but never treat them as an application mutation.

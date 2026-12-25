@@ -53,9 +53,10 @@ export function ekodiBizFooterHtml(active = '') {
 </footer>`;
 }
 
+// html:root인 이유: 공통 셸이 나중에 넣는 html{scroll-padding-top} 기본값(12px)이 머리글 높이를 지우지 못하게 한다.
 // 폭은 본문과 같은 1040px. 색은 각 화면의 --card/--line/--text/--muted/--soft/--accent 토큰을 그대로 쓴다.
 export const EKODIBIZ_CHROME_CSS = `
-    :root{--biz-header-h:64px}html{scroll-padding-top:calc(var(--biz-header-h) + 12px)}
+    :root{--biz-header-h:64px}html:root{scroll-padding-top:calc(var(--biz-header-h) + 12px)}
     .topbar{position:sticky;top:0;z-index:20;width:100%;min-height:64px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px max(16px,calc((100vw - 1040px)/2));border-bottom:1px solid var(--line);background:var(--card)}
     .topbar .brand{display:inline-flex;align-items:center;gap:8px;font-size:16px;font-weight:900;letter-spacing:.08em;white-space:nowrap;color:var(--text);text-decoration:none}
     .topbar .brand svg{flex:none;color:var(--accent)}.topbar nav{display:flex;gap:2px;margin-left:auto}.header-actions{order:3;flex:none;display:flex;align-items:center}.header-actions .ekodi-unified-auth{margin:0;max-width:none;font-size:14px}.header-actions .ekodi-unified-auth[data-ekodi-unified-auth] a{display:inline-flex!important;align-items:center;min-height:40px;padding:0 6px;font-weight:700!important;color:var(--accent);text-decoration:none;white-space:nowrap}.topbar nav a{display:inline-flex;min-height:44px;align-items:center;justify-content:center;padding:8px 10px;border-radius:9px;font-size:14px;line-height:1.3;color:var(--text);text-decoration:none;word-break:keep-all}
