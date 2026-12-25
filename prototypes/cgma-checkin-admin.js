@@ -10,7 +10,7 @@ const time=iso=>{const t=Date.parse(iso);return Number.isFinite(t)?new Date(t).t
 const local=iso=>{const t=Date.parse(iso);if(!Number.isFinite(t))return'';const d=new Date(t+9*3600e3);return d.toISOString().slice(0,16)};
 const METHOD={phone:['연락처 확인',''],unverified:['연락처 미확인','warn'],manual:['관리자 처리',''],self:['일반 참석','guest']};
 const STATE={open:'출석 진행 중',before:'출석 시작 전',after:'출석 마감',closed:'종료'};
-let events=[],current='',detail=null,absentQuery='',timer=null,qrFor='';
+let events=[],current='',detail=null,absentQuery='',timer=null,qrFor='',superadmin=false,editing='';
 
 function token(){
   try{const w=JSON.parse(sessionStorage.getItem('ekodi-workspace-admin-session')||'null');const now=Math.floor(Date.now()/1000);if(w?.accessToken&&(!w.expiresAt||Number(w.expiresAt)>now+30))return w.accessToken}catch{}
@@ -27,7 +27,7 @@ async function call(path,options={}){
 function fail(error){if(error.status===401||error.status===403){$('login').hidden=false;$('eventsCard').hidden=true;$('detail').hidden=true;say('err',error.status===403?'청계면상인회 관리자 권한이 필요합니다.':'');return}say('err',error.message)}
 function renderTabs(){$('eventTabs').innerHTML=events.map(e=>`<button type="button" data-ev="${esc(e.slug)}" class="${e.slug===current?'on':''}">${esc(e.title)} <small>${esc(fmt(e.startsAt).split(' ').slice(0,2).join(' '))} · ${e.attendance}명</small></button>`).join('')||'<span style="color:var(--muted)">등록된 행사가 없습니다. 「새 행사 출석 만들기」를 눌러 주세요.</span>'}
 async function loadEvents(){
-  const data=await call('/events');events=data.events||[];$('login').hidden=true;$('eventsCard').hidden=false;
+  const data=await call('/events');events=data.events||[];superadmin=data.superadmin===true;$('addPerson').hidden=!superadmin;$('delEvent').hidden=!superadmin;$('login').hidden=true;$('eventsCard').hidden=false;
   const wanted=new URLSearchParams(location.search).get('e');
   if(!current)current=(events.find(e=>e.slug===wanted)||events.find(e=>e.state==='open')||events.find(e=>e.state==='before')||events[0]||{}).slug||'';
   renderTabs();if(current)await loadDetail();
@@ -45,7 +45,7 @@ function renderDetail(){
   $('sMember').textContent=memberRecs.length;$('sGuest').textContent=guests.length;$('sTotal').textContent=records.length;
   $('sRate').textContent=members.length?Math.round(memberRecs.length/members.length*100)+'%':'-';$('sRateLabel').textContent=`출석률 (정회원 ${members.length}명)`;
   $('recCount').textContent=`${records.length}명`;
-  $('records').innerHTML=records.map(r=>{const [label,cls]=r.kind==='guest'?METHOD.self:(METHOD[r.method]||[r.method,'']);return`<tr><td class="n">${r.seq}</td><td>${esc(r.store)}</td><td><b>${esc(r.name)}</b></td><td><span class="badge ${cls}">${esc(r.kind==='guest'?'일반':'정회원')}${r.kind==='member'&&r.method!=='phone'?' · '+esc(label):''}</span></td><td>${esc(time(r.at))}</td><td class="noprint"><button class="act danger" type="button" data-del="${esc(r.id)}" style="min-height:32px;padding:0 10px">취소</button></td></tr>`}).join('')||'<tr><td colspan="6" style="color:var(--muted)">아직 출석자가 없습니다.</td></tr>';
+  $('records').innerHTML=records.map(r=>{if(superadmin&&editing===r.id)return`<tr data-edit-row="${esc(r.id)}"><td class="n">${r.seq}</td><td><input name="store" maxlength="60" value="${esc(r.store)}" aria-label="상호"></td><td><input name="name" maxlength="30" value="${esc(r.name)}" aria-label="성명"></td><td colspan="3"><button class="act" type="button" data-edit-save>저장</button> <button class="act ghost" type="button" data-edit-cancel>닫기</button></td></tr>`;const [label,cls]=r.kind==='guest'?METHOD.self:(METHOD[r.method]||[r.method,'']);return`<tr><td class="n">${r.seq}</td><td>${esc(r.store)}</td><td><b>${esc(r.name)}</b></td><td><span class="badge ${cls}">${esc(r.kind==='guest'?'일반':'정회원')}${r.kind==='member'&&r.method!=='phone'?' · '+esc(label):''}</span></td><td>${esc(time(r.at))}</td><td class="noprint">${superadmin?`<button class="act ghost" type="button" data-edit="${esc(r.id)}" style="min-height:32px;padding:0 10px">수정</button> `:''}<button class="act danger" type="button" data-del="${esc(r.id)}" style="min-height:32px;padding:0 10px">취소</button></td></tr>`}).join('')||'<tr><td colspan="6" style="color:var(--muted)">아직 출석자가 없습니다.</td></tr>';
   const q=absentQuery.replace(/\s+/g,'').toLowerCase();const absent=members.filter(m=>!m.checked&&(!q||(m.store+m.name).replace(/\s+/g,'').toLowerCase().includes(q)));
   $('absentCount').textContent=`${members.filter(m=>!m.checked).length}명`;
   $('absent').innerHTML=absent.map(m=>`<tr><td class="n">${esc(m.no)}</td><td>${esc(m.store)}</td><td>${esc(m.name)}${m.hasPhone?'':' <span class="badge warn" title="명단에 연락처가 없어 상호·성명으로만 확인됩니다">연락처 없음</span>'}</td><td class="noprint"><button class="act ghost" type="button" data-manual="${esc(m.no)}" style="min-height:32px;padding:0 10px">출석 처리</button></td></tr>`).join('')||`<tr><td colspan="4" style="color:var(--muted)">${detail.rosterError?esc(detail.rosterError):'모든 정회원이 출석했습니다.'}</td></tr>`;
@@ -70,7 +70,17 @@ $('eventForm').addEventListener('submit',async e=>{
 $('eventTabs').addEventListener('click',e=>{const b=e.target.closest('[data-ev]');if(!b)return;current=b.dataset.ev;renderTabs();const u=new URL(location.href);u.searchParams.set('e',current);history.replaceState(null,'',u);loadDetail()});
 $('refreshBtn').addEventListener('click',()=>loadDetail(true));
 $('absentSearch').addEventListener('input',e=>{absentQuery=e.target.value||'';if(detail)renderDetail()});
+$('addPerson').addEventListener('submit',async e=>{
+  e.preventDefault();const f=e.target.elements;try{const r=await call(`/events/${encodeURIComponent(current)}/people`,{method:'POST',body:JSON.stringify({store:f.store.value,name:f.name.value})});e.target.reset();say('ok',r.result==='already'?'이미 등록되어 있습니다.':`${r.name} 출석을 등록했습니다.`);await loadDetail()}catch(error){fail(error)}
+});
+$('delEvent').addEventListener('click',async()=>{
+  if(!detail||!confirm(`「${detail.event.title}」 행사와 출석 기록 ${detail.records.length}건을 모두 삭제할까요? 되돌릴 수 없습니다.`))return;
+  try{await call(`/events/${encodeURIComponent(current)}`,{method:'DELETE'});current='';detail=null;qrFor='';$('detail').hidden=true;const u=new URL(location.href);u.searchParams.delete('e');history.replaceState(null,'',u);await loadEvents();say('ok','행사를 삭제했습니다.')}catch(error){fail(error)}
+});
 document.addEventListener('click',async e=>{
+  const ed=e.target.closest('[data-edit]');if(ed){editing=ed.dataset.edit;renderDetail();return}
+  if(e.target.closest('[data-edit-cancel]')){editing='';renderDetail();return}
+  const sv=e.target.closest('[data-edit-save]');if(sv){const row=sv.closest('[data-edit-row]'),v=n=>row.querySelector(`[name=${n}]`).value;sv.disabled=true;try{await call(`/events/${encodeURIComponent(current)}/records/${encodeURIComponent(row.dataset.editRow)}`,{method:'POST',body:JSON.stringify({store:v('store'),name:v('name')})});editing='';say('ok','수정했습니다.');await loadDetail()}catch(error){fail(error);sv.disabled=false}return}
   const m=e.target.closest('[data-manual]');if(m){m.disabled=true;try{const r=await call(`/events/${encodeURIComponent(current)}/manual`,{method:'POST',body:JSON.stringify({memberNo:m.dataset.manual})});say('ok',`${r.store} ${r.name} 출석 처리했습니다.`);await loadDetail()}catch(error){fail(error);m.disabled=false}return}
   const d=e.target.closest('[data-del]');if(d){if(d.dataset.armed!=='1'){d.dataset.armed='1';d.textContent='한 번 더';setTimeout(()=>{if(d.isConnected){d.dataset.armed='';d.textContent='취소'}},4000);return}d.disabled=true;try{await call(`/events/${encodeURIComponent(current)}/records/${encodeURIComponent(d.dataset.del)}`,{method:'DELETE'});say('ok','출석을 취소했습니다.');await loadDetail()}catch(error){fail(error)}}
 });
@@ -78,4 +88,4 @@ $('copyUrl').addEventListener('click',async()=>{try{await navigator.clipboard.wr
 $('printBtn').addEventListener('click',()=>print());
 $('dlQr').addEventListener('click',()=>{const c=$('qr').querySelector('canvas');const img=$('qr').querySelector('img');const href=c?c.toDataURL('image/png'):img?.src;if(!href)return;const a=document.createElement('a');a.href=href;a.download=`출석QR-${current}.png`;a.click()});
 loadEvents().catch(fail);
-timer=setInterval(()=>{if(document.visibilityState==='visible'&&current&&!$('detail').hidden)loadDetail()},15000);
+timer=setInterval(()=>{if(document.visibilityState==='visible'&&current&&!editing&&!$('detail').hidden)loadDetail()},15000);

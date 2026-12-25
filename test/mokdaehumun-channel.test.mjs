@@ -136,3 +136,15 @@ test('every tab opens exactly one existing panel, only the first is open at star
   assert.deepEqual([...bar.matchAll(/<a [^>]*>([^<]+)<\/a>/g)].map((m) => m[1]), ['새 소식', '행사 일정', '회의록', '사업현황', '사업예산', '라이브 방송', '조합 소개', '조합원 공간']);
   for (const id of ['news-list', 'minutes-list', 'event-list']) assert.equal(html.split(`id="${id}"`).length, 2, id);
 });
+
+test('최고관리자는 지난 일정에도 참석 응답을 대신 넣고 고치고 지운다', async () => {
+  const { call, admit, publish, world } = setup(); await admit('kim', 'member');
+  const e = await publish({ kind: 'event', title: '설명회', on: '2026-12-23', rsvp: true, audience: 'member' }), path = '/posts/' + e + '/rsvp';
+  world.now += 3 * 86400000;
+  assert.equal((await call('kim', path, 'POST', { userId: U.kim, answer: 'yes' })).status, 403); assert.equal((await call('siteadmin', path, 'POST', { userId: U.kim, answer: 'yes' })).status, 403);
+  const answers = (r) => r.rsvp.map((x) => [x.user_id, x.answer]);
+  assert.deepEqual(answers(await call('chair', path, 'POST', { userId: U.kim, answer: 'yes' })), [[U.kim, 'yes']]);
+  assert.deepEqual(answers(await call('chair', path, 'POST', { userId: U.kim, answer: 'maybe' })), [[U.kim, 'maybe']]);
+  assert.equal((await call('chair', path, 'POST', { userId: U.out, answer: 'yes' })).status, 404); assert.equal((await call('chair', path, 'POST', { userId: U.kim, answer: 'x' })).status, 400);
+  assert.deepEqual(answers(await call('chair', path, 'POST', { userId: U.kim, answer: '' })), []);
+});

@@ -1,10 +1,9 @@
-<!doctype html><html lang="ko">
+<!doctype html><html lang="ko" data-ekodi-user-header="off">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
 <title>AI 구매위탁 업체 관리자 | 에코디비즈</title>
 <style>
 :root{font-family:system-ui,-apple-system,sans-serif;color:#17362a;background:#f5f7f5}*{box-sizing:border-box}
-body{margin:0}main{max-width:1050px;margin:auto;padding:28px 16px 55px}header{padding:18px;background:white;border-bottom:1px solid #dae5de}
-header div{max-width:1050px;margin:auto;display:flex;justify-content:space-between;gap:12px}
+body{margin:0}main{max-width:calc(var(--biz-page) + 40px);margin:auto;padding:28px 16px 55px}
 a{color:#25593a}h1{font-size:clamp(25px,4vw,34px);margin:0 0 8px}h2{font-size:18px}
 p{line-height:1.6}.muted{color:#697c71;font-size:13px}.panel{background:white;border:1px solid #d6e1d8;border-radius:13px;padding:18px;margin-top:16px}
 label{display:grid;gap:5px;font-size:13px;font-weight:700}input,textarea,select{width:100%;min-height:42px;border-radius:8px;border:1px solid #bdcec2;padding:10px;font:inherit;min-width:0}
@@ -13,11 +12,11 @@ button.secondary{background:white;color:#285a3c}button:disabled{opacity:.5} .sum
 table{width:100%;border-collapse:collapse;font-size:13px;min-width:760px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #edf1ee;vertical-align:top}th{color:#557363;background:#f8faf8}
 #tableWrap{overflow:auto}.selector{background:#eff7f0;border-radius:8px;padding:13px;margin-top:10px}
 #message{font-size:13px;line-height:1.6}#message:empty{display:none}
-.agency-navigation{max-width:1050px;margin:10px auto 0;padding:0 16px;display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.agency-navigation{max-width:calc(var(--biz-page) + 40px);margin:10px auto 0;padding:0 16px;display:flex;flex-wrap:wrap;align-items:center;gap:7px}
 .agency-navigation a,.agency-navigation button{font:inherit;font-size:12px;line-height:1.45;text-decoration:none;white-space:normal;display:inline-flex;align-items:center;min-height:36px;border-radius:8px;padding:7px 10px;background:#fff;border:1px solid #cedfd1;color:#194a35;cursor:pointer;text-align:center}
 .agency-navigation [aria-current="page"]{background:#285a3c;border-color:#285a3c;color:#fff;font-weight:800}
 .agency-navigation button{background:#f1f7f2}
-.agency-share-status{max-width:1050px;margin:4px auto 0;padding:0 16px;font-size:12px;color:#245d3a}
+.agency-share-status{max-width:calc(var(--biz-page) + 40px);margin:4px auto 0;padding:0 16px;font-size:12px;color:#245d3a}
 .agency-share-status:empty{display:none}
 
 @media(max-width:640px){.row{display:block}.row>*{margin-bottom:9px}}
@@ -26,10 +25,9 @@ table{width:100%;border-collapse:collapse;font-size:13px;min-width:760px}th,td{t
 :root{color:#183a2c;background:#f5f8f6}
 body{background:linear-gradient(#f4f8f5,#fafcfa 450px)}
 header{padding:13px 20px;background:#fff;border-color:#dee9df;box-shadow:0 2px 16px #12362408}
-header div{max-width:1200px;align-items:center}
 header strong{color:#174b34;letter-spacing:.02em;font-size:16px}
 header a{font-size:12px}
-main.biz-admin{max-width:1200px;padding:23px 20px 56px}
+main.biz-admin{max-width:calc(var(--biz-page) + 40px);padding:23px 20px 56px}
 .admin-heading{padding:18px 22px;background:linear-gradient(110deg,#fff,#e8f3eb);border:1px solid #dde9e0;border-radius:14px}
 .admin-heading h1{font-size:clamp(22px,3vw,29px);color:#123d2c;margin:0}
 .admin-heading .eyebrow{font-size:10px;letter-spacing:.15em;color:#498465;font-weight:800;margin:0 0 5px}
@@ -39,14 +37,14 @@ main>.muted{font-size:12px;margin:12px 3px;line-height:1.65}
 .panel p{line-height:1.65}
 #adminKey{max-width:440px}
 #message{margin-top:6px}
-.agency-navigation{max-width:1200px;gap:5px;margin-top:8px}
+.agency-navigation{max-width:calc(var(--biz-page) + 40px);gap:5px;margin-top:8px}
 .agency-navigation a,.agency-navigation button{font-size:12px;border:1px solid transparent;background:transparent}
 .agency-navigation [aria-current="page"]{background:#e9f4ec;border-color:#d5e7db;color:#19523a}
 /* Keep share buttons legible: the generic admin action rule paints a dark background. */
 .agency-navigation button[data-share-agency]{background:#eef6f0;color:#184b36;border:1px solid #c5dccb;font-weight:650}
 .agency-navigation button[data-share-agency]:hover{background:#dfeee4;color:#123d2c}
 .agency-navigation button[data-share-agency]:focus-visible{outline:3px solid #8bc59e;outline-offset:2px}
-.agency-share-status{max-width:1200px}
+.agency-share-status{max-width:calc(var(--biz-page) + 40px)}
 .admin-tabs{display:flex;align-items:center;gap:5px;padding:5px;margin:16px 0 6px;background:white;border:1px solid #dce7df;border-radius:11px;box-shadow:0 6px 20px #12382409}
 .admin-tabs button{flex:1;min-height:43px;background:transparent;border:0;border-radius:8px;color:#5c7465;font-size:13px}
 .admin-tabs button:hover{background:#ecf5ee;color:#17513a}
@@ -68,8 +66,54 @@ button.secondary{background:#fff;color:#285a3c}
  .agency-navigation{padding:0 12px}
  .row>*{width:100%}
 }
+/* Page column follows the shared EKODIBIZ width. */
+.agency-disclaimer{max-width:calc(var(--biz-page) + 40px);margin:0 auto 28px;padding:0 20px;color:#5b6b62;font-size:13px;line-height:1.65}
+body{overflow-x:clip}
+/* EKODIBIZ-CHROME:CSS */
+:root{--biz-page:1120px;--biz-gutter:20px;--biz-header-h:68px}html:root{color-scheme:light;scroll-padding-top:calc(var(--biz-header-h) + 12px)}body{background:#f7f8f5}
+    .topbar,.footer{font-family:Inter,Pretendard,"Noto Sans KR",system-ui,-apple-system,sans-serif;letter-spacing:0}
+    .topbar{position:sticky;top:0;z-index:20;box-sizing:border-box;width:100%;min-height:68px;display:flex;align-items:center;gap:12px;margin:0;padding:8px max(var(--biz-gutter),calc((100% - var(--biz-page))/2));border:0;border-bottom:1px solid #dce5df;background:rgba(251,252,250,.96);backdrop-filter:blur(14px);box-shadow:none;color:#15231c}
+    .topbar .brand{display:inline-flex;align-items:center;gap:8px;flex:none;color:#15231c;font-size:16px;font-weight:900;letter-spacing:.08em;line-height:1.2;white-space:nowrap;text-decoration:none}
+    .topbar .brand .ekodi-ci-icon{display:block;flex:none;width:28px;height:28px;color:#153e2a}
+    .topbar nav{display:flex;align-items:center;gap:2px;margin:0 0 0 auto}
+    .topbar nav>a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:6px 11px;border-radius:10px;color:#15231c;font-size:14px;font-weight:650;line-height:1.3;text-align:center;text-decoration:none;word-break:keep-all}
+    .topbar nav>a:hover,.topbar nav>a[aria-current="page"]{background:#e6f0e9;color:#153e2a}.topbar nav>a[aria-current="page"]{font-weight:800}
+    .header-actions{order:3;display:flex;align-items:center;gap:8px;min-width:0}
+    .lang-toggle{display:inline-flex;flex:none;padding:2px;border:1px solid #cfdbd3;border-radius:999px;background:#fff}
+    .lang-toggle>*{display:inline-flex!important;align-items:center;justify-content:center;box-sizing:border-box;width:36px!important;min-width:0!important;height:32px!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:999px!important;background:transparent;color:#5b6b62;font:750 12.5px/1 Inter,system-ui,sans-serif!important;text-decoration:none;cursor:pointer}
+    .lang-toggle>.on,.lang-toggle>[aria-pressed="true"]{background:#153e2a!important;color:#fff!important}
+    .header-actions .ekodi-unified-auth[data-ekodi-unified-auth]{display:flex;flex-wrap:nowrap;align-items:center;gap:2px;min-width:0;max-width:none;margin:0;font-size:14px}
+    .header-actions .ekodi-unified-auth[data-ekodi-unified-auth] a{display:block!important;flex:none;min-height:0;padding:11px 6px;color:#153e2a;font-size:14px;font-weight:700!important;line-height:1.3;white-space:nowrap;text-decoration:none}
+    .header-actions .ekodi-unified-auth[data-ekodi-unified-auth] .ekodi-unified-auth__name{flex:0 1 auto;min-width:0;max-width:15ch;overflow:hidden;text-overflow:ellipsis}
+    .footer{box-sizing:border-box;width:min(var(--biz-page),calc(100% - 2*var(--biz-gutter)));max-width:none;margin:0 auto 28px;padding:32px 0;border:0;border-top:1px solid #dce5df;background:none;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;justify-items:center;text-align:center;color:#5b6b62;font-size:13px;line-height:1.7}
+    .footer strong{color:#24372c}.foot-brand strong{display:block;font-size:15px;letter-spacing:.08em}.foot-info{margin:0;font-size:13px;line-height:1.7}
+    .foot-info>span{display:inline-block;white-space:nowrap}.foot-info>.fa{white-space:normal;word-break:keep-all}.foot-info>span+span::before{content:"·";margin:0 .5em}@media(max-width:760px){.foot-info>.fb{display:block}.foot-info>.fb::before{content:none!important}.foot-info>.fb+br{display:none}}
+    .footer a{color:inherit}.footer nav{display:flex;flex-wrap:wrap;gap:0 18px;justify-content:center;margin:0}.footer nav a{display:inline-flex;align-items:center;min-height:40px;font-size:13px;font-weight:650;text-decoration:none}.footer nav a:hover,.footer nav a[aria-current="page"]{text-decoration:underline;text-underline-offset:3px}
+    .footer>small,.footer .ekodi-stats-link{font-size:13px}
+    @media(max-width:960px){:root{--biz-header-h:104px}.topbar{flex-wrap:wrap;gap:4px 12px}.header-actions{order:0;margin-left:auto}.topbar nav{flex:1 1 100%;margin:0}}
+    @media(max-width:760px){:root{--biz-gutter:14px;--biz-header-h:100px}.topbar{padding-block:6px 8px;gap:4px 6px}.topbar .brand{flex:0 0 auto;gap:6px;font-size:15px;letter-spacing:.04em}.topbar .brand .ekodi-ci-icon{width:24px;height:24px}
+      .header-actions{flex:1 1 0;justify-content:flex-end;gap:4px}.lang-toggle>*{width:32px!important;height:30px!important}.header-actions .ekodi-unified-auth[data-ekodi-unified-auth] a{padding-inline:4px;font-size:13px}
+      .topbar nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.topbar nav>a{min-height:44px;padding:4px 2px;border:1px solid #dce5df;background:#fff;font-size:13px}}
+    @media(max-width:350px){.topbar .brand{font-size:13px;letter-spacing:0}.topbar nav>a{font-size:12px;letter-spacing:-.03em}.foot-info{font-size:12px;letter-spacing:-.02em}.lang-toggle>*{width:28px!important}.header-actions .ekodi-unified-auth[data-ekodi-unified-auth] a{padding-inline:3px;font-size:12px}}
+/* /EKODIBIZ-CHROME:CSS */
 </style></head>
-<body><header><div><strong>EKODIBIZ · 업체 관리자</strong><a href="https://ekodi.kr/ekodibiz">에코디비즈 홈</a></div></header>
+<body><!-- EKODIBIZ-CHROME:HEADER -->
+<header class="topbar" data-site-shell="header" data-ekodi-auth-header="native" role="banner">
+  <a class="brand" href="/ekodibiz" aria-label="에코디비즈 홈"><svg class="ekodi-ci-icon" viewBox="0 0 64 64" fill="none" aria-hidden="true" focusable="false"><path d="M 8 16 H 22 C 33 16 29 25 41 25 H 56 M 8 48 H 22 C 33 48 29 39 41 39 H 56" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>EKODIBIZ</span></a>
+  <div class="header-actions" data-ekodi-header-actions>
+    <div class="lang-toggle" role="group" aria-label="언어 선택"><span class="on" aria-current="true">KO</span><a href="/ekodibiz?lang=en" lang="en" aria-label="English home page">EN</a></div>
+    <span class="ekodi-unified-auth" data-ekodi-unified-auth="v1"><a class="ekodi-unified-auth__link" href="/auth/?site=space">로그인</a></span>
+  </div>
+  <nav aria-label="에코디비즈 주요 메뉴">
+    <a href="/ekodibiz/#business">사업분야</a>
+    <a href="/homepage">홈페이지 구독</a>
+    <a href="/ekodibiz/ai-agency/apply" aria-current="page">AI 구매·결제 위탁</a>
+    <a href="/ekodibiz/ai-agency/university">대학 계약조회</a>
+    <a href="/ekodibiz/refund">환불정책</a>
+  </nav>
+</header>
+<script src="/shell/unified-user-auth.js" defer></script>
+<!-- /EKODIBIZ-CHROME:HEADER -->
 <nav class="agency-navigation" aria-label="AI 위탁 서비스 화면 이동">
   <a data-agency-link="apply" href="/ekodibiz/ai-agency/apply">위탁신청</a>
   <a data-agency-link="university" href="/ekodibiz/ai-agency/university">계약 담당자</a>
@@ -127,5 +171,12 @@ button.secondary{background:#fff;color:#285a3c}
 </form>
 <div class="row"><button type="button" class="secondary" id="exportStatement">정산서 CSV 다운로드</button></div>
 </section>
-</main><script src="/ekodibiz/ai-agency-admin.js" defer></script>
+</main>
+<!-- EKODIBIZ-CHROME:FOOTER -->
+<footer class="footer" data-site-shell="footer" aria-label="에코디비즈 사업자 정보 및 정책">
+  <div class="foot-brand"><strong>EKODIBIZ</strong><span>Turn value into a business.</span></div>
+  <div class="foot-info"><span>에코디비즈 · 정찬균</span><span>사업자등록번호 213-13-01959</span><span class="fb">통신판매업신고 2023-전남무안-0153</span><br><span class="fa">전남광주통합특별시 무안군 청계면 백련동1길 17-4, 건물 1층</span><br><span><a href="mailto:joseph@ekodibiz.kr">joseph@ekodibiz.kr</a></span><span><a href="tel:+821035018542">010-3501-8542</a></span></div>
+  <nav aria-label="에코디비즈 푸터 메뉴"><a href="/privacy">개인정보처리방침</a><a href="/terms">이용약관</a><a href="/ekodibiz/refund">환불정책</a><a href="/">EKODI</a></nav>
+</footer>
+<!-- /EKODIBIZ-CHROME:FOOTER --><script src="/ekodibiz/ai-agency-admin.js" defer></script>
 <script src="/ekodibiz/ai-agency-links.js" type="module"></script></body></html>

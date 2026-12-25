@@ -59,7 +59,7 @@ export function renderMnuBizYeosuPage(path){
   const html='<!doctype html><html lang="ko" data-ekodi-ui-surface="user-public" data-ekodi-site-subject="mnubiz" data-ekodi-user-header="default" data-ekodi-user-ai-entry="off"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="'+(rsvp?'noindex,nofollow,noarchive':'index,follow')+'"><title>'+title+' · '+SITE+'</title><link rel="canonical" href="https://ekodi.kr'+canonical+'"><link rel="stylesheet" href="/mnubiz/seminars/suncheon-2026/style.css"><link rel="stylesheet" href="'+YEOSU_BASE+'/style.css?v=1"></head>'+
   '<body><header class="site-header mnubiz-header" role="banner"><div class="mnubiz-wrap mnubiz-header__inner"><a class="mnubiz-brand" data-ekodi-header-home href="/mnubiz/"><span class="mnubiz-brand__mark">MNU</span><strong data-ekodi-header-site-name>'+SITE+'</strong></a><nav class="mnubiz-nav" data-ekodi-header-actions aria-label="주요 메뉴"><a href="/mnubiz/#news">동문회 행사</a><a href="'+YEOSU_BASE+'">행사 안내</a><a href="'+YEOSU_RSVP+'">참가 회신</a></nav></div></header>'+
   '<main class="mnubiz-event" id="main"><div class="mnubiz-wrap">'+body+'</div></main>'+
-  (rsvp?'<script type="module" src="'+YEOSU_BASE+'/client.js?v=1"></script>':'')+'</body></html>';
+  (rsvp?'<script type="module" src="'+YEOSU_BASE+'/client.js?v=2"></script>':'')+'</body></html>';
   const headers={'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','x-ekodi-workspace':'mnubiz','x-ekodi-site-subject':'mnubiz'};
   if(rsvp)headers['x-robots-tag']='noindex, nofollow, noarchive';
   return new Response(html,{headers});

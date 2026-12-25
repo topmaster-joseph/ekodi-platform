@@ -45,6 +45,12 @@ export function mountAgencyCrossLinks(root=document,locationPath=window.location
     if(view===current)link.setAttribute('aria-current','page');
     else link.removeAttribute('aria-current');
   }
+  // The shared EKODIBIZ header marks the contract lookup menu on its own view.
+  const menuPath='/ekodibiz/ai-agency/'+(current==='university'?'university':'apply');
+  for(const link of root.querySelectorAll('.topbar nav>a')){
+    if(link.getAttribute('href')===menuPath)link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
   for(const button of root.querySelectorAll('[data-share-agency]')){
     button.addEventListener('click',async()=>{
       const target=agencyShareUrl(button.getAttribute('data-share-agency'),locationPath);

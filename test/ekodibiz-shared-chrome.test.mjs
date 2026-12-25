@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { ekodiBizHomepageServiceHtml, ekodiBizHomepageAdminHtml } from '../ekodibiz-homepage-service-page.js';
 import { ekodiBizRefundPolicyHtml, EKODIBIZ_MENU, EKODIBIZ_CHROME_CSS } from '../ekodibiz-refund-policy-page.js';
+import { syncedChrome } from '../scripts/sync-ekodibiz-chrome.mjs';
 
 const part = (html, tag) => (new RegExp(`<${tag}\\b[^>]*data-site-shell[\\s\\S]*?</${tag}>`).exec(html) || [''])[0].replaceAll(' aria-current="page"', '');
 const pages = () => ({ homepage: ekodiBizHomepageServiceHtml(), admin: ekodiBizHomepageAdminHtml(), refund: ekodiBizRefundPolicyHtml() });
@@ -37,6 +38,29 @@ test('EKODI-MOBILE-COMPACT-001: homepage tabs are never hidden behind a horizont
   assert.equal((html.split('id="pageTabs"')[1].split('</div>')[0].match(/role="tab"/g) || []).length, 5);
 });
 
+test('EKODIBIZ-CHROME-001: home and AI agency screens carry the exact canonical header, footer and CSS', async () => {
+  for (const x of syncedChrome()) assert.equal(x.source, x.next, `${x.file}: run node scripts/sync-ekodibiz-chrome.mjs`);
+  const home = await readFile(new URL('../ekodibiz/index.html', import.meta.url), 'utf8');
+  const words = (html) => html.replace(/<[^>]+>/g, '|').replace(/[|\s]+/g, '|');
+  const p = pages();
+  for (const tag of ['header', 'footer']) assert.equal(words(part(home, tag)), words(part(p.homepage, tag)), tag);
+});
+
+test('every EKODIBIZ screen is light, uses committed local photos and says they are AI images', async () => {
+  const home = await readFile(new URL('../ekodibiz/index.html', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../ekodibiz/style.css', import.meta.url), 'utf8');
+  const agency = await readFile(new URL('../ekodibiz/ai-agency.html', import.meta.url), 'utf8');
+  const p = pages();
+  for (const html of [css, agency, p.homepage, p.admin, p.refund]) assert.doesNotMatch(html, /prefers-color-scheme:dark/);
+  const used = new Set([home, css, agency, p.refund].flatMap((s) => [...s.matchAll(/shell\/assets\/ekodibiz\/([a-z-]+\.webp)/g)].map((m) => m[1])));
+  assert.ok(used.size >= 11);
+  for (const file of used) {
+    const bytes = await readFile(new URL(`../shell/assets/ekodibiz/${file}`, import.meta.url));
+    assert.ok(bytes.length > 5000 && bytes.length < 80000, file);
+  }
+  assert.match(home, /data-i18n="photoNote">[^<]*AI 연출 이미지/);
+});
+
 test('tab jumps keep the panel title below the fixed header even when the shared shell adds its own html rule', () => {
-  assert.match(EKODIBIZ_CHROME_CSS, /html:root\{scroll-padding-top:calc\(var\(--biz-header-h\) \+ 12px\)\}/);
+  assert.match(EKODIBIZ_CHROME_CSS, /html:root\{[^}]*scroll-padding-top:calc\(var\(--biz-header-h\) \+ 12px\)\}/);
 });
