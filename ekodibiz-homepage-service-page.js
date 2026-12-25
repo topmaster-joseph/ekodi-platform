@@ -340,7 +340,7 @@ export function ekodiBizHomepageServiceHtml() {
     @media(prefers-color-scheme:dark){.hp-phone-btns i{color:#0d1a14}.process-list li::before{color:#0d1a14}}
     @media(max-width:860px){.value-points{grid-template-columns:1fr 1fr}.process-list{grid-template-columns:1fr 1fr}}
     @media(max-width:640px){.hp-hero{grid-template-columns:1fr}.hp-phone{width:min(230px,78%)}.value-points{grid-template-columns:1fr 1fr}.value-points li{padding:13px}.process-list{grid-template-columns:1fr}.event-banner{flex-direction:column;align-items:flex-start}}
-    @media(max-width:340px){.page-tabs [role=tab]{font-size:12px;letter-spacing:-.03em}}${EKODIBIZ_CHROME_CSS}
+    @media(max-width:340px){.plan-grid,.audience-grid{grid-template-columns:minmax(0,1fr)}.page-tabs [role=tab]{font-size:12px;letter-spacing:-.03em}}${EKODIBIZ_CHROME_CSS}
     @media(prefers-reduced-motion:reduce){.value-points li,.showcase-list li{transition:none}.hp-phone-screen{transform:none}}
   </style>
 </head>

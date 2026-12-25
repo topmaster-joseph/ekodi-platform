@@ -36,3 +36,7 @@ test('EKODI-MOBILE-COMPACT-001: homepage tabs are never hidden behind a horizont
   assert.doesNotMatch(pageTabs, /overflow-x/);
   assert.equal((html.split('id="pageTabs"')[1].split('</div>')[0].match(/role="tab"/g) || []).length, 5);
 });
+
+test('tab jumps keep the panel title below the fixed header even when the shared shell adds its own html rule', () => {
+  assert.match(EKODIBIZ_CHROME_CSS, /html:root\{scroll-padding-top:calc\(var\(--biz-header-h\) \+ 12px\)\}/);
+});
