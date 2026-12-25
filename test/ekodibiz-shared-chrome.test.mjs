@@ -78,3 +78,14 @@ test('OWNER 2026-12-26: every EKODIBIZ-operated footer shows the official email 
   const singles = (await read('singles-surface.js')).split('\n').find((l) => l.includes("const biz='운영 '"));
   assert.match(singles, /mailto:ekodibiz@gmail\.com/);
 });
+
+test('OWNER 2026-12-26: customer-facing EKODIBIZ enquiry text uses the official email; the filed Muan-gun query keeps its original contact', async () => {
+  const read = (f) => readFile(new URL(`../${f}`, import.meta.url), 'utf8');
+  for (const f of ['ekodipay-subscriptions.js', 'experience/gongbang/app.js', 'homepage-owner-mypage.js']) {
+    const source = await read(f);
+    assert.ok(source.includes('ekodibiz@gmail.com'), f);
+    assert.ok(!/joseph(?:@|%40)ekodibiz\.kr/.test(source), f);
+  }
+  const old = (await read('singles-surface.js')).split('\n').filter((l) => l.includes('joseph@ekodibiz.kr'));
+  assert.ok(old.length > 0 && old.every((l) => /질의인|결혼중개업 신고 대상 여부 질의서/.test(l)));
+});
