@@ -22,7 +22,7 @@ test('마이페이지 주소: 자체 마이페이지가 있으면 그 화면, �
   assert.equal(siteMyPageUrl('gongbang', '/gongbang'), '/gongbang/my/', '공방 「내 공방」 화면');
   assert.equal(siteMyPageUrl('singles', '/singles'), '/singles/my/');
   // SITE-MYPAGE-PERSONAL-001: 모듈·전문기능 사이트(인쇄 등)·허브는 사이트 마이페이지가 없어 통합 계정 화면으로.
-  assert.equal(siteMyPageUrl('print', '/print'), '/my/');
+  assert.equal(siteMyPageUrl('print', '/print'), '/print/?view=my');
   assert.equal(siteMyPageUrl('pyeonggongmok', '/pyeonggongmok'), '/pyeonggongmok/?view=my');
   assert.equal(siteMyPageUrl('mnubiz', '/mnubiz'), '/mnubiz/?view=my');
   assert.equal(siteMyPageUrl('ekodi-biz', '/ekodibiz'), '/ekodibiz/?view=my');
@@ -155,7 +155,7 @@ test('헤더 확인(view 없음)은 가볍게: 역할·전체관리 메뉴를 �
 
 test('모든 사이트 마이페이지에 탭 스크립트를 붙인다(관리자·인증·API·통합 화면 제외), CSP 는 그 파일만 연다', () => {
   for (const ok of ['https://ekodi.kr/ekodichurch/my/', 'https://ekodi.kr/singles/mypage', 'https://ekodi.kr/singles/?view=my', 'https://ekodi.kr/mnubiz/members?view=my']) assert.equal(siteMyPageTabsForUrl(ok), true, ok);
-  for (const no of ['https://ekodi.kr/gongbang/?view=my', 'https://ekodi.kr/invest/my/', 'https://ekodi.kr/hub?view=my', 'https://ekodi.kr/gongbang/', 'https://ekodi.kr/admin/?view=my', 'https://ekodi.kr/gongbang/admin?view=my', 'https://ekodi.kr/my/?view=my', 'https://ekodi.kr/auth/?view=my', 'https://evil.example/gongbang/?view=my', 'https://ekodi.kr/?view=my']) assert.equal(siteMyPageTabsForUrl(no), false, no);
+  for (const no of ['https://ekodi.kr/cheonggye/?view=my', 'https://ekodi.kr/gongbang/', 'https://ekodi.kr/admin/?view=my', 'https://ekodi.kr/gongbang/admin?view=my', 'https://ekodi.kr/my/?view=my', 'https://ekodi.kr/auth/?view=my', 'https://evil.example/gongbang/?view=my', 'https://ekodi.kr/?view=my']) assert.equal(siteMyPageTabsForUrl(no), false, no);
   const csp = allowScriptInCsp(allowScriptInCsp("default-src 'none'; script-src https://cdn.example"), '/shell/site-mypage.js');
   assert.match(csp, /https:\/\/ekodi\.kr\/shell\/site-member-menu\.js/);
   assert.match(csp, /https:\/\/ekodi\.kr\/shell\/site-mypage\.js/);
@@ -222,8 +222,8 @@ test('모든 사이트 링크 점검(2026-12-19) 보완: 끝에 / 없는 정식 
   const { NO_TRAILING_SLASH } = await import('../site-member-menu.js');
   assert.deepEqual([...NO_TRAILING_SLASH].sort(), ['history', 'hub', 'promotion', 'stats', 'trade', 'trend']);
   // SITE-MYPAGE-PERSONAL-001: 이 주소들은 모두 허브·모듈 사이트라 이제 통합 계정 화면으로 간다(목록은 다시 마이페이지를 둘 때를 위해 유지).
-  for (const key of NO_TRAILING_SLASH) assert.equal(siteMyPageUrl(key, `/${key}`), '/my/', key);
-  assert.equal(siteMyPageUrl('books', '/books'), '/my/');
+  for (const key of NO_TRAILING_SLASH) assert.equal(siteMyPageUrl(key, `/${key}`), `/${key}?view=my`, key);
+  assert.equal(siteMyPageUrl('books', '/books'), '/books/?view=my');
   const header = read('shell/unified-user-auth.js');
   assert.ok(header.includes(`[${[...NO_TRAILING_SLASH].map((s) => `'${s}'`).join(',')}].includes(first)`), '헤더도 같은 목록');
   // 같은 불러오기 규칙: 바닥글(모든 공개 페이지), 사이트관리 모듈(교회·선교회 마이페이지), 메뉴 닫기(상인회 등 사이트 셸)

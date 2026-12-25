@@ -15,6 +15,13 @@ window.__EKODI_USER_UI_FOOTER_BOOTED=true;
   const sc=document.createElement('script');sc.src='/shell/site-mypage.js';sc.defer=true;sc.dataset.ekodiSiteMypageScript='footer';(document.body||document.documentElement).append(sc);
 }catch{}})();
 
+// SITE-MYPAGE-EVERY-SITE-001 (2026-12-25): 자체 머리글 사이트도 로그인하면 이름이 그 사이트 마이페이지로 간다(로그인한 브라우저에서만 불러온다).
+(()=>{try{
+  if(location.origin!=='https://ekodi.kr'||document.querySelector('script[src^="/shell/site-mypage-entry.js"]'))return;
+  if(!Object.keys(localStorage).some(k=>/^sb-renzehysxirjilvdxacv-auth-token/.test(k)))return;
+  const sc=document.createElement('script');sc.src='/shell/site-mypage-entry.js';sc.defer=true;(document.body||document.documentElement).append(sc);
+}catch{}})();
+
 const VERSION=7;
 const TRAFFIC_STATS_ATTR='data-ekodi-footer-traffic';
 const TRAFFIC_STATS_URL='https://ekodi.kr/api/telemetry/public-summary';

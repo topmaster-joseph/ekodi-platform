@@ -122,9 +122,9 @@ function isSiteAdminPath(pathname){
 // SITE-MYPAGE-TABS-001 (2026-12-19 소유자 지시): 로그인 이름은 그 사이트의 마이페이지로 간다. 사이트관리·전체관리 등
 // 권한 메뉴는 헤더가 아니라 그 마이페이지 안의 구분 탭([마이페이지·등급] [전체관리] [사이트관리])에 들어간다.
 const OWN_MY={ekodichurch:'/ekodichurch/my/',church:'/ekodichurch/my/',ekodimission:'/ekodimission/my/',mission:'/ekodimission/my/',cgma:'/cgma/my/',invest:'/invest/my/',singles:'/singles/my/',gongbang:'/gongbang/my/',mokdaehumun:'/mokdaehumun/my'};
-// SITE-MYPAGE-PERSONAL-001 (2026-12-19): 허브·통합·모듈·전문기능 사이트는 사이트 마이페이지가 없다 — 이름은 통합 계정 화면(/my/)으로.
+// SITE-MYPAGE-EVERY-SITE-001 (2026-12-25): 모든 사이트에 마이페이지가 있다. 사이트가 아닌 주소(별칭·비공개)만 통합 계정 화면(/my/)으로.
 // 서버 목록(site-member-menu.js SITE_MYPAGE_EXCLUDED)의 사본이며 test/site-mypage-personal.test.mjs 가 같은지 확인한다.
-const NO_MYPAGE=new Set(['hub','my','space','homepage','promotion','cmpmyi','business-coop','cheonggye','stores','org','community','local-commerce','delivery','notifications','sosik','ai','modu-ai','bible','books','ekodibooks','publishing','journal','author','edu','education','learn','research','life','work','office','energy','insurance','invest','money','pay','ekodipay','trade','business','management','support','messenger','mail','live','video','meet','cloud','media','social','stats','trend','history','policy','pillars','cabinet','proposal','print','mall','ekodimall','shop','funding','experience','travel','volunteer','developer','qtin','gongbang','marketing']);
+const NO_MYPAGE=new Set(['my','space','cheonggye','stores','org','media','marketing','meet','pay','ekodibooks','shop']);
 function siteMyHref(access){
   const first=(location.pathname.split('/').filter(Boolean)[0]||'').toLowerCase();
   if(!siteSubject())return '/my/';
@@ -132,7 +132,8 @@ function siteMyHref(access){
   if(access?.canManage===true&&NO_MYPAGE.has(first)&&/^\/[a-z0-9-]+\/(?:my\/\?|\?view=my&)tab=site$/.test(access.adminUrl))return access.adminUrl;
   if(OWN_MY[first])return OWN_MY[first];
   if(NO_MYPAGE.has(first))return '/my/';
-  const server=typeof access?.myUrl==='string'&&access.myUrl.startsWith('/')&&!access.myUrl.startsWith('//')?access.myUrl:'';
+  // 화면이 밝힌 사이트 구분값이 주소와 다른 곳(예: /trade 의 ekodi-trade)은 서버 주소가 실제 주소와 어긋나므로, 지금 사이트 주소일 때만 쓴다.
+  const server=typeof access?.myUrl==='string'&&(access.myUrl.split(/[/?]/)[1]||'').toLowerCase()===first?access.myUrl:'';
   // 끝에 / 없는 주소가 정식인 사이트(site-member-menu.js NO_TRAILING_SLASH 와 같은 목록).
   return server||(['stats','trend','history','hub','trade','promotion'].includes(first)?'/'+first+'?view=my':'/'+first+'/?view=my');
 }
