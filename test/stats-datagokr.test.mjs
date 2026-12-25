@@ -51,5 +51,5 @@ test('weather: Mokpo station 165, yesterday as end date (KST), summary computed 
 
 test('client shows stores/weather panels only when connected',()=>{
   assert.match(STATS_JS,/function storesBox\(\)\{return C\.datagokr&&C\.datagokr\.connected/);
-  assert.match(STATS_JS,/cat==='environment'\?weatherBox\(\)/);assert.doesNotThrow(()=>new Function(STATS_JS));
+  assert.match(STATS_JS,/cat==='environment'\?\[\['weather',L\('날씨','Weather'\),weatherBox\(\)\]\]/);assert.doesNotThrow(()=>new Function(STATS_JS));
 });

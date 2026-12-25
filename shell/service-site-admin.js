@@ -51,6 +51,29 @@ async function status(token){
     say('ssaStatus','확인필요');
   }catch(error){say('ssaStatus','확인필요');say('ssaStatusDetail',String(error.message||error))}
 }
+function bindTabs(){
+  const bar=root.querySelector('.ssa-tabs');if(!bar)return;
+  bar.addEventListener('click',event=>{
+    const btn=event.target.closest('.ssa-tab');if(!btn||btn.hidden)return;
+    bar.querySelectorAll('.ssa-tab').forEach(t=>t.setAttribute('aria-selected',String(t===btn)));
+    root.querySelectorAll('.ssa-panel').forEach(p=>{p.hidden=p.dataset.ssaPanel!==btn.dataset.ssaTab});
+  });
+}
+// 링크 연결 상태: 같은 출처(ekodi.kr) 주소를 직접 열어 응답 코드를 본다. 리디렉션은 이동으로 표시한다.
+async function checkLinks(){
+  const chips=[...root.querySelectorAll('[data-ssa-link]')];
+  await Promise.all(chips.map(async chip=>{
+    try{
+      const url=new URL(chip.dataset.ssaLink,location.href);
+      if(url.origin!==location.origin){chip.textContent='외부 링크';return}
+      const r=await fetch(url.href,{method:'GET',redirect:'manual',cache:'no-store',credentials:'same-origin'});
+      const moved=r.type==='opaqueredirect'||(r.status>=300&&r.status<400);
+      const ok=moved||(r.status>=200&&r.status<300);
+      chip.classList.add(ok?'ssa-chip-ok':(r.status===401||r.status===403)?'ssa-chip-warn':'ssa-chip-bad');
+      chip.textContent=moved?'연결 정상 · 이동':ok?'연결 정상':(r.status===401||r.status===403)?'권한 필요':'연결 실패 · HTTP '+r.status;
+    }catch{chip.classList.add('ssa-chip-bad');chip.textContent='연결 확인 실패'}
+  }));
+}
 async function boot(){
   const s=session();
   if(!s){gate('관리 화면은 로그인한 관리자만 볼 수 있습니다.',{login:true});return}
@@ -61,9 +84,10 @@ async function boot(){
   const platform=access.platformAdmin===true;
   $('ssaGate').hidden=true;$('ssaBody').hidden=false;
   say('ssaRole',platform?'최고관리자':'사이트관리자');
-  const hidden=[...root.querySelectorAll('[data-ssa-scope="platform"]')];
-  hidden.forEach(node=>{node.hidden=!platform});
-  const note=$('ssaPlatformNote');if(note)note.hidden=platform||!hidden.length;
+  // Platform-only work (central admin tools) is offered to super admins only.
+  root.querySelectorAll('.ssa-tab[data-ssa-scope="platform"]').forEach(node=>{node.hidden=!platform});
+  if(!platform)root.querySelectorAll('.ssa-panel[data-ssa-scope="platform"]').forEach(node=>node.remove());
+  bindTabs();checkLinks();
   status(s.access_token);
 }
 boot();
