@@ -7,7 +7,7 @@ const PAYMENT_GATEWAY_URL = 'https://ekodi.kr/ekodibiz/pay';
 
 function paymentSecurityHeaders(headers) {
   const next = new Headers(headers);
-  next.set('content-security-policy', "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://ekodi.kr https://ekodi.kr/ekodipay");
+  next.set('content-security-policy', "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://renzehysxirjilvdxacv.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://ekodi.kr https://ekodi.kr/ekodipay");
   return next;
 }
 
