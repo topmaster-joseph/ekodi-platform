@@ -46,3 +46,10 @@ test('MISSION-HEADER-MEMBER-ROW-002 · MISSION-FOOTER-COPY-001: 로그인 이름
   assert.match(shell, /매주 토요일 오전 11시 \(특별모임은 따로 안내\)/);
   assert.match(shell, /선교회 후원금은 영수증을 발급하지 않습니다/);
 });
+
+test('MISSION-CHROME-SAME-001: 묵상 포함 모든 화면에서 로그인 표시는 머리글 한 자리, 로그인·로그아웃 버튼은 같은 크기', () => {
+  const css = read('space/ekodimission-shell.css'), shell = read('space/ekodimission-shell.js');
+  assert.match(shell, /const target=document\.querySelector\('\.mission-site-header'\);/);
+  assert.doesNotMatch(shell, /mountDevotionAuthNextToAdmin/);
+  assert.match(css, /\.mission-auth-button,\.mission-site-header \.mission-auth-actions \.mission-auth-logout\{box-sizing:border-box;[^}]*height:34px/);
+});
