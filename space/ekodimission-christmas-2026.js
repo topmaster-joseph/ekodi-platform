@@ -264,3 +264,66 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
  window.addEventListener('ekodi:auth-logout',()=>{seq++;flight='';store(KNOWN,null);lock();});
  setTimeout(()=>{if(!asked)void load();},500);void load();
 })();
+
+// CHRISTMAS-SLIDESHOW-001: endless photo slideshow for the event screen. Runs only while its tab is open;
+// a failed photo is skipped, the screen is kept awake, and photos added on the server join at the next round.
+(()=>{
+ const show=document.querySelector('[data-christmas-show]');if(!show)return;
+ const $=k=>show.querySelector('[data-show-'+k+']'),panel=show.closest('[data-christmas-panel]');
+ const layers=[...show.querySelectorAll('[data-show-photo]')],back=$('back'),stepText=$('step'),line=$('line'),position=$('position'),toggle=$('toggle'),speed=$('speed'),full=$('full');
+ let photos=[];try{photos=JSON.parse(show.dataset.photos||'[]');}catch{}
+ if(!photos.length||layers.length!==2)return;
+ let index=0,front=0,paused=false,timer=0,idle=0,seq=0,started=false,lock=null,locking=false;
+ const open=()=>!panel.hidden&&!document.hidden,playing=()=>open()&&!paused;
+ function plan(){clearTimeout(timer);if(playing())timer=setTimeout(()=>go(1),Number(speed.value)*1000);}
+ async function awake(){
+  if(!playing()){const old=lock;lock=null;old?.release?.().catch(()=>{});return;}
+  if(lock||locking||!navigator.wakeLock)return;locking=true;
+  try{const got=await navigator.wakeLock.request('screen');lock=got;got.addEventListener('release',()=>{if(lock===got)lock=null;});}catch{}
+  locking=false;if(lock&&!playing())void awake();
+ }
+ async function refresh(){
+  try{const r=await fetch(location.pathname+location.search,{cache:'no-store',credentials:'omit'});if(!r.ok)return;
+   const next=JSON.parse(new DOMParser().parseFromString(await r.text(),'text/html').querySelector('[data-christmas-show]')?.dataset.photos||'[]');
+   if(Array.isArray(next)&&next.length&&next.every(p=>typeof p?.src==='string'&&p.src.startsWith('/mission/assets/'))){const now=photos[index]?.src;photos=next;index=Math.max(0,photos.findIndex(p=>p.src===now));position.textContent=(index+1)+' / '+photos.length;}
+  }catch{}
+ }
+ function paint(i){
+  const p=photos[i],old=layers[front],now=layers[1-front];
+  now.src=p.src;now.alt=p.alt;now.removeAttribute('aria-hidden');now.classList.add('is-on');
+  old.classList.remove('is-on');old.alt='';old.setAttribute('aria-hidden','true');
+  front=1-front;index=i;back.src=p.src;stepText.textContent=p.step;line.textContent=p.line;position.textContent=(i+1)+' / '+photos.length;
+ }
+ function go(delta,tries=0){
+  clearTimeout(timer);const n=++seq,target=(index+delta*(tries+1)%photos.length+photos.length)%photos.length,img=new Image();
+  const done=ok=>{if(n!==seq)return;clearTimeout(wait);img.onload=img.onerror=null;
+   if(ok){const wrapped=delta>0&&target<=index;paint(target);if(wrapped)void refresh();plan();}
+   else if(tries+1<photos.length)go(delta,tries+1);else plan();};
+  const wait=setTimeout(()=>done(false),12000);
+  img.onload=()=>done(true);img.onerror=()=>done(false);img.src=photos[target].src;
+ }
+ function label(){toggle.textContent=paused?christmasT('재생','Play'):christmasT('일시정지','Pause');}
+ function setPaused(v){paused=v;label();plan();void awake();}
+ function sync(){if(open()&&!started){started=true;back.src=photos[index].src;}plan();void awake();}
+ // Full screen; iPhone browsers without the API get the same view as a fixed layer.
+ const isFull=()=>document.fullscreenElement===show||show.classList.contains('is-full');
+ function wake(){show.classList.remove('is-idle');clearTimeout(idle);if(isFull())idle=setTimeout(()=>show.classList.add('is-idle'),3000);}
+ function paintFull(){const on=isFull();show.classList.toggle('is-full',on);document.documentElement.classList.toggle('xmas-show-open',on);full.textContent=on?christmasT('전체화면 닫기','Exit full screen'):christmasT('전체화면','Full screen');wake();}
+ async function toggleFull(){
+  if(isFull()){show.classList.remove('is-full');if(document.fullscreenElement)await document.exitFullscreen().catch(()=>{});}
+  else{try{if(!show.requestFullscreen)throw 0;await show.requestFullscreen();}catch{show.classList.add('is-full');}}
+  paintFull();
+ }
+ document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)show.classList.remove('is-full');paintFull();});
+ for(const e of ['pointermove','pointerdown','focusin'])show.addEventListener(e,wake);
+ $('prev').addEventListener('click',()=>go(-1));$('next').addEventListener('click',()=>go(1));
+ toggle.addEventListener('click',()=>setPaused(!paused));speed.addEventListener('change',plan);full.addEventListener('click',()=>{void toggleFull();});
+ document.addEventListener('keydown',e=>{
+  if(panel.hidden||e.altKey||e.ctrlKey||e.metaKey||!(isFull()||show.contains(e.target))||e.target.closest?.('select'))return;
+  if(e.key==='ArrowRight')go(1);else if(e.key==='ArrowLeft')go(-1);else if(e.key===' '&&!e.target.closest?.('button'))setPaused(!paused);
+  else if(e.key==='Escape'&&show.classList.contains('is-full')&&!document.fullscreenElement){void toggleFull();}else return;
+  e.preventDefault();wake();
+ });
+ document.addEventListener('visibilitychange',sync);new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:['hidden']});
+ $('controls').hidden=false;label();sync();
+})();

@@ -466,3 +466,38 @@ html.christmas-live-open{overflow:hidden}
 .christmas-live-dialog-bar{flex:none;display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.4rem .9rem;background:#0b2722;color:#fff}
 .christmas-live-dialog-bar button{min-height:44px;padding:0 1.1rem;border:1px solid rgba(255,255,255,.5);border-radius:999px;background:transparent;color:#fff;font:inherit;font-weight:700;cursor:pointer}
 .christmas-live-dialog iframe{flex:1 1 auto;width:100%;min-height:0;border:0}
+/* CHRISTMAS-SLIDESHOW-001: endless photo slideshow tab + full screen */
+.christmas-page .christmas-tabs a[data-christmas-tab="slideshow"]{--tab:#0f5c63;--tint:#e6f3f3}
+.christmas-page .xmas-show{display:grid;gap:.6rem}
+.christmas-page .xmas-show-stage{position:relative;overflow:hidden;aspect-ratio:16/9;border-radius:18px;background:#0a1d18}
+.christmas-page .xmas-show-stage img{position:absolute;inset:0;width:100%;height:100%}
+.christmas-page .xmas-show-back{object-fit:cover;filter:blur(28px) brightness(.45);transform:scale(1.12)}
+.christmas-page .xmas-show-back:not([src]),.christmas-page .xmas-show-photo:not([src]){visibility:hidden}
+.christmas-page .xmas-show-photo{object-fit:contain;opacity:0;transition:opacity 1.1s ease}
+.christmas-page .xmas-show-photo.is-on{opacity:1}
+.christmas-page .xmas-show-caption{position:absolute;left:0;right:0;bottom:0;margin:0;padding:2.6rem 1.2rem 1rem;display:grid;gap:.15rem;color:#fff;background:linear-gradient(transparent,rgba(5,18,14,.82));word-break:keep-all}
+.christmas-page .xmas-show-caption strong{color:#f0cf7c;font-size:.95rem}
+.christmas-page .xmas-show-caption span{font-size:1.08rem;line-height:1.45}
+.christmas-page .xmas-show-controls{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem}
+.christmas-page .xmas-show-controls[hidden]{display:none}
+.christmas-page .xmas-show-controls button,.christmas-page .xmas-show-controls select{min-height:42px;padding:.4rem .85rem;border:1px solid #bcd3cf;border-radius:10px;background:#fff;color:#0f4a50;font:inherit;font-weight:700;cursor:pointer}
+.christmas-page .xmas-show-controls label{display:inline-flex;align-items:center;gap:.35rem;width:auto;margin:0;white-space:nowrap}
+.christmas-page .xmas-show-controls select{width:auto}
+.christmas-page .xmas-show-controls output{font-variant-numeric:tabular-nums;white-space:nowrap}
+.christmas-page .xmas-show-controls .xmas-show-full{margin-left:auto;background:#0f5c63;border-color:#0f5c63;color:#fff}
+.christmas-page .xmas-show-controls :focus-visible{outline:3px solid #e8c46a;outline-offset:2px}
+.christmas-page .xmas-show.is-full{position:fixed;inset:0;z-index:2147483000;display:block;background:#0a1d18}
+.christmas-page .xmas-show.is-full .xmas-show-stage{width:100%;height:100%;aspect-ratio:auto;border-radius:0}
+.christmas-page .xmas-show.is-full .xmas-show-caption{padding:5rem 3vw 2.4vh}
+.christmas-page .xmas-show.is-full .xmas-show-caption strong{font-size:clamp(1rem,1.7vw,2rem)}
+.christmas-page .xmas-show.is-full .xmas-show-caption span{font-size:clamp(1.1rem,2.2vw,2.6rem)}
+.christmas-page .xmas-show.is-full .xmas-show-controls{position:absolute;top:0;left:0;right:0;padding:.8rem 1rem;color:#fff;background:linear-gradient(rgba(5,18,14,.75),transparent);transition:opacity .3s}
+.christmas-page .xmas-show.is-full.is-idle{cursor:none}
+.christmas-page .xmas-show.is-full.is-idle .xmas-show-controls{opacity:0;pointer-events:none}
+html.xmas-show-open{overflow:hidden}
+@media(max-width:620px){.christmas-page .xmas-show:not(.is-full) .xmas-show-stage{aspect-ratio:4/5}.christmas-page .xmas-show-caption span{font-size:.98rem}}
+@media(prefers-reduced-motion:reduce){.christmas-page .xmas-show-photo{transition:none}}
+.christmas-page .xmas-show:not(.is-full) .xmas-show-stage{width:100%;max-height:max(300px,calc(100vh - 250px))}
+.christmas-page #slideshow[data-christmas-panel]{scroll-margin-top:calc(var(--christmas-tabs-top,0px) + 140px)}
+@media(min-width:861px){.christmas-page .christmas-tabs{display:flex;flex-wrap:wrap}.christmas-page .christmas-tabs a{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:center;white-space:nowrap}}
+@media(max-width:860px){.christmas-page .christmas-tabs a[data-christmas-tab="messages"]{grid-column:1/-1}}
