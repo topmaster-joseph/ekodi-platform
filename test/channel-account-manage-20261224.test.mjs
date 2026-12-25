@@ -83,3 +83,11 @@ test('board offers edit and delete per account; growth honours the shared site a
   assert.match(growth, /resolveChannelAutomationSubject\(env,actor,'tenant',params\.key\)/);
   assert.match(growth, /deleted_by_admin/);
 });
+
+// CHANNEL-DELETE-LIST-001 (2026-12-26): 삭제는 됐는데 사이트관리 화면이 읽는 /v1/automation 목록에는 「꺼짐」으로 다시 나오던 문제.
+test('a deleted channel disappears from every list the site admin screen reads', () => {
+  const src = readFileSync(new URL('../marketing-publishing-worker.js', import.meta.url), 'utf8');
+  const lists = src.match(/FROM marketing_publish_channels WHERE subject_type=\? AND subject_key=\?[^`]{0,80}ORDER BY id DESC/g) || [];
+  assert.ok(lists.length >= 2);
+  for (const sql of lists) assert.match(sql, /removedAt/);
+});
