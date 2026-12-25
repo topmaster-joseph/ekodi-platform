@@ -41,7 +41,7 @@ test('overlay resize is free-aspect by default; host token is kept alive during 
   assert.match(live,/setInterval\(\(\)=>\{if\(token\(\)\)void ensureFreshToken\(\)\},4\*60\*1000\)/);
 });
 test('simulcast channels can be added from the studio; platform owner may bind the relay PC',()=>{
-  assert.match(interp,/＋ 동시송출 채널 추가/);
+  assert.match(interp,/＋ 채널 연결하기 — 연결할 곳을 누르세요/);
   assert.match(interp,/① 송출 PC 지정/);
   assert.match(ctl,/canBindRelay\(host\.access\.identity\)/);
   assert.doesNotMatch(ctl,/platformAdminRole!=='super_admin'\)return json\(request,env,\{ok:false,error:'relay_binding_super_admin_required'/);

@@ -13,9 +13,11 @@ const DEFAULT_TARGETS=['en','zh','ja','vi','mn'];
 const el=(tag,attrs={},children=[])=>{const node=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(v==null||v===false)continue;if(k==='text')node.textContent=v;else if(k.startsWith('on'))node.addEventListener(k.slice(2),v);else node.setAttribute(k,v===true?'':String(v))}for(const child of [].concat(children))if(child!=null)node.append(child);return node};
 function token(){try{return sessionStorage.getItem('ekodi-auth-token')||''}catch{return ''}}
 async function api(path,{method='GET',payload}={}){
-  try{await window.EKODI_LIVE_AUTH?.()}catch{}
+  // 방송실(tenant-live.js)이 마이페이지 로그인까지 확인·갱신한 토큰을 받아 쓴다(2026-12-25: 마이페이지 안 송출 설정 401 방지).
+  let auth='';try{auth=(await window.EKODI_LIVE_AUTH?.())||''}catch{}
+  auth=auth||token();
   const headers={accept:'application/json'};
-  if(token())headers.authorization=`Bearer ${token()}`;
+  if(auth)headers.authorization=`Bearer ${auth}`;
   if(payload!==undefined)headers['content-type']='application/json';
   const response=await fetch(API+path,{method,headers,credentials:'same-origin',body:payload===undefined?undefined:JSON.stringify(payload)});
   const data=await response.json().catch(()=>({ok:false,error:'invalid_response'}));
@@ -197,7 +199,7 @@ function setupSimulcast(){
   const status=el('span',{class:'live-addon-state',text:'확인 전'});
   const content=el('div',{class:'live-simulcast-body'});
   const refresh=el('button',{type:'button',text:'확인',onclick:()=>load()});
-  host.replaceChildren(el('div',{class:'external-head'},[el('strong',{text:'유튜브·페이스북 동시송출'}),refresh]),status,content);
+  host.replaceChildren(el('div',{class:'external-head'},[el('strong',{text:'유튜브·페이스북·인스타그램 동시송출'}),refresh]),status,content);
   let authFailed=false;
   window.addEventListener('ekodi-live-auth-ready',()=>{if(authFailed){authFailed=false;load()}});
   const fail=error=>{if(error?.status===401||error?.status===403)authFailed=true;status.textContent=say(error);const url=error?.data?.loginUrl;if(error?.status===401||url){const link=el('a',{class:'studio-host-login',rel:'nofollow',text:'다시 로그인 · 진행자 권한 확인',href:url||`/auth/?site=${encodeURIComponent(body.dataset.authSite||tenant)}&select_account=1&return_to=${encodeURIComponent(location.href)}`});content.replaceChildren(link)}else content.replaceChildren()};
@@ -205,19 +207,49 @@ function setupSimulcast(){
 
   // EKODI-owned relay (EKODI-SIMULCAST-RELAY-001): OBS on the broadcast PC →
   // EKODI Device Agent → YouTube / Facebook / Instagram / other RTMP at once.
-  const channelForm=(platforms,onAdded,enabled=true)=>{
-    const platform=el('select',{'aria-label':'플랫폼'},platforms.map(p=>el('option',{value:p.id,text:p.label})));
-    const label=el('input',{placeholder:'채널 이름 (예: 에코디교회 YouTube)',maxlength:'60'});
-    const url=el('input',{placeholder:'rtmps://…','aria-label':'송출 서버 주소'});
-    const key=el('input',{type:'password',placeholder:'스트림 키',autocomplete:'off','aria-label':'스트림 키'});
-    const help=el('a',{target:'_blank',rel:'noopener',text:'스트림 키 받는 곳 ↗'});
-    const sync=()=>{const p=platforms.find(x=>x.id===platform.value);url.value=p?.defaultUrl||'';help.href=p?.keyHelpUrl||'#';help.hidden=!p?.keyHelpUrl};
-    platform.addEventListener('change',sync);sync();
-    const submit=el('button',{type:'submit',class:'primary',text:'채널 추가',disabled:!enabled});
-    const form=el('form',{class:'live-simulcast-add'},[el('strong',{class:'live-simulcast-add-title',text:'＋ 동시송출 채널 추가'}),platform,label,url,key,help,submit]);
-    form.addEventListener('submit',async e=>{e.preventDefault();if(!key.value.trim()){status.textContent='스트림 키를 입력하세요.';key.focus();return}submit.disabled=true;try{await onAdded({platform:platform.value,url:url.value,streamKey:key.value,label:label.value});key.value='';label.value='';status.textContent='채널을 추가했습니다.';await load()}catch(error){status.textContent=say(error)}finally{submit.disabled=!enabled}});
-    return form;
+  // 채널 추가를 쉽게(2026-12-25 소유자 지시: 스트림 키 찾기·복잡한 메뉴·채널마다 입력·송출 확인이 어렵다).
+  // 플랫폼 큰 버튼 하나 → ① 그 플랫폼의 라이브 관리 화면 열기 ② 스트림 키 복사 ③ 붙여넣고 저장. 서버 주소는 자동(필요한 곳만 입력).
+  const GUIDE={
+    youtube:{icon:'▶',steps:['아래 「YouTube 라이브 관리 열기」를 누릅니다.','「스트림 키」 옆 복사 버튼을 누릅니다.','돌아와서 「붙여넣기」 → 「저장」을 누릅니다.']},
+    facebook:{icon:'f',steps:['아래 「Facebook 라이브 관리 열기」를 누릅니다.','「스트리밍 소프트웨어」를 고르고 스트림 키를 복사합니다.','돌아와서 「붙여넣기」 → 「저장」을 누릅니다.']},
+    instagram:{icon:'◎',steps:['컴퓨터에서 「Instagram 라이브 관리 열기」를 누릅니다(프로페셔널 계정).','「스트림 URL」과 「스트림 키」를 하나씩 복사합니다.','돌아와서 두 칸에 붙여넣고 「저장」을 누릅니다. 인스타그램 키는 방송마다 새로 받습니다.']},
   };
+  const channelForm=(platforms,onAdded,enabled=true)=>{
+    const wrap=el('div',{class:'live-simulcast-add live-simulcast-wizard'});
+    const title=el('strong',{class:'live-simulcast-add-title',text:'＋ 채널 연결하기 — 연결할 곳을 누르세요'});
+    const picks=el('div',{class:'live-simulcast-picks'});
+    const panel=el('div',{class:'live-simulcast-steps',hidden:true});
+    wrap.append(title,picks,panel);
+    const open=p=>{
+      const g=GUIDE[p.id]||{steps:['방송 서비스의 라이브 관리 화면에서 서버 주소와 스트림 키를 복사합니다.','아래 칸에 붙여넣고 「저장」을 누릅니다.']};
+      picks.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.platform===p.id)));
+      const url=el('input',{placeholder:'서버 주소 (rtmps://…)','aria-label':'송출 서버 주소',value:p.defaultUrl||''});
+      const key=el('input',{type:'password',placeholder:'스트림 키를 붙여넣으세요',autocomplete:'off','aria-label':'스트림 키'});
+      const paste=target=>el('button',{type:'button',text:'붙여넣기',onclick:async()=>{try{target.value=(await navigator.clipboard.readText()).trim();target.dispatchEvent(new Event('input'))}catch{target.focus();status.textContent='붙여넣기 권한이 없어요. 칸을 길게 눌러 붙여넣기 하세요.'}}});
+      const save=el('button',{type:'submit',class:'primary',text:'저장',disabled:!enabled});
+      const form=el('form',{class:'live-simulcast-key'},[
+        el('ol',{},g.steps.map(t=>el('li',{text:t}))),
+        p.keyHelpUrl?el('a',{class:'live-simulcast-open',target:'_blank',rel:'noopener',href:p.keyHelpUrl,text:`${p.label} 라이브 관리 열기 ↗`}):el('span'),
+        p.defaultUrl?el('details',{class:'live-simulcast-adv'},[el('summary',{text:'서버 주소(자동 입력됨)'}),url]):el('label',{class:'live-simulcast-field'},[el('span',{text:'스트림 URL'}),url,paste(url)]),
+        el('label',{class:'live-simulcast-field'},[el('span',{text:'스트림 키'}),key,paste(key)]),
+        save]);
+      form.addEventListener('submit',async e=>{e.preventDefault();
+        if(!key.value.trim()){status.textContent='스트림 키를 붙여넣어 주세요.';key.focus();return}
+        if(!/^rtmps?:\/\//.test(url.value.trim())){status.textContent='스트림 URL(rtmps://로 시작)을 붙여넣어 주세요.';url.focus();return}
+        save.disabled=true;
+        try{await onAdded({platform:p.id,url:url.value.trim(),streamKey:key.value.trim(),label:`에코디 ${p.label}`});key.value='';status.textContent=`${p.label} 채널을 연결했습니다.`;panel.hidden=true}
+        catch(error){status.textContent=say(error)}finally{save.disabled=!enabled}});
+      panel.replaceChildren(form);panel.hidden=false;key.focus();
+    };
+    for(const p of platforms){
+      const g=GUIDE[p.id];
+      picks.append(el('button',{type:'button','data-platform':p.id,'aria-pressed':'false',class:'live-simulcast-pick',onclick:()=>open(p)},[el('b',{text:g?.icon||'＋'}),el('span',{text:p.label})]));
+    }
+    if(!enabled)wrap.append(el('small',{class:'live-addon-note',text:'먼저 위에서 송출 PC를 지정하면 채널을 연결할 수 있습니다.'}));
+    return wrap;
+  };
+  // 송출 상태를 한 줄로(켜짐·꺼짐·오류) — 「제대로 나가는지」 바로 보이게.
+  const banner=(tone,text)=>el('p',{class:`live-simulcast-banner live-simulcast-banner--${tone}`,role:'status',text});
 
   // EKODI-owned relay (EKODI-SIMULCAST-RELAY-001): OBS on the broadcast PC →
   // EKODI Device Agent → YouTube / Facebook / Instagram / other RTMP at once.
@@ -245,6 +277,12 @@ function setupSimulcast(){
     const dev=r.binding.device||{},last=r.lastResult?.relay;
     const running=last?.running,armed=r.binding.armed;
     status.textContent=!dev.online?'송출 PC 오프라인':armed?(running?'동시송출 대기 중 — OBS에서 방송을 시작하세요':'동시송출 준비 중'):'동시송출 꺼짐';
+    const on=r.destinations.filter(d=>d.enabled).map(d=>d.label);
+    nodes.push(!dev.online?banner('bad','⚠ 송출 PC가 꺼져 있어 외부 채널로 나가지 않습니다. 송출 PC를 켜 주세요.')
+      :last?.lastError?banner('bad','⚠ 송출 오류: '+last.lastError)
+      :armed&&running?banner('ok',`● 지금 ${on.join('·')||'채널'}(으)로 함께 나가고 있습니다.`)
+      :armed?banner('wait',`◐ 준비됨 — 방송을 시작하면 ${on.join('·')||'켜 둔 채널'}(으)로 함께 나갑니다.`)
+      :banner('off','○ 동시송출이 꺼져 있습니다. 아래 「동시송출 켜기」를 누르세요.'));
     nodes.push(el('small',{class:'live-addon-note',text:`송출 PC: ${dev.label||dev.hostname||r.binding.deviceId} · ${dev.online?'온라인':'오프라인'} · Agent ${dev.agentVersion||'?'}${dev.relayCapable?'':' (Agent 업데이트 필요)'}${r.pendingCommands?` · 처리 대기 ${r.pendingCommands}건`:''}`}));
     if(last?.lastError)nodes.push(el('small',{class:'live-addon-note',text:'최근 오류: '+last.lastError}));
     const list=el('div',{class:'destination-options'});
@@ -255,7 +293,7 @@ function setupSimulcast(){
     if(!r.destinations.length)list.append(el('small',{text:'연결된 채널이 없습니다. 아래에서 유튜브·페이스북·인스타그램을 추가하세요.'}));
     const act=(label,path,cls)=>el('button',{type:'button',class:cls||'',text:label,onclick:async e=>{e.target.disabled=true;try{await api(path,{method:'POST',payload:{tenant}});status.textContent='송출 PC에 전달했습니다. 10초 안에 반영됩니다.';setTimeout(load,12000)}catch(error){status.textContent=say(error)}finally{e.target.disabled=false}}});
     const obs=el('details',{class:'live-simulcast-obs'},[el('summary',{text:'OBS 연결 정보'}),el('div',{class:'live-simulcast-secret'},[el('label',{},[el('span',{text:'OBS 서버'}),el('input',{readonly:true,value:r.ingest.server}),copyBtn(r.ingest.server)]),el('label',{},[el('span',{text:'스트림 키'}),el('input',{readonly:true,value:r.ingest.streamKey}),copyBtn(r.ingest.streamKey)]),el('small',{class:'live-addon-note',text:r.ingest.note})])]);
-    nodes.push(list,channelForm(r.platforms||[],addRelay,true),el('div',{class:'live-console-actions'},[armed?act('동시송출 끄기','/relay/disarm'):act('동시송출 켜기','/relay/arm','primary'),act('상태 확인','/relay/status')]),obs);
+    nodes.push(list,channelForm(r.platforms||[],addRelay,true),el('div',{class:'live-console-actions'},[armed?act('모든 채널 한 번에 끄기','/relay/disarm'):act('모든 채널 한 번에 켜기','/relay/arm','primary'),act('상태 확인','/relay/status')]),obs);
     content.replaceChildren(...nodes);
   }
   async function load(retried=false){
@@ -281,15 +319,9 @@ function setupSimulcast(){
       list.append(el('div',{class:'live-simulcast-row'},[el('label',{},[toggle,el('b',{text:out.label}),el('small',{text:`${out.ingestHost} · ${out.keyHint}`})]),el('button',{type:'button',text:'삭제',onclick:async()=>{if(!confirm(`${out.label} 동시송출을 삭제할까요?`))return;try{await api(`/simulcast/outputs/${encodeURIComponent(out.id)}`,{method:'DELETE'});await load()}catch(error){status.textContent=say(error)}}})]));
     }
     if(!data.outputs.length)list.append(el('small',{text:'연결된 채널이 없습니다.'}));
-    const platform=el('select',{},data.platforms.map(p=>el('option',{value:p.id,text:p.label})));
-    const url=el('input',{placeholder:'rtmps://…',value:data.platforms[0]?.defaultUrl||''});
-    const key=el('input',{type:'password',placeholder:'스트림 키',autocomplete:'off'});
-    const label=el('input',{placeholder:'채널 이름 (예: 에코디교회 YouTube)',maxlength:'60'});
-    const help=el('a',{target:'_blank',rel:'noopener',text:'키 받는 곳'});
-    const syncHelp=()=>{const p=data.platforms.find(x=>x.id===platform.value);url.value=p?.defaultUrl||'';help.href=p?.keyHelpUrl||'#';help.hidden=!p?.keyHelpUrl};
-    platform.addEventListener('change',syncHelp);syncHelp();
-    const add=el('form',{class:'live-simulcast-add'},[platform,label,url,key,help,el('button',{type:'submit',class:'primary',text:'채널 추가'})]);
-    add.addEventListener('submit',async e=>{e.preventDefault();try{await api('/simulcast/outputs',{method:'POST',payload:{tenant,platform:platform.value,url:url.value,streamKey:key.value,label:label.value}});key.value='';label.value='';await load()}catch(error){status.textContent=say(error)}});
+    const add=channelForm(data.platforms||[],async payload=>{await api('/simulcast/outputs',{method:'POST',payload:{tenant,...payload}});await load()},true);
+    const live=data.input.state==='connected',on=data.outputs.filter(o=>o.enabled).map(o=>o.label);
+    nodes.unshift(live?banner(on.length?'ok':'wait',on.length?`● 방송 신호 수신 중 — ${on.join('·')}(으)로 함께 나갑니다.`:'◐ 방송 신호는 들어오지만 켜 둔 외부 채널이 없습니다.'):banner('off','○ 아직 방송 신호가 없습니다. 방송을 시작하면 켜 둔 채널로 나갑니다.'));
     nodes.push(list,add);
     content.replaceChildren(...nodes);
   }

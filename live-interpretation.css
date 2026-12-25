@@ -50,3 +50,20 @@
 .live-simulcast-add-title{display:block;font-size:12px;color:#173730;margin:2px 0}
 .live-simulcast-add button[disabled]{opacity:.55;cursor:not-allowed}
 .live-simulcast-obs{margin-top:8px;font-size:12px}.live-simulcast-obs>summary{cursor:pointer;color:#53665a;font-weight:700}
+/* 2026-12-25: 채널 연결 마법사 — 플랫폼 큰 버튼 → 3단계 안내 → 붙여넣기·저장, 송출 상태 한 줄 */
+.live-simulcast-picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+.live-simulcast-pick{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:64px;padding:10px 6px;border:1px solid #cfdcd2;border-radius:12px;background:#fff;color:#173b2d;font:inherit;font-weight:800;cursor:pointer}
+.live-simulcast-pick b{font-size:20px;line-height:1}
+.live-simulcast-pick[aria-pressed=true]{border-color:#1f4d3a;background:#eaf3ec;box-shadow:inset 0 0 0 1px #1f4d3a}
+.live-simulcast-steps[hidden]{display:none}
+.live-simulcast-key{display:grid;gap:8px;margin-top:8px;padding:10px;border-radius:10px;background:#f6faf7}
+.live-simulcast-key ol{margin:0;padding-left:20px;display:grid;gap:3px;font-size:13.5px;line-height:1.45}
+.live-simulcast-open{display:inline-flex;justify-content:center;min-height:42px;align-items:center;border-radius:10px;background:#1f4d3a;color:#fff!important;font-weight:800;text-decoration:none}
+.live-simulcast-field{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:center;font-size:13px;font-weight:700}
+.live-simulcast-field input{min-width:0}
+.live-simulcast-adv summary{font-size:12px;color:#5a6b63;cursor:pointer}
+.live-simulcast-banner{margin:6px 0;padding:9px 11px;border-radius:10px;font-weight:800;font-size:14px;line-height:1.4}
+.live-simulcast-banner--ok{background:#e4f4e8;color:#145a2e}
+.live-simulcast-banner--wait{background:#fff6dc;color:#7a5600}
+.live-simulcast-banner--off{background:#eef1ef;color:#3d4d44}
+.live-simulcast-banner--bad{background:#fde8e6;color:#a1271a}
