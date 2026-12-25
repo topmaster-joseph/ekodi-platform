@@ -203,6 +203,20 @@ async function answerRsvp(env, actor, id, input, now) {
   await env.DB.prepare('INSERT INTO mokdaehumun_rsvp (post_id,user_id,answer,updated_at) VALUES (?,?,?,?) ON CONFLICT(post_id,user_id) DO UPDATE SET answer=excluded.answer,updated_at=excluded.updated_at').bind(id, actor.id, input.answer, iso(now)).run();
   return json({ ok: true, answer: input.answer });
 }
+// 관리자(최고관리자)가 이용자 대신 참석 응답을 넣고 고치고 지운다. 지난 일정도 된다.
+async function setRsvpFor(env, actor, id, input, now) {
+  const answer = String(input.answer || ''), user = String(input.userId || '');
+  if (!['yes', 'no', 'maybe', ''].includes(answer)) throw new InputError('참석 여부를 골라 주세요.');
+  const post = await env.DB.prepare("SELECT kind,published_json FROM mokdaehumun_posts WHERE id=? AND state<>'archived'").bind(id).first();
+  if (!post || parse(post.published_json).kind !== 'event') throw new InputError('일정을 찾을 수 없습니다.', 'NOT_FOUND', 404);
+  if (answer) {
+    const person = await env.DB.prepare("SELECT user_id FROM mokdaehumun_people WHERE user_id=? AND status='approved'").bind(user).first();
+    if (!person) throw new InputError('승인된 이용자를 골라 주세요.', 'NOT_FOUND', 404);
+    await env.DB.prepare('INSERT INTO mokdaehumun_rsvp (post_id,user_id,answer,updated_at) VALUES (?,?,?,?) ON CONFLICT(post_id,user_id) DO UPDATE SET answer=excluded.answer,updated_at=excluded.updated_at').bind(id, user, answer, iso(now)).run();
+  } else await env.DB.prepare('DELETE FROM mokdaehumun_rsvp WHERE post_id=? AND user_id=?').bind(id, user).run();
+  await audit(env, now, id, answer ? 'rsvp-set' : 'rsvp-deleted', actor.email).run();
+  return manageView(env, now);
+}
 async function setPush(env, actor, input, off, now) {
   if (!inside(actor) || !actor.id) throw new InputError('승인된 뒤에 알림을 켤 수 있습니다.', 'FORBIDDEN', 403);
   if (off) {
@@ -244,7 +258,7 @@ async function manageView(env, now, extra = {}) {
     env.DB.prepare("SELECT * FROM mokdaehumun_posts WHERE state<>'archived' ORDER BY updated_at DESC LIMIT 300").all(),
     env.DB.prepare('SELECT user_id,email,name,shop,relation,status,created_at,decided_at FROM mokdaehumun_people ORDER BY created_at DESC LIMIT 1000').all(),
     env.DB.prepare("SELECT id,author_name,subject,body,share_ok,shared,state,reply,created_at FROM mokdaehumun_opinions WHERE state<>'withdrawn' ORDER BY created_at DESC LIMIT 500").all(),
-    env.DB.prepare("SELECT r.post_id,r.answer,COALESCE(p.name,'관리자') AS name,COALESCE(p.shop,'') AS shop FROM mokdaehumun_rsvp r LEFT JOIN mokdaehumun_people p ON p.user_id=r.user_id ORDER BY r.updated_at LIMIT 5000").all(),
+    env.DB.prepare("SELECT r.post_id,r.user_id,r.answer,COALESCE(p.name,'관리자') AS name,COALESCE(p.shop,'') AS shop FROM mokdaehumun_rsvp r LEFT JOIN mokdaehumun_people p ON p.user_id=r.user_id ORDER BY r.updated_at LIMIT 5000").all(),
     env.DB.prepare('SELECT COUNT(DISTINCT user_id) AS n FROM mokdaehumun_push_devices').first(),
     env.DB.prepare('SELECT target,action,actor,created_at FROM mokdaehumun_audit ORDER BY created_at DESC LIMIT 50').all()]);
   return json({ ok: true, kinds: KINDS, posts: rows(posts).map((r) => ({ id: r.id, state: r.state, version: Number(r.version), live: Boolean(r.published_json), ...meta(r), updatedAt: r.updated_at, ...parse(r.draft_json) })),
@@ -349,6 +363,7 @@ export async function handleMokdaehumunChannel(request, env, options = {}) {
     if (area === 'posts' && !id && method === 'POST') return await savePost(env, actor, input, now);
     if (area === 'posts' && key && !action && method === 'PUT') return await savePost(env, actor, input, now, id);
     if (area === 'posts' && key && method === 'POST' && ['publish', 'unpublish', 'archive'].includes(action)) return await actPost(env, actor, id, action, input, now, options);
+    if (area === 'posts' && key && method === 'POST' && action === 'rsvp') return await setRsvpFor(env, actor, id, input, now);
     if (area === 'people' && key && method === 'POST' && ['approve', 'reject', 'remove'].includes(action)) return await decidePerson(env, actor, id, action, now);
     if (area === 'opinions' && key && method === 'POST' && action === 'answer') return await answerOpinion(env, actor, id, input, now);
     return missing();

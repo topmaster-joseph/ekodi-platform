@@ -131,7 +131,17 @@ function people(){
   return [group('승인 대기','pending','기다리는 신청이 없습니다.'),group('이용 중','approved','아직 승인한 사람이 없습니다.'),by('rejected').length>0&&group('거절','rejected'),el('div',{class:'ch-row'},btn('가입 안내문 복사',()=>copy('[목대후문자율상권조합 소통 채널 안내]\n공지, 사업 안내, 회의록을 한곳에서 보실 수 있습니다.\n아래 주소에서 로그인하고 이용 신청을 해 주세요.\n\n'+HOME+'/my'),true))];
 }
 function answers(){return [el('h2',{},'의견·질문'),admin.opinions.length?admin.opinions.map(o=>{const r=el('textarea',{rows:3,maxlength:3000,value:o.reply||''}),s=el('input',{type:'checkbox',checked:Boolean(o.shared)});return el('article',{class:'ch-card'},el('p',{class:'muted'},[o.author_name||'탈퇴한 이용자',day(o.created_at),OST[o.state]].join(' · ')),el('h3',{},o.subject),el('p',{class:'pre'},o.body),field('답변',r),o.share_ok?check(s,'이름 없이 함께 보는 의견에 공개'):el('p',{class:'muted'},'작성자가 공개에 동의하지 않아 본인에게만 답변이 보입니다.'),el('div',{class:'ch-row'},btn('답변 저장',()=>run(async()=>apply(await call('/opinions/'+o.id+'/answer','POST',{reply:r.value,shared:s.checked}),'답변을 저장했습니다.')),true)))}):empty('들어온 의견이 없습니다.')]}
-function rsvps(){const l=admin.posts.filter(p=>p.kind==='event'&&p.rsvp);return [el('h2',{},'참석 현황'),l.length?l.map(p=>{const a=admin.rsvp.filter(r=>r.post_id===p.id);return el('article',{class:'ch-card'},el('p',{class:'muted'},day(p.on)+' '+(p.time||'')),el('h3',{},p.title),Object.entries(ANS).map(([k,t])=>{const x=a.filter(r=>r.answer===k);return el('p',{},t+' '+x.length+'명'+(x.length?': '+x.map(r=>r.name+(r.shop?'('+r.shop+')':'')).join(', '):''))}))}):empty('참석 여부를 받는 일정이 없습니다.')]}
+function rsvps(){
+  const l=admin.posts.filter(p=>p.kind==='event'&&p.rsvp),ok=admin.people.filter(p=>p.status==='approved');
+  const send=(p,userId,answer,t)=>run(async()=>apply(await call('/posts/'+p.id+'/rsvp','POST',{userId,answer}),t));
+  const pick=(value,label)=>el('select',{'aria-label':label},Object.entries(ANS).map(([k,t])=>el('option',{value:k,selected:k===value},t)));
+  return [el('h2',{},'참석 현황'),l.length?l.map(p=>{
+    const a=admin.rsvp.filter(r=>r.post_id===p.id),rest=ok.filter(x=>!a.some(r=>r.user_id===x.user_id));
+    const who=el('select',{'aria-label':'이용자'},rest.map(x=>el('option',{value:x.user_id},x.name+(x.shop?'('+x.shop+')':'')))),how=pick('yes','참석 여부');
+    return el('article',{class:'ch-card'},el('p',{class:'muted'},day(p.on)+' '+(p.time||'')),el('h3',{},p.title),
+      Object.entries(ANS).map(([k,t])=>el('p',{},t+' '+a.filter(r=>r.answer===k).length+'명')),
+      a.map(r=>{const s=pick(r.answer,r.name+' 참석 여부');s.onchange=()=>send(p,r.user_id,s.value,r.name+'님의 응답을 고쳤습니다.');return el('div',{class:'ch-row'},el('span',{},r.name+(r.shop?'('+r.shop+')':'')),s,btn('삭제',()=>{if(confirm(r.name+'님의 응답을 지울까요?'))send(p,r.user_id,'',r.name+'님의 응답을 지웠습니다.')}))}),
+      rest.length>0&&p.live&&el('div',{class:'ch-row'},who,how,btn('등록',()=>send(p,who.value,how.value,'응답을 등록했습니다.'),true)))}):empty('참석 여부를 받는 일정이 없습니다.')]}
 
 /* 틀 */
 function gate(){tabs.hidden=true;root.replaceChildren(el('div',{class:'ch-card'},el('h3',{},'로그인이 필요합니다'),el('p',{},'조합원과 상권관계자가 사업 안내, 회의록, 일정을 함께 보고 의견을 나누는 곳입니다. 처음이면 로그인한 뒤 이용 신청을 해 주세요.'),el('div',{class:'ch-row'},el('a',{class:'ch-btn main',id:'ch-login',href:loginUrl()},'로그인'),el('a',{class:'ch-btn',href:'/mokdaehumun#news'},'공개 소식 보기'))))}

@@ -324,6 +324,30 @@ async function eventAdmin(request,env,{method,who,instance,audit,date,row}){
       ...(target.person_id?[env.DB.prepare('DELETE FROM ekodi_mission_saturday_private_rsvp WHERE board_id=? AND meeting_date=? AND person_id=?').bind(boardId,date,target.person_id)]:[])
     ]);
     await audit('saturday.event.admin_remove',date,{id});
+  }else if(method==='POST'){
+    // 운영자가 대신 등록하거나(번호 없음) 고친다. 마감되었거나 지난 모임도 된다. 이름은 감사 기록에 남기지 않는다.
+    const body=await readBody(request,4096),name=eventName(body?.name),phone=body?.phone?eventPhone(body.phone):'';
+    if(!body||!name)return fail('invalid_name',400);
+    if(body.phone&&!phone)return fail('invalid_phone',400);
+    if(!['join','cancel','maybe'].includes(body.attendance))return fail('invalid_attendance',400);
+    const companions=body.attendance==='cancel'?0:body.companions;
+    if(!Number.isInteger(companions)||companions<0||companions>10)return fail('invalid_companions',400);
+    const stamp=stampNow(),key=eventNameKey(name);
+    if(body.id===undefined||body.id===null){
+      await env.DB.prepare(`INSERT INTO ekodi_mission_saturday_event_rsvps (board_id,meeting_date,person_id,code_hash,name,name_key,phone,attendance,companions,meal_note,list_notice,created_at,updated_at)
+        VALUES (?,?,NULL,?,?,?,?,?,?,'',0,?,?)`).bind(boardId,date,'admin:'+crypto.randomUUID(),name,key,phone,body.attendance,companions,stamp,stamp).run();
+      await audit('saturday.event.admin_add',date,{attendance:body.attendance,companions});
+    }else{
+      const id=Number(body.id);
+      if(!Number.isSafeInteger(id)||id<=0)return fail('invalid_id',400);
+      const target=await env.DB.prepare('SELECT person_id FROM ekodi_mission_saturday_event_rsvps WHERE id=? AND board_id=? AND meeting_date=?').bind(id,boardId,date).first();
+      if(!target)return fail('application_not_found',404);
+      await env.DB.batch([
+        env.DB.prepare('UPDATE ekodi_mission_saturday_event_rsvps SET name=?,name_key=?,phone=?,attendance=?,companions=?,updated_at=? WHERE id=? AND board_id=?').bind(name,key,phone,body.attendance,companions,stamp,id,boardId),
+        ...(target.person_id?[env.DB.prepare('UPDATE ekodi_mission_saturday_private_rsvp SET attendance=?,updated_at=? WHERE board_id=? AND meeting_date=? AND person_id=?').bind(body.attendance,stamp,boardId,date,target.person_id)]:[])
+      ]);
+      await audit('saturday.event.admin_edit',date,{id,attendance:body.attendance,companions});
+    }
   }else if(method==='PUT'){
     const body=await readBody(request,8192);
     if(!body)return fail('invalid_request',400);

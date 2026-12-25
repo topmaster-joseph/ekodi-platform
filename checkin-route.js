@@ -11,7 +11,7 @@
 // database; the browser never sees another member's data.
 export const CHECKIN_ROUTE='checkin';
 const PREFIX='/checkin';
-export const CHECKIN_VERSION='2026-12-26.v9';
+export const CHECKIN_VERSION='2026-12-26.v10';
 export const CHECKIN_SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const PUBLISHABLE='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 
@@ -91,6 +91,18 @@ export function myHtml(){
 </main>`,'my.js');
 }
 
+// EKODI-PARTICIPATION-SUPERADMIN-002: 공통 출석(이 화면)과 따로 저장되는 참여 기록의 관리 화면. 권한은 각 화면의 서버가 확인한다.
+export const SUPERADMIN_PARTICIPATION_LINKS=Object.freeze([
+  ['상인회 정기총회 출석·참석 신청','/cgma/programs/assembly/2026/?tab=%EC%B0%B8%EC%84%9D%EA%B4%80%EB%A6%AC'],
+  ['상인회 행사 QR 출석','/cgma/my/?tab=checkin'],
+  ['함무시찰회 모임 출석','/hammu/admin/attendance'],
+  ['목포노회 모임 출석','/mokpo-presbytery/admin/attendance'],
+  ['목포노회 선교부 모임 출석','/mokpo-presbytery/mission/admin/attendance'],
+  ['경영동문회 여수 세미나 참가','/mnubiz/seminars/yeosu-2027/rsvp'],
+  ['자율상권조합 일정 참석','/mokdaehumun/my'],
+  ['선교회 토요모임 특별행사 신청','/mission/my/?tab=site&amp;admin=yearend'],
+  ['선교회 행사 신청자','/ekodimission/admin/activities'],
+]);
 export function manageHtml(){
   return page('QR 출석 관리 · EKODI',`<main class="ck-wrap ck-manage" id="checkinManage" data-checkin-manage>
 <p class="ck-kicker" id="ckSite">EKODI QR 출석 관리</p>
@@ -99,6 +111,9 @@ export function manageHtml(){
 <div class="ck-card" id="ckAccess" role="status" aria-live="polite">관리 권한을 확인하고 있습니다.</div>
 <a class="ck-btn" id="ckLogin" hidden href="#">관리자 로그인</a>
 <p class="ck-note" id="ckEvents" hidden>상인회 행사(정기총회 등)는 로그인 없이 상호·연락처로 대조하는 <a id="ckEventsLink" href="#">상인회 행사 출석 관리</a>에서 따로 운영합니다.</p>
+<details id="ckAll" class="ck-admin" hidden><summary>최고관리자 · 따로 관리하는 참여 화면</summary>
+  <ul class="ck-list">${SUPERADMIN_PARTICIPATION_LINKS.map(([name,href])=>`<li><a href="${href}" target="_top">${name}</a></li>`).join('')}</ul>
+  <p class="ck-note">위 「사이트」에서 고른 곳의 모임 출석은 이 화면에서 관리하고, 나머지는 각 화면에서 등록·수정·삭제합니다.</p></details>
 <section id="ckConsole" hidden>
   <div class="ck-row"><select id="ckSessions" aria-label="모임 선택"></select><button type="button" id="ckReload">새로고침</button></div>
   <form id="ckNew" class="ck-row"><input name="title" maxlength="160" required placeholder="새 모임·행사 이름 (예: 주일모임)"><input name="starts_at" type="datetime-local" required aria-label="시작 시각"><button>모임 열기</button></form>
@@ -272,7 +287,7 @@ async function loadSessions(){const r=await api(site.tenant,'GET',null);
 // EKODI-PRESENCE-SUPERADMIN-001: 최고관리자 — 모임·출석자를 언제든지 등록·수정·삭제. 권한은 서버가 매번 다시 확인한다.
 const ADMIN_MSG={superadmin_required:'최고관리자만 할 수 있습니다',session_not_found:'모임을 찾을 수 없습니다',invalid_session:'모임 이름과 시각을 확인해 주세요',name_required:'이름을 입력해 주세요',name_ambiguous:'같은 이름이 여러 명입니다. 이름 뒤에 구분을 붙여 등록해 주세요(예: 홍길동B)',attendance_not_found:'출석 기록을 찾을 수 없습니다'};
 async function loadAdmin(){const r=await api(site.tenant,'GET',null,'&admin=1');superadmin=r.status===200&&r.data.superadmin===true;adminSessions=superadmin?r.data.sessions||[]:[];
- $('ckAddAtt').hidden=!superadmin;if(superadmin)$('ckPeople').replaceChildren(...(r.data.people||[]).map(n=>Object.assign(document.createElement('option'),{value:n})))}
+ $('ckAddAtt').hidden=!superadmin;$('ckAll').hidden=!superadmin;if(superadmin)$('ckPeople').replaceChildren(...(r.data.people||[]).map(n=>Object.assign(document.createElement('option'),{value:n})))}
 function localTime(v){const d=new Date(v);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)}
 function fillEdit(){const x=sessions.find(v=>v.id===selected);$('ckEdit').hidden=!superadmin||!x;if(!x)return;const f=$('ckEdit');f.elements.title.value=x.title;f.elements.starts_at.value=localTime(x.starts_at);f.elements.status.value=x.status==='open'?'open':'closed'}
 async function admin(action,data,done){if(busy)return false;busy=true;try{const r=await api(site.tenant,'POST',{action,data});
