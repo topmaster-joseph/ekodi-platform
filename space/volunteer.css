@@ -225,3 +225,9 @@
 .site-bottom>a{color:var(--muted);text-decoration:underline;text-underline-offset:3px}
 .site-bottom>small{display:block;font-size:12px}
 .site-bottom [data-ekodi-footer-traffic]{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 16px;width:min(100%,560px);margin-top:10px;padding-top:12px;border-top:1px dashed var(--line)}
+
+/* 활동 신청현황 (ACTIVITY-APPLICANTS-001) */
+.volunteer-applicants{padding-top:18px;padding-bottom:18px}
+.aa-table{width:100%;border-collapse:collapse}
+.aa-table th,.aa-table td{padding:10px 6px;border-bottom:1px solid var(--line);text-align:left}
+.aa-note{margin:10px 0 0;font-size:14px;opacity:.8}

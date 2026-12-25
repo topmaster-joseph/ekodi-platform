@@ -8,7 +8,7 @@ const LANGS=['ko','en','ja'];
 let lang=(()=>{const q=new URLSearchParams(location.search).get('lang');if(LANGS.includes(q))return q;try{const v=localStorage.getItem('ekodi.missionTrip.lang');if(LANGS.includes(v))return v}catch{}return'ko'})();
 const UI={
  ko:{loading:'선교여행 정보를 불러오는 중입니다.',failed:'선교여행 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',notFound:'해당 선교여행을 찾을 수 없습니다.',
-  tabs:{proposal:'선교 제안서',schedule:'일정 및 지도',transport:'교통 및 숙박',partners:'현지 협력기관',budget:'예산 및 회계',community:'의견수렴',apply:'참가신청',prep:'준비현황',education:'교육·안전',prayer:'기도·후원',records:'활동기록',admin:'관리'},
+  tabs:{proposal:'선교 제안서',schedule:'일정 및 지도',transport:'교통 및 숙박',partners:'현지 협력기관',budget:'예산 및 회계',community:'의견수렴',apply:'참가신청',applicants:'신청현황',prep:'준비현황',education:'교육·안전',prayer:'기도·후원',records:'활동기록',admin:'관리'},
   period:'여행기간',fee:'참가비(제안)',capacity:'모집인원',readiness:'준비현황',people:'명',proposed:'제안',confirmed:'확정',negotiating:'협의 중',tbd:'미정',unavailable:'운항 불가',estimate:'추정',
   login:'로그인',loginNeed:'로그인 후 이용할 수 있습니다.',share:'공유하기',copy:'링크 복사',copied:'링크를 복사했습니다.',print:'인쇄 · PDF 저장',
   background:'추진 배경',purpose:'선교 목적과 필요성',values:'네 가지 핵심 가치',audience:'참가 대상',effects:'기대효과',vision:'중장기 일본 선교 비전',history:'변경이력',
@@ -19,14 +19,14 @@ const UI={
   item:'항목',perPerson:'1인',total:'합계',subsidy:'선교회 지원(1인)',feeLine:'참가비(1인)',fx:'환율',calc:'인원 변경 계산',kind:{per_person:'인원별',fixed:'고정',room:'객실 연동'},publicTotals:'공개 회계(총액)',income:'총수입',expense:'총지출',balance:'잔액',notYet:'집계 전',
   polls:'선호도 조사',vote:'투표',voted:'투표했습니다',board:'의견 게시판',all:'전체',kinds:{opinion:'의견',question:'질문',prayer:'기도제목',schedule:'일정 의견',notice:'공지'},postStatus:{proposed:'제안',reviewing:'검토 중',planned:'반영 예정',applied:'반영 완료',held:'보류'},adopted:'채택',reply:'답글',officialAnswer:'공식 답변',empty:'아직 등록된 글이 없습니다.',
   interest:'참가 의향',levels:{want:'참가 희망',schedule_dependent:'일정에 따라 참가 가능',cost_dependent:'비용에 따라 참가 가능',considering:'검토 중',prayer_support:'기도 및 후원 참여'},interestSaved:'참가 의향을 저장했습니다.',
-  formal:'정식 참가신청',name:'성명',phone:'연락처',email:'이메일',church:'소속 교회·단체',type:'참가 유형',types:{participant:'참가자',staff:'섬김이',family:'가족 동반',partner:'협력 동역자'},companions:'동반 인원',room:'객실 희망',rooms:{twin:'2인실',single:'1인실',family:'가족실',any:'상관없음'},diet:'식이 관련 요청',roleWish:'희망 역할',consent:'개인정보 수집·이용에 동의합니다(목적: 선교여행 운영, 항목: 성명·연락처·이메일·소속·요청사항, 보유: 결과보고 후 1년).',
+  formal:'정식 참가신청',name:'성명',phone:'연락처',email:'이메일',church:'소속 교회·단체',type:'참가 유형',types:{participant:'참가자',staff:'섬김이',family:'가족 동반',partner:'협력 동역자'},companions:'동반 인원',room:'객실 희망',rooms:{twin:'2인실',single:'1인실',family:'가족실',any:'상관없음'},diet:'식이 관련 요청',roleWish:'희망 역할',consent:'개인정보 수집·이용에 동의합니다(목적: 선교여행 운영, 항목: 성명·연락처·이메일·소속·요청사항, 보유: 결과보고 후 1년). 신청현황에는 성명과 연락처 일부를 가려 누구나 볼 수 있게 표시합니다.',
   passportNote:'여권 등 민감한 정보는 지금 받지 않습니다. 실제 예약 시점에 별도 보안 절차로만 받습니다.',apply:'신청하기',update:'신청 수정',cancel:'신청 취소',myStatus:'내 신청 상태',appStatus:{applied:'신청 접수',waitlist:'대기자',confirmed:'참가 확정',attended:'참석',no_show:'불참',cancelled:'취소됨'},submitted:'신청이 정상 접수되었습니다. 문의: ',
   progress:'진행률',due:'기한',taskStatus:{todo:'예정',in_progress:'진행 중',done:'완료'},emergency:'긴급연락처',links:'공식 안전정보',topics:'교육 주제',commonPrayer:'공동기도제목',daily:'날짜별 묵상 말씀',prayerShare:'기도제목 나누기',support:'선교후원',journal:'선교일지',reports:'보고서',noRecords:'아직 기록이 없습니다.',
   edit:'편집',save:'저장',saved:'저장했습니다.',conflict:'다른 관리자가 먼저 수정했습니다. 새로고침 후 다시 시도해 주세요.',adminOnly:'관리자 전용',applications:'신청자 명단',interests:'참가 의향 응답',audit:'변경 및 감사이력',publication:'공개 설정',json:'고급: 계획 데이터 직접 편집',create:'새 선교여행 만들기',clone:'복제할 여행',slug:'주소(영문)',title:'행사명',start:'시작일',end:'종료일',created:'생성했습니다. 비공개 초안으로 만들어졌습니다.',
   ai:'AI 협업',aiRun:'에코디 AI로 의견 요약·분류 제안 받기',aiNote:'AI 제안은 참고용이며 자동으로 결정되지 않습니다.',aiSave:'제안을 AI 협업 기록에 저장',aiLog:'AI 조사·제안 기록',approved:'관리자 승인',pending:'미승인',exportCsv:'명단 CSV 내려받기',printList:'명단 인쇄',
   seedNotice:'온라인 의견·신청 저장소를 연결하는 중입니다. 지금은 공개 계획안만 열람할 수 있습니다.',list:'선교여행 목록',open:'자세히 보기',noTrips:'공개된 선교여행이 없습니다.'},
  en:{loading:'Loading the mission trip…',failed:'Could not load the trip. Please try again shortly.',notFound:'Trip not found.',
-  tabs:{proposal:'Proposal',schedule:'Schedule & Map',transport:'Transport & Lodging',partners:'Local Partners',budget:'Budget',community:'Feedback',apply:'Register',prep:'Preparation',education:'Training & Safety',prayer:'Prayer & Giving',records:'Records',admin:'Admin'},
+  tabs:{proposal:'Proposal',schedule:'Schedule & Map',transport:'Transport & Lodging',partners:'Local Partners',budget:'Budget',community:'Feedback',apply:'Register',applicants:'Applicants',prep:'Preparation',education:'Training & Safety',prayer:'Prayer & Giving',records:'Records',admin:'Admin'},
   period:'Dates',fee:'Fee (proposed)',capacity:'Capacity',readiness:'Readiness',people:'',proposed:'Proposed',confirmed:'Confirmed',negotiating:'In talks',tbd:'TBD',unavailable:'Unavailable',estimate:'Estimate',
   login:'Sign in with EKODI',loginNeed:'Please sign in to continue.',share:'Share',copy:'Copy link',copied:'Link copied.',print:'Print / PDF',
   background:'Background',purpose:'Purpose',values:'Four core values',audience:'Who can join',effects:'Expected outcomes',vision:'Long-term vision',history:'Change history',
@@ -37,14 +37,14 @@ const UI={
   item:'Item',perPerson:'Per person',total:'Total',subsidy:'Mission subsidy (pp)',feeLine:'Fee (pp)',fx:'FX',calc:'Recalculate by headcount',kind:{per_person:'per person',fixed:'fixed',room:'by room'},publicTotals:'Public totals',income:'Income',expense:'Expenses',balance:'Balance',notYet:'Not yet',
   polls:'Polls',vote:'Vote',voted:'Voted',board:'Feedback board',all:'All',kinds:{opinion:'Idea',question:'Question',prayer:'Prayer',schedule:'Schedule',notice:'Notice'},postStatus:{proposed:'Proposed',reviewing:'Reviewing',planned:'Planned',applied:'Applied',held:'On hold'},adopted:'Adopted',reply:'Reply',officialAnswer:'Official answer',empty:'Nothing posted yet.',
   interest:'Interest',levels:{want:'I want to go',schedule_dependent:'Depends on dates',cost_dependent:'Depends on cost',considering:'Considering',prayer_support:'Prayer & support'},interestSaved:'Saved.',
-  formal:'Formal registration',name:'Name',phone:'Phone',email:'Email',church:'Church / group',type:'Type',types:{participant:'Participant',staff:'Staff',family:'With family',partner:'Partner'},companions:'Companions',room:'Room',rooms:{twin:'Twin',single:'Single',family:'Family',any:'Any'},diet:'Dietary needs',roleWish:'Preferred role',consent:'I agree to the collection and use of my personal data for running this trip (kept one year after the report).',
+  formal:'Formal registration',name:'Name',phone:'Phone',email:'Email',church:'Church / group',type:'Type',types:{participant:'Participant',staff:'Staff',family:'With family',partner:'Partner'},companions:'Companions',room:'Room',rooms:{twin:'Twin',single:'Single',family:'Family',any:'Any'},diet:'Dietary needs',roleWish:'Preferred role',consent:'I agree to the collection and use of my personal data for running this trip (kept one year after the report). The applicant list publicly shows my name and phone number partly hidden.',
   passportNote:'Passport data is not collected now; only at booking time through a separate secure process.',apply:'Register',update:'Update',cancel:'Cancel registration',myStatus:'My status',appStatus:{applied:'Received',waitlist:'Waitlist',confirmed:'Confirmed',attended:'Attended',no_show:'No-show',cancelled:'Cancelled'},submitted:'Your registration was received. Contact: ',
   progress:'Progress',due:'Due',taskStatus:{todo:'Planned',in_progress:'In progress',done:'Done'},emergency:'Emergency contacts',links:'Official safety info',topics:'Training topics',commonPrayer:'Shared prayer',daily:'Daily verses',prayerShare:'Share a prayer request',support:'Giving',journal:'Journal',reports:'Reports',noRecords:'No records yet.',
   edit:'Edit',save:'Save',saved:'Saved.',conflict:'Someone else saved first. Reload and try again.',adminOnly:'Admins only',applications:'Registrations',interests:'Interest responses',audit:'Audit log',publication:'Publication',json:'Advanced: edit plan data',create:'Create a new trip',clone:'Clone from',slug:'Address (slug)',title:'Title',start:'Start',end:'End',created:'Created as a private draft.',
   ai:'AI collaboration',aiRun:'Ask EKODI AI to summarize feedback',aiNote:'AI output is a proposal only; nothing is decided automatically.',aiSave:'Save proposal to AI log',aiLog:'AI research & proposals',approved:'Approved',pending:'Not approved',exportCsv:'Download CSV',printList:'Print list',
   seedNotice:'The online feedback store is connecting. The public plan is readable now.',list:'Mission trips',open:'Open',noTrips:'No public trips.'},
  ja:{loading:'宣教旅行の情報を読み込んでいます。',failed:'情報を読み込めませんでした。しばらくして再度お試しください。',notFound:'該当する宣教旅行が見つかりません。',
-  tabs:{proposal:'提案書',schedule:'日程・地図',transport:'交通・宿泊',partners:'現地協力機関',budget:'予算・会計',community:'意見募集',apply:'参加申込',prep:'準備状況',education:'研修・安全',prayer:'祈り・献金',records:'活動記録',admin:'管理'},
+  tabs:{proposal:'提案書',schedule:'日程・地図',transport:'交通・宿泊',partners:'現地協力機関',budget:'予算・会計',community:'意見募集',apply:'参加申込',applicants:'申込状況',prep:'準備状況',education:'研修・安全',prayer:'祈り・献金',records:'活動記録',admin:'管理'},
   period:'期間',fee:'参加費（案）',capacity:'募集人数',readiness:'準備状況',people:'名',proposed:'提案',confirmed:'確定',negotiating:'協議中',tbd:'未定',unavailable:'運航なし',estimate:'推定',
   login:'エコディでログイン',loginNeed:'ログインしてご利用ください。',share:'共有',copy:'リンクをコピー',copied:'コピーしました。',print:'印刷・PDF',
   background:'背景',purpose:'目的と必要性',values:'四つの核心価値',audience:'対象',effects:'期待される効果',vision:'中長期ビジョン',history:'変更履歴',
@@ -55,7 +55,7 @@ const UI={
   item:'項目',perPerson:'1人',total:'合計',subsidy:'宣教会補助（1人）',feeLine:'参加費（1人）',fx:'為替',calc:'人数で再計算',kind:{per_person:'人数別',fixed:'固定',room:'客室連動'},publicTotals:'公開会計（総額）',income:'総収入',expense:'総支出',balance:'残高',notYet:'集計前',
   polls:'アンケート',vote:'投票',voted:'投票しました',board:'意見掲示板',all:'すべて',kinds:{opinion:'意見',question:'質問',prayer:'祈りの課題',schedule:'日程',notice:'お知らせ'},postStatus:{proposed:'提案',reviewing:'検討中',planned:'反映予定',applied:'反映済み',held:'保留'},adopted:'採用',reply:'返信',officialAnswer:'公式回答',empty:'まだ投稿はありません。',
   interest:'参加意向',levels:{want:'参加したい',schedule_dependent:'日程次第',cost_dependent:'費用次第',considering:'検討中',prayer_support:'祈りと支援で参加'},interestSaved:'保存しました。',
-  formal:'正式申込',name:'氏名',phone:'連絡先',email:'メール',church:'所属教会・団体',type:'参加区分',types:{participant:'参加者',staff:'奉仕者',family:'家族同伴',partner:'協力者'},companions:'同伴人数',room:'部屋の希望',rooms:{twin:'ツイン',single:'シングル',family:'ファミリー',any:'指定なし'},diet:'食事の配慮',roleWish:'希望する役割',consent:'宣教旅行の運営のための個人情報の収集・利用に同意します（報告後1年保管）。',
+  formal:'正式申込',name:'氏名',phone:'連絡先',email:'メール',church:'所属教会・団体',type:'参加区分',types:{participant:'参加者',staff:'奉仕者',family:'家族同伴',partner:'協力者'},companions:'同伴人数',room:'部屋の希望',rooms:{twin:'ツイン',single:'シングル',family:'ファミリー',any:'指定なし'},diet:'食事の配慮',roleWish:'希望する役割',consent:'宣教旅行の運営のための個人情報の収集・利用に同意します（報告後1年保管）。申込状況には氏名と連絡先の一部を伏せて公開表示します。',
   passportNote:'パスポート情報は現在受け付けません。予約時に別の安全な手続きでのみ受け付けます。',apply:'申し込む',update:'修正',cancel:'申込取消',myStatus:'申込状況',appStatus:{applied:'受付',waitlist:'キャンセル待ち',confirmed:'参加確定',attended:'参加',no_show:'不参加',cancelled:'取消'},submitted:'お申し込みを受け付けました。お問い合わせ：',
   progress:'進捗',due:'期限',taskStatus:{todo:'予定',in_progress:'進行中',done:'完了'},emergency:'緊急連絡先',links:'公式安全情報',topics:'研修テーマ',commonPrayer:'共同の祈り',daily:'日ごとの御言葉',prayerShare:'祈りの課題を分かち合う',support:'献金',journal:'宣教日誌',reports:'報告書',noRecords:'まだ記録はありません。',
   edit:'編集',save:'保存',saved:'保存しました。',conflict:'他の管理者が先に保存しました。再読み込みしてください。',adminOnly:'管理者専用',applications:'申込者名簿',interests:'参加意向の回答',audit:'変更・監査履歴',publication:'公開設定',json:'上級：計画データを直接編集',create:'新しい宣教旅行を作成',clone:'複製元',slug:'アドレス',title:'行事名',start:'開始日',end:'終了日',created:'非公開の下書きとして作成しました。',
@@ -137,7 +137,7 @@ function computeBudget(b,override={}){
 }
 
 // ── tabs ──
-const TAB_KEYS=['proposal','schedule','transport','partners','budget','community','apply','prep','education','prayer','records'];
+const TAB_KEYS=['proposal','schedule','transport','partners','budget','community','apply','applicants','prep','education','prayer','records'];
 function renderTabs(){
   const keys=[...TAB_KEYS,...(isOp()?['admin']:[])];
   tabsEl.replaceChildren(...keys.map(k=>h('button',{type:'button',role:'tab','aria-selected':String(k===active),class:k===active?'on':'',onclick:()=>go(k)},t('tabs.'+k))));
@@ -145,7 +145,7 @@ function renderTabs(){
 }
 function go(k){if(!data)return;active=k;try{history.replaceState(null,'',`${location.pathname}${location.search}#${k}`)}catch{}renderTabs();renderTab();content.focus({preventScroll:true});const top=tabsEl.getBoundingClientRect().top+window.scrollY-4;if(window.scrollY<top)window.scrollTo({top,behavior:'smooth'})}
 function renderTab(){
-  const fn={proposal:tabProposal,schedule:tabSchedule,transport:tabTransport,partners:tabPartners,budget:tabBudget,community:tabCommunity,apply:tabApply,prep:tabPrep,education:tabEducation,prayer:tabPrayer,records:tabRecords,admin:tabAdmin}[active]||tabProposal;
+  const fn={proposal:tabProposal,schedule:tabSchedule,transport:tabTransport,partners:tabPartners,budget:tabBudget,community:tabCommunity,apply:tabApply,applicants:tabApplicants,prep:tabPrep,education:tabEducation,prayer:tabPrayer,records:tabRecords,admin:tabAdmin}[active]||tabProposal;
   content.replaceChildren(...[fn()].flat().filter(Boolean));
 }
 
@@ -285,6 +285,10 @@ function tabCommunity(){
       ...(top.length?top.map(postEl):[h('p',{class:'mt-empty',text:t('empty')})]))];
 }
 
+function tabApplicants(){
+  const box=h('div');window.EKODIActivityApplicants?.mount(box,`/ekodimission/api/activities/mission-trip-${encodeURIComponent(SLUG)}/applicants`);
+  return section(t('tabs.applicants'),box);
+}
 function tabApply(){
   const wrap=h('div');const msg=h('div');
   if(!token())wrap.append(h('div',{class:'mt-card mt-login-card'},h('p',{text:t('loginNeed')}),h('a',{class:'mt-login',href:loginUrl(),text:t('login')})));
