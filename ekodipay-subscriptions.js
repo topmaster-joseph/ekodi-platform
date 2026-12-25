@@ -367,7 +367,7 @@ ${result ? `<p class="card msg" role="status">${esc(result)}</p>` : ''}
 <label class="check" id="trialWrap" hidden><input type="checkbox" id="trialConsent"> 무료 체험이 끝나면 자동으로 유료 결제가 시작되는 것에 동의합니다. 체험 종료 7일 전에 안내드리며, 그 전에 해지하면 청구되지 않습니다.</label></section>
 <section class="card"><h2>결제내역</h2><div id="pays" class="links"><p class="muted">-</p></div></section>
 <p class="muted"><a href="/ekodipay/link/subscribe/prices">전체 서비스 가격표 보기</a></p>
-<section class="card"><h2>취소·환불 안내</h2><p class="muted">해지하면 이미 결제한 기간이 끝날 때까지 이용하고, 그 뒤로는 결제되지 않습니다. 무료 체험 중 해지는 바로 끝나며 청구되지 않습니다. 환불 문의: 에코디비즈 고객센터(joseph@ekodibiz.kr).</p></section>
+<section class="card"><h2>취소·환불 안내</h2><p class="muted">해지하면 이미 결제한 기간이 끝날 때까지 이용하고, 그 뒤로는 결제되지 않습니다. 무료 체험 중 해지는 바로 끝나며 청구되지 않습니다. 환불 문의: 에코디비즈 고객센터(ekodibiz@gmail.com).</p></section>
 <p id="msg" class="msg" role="status"></p>`;
   return html(page('나의 구독', inner, n, `(${subscribeClient.toString()})();`, '<script src="https://js.tosspayments.com/v2/standard"></script>'), n);
 }
