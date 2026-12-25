@@ -371,6 +371,9 @@ async function routePublicWorkspace(request,env){
     routed.headers.set('x-ekodi-public-surface','customer-storefront');
     return finalize(injectEkodiShell(routed,'space','public',{existingHeader:true,contextKind:'public'}));
   }
+  // 2026-12-25 owner: a subscribed customer homepage is the customer's own site — no 'Space' workspace bar,
+  // no EKODI workspace chrome. The page keeps its own footer (the footer-traffic guarantee still applies).
+  if(routed.headers.get('x-ekodi-route')==='space-homepage-subscription'){routed.headers.set('x-ekodi-public-surface','customer-homepage-site');return routed;}
   if(routed.headers.get('x-ekodi-route')==='space-storefront'){routed.headers.set('x-ekodi-public-surface','customer-storefront');const branded=injectEkodiTenantReadability(routed);return finalize(progressiveHome?injectEkodiProgressiveHome(branded):branded);}
   if(routed.headers.get('x-ekodi-independent-site')==='true'){
     routed.headers.set('x-ekodi-public-surface','independent-workspace-site');
