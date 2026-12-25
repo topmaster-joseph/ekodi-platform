@@ -66,3 +66,15 @@ test('every EKODIBIZ screen is light, uses committed local photos and says they 
 test('tab jumps keep the panel title below the fixed header even when the shared shell adds its own html rule', () => {
   assert.match(EKODIBIZ_CHROME_CSS, /html:root\{[^}]*scroll-padding-top:calc\(var\(--biz-header-h\) \+ 12px\)\}/);
 });
+
+test('OWNER 2026-12-26: every EKODIBIZ-operated footer shows the official email ekodibiz@gmail.com', async () => {
+  const read = (f) => readFile(new URL(`../${f}`, import.meta.url), 'utf8');
+  for (const [id, html] of Object.entries(pages())) assert.match(part(html, 'footer'), /mailto:ekodibiz@gmail\.com/, id);
+  for (const f of ['ekodibiz/index.html', 'ekodibiz/site.js', 'ekodibiz/ai-agency.html', 'ekodibiz/ai-agency-admin.html', 'sites/ekodi-mall/content/site.json', 'config/user-footer.js', 'funding-core.js']) {
+    const source = await read(f);
+    assert.ok(source.includes('ekodibiz@gmail.com'), f);
+    assert.ok(!/joseph(?:@|%40)ekodibiz\.kr/.test(source), f);
+  }
+  const singles = (await read('singles-surface.js')).split('\n').find((l) => l.includes("const biz='운영 '"));
+  assert.match(singles, /mailto:ekodibiz@gmail\.com/);
+});
