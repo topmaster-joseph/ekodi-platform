@@ -14,6 +14,8 @@ export const EDUCATION_RELEASE_PATHS=Object.freeze(new Set([
  // changes one of them is still an Education release (2026-12-08: the instructor-gate cookie fix was refused).
  'education-instructor-gate.js','education-instructor-docs.js','education-feedback.js',
  'education-pro-requests.js','education-screen-room.js','education-screen-share-api.js',
+ // SITE-ADMIN-SERVICE-PAGES-001: /edu/admin page module (2026-12-26: its header fix was refused as non-Education).
+ 'service-site-admin.js',
  'platform-boundaries.json','canonical-surface-router.js',
  'wrangler.education.toml','wrangler.education.staging.toml',
  'deploy/manifests/education.worker.json',

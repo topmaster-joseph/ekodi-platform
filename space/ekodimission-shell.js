@@ -238,7 +238,7 @@
   const centralSession=()=>(()=>{const re=/^sb-renzehysxirjilvdxacv-auth-token(?:\.\d+)?$/;const out=[];for(const store of [localStorage,sessionStorage]){try{for(let i=0;i<store.length;i++){const k=store.key(i)||'';if(!re.test(k))continue;try{const raw=JSON.parse(store.getItem(k)||'null');const s=raw?.currentSession||raw?.session||raw;if(s?.access_token&&!(Number(s.expires_at)&&Number(s.expires_at)*1000<=Date.now()+15000))out.push(s)}catch{}}}catch{}}return out})()[0]||null;
   const candidateTokens=()=>[safeRead(sessionStorage,'ekodi-auth-token'),centralSession()?.access_token||'',window.EKODI_MY_AUTH?.getAccessToken?.()||''].filter((value,index,all)=>value&&all.indexOf(value)===index);
   // MISSION-FOOTER-002 (owner 2026-12-19 「푸터 내용 개선」): 선교회 모든 화면의 바닥글을 교회 바닥글과 같은 짜임으로 —
-  // 소개 한 줄, 모임·고유번호·장소, 바로가기(소식지·마이페이지·문의·교회), 법적 고지, 저작권·맨 위로.
+  // 소개 한 줄, 모임·고유번호·장소, 바로가기(문의·재정 투명성·교회), 법적 고지, 저작권·맨 위로.
   // 공개된 사실만 적는다(고유번호·토요모임 시간·장소). 개인 연락처는 넣지 않고 문의 화면으로 잇는다.
   function normalizeMissionFooter(){
     let footer=document.querySelector('.site-footer');
@@ -261,8 +261,10 @@
       :[christmasT('토요모임 매주 토요일 오전 11시 · 에코디교회','Saturday gathering · Saturdays 11:00 AM at EKODI Church'),christmasT('고유번호 120-82-72255','Registration No. 120-82-72255'),christmasT('전남 무안군 청계면 백련동1길 17-4, 1층','17-4 Baengnyeondong 1-gil, Cheonggye-myeon, Muan-gun, Jeollanam-do')];
     for(const fact of facts)info.append(el('span','',fact));
     const links=el('nav','mission-footer-links');links.setAttribute('aria-label',christmasT('바로가기','Quick links'));
-    if(church)links.append(anchor('/ekodichurch/my/?tab=newsletter',christmasT('소식지','Newsletter')),anchor('/ekodichurch/my/',christmasT('마이페이지','My page')),anchor('mailto:ekodichurch@gmail.com',christmasT('문의','Contact')),anchor('/ekodimission',christmasT('에코디선교회','EKODI Mission')));
-    else links.append(anchor('/ekodimission/my/?tab=newsletter',christmasT('소식지','Newsletter')),anchor('/ekodimission/my/',christmasT('마이페이지','My page')),anchor('/ekodimission/contact',christmasT('문의하기','Contact')),anchor('/ekodimission/transparency',christmasT('재정 투명성','Transparency')),anchor('/ekodichurch/',christmasT('에코디교회','EKODI Church')));
+    // MISSION-FOOTER-TRIM-001 (2026-12-26 소유자 지시): 바닥글의 불필요한 링크 삭제 — 소식지·마이페이지는 머리글 로그인 이름(마이페이지)과
+    // 마이페이지 안 소식지 탭에 이미 있으므로 뺀다. 문의·재정 투명성·관계 기관 바로가기와 법적 고지만 남긴다.
+    if(church)links.append(anchor('mailto:ekodichurch@gmail.com',christmasT('문의','Contact')),anchor('/ekodimission',christmasT('에코디선교회','EKODI Mission')));
+    else links.append(anchor('/ekodimission/contact',christmasT('문의하기','Contact')),anchor('/ekodimission/transparency',christmasT('재정 투명성','Transparency')),anchor('/ekodichurch/',christmasT('에코디교회','EKODI Church')));
     const legal=el('nav','mission-footer-legal');legal.setAttribute('aria-label',christmasT('법적 고지','Legal'));
     legal.append(anchor('https://ekodi.kr/privacy',christmasT('개인정보처리방침','Privacy Policy')),anchor('https://ekodi.kr/terms',christmasT('이용약관','Terms of Use')));
     const note=church?null:el('p','mission-footer-note',christmasT('선교회 후원금은 기부금영수증이 발급되지 않습니다. 영수증이 필요하시면 에코디교회 후원을 이용해 주세요.','Gifts to EKODI Mission are not eligible for donation receipts. For a receipt, please give through EKODI Church.'));
