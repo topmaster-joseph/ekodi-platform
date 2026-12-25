@@ -74,7 +74,7 @@ test('CMPMYI-embedded store admin keeps ?embed=cmpmyi on every in-frame navigati
   assert.doesNotMatch(js,/location\.assign\(ADMIN_BASE\)/);
   // Evaluate the helper in isolation.
   const src=js.slice(js.indexOf('function embedHref(href){'),js.indexOf("if(IS_CMPMYI_EMBED)document.addEventListener('click'"));
-  const make=embed=>new Function('IS_CMPMYI_EMBED','location',`${src};return embedHref;`)(embed,{href:'https://ekodi.kr/jadam/admin/connections?embed=cmpmyi',origin:'https://ekodi.kr'});
+  const make=embed=>new Function('IS_CMPMYI_EMBED','EMBED','location',`${src};return embedHref;`)(embed,'cmpmyi',{href:'https://ekodi.kr/jadam/admin/connections?embed=cmpmyi',origin:'https://ekodi.kr'});
   const on=make(true),off=make(false);
   assert.equal(on('/jadam/admin/overview'),'/jadam/admin/overview?embed=cmpmyi');
   assert.equal(on('/jadam/admin/delivery?days=7'),'/jadam/admin/delivery?days=7&embed=cmpmyi');

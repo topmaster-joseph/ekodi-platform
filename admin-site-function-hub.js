@@ -8,7 +8,7 @@
 // AI-MODULE-COMMON-SITE-001: AI 기능 메뉴에는 같은 기능의 최고관리자 공통설정으로 가는 짝 링크를 단다.
 import {
   SITE_FUNCTIONS, SITE_FUNCTION_ALL_SECTION, SITE_FUNCTION_COMPARE_SECTION, SITE_FUNCTION_SECTIONS,
-  siteFunctionBySection, siteFunctionItems, sitesForFunction, siteFunctionMatrix, orderSitesByPreference, commonSectionForFunction,
+  siteFunctionBySection, siteFunctionItems, siteFunctionGroups, sitesForFunction, siteFunctionMatrix, orderSitesByPreference, commonSectionForFunction,
 } from './admin-site-functions.js';
 import { fetchSiteCatalog, restoreMemberSession } from './admin-site-session.js';
 
@@ -52,17 +52,13 @@ html body .sidebar .admin-global-details[data-admin-site-classes="true"] .admin-
 .ekodi-sf-chips button[aria-pressed="true"]{border-color:#0f766e;color:#0f766e;background:#f0fdfa;font-weight:700}
 .ekodi-sf-banner{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:7px 10px;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:13px}
 .ekodi-sf-banner a,.ekodi-sf-banner button{font:inherit;font-size:13px;color:#1d4ed8;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
-.ekodi-sf-items{display:flex;gap:6px;flex-wrap:wrap}
-.ekodi-sf-items button{font:inherit;font-size:14px;padding:6px 12px;border-radius:9px;border:1px solid var(--admin-border,#d9e2ec);background:var(--ekodi-ui-surface,#fff);cursor:pointer}
-.ekodi-sf-items button[aria-selected="true"]{border-color:#0f766e;background:#0f766e;color:#fff;font-weight:700}
 .ekodi-sf-common{font-size:12px;color:var(--admin-secondary,#66768a)}.ekodi-sf-common button{font:inherit;font-size:12px;color:#1d4ed8;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
-.ekodi-sf-frame{width:100%;height:520px;border:1px solid var(--admin-border,#d9e2ec);border-radius:12px;background:#fff}
 .ekodi-sf-note{font-size:12px;color:var(--admin-secondary,#66768a);margin:0}
 .ekodi-sf-table{width:100%;border-collapse:collapse;font-size:13px;background:var(--ekodi-ui-surface,#fff)}
 .ekodi-sf-table th,.ekodi-sf-table td{padding:6px 8px;border-bottom:1px solid var(--admin-border,#e5e7eb);text-align:left;white-space:nowrap}
 .ekodi-sf-table td button{font:inherit;font-size:13px;min-width:30px;padding:2px 8px;border-radius:7px;border:1px solid #0f766e;background:#fff;color:#0f766e;cursor:pointer}
 .ekodi-sf-table td.zero{color:#c0c7d0}.ekodi-sf-wrap{overflow-x:auto}
-@media(max-width:760px){.ekodi-sf-head h2{font-size:18px}.ekodi-sf-items button{font-size:13px;padding:5px 9px}}
+@media(max-width:760px){.ekodi-sf-head h2{font-size:18px}}
 `;
   document.head.append(style);
 
@@ -83,9 +79,8 @@ html body .sidebar .admin-global-details[data-admin-site-classes="true"] .admin-
       <div class="ekodi-sf-chips" data-sf-recent aria-label="즐겨찾기·최근 사이트"></div>
     </div>
     <div class="ekodi-sf-banner" data-sf-banner hidden></div>
-    <div class="ekodi-sf-items" role="tablist" aria-label="사이트관리 메뉴" data-sf-items></div>
     <p class="ekodi-sf-common" data-sf-common hidden></p>
-    <iframe class="ekodi-sf-frame" data-sf-frame title="선택한 사이트의 사이트관리 화면" hidden></iframe>
+    <div data-sf-hub hidden></div>
     <div class="ekodi-sf-wrap" data-sf-matrix hidden></div>
     <p class="ekodi-sf-note" data-sf-status></p>`;
   content?.append(panel);
@@ -93,8 +88,8 @@ html body .sidebar .admin-global-details[data-admin-site-classes="true"] .admin-
   const $ = (sel) => panel.querySelector(sel);
   const titleBox = $('[data-sf-title]'), descBox = $('[data-sf-desc]'), picker = $('[data-sf-picker]');
   const searchBox = $('[data-sf-search]'), select = $('[data-sf-site]'), favButton = $('[data-sf-fav]');
-  const recentBox = $('[data-sf-recent]'), banner = $('[data-sf-banner]'), itemsBox = $('[data-sf-items]');
-  const commonBox = $('[data-sf-common]'), frame = $('[data-sf-frame]'), matrixBox = $('[data-sf-matrix]'), statusBox = $('[data-sf-status]');
+  const recentBox = $('[data-sf-recent]'), banner = $('[data-sf-banner]'), hubBox = $('[data-sf-hub]');
+  const commonBox = $('[data-sf-common]'), matrixBox = $('[data-sf-matrix]'), statusBox = $('[data-sf-status]');
 
   let authorized = false; let authorizing = null; let catalog = null; let loading = null;
   let section = ''; let currentSite = ''; let currentItem = '';
@@ -128,38 +123,22 @@ html body .sidebar .admin-global-details[data-admin-site-classes="true"] .admin-
     return loading;
   }
 
-  function fitFrame(reset) {
-    try {
-      const doc = frame.contentDocument; if (!doc) return;
-      if (reset) frame.style.height = '520px';
-      const h = Math.max(doc.documentElement.scrollHeight, doc.body?.scrollHeight || 0);
-      const cur = frame.getBoundingClientRect().height;
-      if (!reset && Math.abs(h - cur) <= 16) return;
-      frame.style.height = `${Math.max(520, Math.min(h, 6000))}px`;
-    } catch {}
+  // SITE-ADMIN-SAME-DESIGN-001 (2026-12-26 소유자 지시): 메뉴 줄과 화면은 여기서 따로 그리지 않고, 각 사이트 마이페이지
+  // 「사이트관리」가 쓰는 부품(/shell/site-admin-hub.js·css)을 그대로 불러 같은 디자인·같은 동작으로 연다.
+  let hubReady = null;
+  function loadHub() {
+    if (window.EKODISiteAdminHub?.mount) return Promise.resolve(window.EKODISiteAdminHub);
+    if (!hubReady) {
+      hubReady = new Promise((resolve, reject) => {
+        const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/shell/site-admin-hub.css?v=20261225-1'; document.head.append(css);
+        const js = document.createElement('script'); js.src = '/shell/site-admin-hub.js?v=20261226-1';
+        js.onload = () => (window.EKODISiteAdminHub?.mount ? resolve(window.EKODISiteAdminHub) : reject(new Error('SITE_HUB_UNAVAILABLE')));
+        js.onerror = () => reject(new Error('SITE_HUB_UNAVAILABLE'));
+        document.head.append(js);
+      }).catch((error) => { hubReady = null; throw error; });
+    }
+    return hubReady;
   }
-  // 사이트관리 탭과 같게: 프레임 안의 사이트 머리글·보기 탭은 숨기고, 안쪽 관리 화면 링크도 ?embed=my 를 유지한다.
-  function flattenFrame() {
-    try {
-      const doc = frame.contentDocument; if (!doc?.body) return;
-      for (const n of doc.querySelectorAll('[data-ekodi-admin-view-tabs],.admin-view-tabs,header[data-ekodi-user-header-root],.ekodi-user-ui-fallback-header')) n.style.setProperty('display', 'none', 'important');
-      const work = doc.getElementById('mainPanel'); if (work && doc.querySelector('[data-ekodi-admin-view-tabs]')) work.hidden = false;
-      for (const a of doc.querySelectorAll('a[href]')) {
-        try {
-          const u = new URL(a.getAttribute('href'), frame.contentWindow.location.href);
-          if (u.origin !== location.origin || !/^\/[a-z0-9][a-z0-9-]{0,60}\/admin\/[a-z0-9-]+\/?$/i.test(u.pathname) || u.searchParams.get('embed')) continue;
-          u.searchParams.set('embed', 'my'); a.setAttribute('href', u.pathname + u.search + u.hash);
-        } catch {}
-      }
-    } catch {}
-  }
-  let resizeObserver = null;
-  frame.addEventListener('load', () => {
-    fitFrame(true); flattenFrame();
-    try { resizeObserver?.disconnect(); resizeObserver = new ResizeObserver(() => fitFrame(false)); const d = frame.contentDocument; resizeObserver.observe(d.documentElement); if (d.body) resizeObserver.observe(d.body); } catch {}
-    try { const mo = new MutationObserver(() => flattenFrame()); const b = frame.contentDocument?.body; if (b) mo.observe(b, { childList: true, subtree: true }); } catch {}
-    for (const ms of [250, 800, 2000]) setTimeout(() => fitFrame(false), ms);
-  });
 
   function goCommon(sectionId) { if (sectionId) window.EKODIAdminPanels?.activate?.(sectionId); }
 
@@ -188,24 +167,21 @@ html body .sidebar .admin-global-details[data-admin-site-classes="true"] .admin-
     return rows;
   }
 
-  function openItem(item, { load = true } = {}) {
-    if (!item) return;
-    if (item.top) { window.open(item.href, '_blank', 'noopener'); return; }
+  function selected(item) {
     currentItem = item.key;
-    for (const b of itemsBox.children) b.setAttribute('aria-selected', String(b.dataset.sfItem === item.key));
-    const common = item.commonSection || commonSectionForFunction(fnId());
+    const flat = siteFunctionItems(siteBy(currentSite)).find((i) => i.key === item.key);
+    const common = flat?.commonSection || commonSectionForFunction(fnId());
     commonBox.replaceChildren();
     if (common) {
-      commonBox.append('이 화면은 이 사이트 맞춤설정입니다. 모든 사이트에 함께 적용되는 공통설정: ');
+      commonBox.append('모든 사이트에 함께 적용되는 공통설정: ');
       const b = el('button', '', `${COMMON_LABELS[common] || common} ↗`); b.type = 'button'; b.addEventListener('click', () => goCommon(common));
-      commonBox.append(b); commonBox.hidden = false;
-    } else commonBox.hidden = true;
-    frame.hidden = false;
-    if (load && frame.getAttribute('src') !== item.href) frame.setAttribute('src', item.href);
+      commonBox.append(b);
+    }
+    commonBox.hidden = !common;
     writeUrl();
   }
 
-  function openSite(subject, { wantedItem = '' } = {}) {
+  async function openSite(subject, { wantedItem = '' } = {}) {
     const site = siteBy(subject); if (!site) return;
     currentSite = subject; select.value = subject;
     const p = prefs(); p.recent = [subject, ...p.recent.filter((s) => s !== subject)].slice(0, 8); savePrefs(p);
@@ -213,18 +189,19 @@ html body .sidebar .admin-global-details[data-admin-site-classes="true"] .admin-
     renderRecent();
     const items = siteFunctionItems(site, fnId());
     banner.replaceChildren();
-    banner.append(el('span', '', `최고관리자 권한으로 「${site.label}」 사이트관리 화면을 열었습니다. 저장할 때 각 화면이 권한을 다시 확인하고, 변경 기록이 있는 화면에는 로그인한 최고관리자 계정으로 남습니다.`));
-    if (site.siteEntry) { const a = el('a', '', '이 사이트 사이트관리에서 열기 ↗'); a.href = site.siteEntry; a.target = '_blank'; a.rel = 'noopener'; banner.append(a); }
+    banner.append(el('span', '', `「${site.label}」 사이트관리 · 최고관리자로 열람 중`));
+    if (site.siteEntry) { const a = el('a', '', '사이트에서 열기 ↗'); a.href = site.siteEntry; a.target = '_blank'; a.rel = 'noopener'; banner.append(a); }
     banner.hidden = false;
-    itemsBox.replaceChildren();
-    for (const i of items) {
-      const b = el('button', '', i.top ? `${i.label} ↗` : i.label); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.sfItem = i.key;
-      b.title = i.groupLabel ? `${i.groupLabel} · ${i.label}` : i.label; b.addEventListener('click', () => openItem(i)); itemsBox.append(b);
-    }
-    itemsBox.hidden = !items.length;
-    if (!items.length) { frame.hidden = true; commonBox.hidden = true; statusBox.textContent = `「${site.label}」에는 이 기능의 사이트관리 메뉴가 없습니다.`; currentItem = ''; writeUrl(); return; }
-    statusBox.textContent = `${site.label} · 이 기능 메뉴 ${items.length}개`;
-    openItem(items.find((i) => i.key === wantedItem && !i.top) || items.find((i) => !i.top) || items[0]);
+    const host = el('section'); hubBox.replaceChildren(host); hubBox.hidden = !items.length;
+    if (!items.length) { commonBox.hidden = true; statusBox.textContent = `「${site.label}」에는 이 기능의 사이트관리 메뉴가 없습니다.`; currentItem = ''; writeUrl(); return; }
+    statusBox.textContent = '';
+    try {
+      const hub = await loadHub();
+      if (!host.isConnected) return;
+      hub.mount(host, { platformAdmin: true, adminHub: { groups: siteFunctionGroups(site, fnId()), aliases: site.aliases || {} } }, { subject: site.subject, syncUrl: false, wanted: wantedItem, onSelect: selected });
+      // 패널이 아직 펼쳐지기 전이라도 첫 화면을 준비한다.
+      host.__ekodiHubOpenFirst?.();
+    } catch { statusBox.textContent = '사이트관리 화면을 불러오지 못했습니다. 새로고침을 눌러 다시 시도해 주세요.'; }
   }
 
   function renderMatrix() {
@@ -260,7 +237,7 @@ html body .sidebar .admin-global-details[data-admin-site-classes="true"] .admin-
     descBox.textContent = compare ? '사이트마다 어떤 기능의 사이트관리 메뉴가 몇 개 있는지 한눈에 봅니다.'
       : fn ? `${fn.description} · 사이트를 고르면 그 사이트 마이페이지 「사이트관리」의 같은 화면이 아래에 열립니다.`
         : '사이트를 고르면 그 사이트 마이페이지 「사이트관리」의 모든 메뉴가 그대로 보입니다.';
-    picker.hidden = compare; itemsBox.hidden = compare; banner.hidden = true; commonBox.hidden = true; frame.hidden = true; matrixBox.hidden = !compare;
+    picker.hidden = compare; hubBox.hidden = true; banner.hidden = true; commonBox.hidden = true; matrixBox.hidden = !compare;
     statusBox.textContent = '사이트관리 메뉴를 불러오는 중입니다…';
     await loadCatalog();
     if (section !== target) return;
@@ -276,8 +253,8 @@ html body .sidebar .admin-global-details[data-admin-site-classes="true"] .admin-
     const wanted = readUrl();
     if (wanted.site && siteBy(wanted.site)) currentSite = wanted.site;
     renderSelect();
-    if (currentSite) openSite(currentSite, { wantedItem: wanted.item || currentItem });
-    else { statusBox.textContent = '이 기능의 사이트관리 메뉴가 있는 사이트가 없습니다.'; itemsBox.hidden = true; }
+    if (currentSite) void openSite(currentSite, { wantedItem: wanted.item || currentItem });
+    else { statusBox.textContent = '이 기능의 사이트관리 메뉴가 있는 사이트가 없습니다.'; }
   }
 
   select.addEventListener('change', () => { currentItem = ''; openSite(select.value); });

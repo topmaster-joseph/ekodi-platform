@@ -95,7 +95,7 @@ test('hub panel: super-admin gate, same-origin embed frame, URL state, AI common
   assert.match(hub, /\/workspace-api\/v1\/site-chrome\/admin-catalog/);
   assert.match(hub, /searchParams\.set\('site'/);
   assert.match(hub, /commonSectionForFunction/);
-  assert.match(hub, /item\.top\) \{ window\.open\(item\.href, '_blank', 'noopener'\)/);
+  assert.match(hub, /hub\.mount\(host/);
   assert.match(hub, /try \{ localStorage\.setItem/);
   assert.match(registry, /import '\.\/admin-site-function-hub\.js';/);
   assert.match(registry, /import '\.\/admin-menu-search\.js';/);
