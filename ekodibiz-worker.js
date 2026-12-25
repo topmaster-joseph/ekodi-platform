@@ -77,6 +77,7 @@ function json(data, status = 200, extra = {}) {
   return new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...securityHeaders(), ...extra } });
 }
 
+// The deployed entry (ekodibiz-payment-architecture.js) replaces this CSP on public pages; keep both in step.
 function securityHeaders() {
   return {
     'x-content-type-options': 'nosniff',
