@@ -24,11 +24,11 @@
     const e=data.event,d=new Date(e.date+'T00:00:00Z'),[h,m]=e.time.split(':').map(Number);
     const day=(d.getUTCMonth()+1)+'월 '+d.getUTCDate()+'일('+'일월화수목금토'[d.getUTCDay()]+')';
     const time=(h>=12?'오후 ':'오전 ')+(h%12||12)+'시'+(m?' '+m+'분':'');
-    return ['에코디선교회 '+e.title,'',...(e.theme?[e.theme,'']:[]),...(e.intro?[e.intro,'']:[]),'▪ 일시: '+day+' '+time,'▪ 장소: '+e.venue,
+    return ['에코디선교회 '+e.title,'',...(e.theme?[e.theme,'']:[]),...(e.intro?[e.intro,'']:[]),'▪ 일시: '+day+' '+time,...(e.departure?['▪ 출발: '+e.departure]:[]),'▪ 장소: '+e.venue+(e.address?' ('+e.address+')':''),
       ...(e.noticeProgram||e.program?['▪ 내용: '+(e.noticeProgram||e.program)]:[]),'','▶ 참석 신청',publicUrl,'',
       '원활한 식사 준비를 위해 미리 참석 여부를 알려주시기 바랍니다.','','에코디선교회'].join('\n');
   }
-  const FIELDS=[['h','공개 정보'],['title','행사명'],['theme','주제'],['time','시작','time'],['endsAt','마침','time'],['venue','식사 장소'],['address','주소'],['mapUrl','지도 링크','url'],['afterPlace','나눔 장소'],
+  const FIELDS=[['h','공개 정보'],['title','행사명'],['theme','주제'],['time','시작','time'],['endsAt','마침','time'],['venue','식사 장소'],['address','주소'],['departure','출발 안내'],['mapUrl','지도 링크','url'],['afterPlace','나눔 장소'],
     ['program','내용'],['noticeProgram','공지문에 넣을 내용'],['scripture','말씀'],['venueNote','장소 안내 문구','wide'],['intro','소개','wide'],['contact','문의처'],
     ['h','운영자만 보는 정보'],['expected','예상 인원(명)','number'],['budget','내부 예산(원)','number'],['mealPrice','1인 식사비(원)','number'],['cafePrice','1인 카페비(원)','number']];
   function paintForm(){

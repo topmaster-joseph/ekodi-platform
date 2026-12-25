@@ -3,7 +3,7 @@
   const root=document.querySelector('[data-mission-saturday]');
   const JOINT_SATURDAYS=Object.freeze({'2026-12-05':Object.freeze({tag:'토요모임 · 연탄 나눔 봉사',href:'/volunteer/activities/2026-coal-delivery',label:'연탄봉사 안내·신청',
     intro:'이번 주 토요모임은 제12회 사랑의 연탄 배달과 함께합니다. {time} 에코디교회에 모여 목포로 함께 이동하고, 오전 10시 연탄 배달(목포 서산초등학교 후문 집결) 뒤 공동식사와 묵상모임을 이어 갑니다. "모든 일을 사랑으로 행하라"(고전 16:14). 작업복과 목장갑을 준비해 주세요.'}),
-    '2026-12-26':Object.freeze({tag:'토요모임 · 성탄·송년',href:'/ekodimission/saturday/2026-12-26',label:'행사 안내 · 참석 신청',event:true,
+    '2026-12-26':Object.freeze({tag:'토요모임 · 성탄·송년',href:'/ekodimission/saturday/2026-12-26',label:'신청하기',event:true,
     intro:'이번 주 토요일 {time}, {venue}에서 모입니다. 로그인하지 않아도 참석을 신청할 수 있습니다.'})});
   // Regular Saturdays that keep the usual meeting but add a detail activity inside 「내용」.
   const DETAIL_SATURDAYS=Object.freeze({'2026-12-12':'성탄축하 예배 및 행사 초대장 만들기'});
@@ -123,11 +123,13 @@
       const placeFact=root.querySelectorAll('.facts dd')[1];
       if(placeFact)placeFact.textContent=venue;
       if(special&&!root.querySelector('[data-mission-saturday-joint-link]')){
-        const link=document.createElement('a');
-        link.className='button secondary mission-saturday-joint-link';
+        const actions=document.createElement('div'),link=document.createElement('a');
+        actions.className='mission-saturday-actions';actions.dataset.missionSaturdayActions='';
+        if(special.event)actions.dataset.eventHref=special.href;
+        link.className='button '+(special.event?'primary':'secondary')+' mission-saturday-joint-link';
         link.dataset.missionSaturdayJointLink='';
-        link.href=special.href;link.textContent=special.label+' →';
-        lead?.after(link);
+        link.href=special.href+(special.event?'#apply':'');link.textContent=special.label+(special.event?'':' →');
+        actions.append(link);lead?.after(actions);
       }
       const hero=document.querySelector('.mission-home-photo-fallback p');
       if(hero&&special)hero.textContent='이번 주 토요일 '+meetingTime+' · '+(title||special.tag);
@@ -193,6 +195,7 @@
   let eventLoaded='';
   function renderEvent(special,{title,venue,meetingTime}){
     root.classList?.toggle?.('is-event',Boolean(special));
+    if(!special)for(const node of root.querySelectorAll?.('[data-mission-saturday-actions][data-event-href],[data-mission-event-fact]')||[])node.remove();
     const home=document.querySelector('main.mission-home');
     let strip=home?.querySelector?.('[data-mission-event-strip]');
     if(!special){strip?.remove();return;}
@@ -211,7 +214,17 @@
     void fetch(endpoint+'/event?date='+meetingDate,{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(9000)})
       .then(response=>response.ok?response.json():null).then(data=>{
         if(!data?.ok)return;
-        const content=root.querySelectorAll('.facts dd')[2]?.querySelector('span');
+        const facts=root.querySelectorAll('.facts dd');
+        const fact=(node,key,text,href)=>{
+          if(!node||!text||node.querySelector('[data-mission-event-fact="'+key+'"]'))return;
+          const item=document.createElement(href?'a':'span');item.className='mission-event-fact';item.dataset.missionEventFact=key;item.textContent=text;
+          if(href){item.href=href;item.target='_blank';item.rel='noopener noreferrer';}
+          node.append(item);
+        };
+        fact(facts[0],'departure',data.event.departure);
+        fact(facts[1],'address',data.event.address);
+        if(/^https:\/\//.test(data.event.mapUrl||''))fact(facts[1],'map','지도 보기',data.event.mapUrl);
+        const content=facts[2]?.querySelector('span');
         if(content&&data.event.program)content.textContent=data.event.program;
         // 이 날은 매일묵상 공통본문이 아니라 모임에서 함께 읽는 말씀을 보인다.
         if(scriptureLink&&data.event.scripture){
@@ -221,7 +234,7 @@
         if(!data.event.registrationOpen){
           const label='행사 안내 (신청 마감)';
           if(strip)strip.querySelector('a').textContent=label;
-          const button=root.querySelector('[data-mission-saturday-joint-link]');if(button)button.textContent=label+' →';
+          const button=root.querySelector('[data-mission-saturday-joint-link]');if(button){button.textContent=label;button.href=special.href;}
         }
       }).catch(()=>{eventLoaded='';});
   }

@@ -604,3 +604,7 @@ p{line-height:1.6}
 .mission-event-strip .button{background:#f0d9a6;border-color:#f0d9a6;color:#1d3329}
 .mission-saturday-card.is-event .mission-saturday-feedback{display:none}
 @media(max-width:520px){.mission-event-strip .button{flex:1 1 100%}}
+.mission-saturday-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;margin:.6rem 0 .9rem}
+.mission-saturday-actions .mission-share-button{min-height:48px;padding:.65rem 1.2rem;font-size:1rem}
+.mission-event-fact{display:block;margin-top:.15rem;font-size:.92rem;font-weight:600}
+a.mission-event-fact{color:var(--accent)}

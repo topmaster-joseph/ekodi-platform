@@ -17,6 +17,7 @@ const SEEDS=Object.freeze({[MISSION_YEAREND_SATURDAY.date]:Object.freeze({
     intro:'한 해의 은혜에 감사하며 따뜻한 식사와 삶의 나눔으로 새해를 함께 준비합니다.',
     endsAt:'20:00',
     address:'전남 무안군 삼향읍 대죽서로 42, 2층',
+    departure:'에코디교회에서 오후 4시 20분 출발',
     mapUrl:'https://map.naver.com/p/search/'+encodeURIComponent('채선당 목포남악점'),
     afterPlace:'인근 카페(추후 확정)',
     program:'저녁 식사, 말씀 묵상, 감사와 소망 나눔, 기도',
@@ -27,7 +28,7 @@ const SEEDS=Object.freeze({[MISSION_YEAREND_SATURDAY.date]:Object.freeze({
   }),
   private:Object.freeze({expected:8,budget:null,mealPrice:null,cafePrice:null})
 })});
-const TEXT_LIMITS=Object.freeze({theme:60,intro:300,address:120,afterPlace:80,program:160,noticeProgram:160,scripture:60,venueNote:200,contact:60});
+const TEXT_LIMITS=Object.freeze({theme:60,intro:300,address:120,departure:80,afterPlace:80,program:160,noticeProgram:160,scripture:60,venueNote:200,contact:60});
 const MONEY=Object.freeze(['budget','mealPrice','cafePrice']);
 const CONTROL=/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 const PRIVATE_IN_NAME=/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|\d{3,4}[\s.-]?\d{4}/;
@@ -108,6 +109,10 @@ async function ensure(env,boardId){
     try{await env.DB.prepare("ALTER TABLE ekodi_mission_saturday_event_rsvps ADD COLUMN phone TEXT NOT NULL DEFAULT ''").run();}
     catch(error){if(!await hasPhone())throw error;}
   }
+  // 출발 안내는 나중에 더한 항목이다(대표 지시 2026-12-25). 항목이 아예 없는 행에만 한 번 채우고, 관리자가 고치거나 비운 값은 그대로 둔다.
+  await env.DB.batch(Object.entries(SEEDS).map(([date,seed])=>env.DB.prepare(`UPDATE ekodi_mission_saturday_event_details
+    SET public_json=json_set(public_json,'$.departure',?) WHERE board_id=? AND meeting_date=? AND json_type(public_json,'$.departure') IS NULL`)
+    .bind(seed.public.departure,boardId,date)));
   READY.add(env.DB);
 }
 // 행사 뒤 30일이 지난 신청 명단은 지운다. 토요모임 화면을 읽을 때 날짜마다 한 번 실행한다.
