@@ -140,3 +140,10 @@ h1,h2{text-wrap:balance}
 @media(max-width:600px){.merchant-service{padding:36px 0 40px;row-gap:16px}.merchant-service-detail>div{grid-template-columns:minmax(0,1fr);gap:2px;padding:12px 0}.merchant-service-actions>a{flex:1 1 100%}}
 @media(max-width:390px){.topbar .brand .ekodi-ci-icon{width:24px;height:24px;flex-basis:24px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.business-card,.business-card span::after{transition:none}}
+
+/* EKODIBIZ-CHROME-001: 한국어 휴대폰 머리글은 /homepage·/ekodibiz/refund와 같은 다섯 칸 한 줄로 모두 보인다. */
+@media(max-width:600px){
+  html[lang^="ko"] .topbar nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+  html[lang^="ko"] .topbar nav>a{display:flex;align-items:center;justify-content:center;min-height:44px;padding:4px 2px;font-size:13px;line-height:1.3;white-space:normal;word-break:keep-all}
+}
+@media(max-width:340px){html[lang^="ko"] .topbar nav>a{font-size:12px;letter-spacing:-.03em}}

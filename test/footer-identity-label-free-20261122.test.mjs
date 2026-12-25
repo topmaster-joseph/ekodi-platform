@@ -69,7 +69,7 @@ test('business site, six translations and refund footer remove decorative repres
     assert.match(line,/(?:정찬균|Jung Chan-gyun)/);
     assert.doesNotMatch(line,/대표\s*정찬균|Representative\s*Jung|代表\s*Jung|प्रतिनिधि\s*Jung|Đại diện\s*Jung/);
   }
-  assert.ok(refund.includes('${o.name} · ${o.representative} · 사업자등록번호'));
+  assert.ok(refund.includes('${o.name} · ${o.representative}</span>'));
   assert.ok(!refund.includes('${o.name} · 대표 ${o.representative}'));
 });
 
