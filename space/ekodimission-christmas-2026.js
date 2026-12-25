@@ -327,3 +327,11 @@ const christmasT=(ko,en)=>document.querySelector('[data-christmas-page]')?.datas
  document.addEventListener('visibilitychange',sync);new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:['hidden']});
  $('controls').hidden=false;label();sync();
 })();
+
+// CHRISTMAS-VIDEOS-001: share a YouTube link from the videos tab (native share sheet, else copy).
+(()=>{const panel=document.getElementById('videos');if(!panel)return;const status=panel.querySelector('[data-christmas-video-status]');
+ panel.addEventListener('click',async e=>{const b=e.target.closest('[data-christmas-video-share]');if(!b)return;const url=b.dataset.christmasVideoShare;
+  if(navigator.share){try{await navigator.share({title:b.dataset.shareTitle,url});return;}catch(err){if(err?.name==='AbortError')return;}}
+  try{await navigator.clipboard.writeText(url);status.textContent=christmasT('링크를 복사했습니다: ','Link copied: ')+url;}catch{status.textContent=christmasT('이 링크를 복사해 주세요: ','Please copy this link: ')+url;}
+ });
+})();
