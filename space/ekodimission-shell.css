@@ -158,31 +158,6 @@ html:lang(ko) main[data-mission-devotion] .dv-page-title{padding-left:0;padding-
   main[data-mission-devotion] .ekodi-devotion{padding-left:0;padding-right:0}
 }
 
-/* Mission devotion only: login and authenticated admin controls share the
-   lower action row under devotional sharing, not the site header. */
-main[data-mission-devotion] .mission-devotion-tools{
-  display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;
-  margin:8px 0 0;padding:7px 9px;
-  border:1px solid #d8cba8;border-radius:12px;background:#fbf6e6
-}
-html:lang(ko) main[data-mission-devotion] .mission-devotion-tools > .dv-adminbar,
-main[data-mission-devotion] .mission-devotion-tools > .dv-adminbar{
-  display:flex;flex:1 1 auto;align-items:center;flex-wrap:wrap;min-width:0;
-  gap:6px;margin:0;padding:0;border:0;background:transparent
-}
-main[data-mission-devotion] .mission-devotion-tools > .dv-adminbar[hidden]{display:none!important}
-main[data-mission-devotion] .mission-devotion-tools > .mission-auth-actions{
-  display:flex;flex:0 0 auto;align-items:center;gap:6px;
-  margin-left:auto;white-space:nowrap
-}
-main[data-mission-devotion] .mission-devotion-tools .mission-auth-button{
-  min-height:36px;padding:6px 10px
-}
-@media(max-width:520px){
-  main[data-mission-devotion] .mission-devotion-tools{padding:6px 7px;gap:6px}
-  main[data-mission-devotion] .mission-devotion-tools > .mission-auth-actions{margin-left:auto}
-  main[data-mission-devotion] .mission-devotion-tools .mission-auth-state{font-size:.7rem}
-}
 
 /* Mobile mission navigation: one scrollable row, never a second wrapped menu line. */
 .mission-language[hidden]{display:none!important}
@@ -408,3 +383,15 @@ html{scroll-padding-top:76px}
 /* MISSION-FOOTER-COPY-001 (2026-12-26 소유자 「헤더 및 푸터 표기 문구 개선」): 항목 이름을 붙이고, 휴대폰에서 「맨 위로」가 오른쪽 「도움」 탭에 가리지 않게 왼쪽에 둔다. */
 .mission-footer-info b{margin-right:.45em;color:var(--mission-ink);font-weight:750}
 @media(max-width:850px){.mission-footer-bottom{justify-content:flex-start;gap:.4rem 1.2rem}}
+
+/* MISSION-CHROME-SAME-001 (2026-12-26 소유자 「로그인 전후 헤더와 푸터를 동일하게」): 로그인·로그아웃 버튼은 같은 모양·같은 높이,
+   계정 칸 높이를 고정해 로그인 전후 머리글 높이가 달라지지 않는다. */
+.mission-site-header .mission-auth-actions{min-height:36px}
+.mission-site-header .mission-auth-actions .mission-auth-button,.mission-site-header .mission-auth-actions .mission-auth-logout{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;height:34px;min-height:34px;margin:0;padding:0 .7rem;border:1px solid var(--mission-line);border-radius:999px;background:var(--mission-card);color:var(--mission-ink);font:750 .74rem/1 system-ui,-apple-system,"Noto Sans KR",sans-serif;text-decoration:none;white-space:nowrap}
+.mission-site-header .mission-auth-actions .mission-auth-button[hidden]{display:none!important}
+@media(min-width:851px){
+  .mission-site-header{display:grid!important;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)!important;align-items:center;column-gap:1rem}
+  .mission-site-header .mission-brand{grid-column:1;justify-self:start}
+  .mission-site-header nav{grid-column:2;margin:0}
+  .mission-site-header .mission-auth-actions{grid-column:3;justify-self:end;margin:0}
+}
