@@ -6,6 +6,21 @@ const LANGUAGE_LABELS=Object.freeze({original:'원음',ko:'한국어',en:'Englis
 // 이전에는 플랫폼 로그인 표식만 보아, 마이페이지로 로그인한 진행자도 「방송 시작」이 권한 확인에서 멈췄다(2026-12-24).
 function siteSessionToken(){try{const raw=localStorage.getItem('sb-renzehysxirjilvdxacv-auth-token');const s=raw&&JSON.parse(raw);const v=s&&(s.currentSession||s.session||s);return v&&v.access_token&&Number(v.expires_at||0)>Date.now()/1000+30?v.access_token:''}catch{return''}}
 function token(){try{return sessionStorage.getItem('ekodi-auth-token')||siteSessionToken()}catch{return siteSessionToken()}}
+// 2026-12-25: 마이페이지에 로그인해 있어도 저장 세션의 접근 토큰이 만료되면(약 1시간) 방송설정이 「로그인 후 선택」으로 보였다.
+// 같은 출처 마이페이지(교회)의 토큰 갱신 함수를 먼저 쓰고, 없으면 저장 세션의 갱신 토큰으로 한 번 새로 받아 같은 자리에 저장한다.
+let siteRefreshing=null;
+async function siteSessionRefresh(){
+  try{const fn=window.parent!==window&&window.parent.ekodiChurchToken;if(typeof fn==='function'){const t=await fn();if(t)return t}}catch{}
+  const KEY='sb-renzehysxirjilvdxacv-auth-token';
+  siteRefreshing??=(async()=>{try{const raw=JSON.parse(localStorage.getItem(KEY)||'null');const cur=raw&&(raw.currentSession||raw.session||raw);if(!cur?.refresh_token)return '';
+    const r=await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`,{method:'POST',headers:{apikey:PUBLISHABLE_KEY,'content-type':'application/json'},body:JSON.stringify({refresh_token:cur.refresh_token})});
+    const data=await r.json().catch(()=>null);if(!r.ok||!data?.access_token)return '';
+    const latest=JSON.parse(localStorage.getItem(KEY)||'null');const now=latest&&(latest.currentSession||latest.session||latest);
+    if(now?.access_token!==cur.access_token)return siteSessionToken();
+    const next={...cur,...data,expires_at:Number(data.expires_at)||Math.floor(Date.now()/1000)+Number(data.expires_in||3600)};
+    localStorage.setItem(KEY,JSON.stringify(raw.currentSession?{...raw,currentSession:next}:raw.session?{...raw,session:next}:{...raw,...next}));return next.access_token}catch{return ''}finally{setTimeout(()=>{siteRefreshing=null},0)}})();
+  return siteRefreshing;
+}
 const REFRESH_KEY='ekodi-auth-refresh-token';let refreshing=null;
 function jwtExp(value){try{const part=String(value||'').split('.')[1];if(!part)return 0;return Number(JSON.parse(atob(part.replace(/-/g,'+').replace(/_/g,'/'))).exp)||0}catch{return 0}}
 function storeSession(data){const access=data?.access_token||data?.session?.access_token||'',refresh=data?.refresh_token||data?.session?.refresh_token||'';try{if(access)sessionStorage.setItem('ekodi-auth-token',access);if(refresh)sessionStorage.setItem(REFRESH_KEY,refresh)}catch{}return access}
@@ -27,7 +42,7 @@ function openRehearsalReview(video){
   shade.hidden=false;
   video.play().catch(()=>{});
 }
-async function ensureFreshToken(){const current=token();if(!current)return '';const exp=jwtExp(current);if(!exp||exp-600>Date.now()/1000)return current;let refresh='';try{refresh=sessionStorage.getItem(REFRESH_KEY)||''}catch{}if(!refresh)return current;refreshing??=fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`,{method:'POST',headers:{apikey:PUBLISHABLE_KEY,'content-type':'application/json'},body:JSON.stringify({refresh_token:refresh})}).then(async response=>{const data=await response.json().catch(()=>({}));if(response.ok)storeSession(data)}).catch(()=>{}).finally(()=>{refreshing=null});await refreshing;return token()}
+async function ensureFreshToken(){const current=token()||await siteSessionRefresh();if(!current)return '';const exp=jwtExp(current);if(!exp||exp-600>Date.now()/1000)return current;let refresh='';try{refresh=sessionStorage.getItem(REFRESH_KEY)||''}catch{}if(!refresh)return current;refreshing??=fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`,{method:'POST',headers:{apikey:PUBLISHABLE_KEY,'content-type':'application/json'},body:JSON.stringify({refresh_token:refresh})}).then(async response=>{const data=await response.json().catch(()=>({}));if(response.ok)storeSession(data)}).catch(()=>{}).finally(()=>{refreshing=null});await refreshing;return token()}
 window.EKODI_LIVE_AUTH=ensureFreshToken;
 // Keep the host signed in for the whole broadcast: refresh well before the 1h access token expires.
 setInterval(()=>{if(token())void ensureFreshToken()},4*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&token())void ensureFreshToken()});
@@ -60,7 +75,7 @@ function showHostAccessRecovery(message){
   note(message);
 }
 async function verifyHostAccess(){
-  if(!token()){
+  if(!(await ensureFreshToken())){
     showHostAccessRecovery('로그인한 뒤 방송 진행자 권한을 확인해 주세요.');
     return false;
   }
@@ -133,7 +148,7 @@ function renderConnectionCheck(data){
 }
 function setConnectionCheckOpen(open){const body=$('connectionCheckBody'),toggle=$('connectionCheckToggle');if(!body||!toggle)return;body.hidden=!open;toggle.setAttribute('aria-expanded',String(open));toggle.textContent=open?'접기':'자세히'}
 async function loadExternalDestinations(){
-  if(!token()){renderExternalDestinations([]);const root=$('externalDestinations');if(root)root.querySelector('small').textContent='외부 방송 채널은 로그인 후 선택할 수 있습니다.';return false}
+  if(!(await ensureFreshToken())){renderExternalDestinations([]);const root=$('externalDestinations');if(root)root.querySelector('small').textContent='외부 방송 채널은 로그인 후 선택할 수 있습니다.';return false}
   try{const data=await api(`/destinations/catalog?tenant=${encodeURIComponent(cfg.tenant)}`);state.destinationCatalogLoaded=true;renderExternalDestinations(data.channels||[]);renderConnectionCheck(data);return true}
   catch(error){state.destinationCatalogLoaded=false;if((error.status===401||error.status===403)&&$('connectionCheck'))$('connectionCheck').hidden=true;const root=$('externalDestinations');if(root){const auth=error.status===401||error.status===403;root.innerHTML='';const msg=document.createElement('small');msg.textContent=auth?'로그인 세션이 만료됐거나 이 계정에 방송 관리 권한이 없습니다. 아래에서 다시 로그인하면 외부 채널을 불러옵니다. (내부 방송·자동 저장은 정상)':`외부 채널을 불러오지 못했습니다(${error.message}). 내부 방송과 자동 저장은 정상적으로 사용할 수 있습니다.`;root.append(msg);if(auth){const a=document.createElement('a');a.className='studio-host-login';a.rel='nofollow';a.textContent='다시 로그인 · 진행자 권한 확인';a.href=`/auth/?site=${encodeURIComponent(cfg.authSite||cfg.tenant)}&select_account=1&return_to=${encodeURIComponent(location.href)}`;root.append(a)}}note(`외부 채널 확인 실패: ${error.message}`);return false}
 }
