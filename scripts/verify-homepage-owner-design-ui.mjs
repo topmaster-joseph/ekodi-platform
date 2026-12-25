@@ -58,6 +58,9 @@ export async function verifyOwnerDesignUi({source=process.env.EKODI_HOMEPAGE_OWN
      if(source==='repo'&&new URL(url).origin===ORIGIN&&new URL(url).pathname==='/favicon.ico')return route.fulfill({status:204,body:''});
      // Offline (repo) proof has no image server; the page's own decorative images are not network evidence.
      if(source==='repo'&&new URL(url).origin===ORIGIN&&request.resourceType()==='image'&&method==='GET')return route.fulfill({status:204,body:''});
+     // The shared login header and the stylesheet it loads are part of the page: offline proof runs the repository copies only.
+     const shellType=source==='repo'&&method==='GET'&&new URL(url).origin===ORIGIN?{'/shell/unified-user-auth.js':'text/javascript','/shell/user-ui-shell.css':'text/css'}[new URL(url).pathname]:'';
+     if(shellType)return route.fulfill({contentType:shellType,body:await fs.readFile(new URL('..'+new URL(url).pathname,import.meta.url),'utf8')});
      if(source==='repo'&&new URL(url).origin===ORIGIN&&new URL(url).pathname==='/homepage')return route.fulfill({contentType:'text/html',body:ekodiBizHomepageServiceHtml()});
      if(kind==='edge-challenge'){if(Object.values(request.headers()).some(value=>value.includes(TOKEN)))unexpected.push({kind:'fixture-token-forward-attempt'});blocked.push({kind,method,path:'/cdn-cgi/challenge-platform/'});return route.abort('blockedbyclient');}
      if(kind.startsWith('block-')){blocked.push({kind,method,path:new URL(url).pathname});if(!classifyMutationSecurityBlock(method,url))unexpected.push({kind,method,path:new URL(url).pathname});return route.abort('blockedbyclient');}
