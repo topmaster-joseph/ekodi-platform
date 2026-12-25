@@ -177,7 +177,7 @@ export async function handleMissionSaturdayEvent(request,env,{sub,who,instance,a
     if(method!=='GET')return fail('method_not_allowed',405);
     const list=(await env.DB.prepare(`SELECT name,phone,list_notice FROM ekodi_mission_saturday_event_rsvps
       WHERE board_id=? AND meeting_date=? AND attendance<>'cancel' ORDER BY created_at,id`).bind(boardId,date).all()).results||[];
-    return reply({ok:true,...activityApplicants(list.map(item=>({name:item.name,phone:item.phone,noticed:Number(item.list_notice)===1})))},200,{'x-robots-tag':'noindex, nofollow, noarchive'});
+    return reply({ok:true,...activityApplicants(list.map(item=>({name:item.name,phone:item.phone,noticed:Number(item.list_notice)===1})),{operator:Boolean(who?.authenticated&&who.manage===true)})},200,{'x-robots-tag':'noindex, nofollow, noarchive'});
   }
   if(sub===ROOT+'/admin')return eventAdmin(request,env,{method,who,instance,audit,date,row});
 
