@@ -257,9 +257,11 @@
     brand.append(el('strong','',church?christmasT('에코디교회','EKODI Church'):christmasT('에코디선교회','EKODI Mission')),
       el('p','',church?christmasT('말씀으로 삶을 읽고 함께 살아내는 공동체.','A community living out the Word together.'):christmasT('말씀으로 만나고, 식탁으로 연결하며, 이웃과 함께하는 선교.','Meeting through the Word, connecting at the table, walking with our neighbors.')));
     const info=el('p','mission-footer-info');
-    const facts=church?[christmasT('주일모임 매주 일요일 오전 11시','Sunday gathering · Sundays 11:00 AM'),christmasT('고유번호 307-82-82097','Registration No. 307-82-82097'),christmasT('전남 무안군 청계면 백련동1길 17-4, 1층','17-4 Baengnyeondong 1-gil, Cheonggye-myeon, Muan-gun, Jeollanam-do')]
-      :[christmasT('토요모임 매주 토요일 오전 11시 · 에코디교회','Saturday gathering · Saturdays 11:00 AM at EKODI Church'),christmasT('고유번호 120-82-72255','Registration No. 120-82-72255'),christmasT('전남 무안군 청계면 백련동1길 17-4, 1층','17-4 Baengnyeondong 1-gil, Cheonggye-myeon, Muan-gun, Jeollanam-do')];
-    for(const fact of facts)info.append(el('span','',fact));
+    // MISSION-FOOTER-COPY-001 (2026-12-26 소유자 지시): 「항목 이름 + 내용」으로 읽히게 적는다.
+    const place=christmasT('전남 무안군 청계면 백련동1길 17-4, 1층 에코디교회','EKODI Church, 1F, 17-4 Baengnyeondong 1-gil, Cheonggye-myeon, Muan-gun, Jeollanam-do');
+    const facts=church?[[christmasT('주일모임','Sunday gathering'),christmasT('매주 일요일 오전 11시','Sundays 11:00 AM')],[christmasT('장소','Place'),place],[christmasT('고유번호','Registration No.'),'307-82-82097']]
+      :[[christmasT('토요모임','Saturday gathering'),christmasT('매주 토요일 오전 11시 (특별모임은 따로 안내)','Saturdays 11:00 AM (special gatherings announced separately)')],[christmasT('장소','Place'),place],[christmasT('고유번호','Registration No.'),'120-82-72255']];
+    for(const [label,value] of facts){const row=el('span');row.append(el('b','',label),' '+value);info.append(row)}
     const links=el('nav','mission-footer-links');links.setAttribute('aria-label',christmasT('바로가기','Quick links'));
     // MISSION-FOOTER-TRIM-001 (2026-12-26 소유자 지시): 바닥글의 불필요한 링크 삭제 — 소식지·마이페이지는 머리글 로그인 이름(마이페이지)과
     // 마이페이지 안 소식지 탭에 이미 있으므로 뺀다. 문의·재정 투명성·관계 기관 바로가기와 법적 고지만 남긴다.
@@ -267,10 +269,10 @@
     else links.append(anchor('/ekodimission/contact',christmasT('문의하기','Contact')),anchor('/ekodimission/transparency',christmasT('재정 투명성','Transparency')),anchor('/ekodichurch/',christmasT('에코디교회','EKODI Church')));
     const legal=el('nav','mission-footer-legal');legal.setAttribute('aria-label',christmasT('법적 고지','Legal'));
     legal.append(anchor('https://ekodi.kr/privacy',christmasT('개인정보처리방침','Privacy Policy')),anchor('https://ekodi.kr/terms',christmasT('이용약관','Terms of Use')));
-    const note=church?null:el('p','mission-footer-note',christmasT('선교회 후원금은 기부금영수증이 발급되지 않습니다. 영수증이 필요하시면 에코디교회 후원을 이용해 주세요.','Gifts to EKODI Mission are not eligible for donation receipts. For a receipt, please give through EKODI Church.'));
+    const note=church?null:el('p','mission-footer-note',christmasT('기부금영수증이 필요하시면 에코디교회로 후원해 주세요. 선교회 후원금은 영수증을 발급하지 않습니다.','Gifts to EKODI Mission are not eligible for donation receipts. For a receipt, please give through EKODI Church.'));
     const bottom=el('div','mission-footer-bottom');
     const top=anchor('#',christmasT('맨 위로 ↑','Back to top ↑'));top.addEventListener('click',event=>{event.preventDefault();window.scrollTo({top:0,behavior:'smooth'})});
-    bottom.append(el('span','',church?'© 2026 EKODI CHURCH':'© 2026 EKODI MISSION · ekodi.kr/ekodimission'),top);
+    bottom.append(el('span','',church?christmasT('© 2026 에코디교회','© 2026 EKODI Church'):christmasT('© 2026 에코디선교회','© 2026 EKODI Mission')),top);
     inner.append(brand,info,links,legal,...(note?[note]:[]),bottom);
     // Keep the shared traffic evidence (user-ui-footer) and any service-owned nodes; replace only the old copy.
     for(const old of [...footer.children])if(!old.matches('[data-ekodi-copyright-credit],[data-ekodi-footer-traffic],[data-ekodi-user-footer-traffic]')&&!old.querySelector('[data-ekodi-footer-traffic]'))old.remove();
@@ -343,7 +345,9 @@
     return name.length>16?name.slice(0,15)+'…':name;
   }
   // 머리글 사용자명: 중앙 로그인 세션의 표시 이름(메일 주소·고유번호는 보이지 않음), 없으면 계정 앞부분.
+  let missionSavedName='';
   function missionDisplayName(account){
+    if(missionSavedName&&!missionSavedName.includes('@'))return Array.from(missionSavedName).slice(0,12).join('');
     const meta=centralSession()?.user?.user_metadata||{};
     const name=String(meta.display_name||meta.full_name||meta.name||'').replace(/\s+/g,' ').trim();
     if(name&&!name.includes('@'))return Array.from(name).length>12?Array.from(name).slice(0,12).join('')+'…':name;
@@ -373,6 +377,7 @@
         const data=await response.json();
         if(data.authenticated===true){
           if(epoch!==authGeneration)return '';
+          missionSavedName=String(data.displayName||'').trim();
           verifiedToken=token;paintMissionAuth('in',data.account);
           window.dispatchEvent(new Event('ekodi:mission-auth-changed'));
           return verifiedToken;

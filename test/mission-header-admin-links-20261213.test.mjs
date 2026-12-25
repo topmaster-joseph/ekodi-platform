@@ -26,7 +26,7 @@ test('mission language switch is two KO·EN buttons and the footer carries publi
   assert.match(shell,/const KO_EN=Object\.freeze\(\[\['ko-KR','KO','한국어'\],\['en','EN','English'\]\]\);/);
   assert.doesNotMatch(shell,/document\.createElement\('select'\)/);
   assert.match(shell,/button\.setAttribute\('aria-pressed','false'\)/);
-  assert.match(shell,/christmasT\('고유번호 120-82-72255'/);
+  assert.match(shell,/christmasT\('고유번호','Registration No\.'\),'120-82-72255'/);
   // MISSION-FOOTER-TRIM-001 (2026-12-26): 바닥글 소식지·마이페이지 링크는 뺀다(머리글 로그인 이름·마이페이지 소식지 탭에 있음).
   assert.doesNotMatch(shell,/anchor\('\/ekodimission\/my\/\?tab=newsletter'/);
   assert.match(shell,/anchor\('\/ekodimission\/transparency'/);
