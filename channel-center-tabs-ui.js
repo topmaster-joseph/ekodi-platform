@@ -93,7 +93,7 @@ export function channelLinkCheckHtml({ rows = [], siteLabel = '', adminHref = ''
 export function mountChannelCenterTabs(workbench, { linkHtml = '', problems = 0, liveSrc = '' } = {}) {
   if (!workbench || workbench.querySelector('.cct-tabs')) return;
   const TABS = [
-    ['overview', '채널 계정', ['.csb', '#channel-account-section', '#channel-overview']],
+    ['overview', '채널 계정', ['#channel-connect-guide', '.csb', '#channel-account-section', '#channel-overview']],
     ['live', '방송 송출', []],
     ['settings', '자동게시', ['#channel-autopost', '#channel-policy', '#channel-ai', '#channel-connections']],
     ['jobs', '게시 기록', ['#channel-jobs']],
