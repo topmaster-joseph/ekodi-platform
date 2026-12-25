@@ -226,3 +226,20 @@ test('logged-out visitors see apply and share on the home card and event page, a
   assert.match(page,/data-se-share-slot/);assert.match(page,/data-se="departure"/);
   assert.doesNotMatch(page,/다른 기기에서 신청했습니다/);assert.match(page,/이미 신청하셨나요\? 내 신청 확인·수정/);
 });
+
+test('the public applicant list is masked, omits declines, and only counts people who applied before the notice',async t=>{
+  const {call}=setup(t);
+  await call('POST',{code:CODE_A,body:form('먼저온이')});
+  await call('POST',{code:CODE_B,body:form('홍길동',{phone:'010-9876-4321',mealNote:'땅콩 제외',mealConsent:true,listNotice:true})});
+  await call('POST',{code:'KMNPQ23456',body:form('못가요',{phone:'010-1111-2222',attendance:'cancel',listNotice:true})});
+  const {status,data,headers}=await call('GET',{path:'/applicants'});
+  assert.equal(status,200);assert.match(headers.get('x-robots-tag'),/noindex/);
+  assert.deepEqual(data,{ok:true,total:2,unnamed:1,rows:[{no:1,name:'홍○동',phone:'010-****-4321'}]});
+  assert.doesNotMatch(JSON.stringify(data),/길|9876|땅콩|먼저/);
+  // saving again on the page that carries the notice adds the earlier applicant
+  await call('POST',{code:CODE_A,body:form('먼저온이',{listNotice:true})});
+  assert.deepEqual((await call('GET',{path:'/applicants'})).data.rows.map(r=>r.name),['먼○○이','홍○동']);
+  assert.equal((await call('POST',{path:'/applicants',body:{}})).status,405);
+  const page=await read('space/ekodimission-saturday-event.page');
+  assert.match(page,/data-se-tab="status"/);assert.match(page,/신청현황에는 이름과 연락처 일부를 가려/);
+});

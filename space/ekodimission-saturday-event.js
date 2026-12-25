@@ -119,13 +119,13 @@
     // 확인코드를 먼저 이 기기에 저장한다. 응답을 못 받아도 같은 코드로 다시 보내 한 건만 남는다.
     if(!code&&!token()){code=newCode();writeStore(code)}
     const body={name:f.name.value.normalize('NFC').trim(),phone:f.phone.value.trim(),attendance:attendance(),companions:away?0:Number(f.companions.value||0),mealNote:away?'':f.mealNote.value.normalize('NFC').trim(),
-      mealConsent:!away&&f.mealConsent.checked,privacyConsent:f.privacyConsent.checked,sameNameConfirmed:!$('[data-se-same]').hidden&&f.sameNameConfirmed.checked,website:f.website.value};
+      mealConsent:!away&&f.mealConsent.checked,privacyConsent:f.privacyConsent.checked,sameNameConfirmed:!$('[data-se-same]').hidden&&f.sameNameConfirmed.checked,website:f.website.value,listNotice:true};
     setBusy(true);
     try{
       const data=await call({method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
       loadRun++;event=data.event;own=data.own;
       $('[data-se-same]').hidden=true;f.sameNameConfirmed.checked=false;
-      paintForm({fill:true});say('');
+      paintForm({fill:true});say('');void reloadApplicants?.();
       const done=$('[data-se-done]');done.hidden=false;
       done.querySelector('h3').textContent=data.created?'신청이 접수되었습니다':'수정한 내용이 저장되었습니다';
       $('[data-se-done-text]').textContent=ownText()+'. 문의: '+(event.contact||'에코디선교회');
@@ -148,7 +148,7 @@
       const data=await call({method:'DELETE'});
       loadRun++;event=data.event;own=null;code='';writeStore('');form.reset();confirmBox.hidden=true;$('[data-se-done]').hidden=true;
       if(location.hash.startsWith('#code='))history.replaceState(null,'',location.pathname);
-      paintForm();say('신청을 취소하고 입력한 내용을 삭제했습니다.');state.scrollIntoView({block:'center'});
+      void reloadApplicants?.();paintForm();say('신청을 취소하고 입력한 내용을 삭제했습니다.');state.scrollIntoView({block:'center'});
     }catch(error){confirmBox.hidden=true;errorBox.textContent=error.message==='registration_closed'?'모임이 시작되어 취소할 수 없습니다.':explain(error)}
     finally{setBusy(false)}
   });
@@ -165,13 +165,29 @@
     try{await navigator.clipboard.writeText(link);e.target.textContent='복사했습니다'}
     catch{window.prompt('아래 링크를 길게 눌러 복사해 주세요.',link)}
   });
+  // 「신청현황」은 로그인·신청 마감과 관계없이 항상 보인다.
+  const tabs=[...root.querySelectorAll('[data-se-tab]')];
+  const reloadApplicants=window.EKODIActivityApplicants?.mount($('[data-se-applicants]'),endpoint.replace('/event?','/event/applicants?'),{onCount:n=>{$('[data-se-count]').textContent=' '+n}});
+  function selectTab(name){
+    for(const tab of tabs){const on=tab.dataset.seTab===name;tab.setAttribute('aria-selected',String(on));tab.tabIndex=on?0:-1;$('[data-se-panel="'+tab.dataset.seTab+'"]').hidden=!on}
+  }
+  tabs.forEach((tab,i)=>{
+    tab.addEventListener('click',()=>selectTab(tab.dataset.seTab));
+    tab.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();const next=tabs[(i+1)%tabs.length];selectTab(next.dataset.seTab);next.focus()});
+  });
+  const openHash=()=>{
+    if(location.hash!=='#status'&&location.hash!=='#apply')return;
+    selectTab(location.hash==='#status'?'status':'apply');$('#apply').scrollIntoView({block:'start'});
+  };
+  window.addEventListener('hashchange',openHash);
+  $('[data-se-apply]').addEventListener('click',()=>selectTab('apply'));
   const linked=normal(new URLSearchParams(location.hash.slice(1)).get('code'));
   code=linked.length===10?linked:readStore();
   if(code.length!==10)code='';
   void load().then(()=>{
     if(linked&&own)writeStore(code);
     // 홈의 「신청하기」로 들어오면 내용이 채워진 뒤 신청서 위치를 다시 맞춘다.
-    if(location.hash==='#apply')$('#apply').scrollIntoView({block:'start'});
+    openHash();
   });
   // 로그인 확인이 늦게 끝나면 한 번 더 읽는다. 이미 입력 중인 내용은 건드리지 않는다.
   window.addEventListener('ekodi:mission-auth-changed',()=>{

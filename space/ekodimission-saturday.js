@@ -129,7 +129,12 @@
         link.className='button '+(special.event?'primary':'secondary')+' mission-saturday-joint-link';
         link.dataset.missionSaturdayJointLink='';
         link.href=special.href+(special.event?'#apply':'');link.textContent=special.label+(special.event?'':' →');
-        actions.append(link);lead?.after(actions);
+        actions.append(link);
+        if(special.event){
+          const list=document.createElement('a');list.className='button secondary';list.href=special.href+'#status';list.textContent='신청현황';list.dataset.missionSaturdayStatusLink='';
+          actions.append(list);
+        }
+        lead?.after(actions);
       }
       const hero=document.querySelector('.mission-home-photo-fallback p');
       if(hero&&special)hero.textContent='이번 주 토요일 '+meetingTime+' · '+(title||special.tag);

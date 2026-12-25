@@ -4,6 +4,7 @@
 // - 비로그인 신청자는 기기에서 만든 확인코드(약 50비트)로만 자기 신청을 열고 고친다. 서버에는 해시만 남긴다.
 // - 명단·식사 요청·예산은 선교회 게시판 운영권한(manage)이 있는 계정에만 준다. 이 저장소는 공개이므로 예산 금액은 코드에 두지 않는다.
 import { readShare, shareSchema, shareSections, shareSeeds } from './mission-saturday-event-share.js';
+import { activityApplicants } from './activity-applicants-core.js';
 import { sendOperatorPush, operatorPushReady } from './operator-push.js';
 
 const ROOT='/api/saturday/event';
@@ -37,7 +38,7 @@ const reply=(data,status=200,headers={})=>new Response(JSON.stringify(data),{sta
 const fail=(error,status,extra={})=>reply({ok:false,error,...extra},status);
 const parseJson=value=>{try{const v=JSON.parse(value||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch{return {};}};
 
-export function isMissionSaturdayEventPath(sub){return sub===ROOT||sub===ROOT+'/admin'||sub===ROOT+'/photo'||sub===ROOT+'/share';}
+export function isMissionSaturdayEventPath(sub){return sub===ROOT||sub===ROOT+'/admin'||sub===ROOT+'/photo'||sub===ROOT+'/share'||sub===ROOT+'/applicants';}
 // 자모 분리(NFD)로 들어온 한글도 완성형으로 저장하고, 비교용 이름은 공백·대소문자를 무시한다.
 export function eventName(value){
   if(typeof value!=='string')return '';
@@ -104,10 +105,12 @@ async function ensure(env,boardId){
       .bind(boardId,date,JSON.stringify(seed.public),JSON.stringify(seed.private),seed.open,stampNow(),stampNow()))
   ]);
   // 먼저 접수된 신청은 연락처 없이 그대로 둔다. 관리자 화면에 「연락처 없음」으로 보인다.
-  const hasPhone=()=>env.DB.prepare("SELECT 1 AS ok FROM pragma_table_info('ekodi_mission_saturday_event_rsvps') WHERE name='phone'").first();
-  if(!await hasPhone()){
-    try{await env.DB.prepare("ALTER TABLE ekodi_mission_saturday_event_rsvps ADD COLUMN phone TEXT NOT NULL DEFAULT ''").run();}
-    catch(error){if(!await hasPhone())throw error;}
+  // list_notice=1 은 「신청현황에 가려서 표시」 안내를 보고 저장한 신청이다. 그 전의 신청은 0 으로 남아 공개 목록에 이름이 나오지 않는다.
+  for(const [name,type] of [['phone',"TEXT NOT NULL DEFAULT ''"],['list_notice','INTEGER NOT NULL DEFAULT 0']]){
+    const has=()=>env.DB.prepare("SELECT 1 AS ok FROM pragma_table_info('ekodi_mission_saturday_event_rsvps') WHERE name=?").bind(name).first();
+    if(await has())continue;
+    try{await env.DB.prepare(`ALTER TABLE ekodi_mission_saturday_event_rsvps ADD COLUMN ${name} ${type}`).run();}
+    catch(error){if(!await has())throw error;}
   }
   // 출발 안내는 나중에 더한 항목이다(대표 지시 2026-12-25). 항목이 아예 없는 행에만 한 번 채우고, 관리자가 고치거나 비운 값은 그대로 둔다.
   await env.DB.batch(Object.entries(SEEDS).map(([date,seed])=>env.DB.prepare(`UPDATE ekodi_mission_saturday_event_details
@@ -166,6 +169,12 @@ export async function handleMissionSaturdayEvent(request,env,{sub,who,instance,a
   if(!row)return fail('event_not_found',404);
   if(sub===ROOT+'/share')return eventShare(request,env,{method,who,instance,audit,date,row});
   if(sub===ROOT+'/photo')return eventPhoto(request,env,{method,who,instance,audit,date});
+  if(sub===ROOT+'/applicants'){
+    if(method!=='GET')return fail('method_not_allowed',405);
+    const list=(await env.DB.prepare(`SELECT name,phone,list_notice FROM ekodi_mission_saturday_event_rsvps
+      WHERE board_id=? AND meeting_date=? AND attendance<>'cancel' ORDER BY created_at,id`).bind(boardId,date).all()).results||[];
+    return reply({ok:true,...activityApplicants(list.map(item=>({name:item.name,phone:item.phone,noticed:Number(item.list_notice)===1})))},200,{'x-robots-tag':'noindex, nofollow, noarchive'});
+  }
   if(sub===ROOT+'/admin')return eventAdmin(request,env,{method,who,instance,audit,date,row});
 
   const event={...publicEvent(row),shareOpen:Boolean((await readShare(env,boardId,date))?.open)},personId=who?.authenticated?who.personId:'';
@@ -206,7 +215,7 @@ export async function handleMissionSaturdayEvent(request,env,{sub,who,instance,a
   if(!personId&&!hash)return fail('confirmation_code_required',400);
   // 이미 있는 코드가 다른 계정의 것이면 새로 덮어쓰지 않는다.
   if(hash&&!byCode&&await rowBy(env,boardId,date,'code_hash',hash))return fail('login_required_for_application',409);
-  const stamp=stampNow(),key=eventNameKey(name);
+  const stamp=stampNow(),key=eventNameKey(name),noticed=body.listNotice===true?1:0;
   const mirror=person=>env.DB.prepare(`INSERT INTO ekodi_mission_saturday_private_rsvp (board_id,meeting_date,person_id,attendance,created_at,updated_at)
     VALUES (?,?,?,?,?,?) ON CONFLICT(board_id,meeting_date,person_id) DO UPDATE SET attendance=excluded.attendance,updated_at=excluded.updated_at`)
     .bind(boardId,date,person,body.attendance,stamp,stamp);
@@ -214,8 +223,8 @@ export async function handleMissionSaturdayEvent(request,env,{sub,who,instance,a
   if(current){
     const person=current.person_id||personId||null;
     await env.DB.batch([
-      env.DB.prepare(`UPDATE ekodi_mission_saturday_event_rsvps SET person_id=?,name=?,name_key=?,phone=?,attendance=?,companions=?,meal_note=?,updated_at=? WHERE id=? AND board_id=?`)
-        .bind(person,name,key,phone,body.attendance,companions,mealNote,stamp,current.id,boardId),
+      env.DB.prepare(`UPDATE ekodi_mission_saturday_event_rsvps SET person_id=?,name=?,name_key=?,phone=?,attendance=?,companions=?,meal_note=?,list_notice=MAX(list_notice,?),updated_at=? WHERE id=? AND board_id=?`)
+        .bind(person,name,key,phone,body.attendance,companions,mealNote,noticed,stamp,current.id,boardId),
       // 같은 사람이 로그인 전후로 낸 두 신청은 하나로 합친다.
       ...(mine&&byCode&&mine.id!==byCode.id?[env.DB.prepare('DELETE FROM ekodi_mission_saturday_event_rsvps WHERE id=? AND board_id=?').bind(byCode.id,boardId)]:[]),
       ...(person?[mirror(person)]:[])
@@ -227,12 +236,12 @@ export async function handleMissionSaturdayEvent(request,env,{sub,who,instance,a
     let result;
     try{
       result=await env.DB.prepare(`INSERT INTO ekodi_mission_saturday_event_rsvps
-        (board_id,meeting_date,person_id,code_hash,name,name_key,phone,attendance,companions,meal_note,created_at,updated_at)
-        SELECT ?,?,?,?,?,?,?,?,?,?,?,?
+        (board_id,meeting_date,person_id,code_hash,name,name_key,phone,attendance,companions,meal_note,list_notice,created_at,updated_at)
+        SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?
         WHERE (SELECT COUNT(*) FROM ekodi_mission_saturday_event_rsvps WHERE board_id=? AND meeting_date=? AND created_at>=?)<30
           AND (SELECT COUNT(*) FROM ekodi_mission_saturday_event_rsvps WHERE board_id=? AND meeting_date=?)<200
           AND NOT EXISTS(SELECT 1 FROM ekodi_mission_saturday_event_rsvps WHERE board_id=? AND meeting_date=? AND name_key=? AND (phone=? OR (phone='' AND ?=0)))`)
-        .bind(boardId,date,personId||null,personId?null:hash,name,key,phone,body.attendance,companions,mealNote,stamp,stamp,
+        .bind(boardId,date,personId||null,personId?null:hash,name,key,phone,body.attendance,companions,mealNote,noticed,stamp,stamp,
           boardId,date,recent,boardId,date,boardId,date,key,phone,body.sameNameConfirmed===true?1:0).run();
     }catch(error){
       if(!/UNIQUE/i.test(String(error?.message||error)))throw error;
