@@ -8,6 +8,7 @@ on:
       - 'homepage-design-catalog.js'
       - 'ekodibiz-homepage-service-page.js'
       - 'homepage-pro-engine.js'
+      - 'homepage-owner-mypage.js'
       - 'homepage-pro-suites.js'
       - 'homepage-church-ministry.js'
       - 'scripts/verify-homepage-owner-design-ui.mjs'
