@@ -55,6 +55,7 @@ on:
       - 'supabase/migrations/20261122190000_homepage_media_board_schedule.sql'
       - 'supabase/migrations/20261129170000_homepage_followup_queue.sql'
       - 'supabase/migrations/20261211010000_homepage_insights.sql'
+      - 'supabase/migrations/20261226010000_homepage_owner_materials_operations.sql'
       - 'supabase/migrations/20261211200000_store_menu_homepage_visibility.sql'
       - 'store-photo-menu.js'
       - 'bbq-menu-photos.js'
@@ -150,6 +151,7 @@ on:
       - 'supabase/migrations/20261122190000_homepage_media_board_schedule.sql'
       - 'supabase/migrations/20261129170000_homepage_followup_queue.sql'
       - 'supabase/migrations/20261211010000_homepage_insights.sql'
+      - 'supabase/migrations/20261226010000_homepage_owner_materials_operations.sql'
       - 'supabase/migrations/20261211200000_store_menu_homepage_visibility.sql'
       - 'store-photo-menu.js'
       - 'bbq-menu-photos.js'
@@ -516,6 +518,8 @@ jobs:
           apply_migration "supabase/migrations/20261129170000_homepage_followup_queue.sql"
           apply_dev_migration "supabase/migrations/20261211010000_homepage_insights.sql"
           apply_migration "supabase/migrations/20261211010000_homepage_insights.sql"
+          apply_dev_migration "supabase/migrations/20261226010000_homepage_owner_materials_operations.sql"
+          apply_migration "supabase/migrations/20261226010000_homepage_owner_materials_operations.sql"
           # Store homepage menu visibility (hide HQ items a store does not carry), DEV before PROD.
           ! grep -Eiq 'drop[[:space:]]+(table|function)|delete[[:space:]]+from|truncate' "supabase/migrations/20261211200000_store_menu_homepage_visibility.sql"
           apply_dev_migration "supabase/migrations/20261211200000_store_menu_homepage_visibility.sql"
