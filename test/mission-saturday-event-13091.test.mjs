@@ -36,7 +36,7 @@ test('the Saturday ledger row is the one source: event, calendar and notices rea
   const {call,env}=setup(t);
   const {data}=await call();
   assert.deepEqual([data.event.title,data.event.venue,data.event.time,data.event.endsAt,data.event.registrationOpen],['성탄·송년 토요모임','채선당 목포남악점','17:00','20:00',true]);
-  assert.match(data.event.venueNote,/확정 전/);assert.match(data.event.afterPlace,/추후 확정/);
+  assert.equal(data.event.venueNote,'');assert.match(data.event.afterPlace,/추후 확정/);
   const original=globalThis.fetch;globalThis.fetch=async()=>new Response('[]');
   try{
     const calendar=await (await handleSiteBoardRequest(new Request('https://ekodi.kr/ekodichurch/board/api/shared-schedules'),env)).json();
@@ -242,4 +242,13 @@ test('the public applicant list is masked, omits declines, and only counts peopl
   assert.equal((await call('POST',{path:'/applicants',body:{}})).status,405);
   const page=await read('space/ekodimission-saturday-event.page');
   assert.match(page,/data-se-tab="status"/);assert.match(page,/신청현황에는 이름과 연락처 일부를 가려/);
+});
+
+test('the confirmed restaurant clears only the original unconfirmed notice',async t=>{
+  const {call,db,env}=setup(t);await call();
+  const set=note=>{db.raw.prepare("UPDATE ekodi_mission_saturday_event_details SET public_json=json_set(public_json,'$.venueNote',?)").run(note);env.DB={raw:db.raw,prepare:db.prepare,batch:db.batch}};
+  set('식당 예약은 확정 전입니다. 장소가 바뀌면 이 페이지에서 바로 안내합니다.');
+  assert.equal((await call()).data.event.venueNote,'');
+  set('주차는 건물 뒤편입니다.');
+  assert.equal((await call()).data.event.venueNote,'주차는 건물 뒤편입니다.');
 });
