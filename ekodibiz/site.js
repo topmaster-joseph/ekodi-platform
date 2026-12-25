@@ -49,7 +49,7 @@ const TEXT={
     merchantInquiry:'서비스 견적 문의',
     merchantNote:'결제 전에 서비스 내용·기간·요금·환불조건을 서면으로 확정합니다.',
     footerTagline:'Turn value into a business.',privacy:'개인정보처리방침',terms:'이용약관',refund:'환불정책',footerNavLabel:'푸터 메뉴',generalSubject:'에코디비즈 사업 문의',
-    footerCompany:'<span>에코디비즈 · 정찬균</span><span>사업자등록번호 213-13-01959</span><span class="fb">통신판매업신고 2023-전남무안-0153</span><br><span class="fa">전남광주통합특별시 무안군 청계면 백련동1길 17-4, 건물 1층</span><br><span><a id="footerEmail">joseph@ekodibiz.kr</a></span><span><a href="tel:+821035018542">010-3501-8542</a></span>'
+    footerCompany:'<span>에코디비즈 · 정찬균</span><span>사업자등록번호 213-13-01959</span><span class="fb">통신판매업신고 2023-전남무안-0153</span><br><span class="fa">전남광주통합특별시 무안군 청계면 백련동1길 17-4, 건물 1층</span><br><span><a id="footerEmail">ekodibiz@gmail.com</a></span><span><a href="tel:+821035018542">010-3501-8542</a></span>'
   },  en:{
     title:'EKODIBIZ | Business in Action',description:'EKODIBIZ connects software development, solar energy, commerce, consulting, global trade, publishing and AI-powered digital operations.',
     brandHome:'Go to the EKODIBIZ home page',navLabel:'Main navigation',navBusiness:'Business Areas',languageLabel:'Language',languageSelect:'Select language',
@@ -86,7 +86,7 @@ const TEXT={
     merchantInquiry:'Request a quote',
     merchantNote:'Scope, period, fees and refund terms are confirmed in writing before any payment.',
     footerTagline:'Turn value into a business.',privacy:'Privacy Policy',terms:'Terms of Use',refund:'Refund Policy',footerNavLabel:'Footer navigation',generalSubject:'EKODIBIZ Business Inquiry',
-    footerCompany:'<span>EKODIBIZ · Jung Chan-gyun</span><span>Business Registration No. 213-13-01959</span><span class="fb">E-commerce Registration 2023-전남무안-0153</span><br><span class="fa">1F, 17-4 Baengnyeondong 1-gil, Cheonggye-myeon, Muan-gun, Republic of Korea</span><br><span><a id="footerEmail">joseph@ekodibiz.kr</a></span><span><a href="tel:+821035018542">010-3501-8542</a></span>'
+    footerCompany:'<span>EKODIBIZ · Jung Chan-gyun</span><span>Business Registration No. 213-13-01959</span><span class="fb">E-commerce Registration 2023-전남무안-0153</span><br><span class="fa">1F, 17-4 Baengnyeondong 1-gil, Cheonggye-myeon, Muan-gun, Republic of Korea</span><br><span><a id="footerEmail">ekodibiz@gmail.com</a></span><span><a href="tel:+821035018542">010-3501-8542</a></span>'
   },  'zh-CN':{
     title:'EKODIBIZ | 让价值成为事业',description:'EKODIBIZ连接软件开发、太阳能、商城、咨询、国际贸易、出版、投资以及AI数字化运营。',
     brandHome:'前往 EKODIBIZ 首页',navLabel:'主导航',navBusiness:'业务领域',languageLabel:'语言',languageSelect:'选择语言',
@@ -106,7 +106,7 @@ const TEXT={
     detailStep1:'共同确认现状与目标。',detailStep2:'设计可执行的结构和下一步行动。',detailStep3:'复盘运营结果并持续改进。',
     photoNote:'图片为AI生成的示意图。',navHomepage:'网站订阅',navAgency:'AI 代购代付',navUniversity:'大学合同查询',heroAgency:'申请 AI 服务代购代付',serviceTag:'立即使用',businessPrint:'EKODI 印刷',businessPrintSummary:'制作名片、横幅、传单和海报样稿，并查看印刷报价。',
     footerTagline:'Turn value into a business.',privacy:'隐私政策',terms:'使用条款',refund:'退款政策',footerNavLabel:'页脚导航',generalSubject:'EKODIBIZ 业务咨询',
-    footerCompany:'<span>EKODIBIZ · Jung Chan-gyun</span><span>营业登记号 213-13-01959</span><span class="fb">通信销售申报 2023-전남무안-0153</span><br><span class="fa">1F, 17-4 Baengnyeondong 1-gil, Cheonggye-myeon, Muan-gun, Republic of Korea</span><br><span><a id="footerEmail">joseph@ekodibiz.kr</a></span><span><a href="tel:+821035018542">010-3501-8542</a></span>'
+    footerCompany:'<span>EKODIBIZ · Jung Chan-gyun</span><span>营业登记号 213-13-01959</span><span class="fb">通信销售申报 2023-전남무안-0153</span><br><span class="fa">1F, 17-4 Baengnyeondong 1-gil, Cheonggye-myeon, Muan-gun, Republic of Korea</span><br><span><a id="footerEmail">ekodibiz@gmail.com</a></span><span><a href="tel:+821035018542">010-3501-8542</a></span>'
   },  ja:{
     title:'EKODIBIZ | 価値を事業へ',description:'EKODIBIZはソフトウェア開発、太陽光、EC、コンサルティング、国際貿易、出版、投資、AIデジタル運営をつなぎます。',
     brandHome:'EKODIBIZのトップへ',navLabel:'メインナビゲーション',navBusiness:'事業分野',languageLabel:'言語',languageSelect:'言語を選択',
@@ -126,7 +126,7 @@ const TEXT={
     detailStep1:'現状と目標を一緒に確認します。',detailStep2:'実行できる構造と次の行動を設計します。',detailStep3:'運営結果を確認し、必要な改善を続けます。',
     photoNote:'写真はAIで作成したイメージです。',navHomepage:'ホームページ購読',navAgency:'AI購入・決済代行',navUniversity:'大学契約照会',heroAgency:'AIサービス購入・決済代行を申し込む',serviceTag:'すぐに利用',businessPrint:'EKODI印刷',businessPrintSummary:'名刺・横断幕・チラシ・ポスターのデザインを作成し、印刷の見積もりまで確認できます。',
     footerTagline:'Turn value into a business.',privacy:'プライバシーポリシー',terms:'利用規約',refund:'返金ポリシー',footerNavLabel:'フッターナビゲーション',generalSubject:'EKODIBIZ 事業お問い合わせ',
-    footerCompany:'<span>EKODIBIZ · Jung Chan-gyun</span><span>事業者登録番号 213-13-01959</span><span class="fb">通信販売業届出 2023-전남무안-0153</span><br><span class="fa">1F, 17-4 Baengnyeondong 1-gil, Cheonggye-myeon, Muan-gun, Republic of Korea</span><br><span><a id="footerEmail">joseph@ekodibiz.kr</a></span><span><a href="tel:+821035018542">010-3501-8542</a></span>'
+    footerCompany:'<span>EKODIBIZ · Jung Chan-gyun</span><span>事業者登録番号 213-13-01959</span><span class="fb">通信販売業届出 2023-전남무안-0153</span><br><span class="fa">1F, 17-4 Baengnyeondong 1-gil, Cheonggye-myeon, Muan-gun, Republic of Korea</span><br><span><a id="footerEmail">ekodibiz@gmail.com</a></span><span><a href="tel:+821035018542">010-3501-8542</a></span>'
   },  ne:{
     title:'EKODIBIZ | मूल्यलाई व्यवसायमा',description:'EKODIBIZ ले सफ्टवेयर विकास, सौर्य ऊर्जा, कमर्स, परामर्श, विश्वव्यापी व्यापार, प्रकाशन, लगानी र AI डिजिटल सञ्चालनलाई जोड्छ।',
     brandHome:'EKODIBIZ गृहपृष्ठमा जानुहोस्',navLabel:'मुख्य नेभिगेसन',navBusiness:'व्यवसाय क्षेत्र',languageLabel:'भाषा',languageSelect:'भाषा छान्नुहोस्',
@@ -146,7 +146,7 @@ const TEXT={
     detailStep1:'हालको अवस्था र लक्ष्य सँगै स्पष्ट गर्छौं।',detailStep2:'कार्यान्वयनयोग्य संरचना र अर्को कदम डिजाइन गर्छौं।',detailStep3:'नतिजा समीक्षा गरी आवश्यक सुधार जारी राख्छौं।',
     photoNote:'तस्बिरहरू AI द्वारा बनाइएका नमुना हुन्।',navHomepage:'वेबसाइट सदस्यता',navAgency:'AI खरिद सेवा',navUniversity:'विश्वविद्यालय सम्झौता',heroAgency:'AI सेवा खरिदका लागि आवेदन',serviceTag:'अहिले उपलब्ध',businessPrint:'EKODI प्रिन्ट',businessPrintSummary:'भिजिटिङ कार्ड, ब्यानर, पर्चा र पोस्टर बनाएर छपाइको मूल्य हेर्न सकिन्छ।',
     footerTagline:'Turn value into a business.',privacy:'गोपनीयता नीति',terms:'प्रयोग सर्त',refund:'फिर्ता नीति',footerNavLabel:'फुटर नेभिगेसन',generalSubject:'EKODIBIZ व्यवसाय सोधपुछ',
-    footerCompany:'<span>EKODIBIZ · Jung Chan-gyun</span><span>व्यवसाय दर्ता नं. 213-13-01959</span><span class="fb">ई-कमर्स दर्ता 2023-전남무안-0153</span><br><span class="fa">1F, 17-4 Baengnyeondong 1-gil, Cheonggye-myeon, Muan-gun, Republic of Korea</span><br><span><a id="footerEmail">joseph@ekodibiz.kr</a></span><span><a href="tel:+821035018542">010-3501-8542</a></span>'
+    footerCompany:'<span>EKODIBIZ · Jung Chan-gyun</span><span>व्यवसाय दर्ता नं. 213-13-01959</span><span class="fb">ई-कमर्स दर्ता 2023-전남무안-0153</span><br><span class="fa">1F, 17-4 Baengnyeondong 1-gil, Cheonggye-myeon, Muan-gun, Republic of Korea</span><br><span><a id="footerEmail">ekodibiz@gmail.com</a></span><span><a href="tel:+821035018542">010-3501-8542</a></span>'
   },  vi:{
     title:'EKODIBIZ | Biến giá trị thành kinh doanh',description:'EKODIBIZ kết nối phát triển phần mềm, năng lượng mặt trời, thương mại, tư vấn, thương mại quốc tế, xuất bản, đầu tư và vận hành số bằng AI.',
     brandHome:'Đi tới trang chủ EKODIBIZ',navLabel:'Điều hướng chính',navBusiness:'Lĩnh vực kinh doanh',languageLabel:'Ngôn ngữ',languageSelect:'Chọn ngôn ngữ',
@@ -166,7 +166,7 @@ const TEXT={
     detailStep1:'Cùng làm rõ hiện trạng và mục tiêu.',detailStep2:'Thiết kế cấu trúc có thể triển khai và hành động tiếp theo.',detailStep3:'Rà soát kết quả vận hành và tiếp tục cải thiện.',
     photoNote:'Hình ảnh minh họa được tạo bằng AI.',navHomepage:'Gói trang web',navAgency:'Mua hộ dịch vụ AI',navUniversity:'Hợp đồng đại học',heroAgency:'Đăng ký mua hộ dịch vụ AI',serviceTag:'Dùng ngay',businessPrint:'EKODI In ấn',businessPrintSummary:'Tạo mẫu danh thiếp, băng rôn, tờ rơi, áp phích và xem báo giá in.',
     footerTagline:'Turn value into a business.',privacy:'Chính sách quyền riêng tư',terms:'Điều khoản sử dụng',refund:'Chính sách hoàn tiền',footerNavLabel:'Điều hướng chân trang',generalSubject:'EKODIBIZ Liên hệ kinh doanh',
-    footerCompany:'<span>EKODIBIZ · Jung Chan-gyun</span><span>Mã đăng ký kinh doanh 213-13-01959</span><span class="fb">Đăng ký thương mại điện tử 2023-전남무안-0153</span><br><span class="fa">1F, 17-4 Baengnyeondong 1-gil, Cheonggye-myeon, Muan-gun, Republic of Korea</span><br><span><a id="footerEmail">joseph@ekodibiz.kr</a></span><span><a href="tel:+821035018542">010-3501-8542</a></span>'
+    footerCompany:'<span>EKODIBIZ · Jung Chan-gyun</span><span>Mã đăng ký kinh doanh 213-13-01959</span><span class="fb">Đăng ký thương mại điện tử 2023-전남무안-0153</span><br><span class="fa">1F, 17-4 Baengnyeondong 1-gil, Cheonggye-myeon, Muan-gun, Republic of Korea</span><br><span><a id="footerEmail">ekodibiz@gmail.com</a></span><span><a href="tel:+821035018542">010-3501-8542</a></span>'
   }
 };
 const SUPPORTED=['ko-KR','en','zh-CN','ja','ne','vi'];
@@ -258,7 +258,7 @@ function applyLocale({persist=false,announce=false}={}){
   document.querySelectorAll('[data-i18n-aria]').forEach(el=>{const value=t[el.dataset.i18nAria];if(value!=null)el.setAttribute('aria-label',value)});
   document.querySelectorAll('[data-biz-locale]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.bizLocale===locale)));
   $('#businessInquiry').href=gmailHref(t.generalSubject);
-  $('#footerEmail')?.setAttribute('href',gmailHref(t.generalSubject).replace('ekodibiz%40gmail.com','joseph%40ekodibiz.kr'));renderRoute(false);
+  $('#footerEmail')?.setAttribute('href',gmailHref(t.generalSubject));renderRoute(false);
   if(persist)persistLocale();
   if(announce)window.dispatchEvent(new CustomEvent('ekodi:locale-change',{detail:{locale,source:'ekodibiz'}}));
 }

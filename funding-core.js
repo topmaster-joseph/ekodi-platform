@@ -44,7 +44,7 @@ export const VISIBLE = Object.freeze(['live', 'waiting_payout', 'closed']);
 export const DELIVERY = Object.freeze({ none: '리워드 없음', physical: '실물 배송', digital: '디지털' });
 export const BUSINESS = Object.freeze({
   name: '에코디비즈(EKODIBIZ)', owner: '정찬균', bizNo: '213-13-01959', mailOrder: '2023-전남무안-0153',
-  address: '전남 무안군 청계면 백련동1길 17-4 1층', email: 'joseph@ekodibiz.kr', phone: '010-3501-8542',
+  address: '전남 무안군 청계면 백련동1길 17-4 1층', email: 'ekodibiz@gmail.com', phone: '010-3501-8542',
 });
 export const DEFAULT_REFUND_POLICY = [
   '모금 기간 안에는 언제든 후원을 취소할 수 있으며 전액 환불됩니다.',
