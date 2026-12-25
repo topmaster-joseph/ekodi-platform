@@ -33,6 +33,7 @@ test('page is private, noindex, script-checked and carries no business data', as
     assert.match(html, new RegExp(`data-ekodi-site-subject="${key}"`));
     assert.match(html, /<section class="ssa-body" id="ssaBody" hidden>/, 'menu stays hidden until the server says canManage');
     assert.match(html, /data-ssa-scope="site"/);
+    assert.doesNotMatch(html, /<header\b/, 'the shared shell adopts any <header> as the site header root');
     assert.doesNotMatch(html, /<script>(?!<\/script>)/, 'no inline script');
     for (const card of SERVICE_SITE_ADMINS[key].cards.filter(c => c.scope === 'platform')) {
       assert.ok(html.includes(`data-ssa-scope="platform" href="${card.href.replace(/&/g, '&amp;')}" hidden`), 'platform cards hidden by default');

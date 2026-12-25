@@ -3,7 +3,7 @@
 // 이 페이지는 관리 메뉴의 껍데기만 그린다. 권한 확인은 브라우저가 공통 접근 API(서버 판정, fail-closed)에 묻고,
 // 실제 작업 화면과 API는 각자 서버에서 권한을 다시 확인한다. 이 페이지는 업무·정산·개인 데이터를 싣지 않는다.
 
-export const SERVICE_SITE_ADMIN_ASSET_VERSION='20261225-1';
+export const SERVICE_SITE_ADMIN_ASSET_VERSION='20261226-1';
 const SCRIPT=`https://ekodi.kr/shell/service-site-admin.js?v=${SERVICE_SITE_ADMIN_ASSET_VERSION}`;
 const STYLE=`https://ekodi.kr/shell/service-site-admin.css?v=${SERVICE_SITE_ADMIN_ASSET_VERSION}`;
 
@@ -58,6 +58,7 @@ export const SERVICE_SITE_ADMINS=Object.freeze({
   }),
 });
 
+// The page hero is a <div>, never <header>: the shared shell treats any <header> as the site header root.
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 function card(item){
   const label=item.scope==='platform'?'전체관리 도구':'이 사이트 화면';
@@ -68,7 +69,7 @@ export function serviceSiteAdminHtml(key){
   const status=s.status||{};
   return `<!doctype html><html lang="ko" data-ekodi-site-subject="${esc(s.key)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><title>${esc(s.name)} 사이트관리</title><link rel="stylesheet" href="${STYLE}"></head>`+
   `<body data-ekodi-site-subject="${esc(s.key)}"><main class="ssa" data-ssa-site="${esc(s.key)}" data-ssa-status-kind="${esc(status.kind||'')}" data-ssa-status-url="${esc(status.url||'')}" data-ssa-services-url="${esc(status.services||'')}">`+
-  `<header class="ssa-head"><p class="ssa-eyebrow">사이트관리</p><h1>${esc(s.name)} 관리</h1><p>${esc(s.summary)}</p><a class="ssa-back" href="${esc(s.root)}">사이트로 돌아가기</a></header>`+
+  `<div class="ssa-head"><p class="ssa-eyebrow">사이트관리</p><h1>${esc(s.name)} 관리</h1><p>${esc(s.summary)}</p><a class="ssa-back" href="${esc(s.root)}">사이트로 돌아가기</a></div>`+
   `<section class="ssa-gate" id="ssaGate" role="status" aria-live="polite">권한을 확인하고 있습니다.</section>`+
   `<section class="ssa-body" id="ssaBody" hidden><div class="ssa-metrics"><article><span>운영 상태</span><strong id="ssaStatus">확인 중</strong><small id="ssaStatusDetail"></small></article><article><span>내 권한</span><strong id="ssaRole">-</strong><small>실제 작업 화면은 서버에서 권한을 다시 확인합니다.</small></article></div>`+
   `<h2>관리 메뉴</h2><div class="ssa-grid">${s.cards.map(card).join('')}</div><p class="ssa-note" id="ssaPlatformNote" hidden>일부 작업은 아직 전체관리 도구에만 있어 최고관리자에게만 보입니다.</p></section>`+
