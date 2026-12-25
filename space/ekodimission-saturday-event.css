@@ -7,6 +7,14 @@
 .se-when{margin:0;font-size:1.12rem;font-weight:800}
 .se-where{margin:.15rem 0 0}
 .se-actions{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:1rem}
+.se-tabs{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;margin:0 0 1.1rem;padding:.3rem;border-radius:.9rem;background:#ece7da}
+.se-tabs button{min-height:46px;border:0;border-radius:.7rem;background:transparent;color:var(--muted);font:inherit;font-weight:800;cursor:pointer}
+.se-tabs button[aria-selected=true]{background:#fff;color:var(--accent);box-shadow:0 1px 3px rgba(23,32,25,.16)}
+.aa-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.aa-table th,.aa-table td{padding:.65rem .4rem;border-bottom:1px solid var(--line);text-align:left}
+.aa-table th{color:var(--muted);font-size:.86rem}
+.aa-table th:first-child,.aa-table td:first-child{width:3.2rem}
+.aa-note{margin:.7rem 0 0;color:var(--muted);font-size:.9rem}
 .se-share-slot{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
 .se-share-slot .mission-share-button{min-height:48px;padding:.65rem 1.1rem;border-color:rgba(255,253,246,.65);color:#fffdf6;font-size:1rem}
 .se-share-slot .mission-share-note{color:#f0d9a6;font-size:.86rem}

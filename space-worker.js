@@ -466,6 +466,7 @@ for(const [k,v] of [['/ekodimission/assets/christmas-2026-cooperation.js','/chri
 // Special Saturday event (#13091): one public page and its manager screen, both reading the Saturday board API.
 const MISSION_SATURDAY_EVENT_PATH='/ekodimission/saturday/2026-12-26',MISSION_SATURDAY_EVENT_MANAGE_PATH=MISSION_SATURDAY_EVENT_PATH+'/manage';
 EKODIMISSION_PAGES.set(MISSION_SATURDAY_EVENT_PATH,'/ekodimission-saturday-event.page').set(MISSION_SATURDAY_EVENT_MANAGE_PATH,'/ekodimission-saturday-event-admin.page');
+EKODIMISSION_ASSETS.set('/ekodimission/assets/activity-applicants.js','/activity-applicants.js');
 for(const name of ['saturday-event.js','saturday-event-admin.js','saturday-event.css'])EKODIMISSION_ASSETS.set('/ekodimission/assets/'+name,'/ekodimission-'+name);
 MISSION_NOINDEX_PATHS.add(MISSION_SATURDAY_EVENT_MANAGE_PATH);
 // Sharing guide of the same Saturday: scripture, meditation, questions, activity and prayer.

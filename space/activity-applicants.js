@@ -1,0 +1,38 @@
+/* 활동 신청현황 공통 화면 (ACTIVITY-APPLICANTS-001). 서버가 이미 가린 값만 받아 글자로 그린다. */
+(()=>{
+  'use strict';
+  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
+  function mount(box,url,{onCount=()=>{}}={}){
+    let run=0;
+    async function load(){
+      const mine=++run;
+      if(!box.childElementCount)box.replaceChildren(el('p','신청현황을 불러오고 있습니다.','aa-note'));
+      try{
+        const response=await fetch(url,{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(12000)});
+        const data=await response.json().catch(()=>null);
+        if(mine!==run)return;
+        if(!response.ok||!data?.ok||!Array.isArray(data.rows))throw new Error('unavailable');
+        onCount(data.total);
+        const out=[];
+        if(!data.total)out.push(el('p','아직 신청이 없습니다.','aa-note'));
+        if(data.rows.length){
+          const table=el('table',undefined,'aa-table'),head=el('thead'),line=el('tr'),body=el('tbody');
+          for(const name of ['번호','이름','연락처']){const th=el('th',name);th.scope='col';line.append(th)}
+          head.append(line);
+          for(const row of data.rows){const tr=el('tr');tr.append(el('td',String(row.no)),el('td',row.name),el('td',row.phone||'비공개'));body.append(tr)}
+          table.append(head,body);out.push(table);
+        }
+        if(data.unnamed)out.push(el('p',(data.rows.length?'이 밖에 ':'')+data.unnamed+'건은 신청현황 안내 전에 접수되어 건수로만 표시합니다.','aa-note'));
+        out.push(el('p','개인정보 보호를 위해 이름과 연락처 일부를 가렸습니다.','aa-note'));
+        box.replaceChildren(...out);
+      }catch{
+        if(mine!==run)return;
+        const retry=el('button','다시 불러오기','button secondary');retry.type='button';retry.addEventListener('click',()=>{box.replaceChildren();void load()});
+        box.replaceChildren(el('p','신청현황을 불러오지 못했습니다.','aa-note'),retry);
+      }
+    }
+    void load();
+    return load;
+  }
+  window.EKODIActivityApplicants=Object.freeze({mount});
+})();
