@@ -5,6 +5,7 @@ import { instructorDocs } from './education-instructor-docs.js';
 import {educationScreenApi} from './education-screen-share-api.js';
 import {educationFeedback} from './education-feedback.js';
 import {educationProRequests} from './education-pro-requests.js';
+import {serviceSiteAdminResponse} from './service-site-admin.js';
 import {courseHubRouter} from './education/course-hub/router.js';
 export {EducationScreenRoom} from './education-screen-room.js';
 
@@ -24,7 +25,8 @@ export default{
     if(url.pathname==='/research'||url.pathname.startsWith('/research/'))return researchWorker.fetch(request,env);
     if(url.pathname==='/health')return json({ok:true,service:'ekodi-education',surface:'education-platform',areas:['admission','study'],contextModel:'person-space-role',officialSourceRequired:true,submissionExecution:false,sensitiveDocumentStorage:false,instructorDocumentShare:'instructor-own-documents-expiring-links',dataMode:runtimeConfig(env).dataMode,ekodiShell:true});
     if(url.pathname==='/config.js')return new Response(`window.EKODI_EDU_CONFIG=${JSON.stringify(runtimeConfig(env))};`,{headers:{'content-type':'application/javascript; charset=utf-8','cache-control':'no-store',...SECURITY_HEADERS}});
-    if(url.pathname==='/admin'||url.pathname==='/admin/')return Response.redirect('https://ekodi.kr/admin/',307);
+    // SITE-ADMIN-SERVICE-PAGES-001: /edu/admin is the education site's own admin page.
+    if(url.pathname==='/admin'||url.pathname==='/admin/')return injectEkodiShell(serviceSiteAdminResponse('edu',request),'edu');
     // One canonical course registry, public learner view and separately verified instructor authority.
     const courseHub=await courseHubRouter(request,env,{url});
     if(courseHub)return injectEkodiShell(withHeaders(courseHub),'edu');

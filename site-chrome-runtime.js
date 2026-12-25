@@ -33,8 +33,8 @@ const CANONICAL_PATHS=Object.freeze({
 // ADMIN-SITE-SCOPED-001 (owner 2026-12-12): every site is managed inside that site at /{site}/admin.
 // Service sites that are not workspace tenants still have their own site admin; the shared header
 // must offer 사이트관리 there too. Paths verified live on 2026-12-12 (200 site-admin pages, or the
-// site's own staff desk). Paths that redirect into the platform /admin (invest, ekodipay, books, edu)
-// are deliberately absent: they are not site-scoped admins.
+// site's own staff desk). SITE-ADMIN-SERVICE-PAGES-001 (2026-12-25): invest, ekodipay, books and edu
+// now serve their own /{site}/admin page (service-site-admin.js) instead of redirecting to the platform /admin.
 export const SERVICE_SITE_ADMIN_PATHS=Object.freeze({
   gongbang:'/gongbang/admin',insurance:'/insurance/admin',singles:'/singles/admin',seonammedi:'/seonammedi/admin',
   live:'/live/admin',work:'/work/admin',mail:'/mail/admin',volunteer:'/volunteer/admin',cgpass:'/cgpass/admin',
@@ -43,6 +43,7 @@ export const SERVICE_SITE_ADMIN_PATHS=Object.freeze({
   publishing:'/publishing/admin',ekodimission:'/ekodimission/admin',mission:'/mission/admin','business-coop':'/business-coop/admin',
   bnslove:'/bnslove/admin',guro:'/guro/admin',print:'/print/admin','cheonggye-local':'/cheonggye/admin',mnubiz:'/mnubiz/admin',jubilee:'/jubilee/admin',open:'/open/admin',cmpmyi:'/cmpmyi/admin',
   bbqcg:'/bbqcg/admin',jadam:'/jadam/admin',pizzamaru:'/pizzamaru/admin',yogurt:'/yogurt/admin',
+  invest:'/invest/admin',ekodipay:'/ekodipay/admin',books:'/books/admin',edu:'/edu/admin',
 });
 const clean=(value,max=240)=>String(value??'').trim().slice(0,max);
 const nowIso=()=>new Date().toISOString();
@@ -286,6 +287,7 @@ const SERVICE_SITE_LABELS=Object.freeze({
   guro:'구로마을 연명부',mnubiz:'경영동문회',jubilee:'희년세상협동조합',open:'열린유통협동조합',bbqcg:'BBQ 무안청계점',
   pizzamaru:'피자마루 목포대점',yogurt:'요거트퍼플 목포대점','cheonggye-local':'청계잇다',qtin:'큐티인 공동구매',funding:'에코디펀딩',
   cgpass:'청계패스',sosik:'에코디 소식',cmpmyi:'CMPMYI 통합매장',hammu:'함무시찰회',
+  invest:'EKODI Invest',ekodipay:'에코디페이',books:'에코디서점',edu:'에코디교육',
 });
 const CATALOG_RETIRED=new Set(['jadam']);
 export function siteAdminCatalog({tenants=[],minutesSites=new Set()}={}){

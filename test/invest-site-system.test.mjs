@@ -71,13 +71,15 @@ test('specialized sites render their own engines and automation stays simulation
   assert.match(automationHtml,/Supervisor AI/);
 });
 
-test('Invest admin converges into the canonical central administrator',()=>{
+test('Invest admin is the site\'s own admin page (SITE-ADMIN-SERVICE-PAGES-001)',async()=>{
   const response=routeInvestSite(new Request('https://ekodi.kr/invest/admin'));
-  assert.equal(response.status,302);
-  const target=new URL(response.headers.get('location'));
-  assert.equal(target.origin,'https://ekodi.kr');
-  assert.equal(target.pathname,'/admin/');
-  assert.equal(target.searchParams.get('route'),'invest');
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('cache-control'),'private, no-store');
+  assert.match(response.headers.get('x-robots-tag'),/noindex/);
+  const html=await response.text();
+  assert.match(html,/data-ekodi-site-subject="invest"/);
+  assert.match(html,/EKODI Invest 관리/);
+  assert.match(html,/data-ssa-scope="platform" href="\/admin\/\?route=invest/);
 });
 
 test('unknown Invest child paths fail closed',()=>{

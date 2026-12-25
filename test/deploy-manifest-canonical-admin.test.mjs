@@ -8,7 +8,6 @@ import path from 'node:path';
 // manifests still expected /admin to redirect to the retired admin host, while
 // the Workers correctly redirect to the canonical ekodi.kr/admin/<site> route.
 const cases = [
-  { manifest: 'deploy/manifests/books.worker.json', worker: 'books-worker.js', location: 'https://ekodi.kr/admin/books#books', rollback: 'books#books', status: 307, suffixRollback: true },
   // 2026-10-31 PUBLISHING-ADMIN-001 (§12): Publishing owns its admin at ekodi.kr/publishing/admin/.
   // The previous version redirected to ekodi.kr/admin/publishing#publishing; both contain 'publishing'.
   { manifest: 'deploy/manifests/publishing.worker.json', worker: 'publishing-worker.js', location: 'https://ekodi.kr/publishing/admin/', rollback: 'publishing', status: 308, suffixRollback: false },
@@ -41,8 +40,26 @@ for (const item of cases) {
   });
 }
 
-test('deploy workflows verify the same canonical admin location as their manifests', () => {
-  assert.match(fs.readFileSync('.github/workflows/deploy-books.yml', 'utf8'), /location: https:\/\/ekodi\.kr\/admin\/books#books/);
+// SITE-ADMIN-SERVICE-PAGES-001 (2026-12-25): /books/admin is now the bookstore's own admin page.
+// The previous version still redirects to /admin/books#books, so rollback keeps that marker.
+test('books manifest expects the site admin page and a redirect-tolerant rollback', async () => {
+  const admin = adminCheck('deploy/manifests/books.worker.json');
+  assert.equal(new URL(admin.url).hostname, 'ekodi.kr');
+  assert.deepEqual(admin.statuses, [200]);
+  assert.ok(admin.expect.includes('data-ssa-site="books"'));
+  assert.deepEqual(admin.rollbackStatuses, [301, 302, 307, 308]);
+  assert.deepEqual(admin.rollbackExpect, []);
+  assert.deepEqual(admin.rollbackHeaderExpect, ['books#books']);
+  globalThis.HTMLRewriter ??= class { on() { return this; } onDocument() { return this; } transform(response) { return response; } };
+  const worker = (await import(pathToFileURL(path.resolve('books-worker.js')).href)).default;
+  const response = await worker.fetch(workerAdminRequest(admin.url), {}, { waitUntil() {} });
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  for (const marker of admin.expect) assert.ok(html.includes(marker), marker);
+});
+
+test('deploy workflows verify the same admin result as their manifests', () => {
+  assert.match(fs.readFileSync('.github/workflows/deploy-books.yml', 'utf8'), /data-ssa-site="books"/);
   assert.match(fs.readFileSync('.github/workflows/deploy-publishing.yml', 'utf8'), /location: https:\/\/ekodi\.kr\/publishing\/admin\//);
   assert.match(fs.readFileSync('.github/workflows/deploy-service-admin-entry.yml', 'utf8'), /startsWith\('https:\/\/ekodi\.kr\/admin\/'\)/);
 });

@@ -62,5 +62,6 @@ test('Public publishing page has transparent pricing and consultation submission
   assert.match(publishingApp, /digital-start/);
   assert.match(publishingApp, /publish-pro/);
   assert.match(publishingApp, /\/api\/books\/inquiries/);
-  assert.match(booksWorker, /ekodi\.kr\/admin\/books#books/);
+  // SITE-ADMIN-SERVICE-PAGES-001 (2026-12-25): /books/admin is the bookstore's own admin page; its work card opens /admin/books.
+  assert.match(booksWorker, /serviceSiteAdminResponse\('books', request\)/);
 });

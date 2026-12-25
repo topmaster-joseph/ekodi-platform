@@ -31,13 +31,19 @@ test('service contract discloses only safe discovery metadata and never claims l
   const head=await load('/api/services',{method:'HEAD'});
   assert.equal(head.status,200);assert.equal(await head.text(),'');
 });
-test('public admin entry only delegates RBAC to the existing central admin',async()=>{
+// SITE-ADMIN-SERVICE-PAGES-001 (2026-12-25): /ekodipay/admin is the site's own admin page. It carries no
+// settlement data; finance work still opens the central admin, which owns RBAC.
+test('site admin page carries no settlement data and keeps finance behind the central admin',async()=>{
+  globalThis.HTMLRewriter??=class{on(){return this}onDocument(){return this}transform(r){return r}};
   for(const p of ['/admin','/admin/']){
     const r=await load(p,{redirect:'manual'});
-    assert.equal(r.status,307);
-    assert.equal(r.headers.get('location'),'/admin?route=finance&source=ekodipay');
-    assert.equal(r.headers.get('cache-control'),'no-store');
-    assert.equal(await r.text(),'');
+    assert.equal(r.status,200);
+    assert.match(r.headers.get('cache-control'),/no-store/);
+    assert.match(r.headers.get('x-robots-tag')||'',/noindex/);
+    const html=await r.text();
+    assert.match(html,/data-ssa-site="ekodipay"/);
+    assert.match(html,/href="\/admin\?route=finance&amp;source=ekodipay"/);
+    assert.doesNotMatch(html,/settlement_id|amount=|refund_id/);
   }
   assert.equal((await load('/admin?next=https://evil.example')).status,400);
   assert.equal((await load('/admin',{method:'POST'})).status,405);

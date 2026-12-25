@@ -1,0 +1,26 @@
+/* SITE-ADMIN-SERVICE-PAGES-001: 사이트 안 관리 화면(서점·교육·투자·페이) */
+.ssa{box-sizing:border-box;max-width:1080px;margin:0 auto;padding:32px 20px 72px;color:#1d2420;font:15px/1.65 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+.ssa *{box-sizing:border-box}
+.ssa-head{padding:8px 0 20px;border-bottom:1px solid #dfe5e1;margin-bottom:22px}
+.ssa-eyebrow{margin:0;color:#0b7a55;font-size:13px;font-weight:800;letter-spacing:.06em}
+.ssa-head h1{margin:6px 0 8px;font-size:clamp(26px,4vw,36px);line-height:1.2;letter-spacing:-.02em}
+.ssa-head p{margin:0 0 12px;color:#4f5b55}
+.ssa-back,.ssa-login{color:#0b7a55;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.ssa-gate{padding:18px;border:1px solid #dfe5e1;border-radius:14px;background:#f6f8f7}
+.ssa-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:26px}
+.ssa-metrics article{padding:16px;border:1px solid #dfe5e1;border-radius:14px;background:#fff}
+.ssa-metrics span{display:block;color:#4f5b55;font-size:13px}
+.ssa-metrics strong{display:block;margin:4px 0;font-size:20px}
+.ssa-metrics small{color:#66726c;font-size:12px}
+.ssa h2{margin:0 0 12px;font-size:19px}
+.ssa-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.ssa-card{display:block;padding:16px;border:1px solid #dfe5e1;border-radius:14px;background:#fff;color:inherit;text-decoration:none;min-height:44px}
+.ssa-card:hover,.ssa-card:focus-visible{border-color:#0b7a55;outline:none;box-shadow:0 0 0 3px rgba(11,122,85,.15)}
+.ssa-card[hidden]{display:none}
+.ssa-card small{color:#0b7a55;font-size:12px;font-weight:700}
+.ssa-card[data-ssa-scope="platform"] small{color:#8a5a00}
+.ssa-card h3{margin:4px 0 6px;font-size:16px}
+.ssa-card p{margin:0;color:#4f5b55;font-size:14px}
+.ssa-note{margin-top:14px;color:#66726c;font-size:13px}
+@media (max-width:860px){.ssa-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.ssa{padding:22px 14px 56px}.ssa-grid,.ssa-metrics{grid-template-columns:1fr}}
