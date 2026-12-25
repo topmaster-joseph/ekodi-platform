@@ -213,3 +213,11 @@ test('SITE-MYPAGE-EVERY-SITE-001: 머리글 이름은 지금 주소의 사이트
   const header = read('shell/unified-user-auth.js');
   assert.match(header, /\(access\.myUrl\.split\(\/\[\/\?\]\/\)\[1\]\|\|''\)\.toLowerCase\(\)===first\?access\.myUrl:''/);
 });
+
+test('SITE-MYPAGE-TIDY-001: 큐티인·공방·체험·메신저도 두 줄과 자기 내용만 보인다', () => {
+  const js = read('shell/site-mypage.js');
+  assert.match(js, /const VIEW_HIDE=\{qtin:'body>header\.top,body>\.bar'\};/);
+  assert.match(js, /const OWN_FOCUS=\{gongbang:'#gb-view'\};/);
+  assert.match(js, /function reviveHeader\(\)/);
+  assert.match(js, /if\(!touched&&window\.scrollY>0\)window\.scrollTo\(0,0\);/, '이용자가 움직인 뒤에는 화면을 옮기지 않는다');
+});

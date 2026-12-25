@@ -24,6 +24,9 @@ async function churchBoardMember(req: Request) {
     return me?.authenticated===true && (me?.boardMember===true || me?.tier==='member' || me?.tier==='minister');
   } catch { return false; }
 }
+// EKODI-PRESENCE-SUPERADMIN-001: 최고관리자의 모임·출석자 등록·수정·삭제. The database decides who is 최고관리자.
+const ADMIN_OPS: Record<string,string> = {admin_session_save:'session_save',admin_session_delete:'session_delete',admin_attendance_save:'attendance_save'};
+const ADMIN_ERRORS = new Set(['superadmin_required','session_not_found','invalid_session','invalid_status','attendance_not_found','name_required','name_ambiguous']);
 function headers(origin: string) {
   const h: Record<string,string> = {
     'access-control-allow-headers':'authorization,apikey,content-type',
@@ -83,6 +86,9 @@ Deno.serve(async (req:Request) => {
       // EKODI-PARTICIPATION-001: one site's 참여관리 summary for its managers (and 최고관리자).
       name='presence_qr_overview';
       payload={p_tenant_slug:tenant,p_actor:actor.id};
+    } else if(location.searchParams.get('admin')==='1') {
+      name='presence_admin_state';
+      payload={p_tenant_slug:tenant,p_actor:actor.id};
     } else if(location.searchParams.get('open')==='1') {
       name='presence_open_sessions';
       payload={p_tenant_slug:tenant,p_actor:actor.id};
@@ -111,6 +117,20 @@ Deno.serve(async (req:Request) => {
       if(tenant!=='ekodi-church'||!WORSHIP_DATE_RE.test(date)) return reply({error:'worship_date_invalid'},422,origin);
       name='presence_worship_check_in';
       payload={p_tenant_slug:tenant,p_actor:actor.id,p_date:date,p_board_member:await churchBoardMember(req)};
+    } else if(body && typeof body==='object' && !Array.isArray(body) && Object.hasOwn(ADMIN_OPS,String(body.action))) {
+      const data=(body.data&&typeof body.data==='object'&&!Array.isArray(body.data))?body.data:{};
+      const clean:Record<string,string>={};
+      for(const k of ['session_id','attendance_id']) if(data[k]!=null&&data[k]!=='') {
+        if(!UUID_RE.test(String(data[k]))) return reply({error:'INVALID_BODY'},400,origin);
+        clean[k]=String(data[k]);
+      }
+      for(const k of ['title','starts_at','status','name']) if(data[k]!=null) {
+        if(typeof data[k]!=='string'||data[k].length>200) return reply({error:'INVALID_BODY'},400,origin);
+        clean[k]=data[k];
+      }
+      if(clean.starts_at&&Number.isNaN(Date.parse(clean.starts_at))) return reply({error:'invalid_session'},422,origin);
+      name='presence_admin_apply';
+      payload={p_tenant_slug:tenant,p_actor:actor.id,p_op:ADMIN_OPS[String(body.action)],p_data:clean};
     } else if(body && typeof body==='object' && !Array.isArray(body) && body.action==='attendance_manage') {
       // EKODI-PRESENCE-MANAGE-001: 관리자 체크해제(uncheck)·체크선택(check)·삭제(delete).
       const data=(body.data&&typeof body.data==='object'&&!Array.isArray(body.data))?body.data:{};
@@ -165,6 +185,7 @@ Deno.serve(async (req:Request) => {
     const qrMessage=String(response?.message||'');
     if(name==='presence_qr_check_in' && QR_ERRORS.has(qrMessage)) return reply({error:qrMessage},qrMessage==='identity_required'?403:422,origin);
     if(name==='presence_worship_check_in' && WORSHIP_ERRORS.has(qrMessage)) return reply({error:qrMessage},qrMessage==='identity_required'?403:422,origin);
+    if(name==='presence_admin_apply' && ADMIN_ERRORS.has(qrMessage)) return reply({error:qrMessage},qrMessage==='superadmin_required'?403:422,origin);
     // Avoid reflecting backend SQL messages or sensitive row details to browsers.
     return reply({error:code},statusForRpc(response,upstream.status),origin);
   }

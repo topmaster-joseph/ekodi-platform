@@ -21,5 +21,5 @@ test('EKODI-PRESENCE-WINDOW-001: 출석은 시작 6시간 전 ~ 6시간 후, 나
 test('배포 순서: 이전 함수를 다시 적용한 뒤 맨 마지막에 6시간 규칙을 적용한다(스테이징·운영 모두)',()=>{
   const loops=read('.github/workflows/deploy-presence.yml').split('\n').filter(l=>/for migration in /.test(l));
   assert.equal(loops.length,2);
-  for(const l of loops)assert.match(l,/20261225130000_presence_checkin_window_6h\.sql; do$/);
+  for(const l of loops)assert.match(l,/20261225130000_presence_checkin_window_6h\.sql supabase\/migrations\/20261226010000_presence_superadmin_manage\.sql; do$/);
 });
