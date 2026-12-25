@@ -418,6 +418,7 @@ function signedOut(){
     card.append(el('h2','ekodi-mypage__title',T('로그인이 필요합니다','Please sign in')),el('p','ekodi-mypage__note',T('로그인하면 이 사이트의 마이페이지와 권한에 맞는 메뉴가 여기에 보입니다.','Sign in to see your page and the menus your role allows.')));
     const l=el('div','ekodi-mypage__links');l.append(link(T('로그인','Sign in'),loginHref(),'ekodi-mypage__link ekodi-mypage__link--primary'));card.append(l);p.append(card);
     select('my',false);
+    for(const ms of [0,1200,3500])setTimeout(settle,ms); // 로그인 전 화면도 같은 모양으로 정리한다.
   }else{setHidden(root,true);showOriginal(state.container,root,true);}
 }
 // 자체 구분 탭 화면(상인회·상권조합): 그 화면이 고른 구분([data-section])이 「마이페이지」일 때만 탭 바로 아래에 두 줄을 보인다.
@@ -458,7 +459,7 @@ async function run(){
   for(const ms of [0,1200,3500,8000])setTimeout(settle,ms);
   try{window.dispatchEvent(new CustomEvent('ekodi:site-mypage',{detail:{subject,platform:!state.tabButtons.platform.hidden,site:!state.tabButtons.site.hidden,role:data?.myPage?.role||''}}));}catch{}
 }
-window.EKODISiteMypage=Object.freeze({version:'2026-12-26.v6',select:id=>select(TAB_ALIASES[id]||'my',true),refresh:()=>{lastKey='';run();}});
+window.EKODISiteMypage=Object.freeze({version:'2026-12-26.v7',select:id=>select(TAB_ALIASES[id]||'my',true),refresh:()=>{lastKey='';run();}});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run();
 window.addEventListener('storage',e=>{if(!e.key||TOKEN_KEY.test(e.key)){lastKey='';run();}});
 window.addEventListener('ekodi:auth-state',e=>{if(e?.detail?.source==='site-mypage')return;lastKey='';run();});
