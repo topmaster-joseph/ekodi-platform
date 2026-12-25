@@ -16,8 +16,9 @@ test('four service sites each have a site-scoped admin page registered for the s
     assert.ok(site.cards.some(card => card.scope === 'site'), `${key}: at least one in-site work screen`);
     for (const card of site.cards) {
       assert.ok(['site', 'platform'].includes(card.scope));
-      assert.match(card.href, /^\/(?!\/)/, `${key}: same-origin relative link`);
-      if (card.scope === 'platform') assert.match(card.href, /^\/admin/, 'platform cards point only at the central admin');
+      assert.match(card.href, /^https:\/\/ekodi\.kr\//, `${key}: absolute canonical link (base-path rewriters must not prefix it)`);
+      if (card.scope === 'platform') assert.match(card.href, /^https:\/\/ekodi\.kr\/admin/, 'platform cards point only at the central admin');
+      assert.equal(card.body, undefined, 'no explanatory copy (owner 2026-12-26)');
     }
   }
 });
@@ -35,8 +36,12 @@ test('page is private, noindex, script-checked and carries no business data', as
     assert.match(html, /data-ssa-scope="site"/);
     assert.doesNotMatch(html, /<header\b/, 'the shared shell adopts any <header> as the site header root');
     assert.doesNotMatch(html, /<script>(?!<\/script>)/, 'no inline script');
-    for (const card of SERVICE_SITE_ADMINS[key].cards.filter(c => c.scope === 'platform')) {
-      assert.ok(html.includes(`data-ssa-scope="platform" href="${card.href.replace(/&/g, '&amp;')}" hidden`), 'platform cards hidden by default');
+    assert.match(html, /role="tablist"/);
+    assert.equal((html.match(/class="ssa-tab"/g) || []).length, SERVICE_SITE_ADMINS[key].cards.length + 1, 'status tab + one tab per function');
+    for (const [i, card] of SERVICE_SITE_ADMINS[key].cards.entries()) {
+      assert.ok(html.includes(`href="${card.href.replace(/&/g, '&amp;')}"`), card.href);
+      assert.ok(html.includes(`data-ssa-link="${card.href.replace(/&/g, '&amp;')}"`), 'link status chip');
+      if (card.scope === 'platform') assert.match(html, new RegExp(`data-ssa-tab="c${i}"[^>]*data-ssa-scope="platform" hidden`), 'platform tab hidden by default');
     }
   }
   assert.equal(serviceSiteAdminResponse('nope', new Request('https://ekodi.kr/nope/admin')), null);
@@ -48,7 +53,9 @@ test('client script asks the shared access API and reveals menus only for canMan
   const source = fs.readFileSync('shell/service-site-admin.js', 'utf8');
   assert.match(source, /workspace-api\/v1\/site-chrome\/access/);
   assert.match(source, /access\.canManage!==true/);
-  assert.match(source, /node\.hidden=!platform/, 'platform cards only for super admins');
+  assert.match(source, /node\.hidden=!platform/, 'platform tabs only for super admins');
+  assert.match(source, /ssa-panel\[data-ssa-scope="platform"\]'\)\.forEach\(node=>node\.remove\(\)\)/, 'platform panels removed for site admins');
+  assert.match(source, /redirect:'manual'/, 'link status check does not follow redirects blindly');
   assert.match(source, /'확인필요'/, 'unverified status is labelled, not guessed');
   assert.ok(fs.existsSync('shell/service-site-admin.css'));
 });

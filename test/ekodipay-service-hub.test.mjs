@@ -42,7 +42,7 @@ test('site admin page carries no settlement data and keeps finance behind the ce
     assert.match(r.headers.get('x-robots-tag')||'',/noindex/);
     const html=await r.text();
     assert.match(html,/data-ssa-site="ekodipay"/);
-    assert.match(html,/href="\/admin\?route=finance&amp;source=ekodipay"/);
+    assert.match(html,/href="https:\/\/ekodi\.kr\/admin\?route=finance&amp;source=ekodipay"/);
     assert.doesNotMatch(html,/settlement_id|amount=|refund_id/);
   }
   assert.equal((await load('/admin?next=https://evil.example')).status,400);

@@ -79,7 +79,7 @@ test('Invest admin is the site\'s own admin page (SITE-ADMIN-SERVICE-PAGES-001)'
   const html=await response.text();
   assert.match(html,/data-ekodi-site-subject="invest"/);
   assert.match(html,/EKODI Invest 관리/);
-  assert.match(html,/data-ssa-scope="platform" href="\/admin\/\?route=invest/);
+  assert.match(html,/href="https:\/\/ekodi\.kr\/admin\/\?route=invest/);
 });
 
 test('unknown Invest child paths fail closed',()=>{
