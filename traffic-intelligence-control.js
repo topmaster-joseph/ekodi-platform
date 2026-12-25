@@ -326,10 +326,12 @@ async function handlePublicSummary(request, env) {
     ).bind(siteId, thirtyStart).all();
     const rows = result.results || [];
     let todayCount = 0, sevenCount = 0, thirtyCount = 0;
+    const byDay = new Map();
     for (const row of rows) {
       const day = String(row.day || '');
       const count = Math.max(0, Number(row.sessions) || 0);
       if (day === today) todayCount += count;
+      if (day >= sevenStart) byDay.set(day, (byDay.get(day) || 0) + count);
       if (day >= sevenStart) sevenCount += count;
       if (day >= thirtyStart) thirtyCount += count;
     }
@@ -342,6 +344,8 @@ async function handlePublicSummary(request, env) {
       today:publicCounter(todayCount),
       last7Days:publicCounter(sevenCount),
       last30Days:publicCounter(thirtyCount),
+      // EKODI-STATS-001 v4 (2026-12-26): 에코디통계 팝업의 이 사이트 최근 7일 일별 막대. 5 미만은 숨긴다(value null).
+      recent7:Array.from({ length:7 }, (_, i) => { const day = utcDayOffset(now, 6 - i), c = byDay.get(day) || 0, m = publicCounter(c); return { day, label:m.label, value:m.suppressed ? null : c, suppressed:m.suppressed }; }),
       note:'브라우저의 익명 일일 세션 집계입니다. 실제 사람 수나 페이지뷰가 아니며, 추적 거부 설정에 따른 미측정 방문이 있을 수 있습니다.',
     }, 200, origin);
     response.headers.set('cache-control', 'public, max-age=300, stale-while-revalidate=600');

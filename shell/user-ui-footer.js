@@ -299,12 +299,14 @@ function attachFooterTraffic(footer){
       node.textContent=english?'Statistics unavailable':'방문 통계 준비 중';
       return;
     }
-    window.dispatchEvent(new CustomEvent('ekodi:footer-traffic-ready',{detail:{siteId:data.siteId,scope}}));
+    window.dispatchEvent(new CustomEvent('ekodi:footer-traffic-ready',{detail:{siteId:data.siteId,scope,data}}));
     node.textContent='';
     addTrafficMetric(node,english?'Today':'오늘 방문',data.today);
     addTrafficMetric(node,english?'7 days':'최근 7일',data.last7Days);
     addTrafficMetric(node,english?'30 days':'최근 30일',data.last30Days);
     const note=appendText(node,'small',english?'Anonymous sessions · UTC':'익명 세션 · UTC 기준','ekodi-footer-traffic__note');
+    // EKODI-STATS-001 v4 (2026-12-26): 「에코디통계」 링크는 이 줄 끝 괄호 속에 둔다(stats-strip.js 가 채운다).
+    appendText(note,'span','','ekodi-footer-traffic__stats').setAttribute('data-ekodi-stats-anchor','v4');
     note.title=String(data.note||'');
     node.title=String(data.note||'');
   });
@@ -355,9 +357,9 @@ function loadUserAssist(){
 function loadStatsStrip(){
   if(window.__EKODI_STATS_STRIP_BOOTED||document.querySelector('script[data-ekodi-stats-strip-loader]'))return;
   const script=document.createElement('script');
-  script.src='https://ekodi.kr/shell/stats-strip.js?v=3';
+  script.src='https://ekodi.kr/shell/stats-strip.js?v=4';
   script.defer=true;
-  script.dataset.ekodiStatsStripLoader='v3';
+  script.dataset.ekodiStatsStripLoader='v4';
   const nonce=document.querySelector('script[nonce]')?.nonce;
   if(nonce)script.nonce=nonce;
   (document.body||document.head||document.documentElement).append(script);

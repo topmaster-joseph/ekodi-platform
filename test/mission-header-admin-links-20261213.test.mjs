@@ -27,6 +27,8 @@ test('mission language switch is two KO·EN buttons and the footer carries publi
   assert.doesNotMatch(shell,/document\.createElement\('select'\)/);
   assert.match(shell,/button\.setAttribute\('aria-pressed','false'\)/);
   assert.match(shell,/christmasT\('고유번호 120-82-72255'/);
-  assert.match(shell,/'\/ekodimission\/my\/\?tab=newsletter'/);
+  // MISSION-FOOTER-TRIM-001 (2026-12-26): 바닥글 소식지·마이페이지 링크는 뺀다(머리글 로그인 이름·마이페이지 소식지 탭에 있음).
+  assert.doesNotMatch(shell,/anchor\('\/ekodimission\/my\/\?tab=newsletter'/);
+  assert.match(shell,/anchor\('\/ekodimission\/transparency'/);
   assert.doesNotMatch(shell.slice(shell.indexOf('function normalizeMissionFooter'),shell.indexOf('function mountDevotionAuthNextToAdmin')),/010-|ekodimission@gmail\.com/,'선교회 바닥글에 개인 연락처를 넣지 않는다(문의는 문의 화면으로)');
 });
