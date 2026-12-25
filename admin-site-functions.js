@@ -35,7 +35,7 @@ const KEY_FUNCTION = Object.freeze({
   customers: 'members', care: 'members', officers: 'members', register: 'members', directory: 'members',
   // 행사·참여·사역
   checkin: 'events', attendance: 'events', activities: 'events', saturday: 'events', christmas: 'events', booths: 'events',
-  festival: 'events', 'education-survey': 'events', calendar: 'events', worship: 'events', ministry: 'events', reports: 'events',
+  festival: 'events', yearend: 'events', live: 'events', 'education-survey': 'events', calendar: 'events', worship: 'events', ministry: 'events', reports: 'events',
   // 채널·소식
   publishing: 'channels', sosik: 'channels', mail: 'channels', reviews: 'channels', channels: 'channels', notices: 'channels',
   // AI 기능
@@ -60,6 +60,8 @@ const FUNCTION_COMMON_SECTION = Object.freeze({ ai: 'ai-settings', channels: 'pr
 export function classifySiteAdminItem(item = {}) {
   const key = String(item?.key || '').trim().toLowerCase();
   if (Object.hasOwn(KEY_FUNCTION, key)) return KEY_FUNCTION[key];
+  // 2차 메뉴 키(saturday-edit, publishing-live 등)는 원래 메뉴의 분류를 따른다.
+  for (let k = key; k.includes('-');) { k = k.slice(0, k.lastIndexOf('-')); if (Object.hasOwn(KEY_FUNCTION, k)) return KEY_FUNCTION[k]; }
   const label = String(item?.label || '');
   if (/\bAI\b|인공지능/i.test(label)) return 'ai';
   if (/채널|소식|메일|홍보/.test(label)) return 'channels';
@@ -97,6 +99,11 @@ export function flattenSiteAdminHub(groups = []) {
 }
 
 // 한 사이트에서 그 기능의 메뉴. fn 이 없으면 전체(사이트 기준 보기).
+// 사이트관리와 같은 부품에 넘길 메뉴: 1차·2차 묶음은 그대로 두고 그 기능의 항목만 남긴다.
+export function siteFunctionGroups(site = {}, fn = '') {
+  const keys = new Set(siteFunctionItems(site, fn).map((i) => i.key));
+  return (Array.isArray(site?.groups) ? site.groups : []).map((g) => ({ ...g, items: (g.items || []).filter((i) => keys.has(String(i?.key || '').trim())) })).filter((g) => g.items.length);
+}
 export function siteFunctionItems(site = {}, fn = '') {
   const items = flattenSiteAdminHub(site?.groups);
   return fn ? items.filter((i) => i.fn === fn) : items;
