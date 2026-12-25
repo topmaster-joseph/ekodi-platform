@@ -27,9 +27,9 @@ test('stats page shows the 오늘의 지표 row above the menu',()=>{
   assert.match(STATS_JS,/async function loadBriefRow\(\)/);assert.match(STATS_JS,/void loadBriefRow\(\)/);
 });
 
-test('shared strip v3: footer link only, card opens on click, off switch, strict CSP',async()=>{
+test('shared strip v4: footer link only, popup opens on click, off switch, strict CSP',async()=>{
   const [strip,css,footer,agents]=await Promise.all([read('shell/stats-strip.js'),read('shell/stats-strip.css'),read('shell/user-ui-footer.js'),read('AGENTS.md')]);
-  assert.match(footer,/function loadStatsStrip\(\)/);assert.match(footer,/shell\/stats-strip\.js\?v=3/);assert.match(footer,/ekodiStatsStripLoader='v3'/);assert.doesNotMatch(footer,/dataset\.ekodiStatsStrip=/);
+  assert.match(footer,/function loadStatsStrip\(\)/);assert.match(footer,/shell\/stats-strip\.js\?v=4/);assert.match(footer,/ekodiStatsStripLoader='v4'/);assert.doesNotMatch(footer,/dataset\.ekodiStatsStrip=/);
   // never inserted on its own: the only fetch lives inside the click toggle
   assert.equal((strip.match(/fetch\(API/g)||[]).length,1);
   assert.ok(strip.indexOf('fetch(API')>strip.indexOf('function toggle('),'fetch happens only in toggle');
@@ -39,7 +39,7 @@ test('shared strip v3: footer link only, card opens on click, off switch, strict
   assert.match(strip,/flag\(\)==='off'\)return false/);assert.doesNotMatch(strip,/\/\^\(에코디\|ekodi\)\/i/);
   assert.match(strip,/credentials:'omit'/);assert.doesNotMatch(strip,/innerHTML|\.style\.|cssText|eval\(/);
   for(const seg of ['admin','my','stats','pay'])assert.match(strip,new RegExp(`'${seg}'`));
-  assert.match(css,/\.ekodi-stats-strip__grid\{/);
+  assert.match(css,/\.ekodi-stats-pop__grid\{/);
   assert.match(agents,/EKODI-STATS-001/);assert.match(agents,/never inserted automatically/);
 });
 
