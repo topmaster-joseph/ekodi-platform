@@ -55,7 +55,7 @@ test('ECOS key error does not open the breaker; outages do and fall back to erro
 
 test('client shows the ECOS panel on 대한민국 통계 and 경제·산업 only when connected',()=>{
   assert.match(STATS_JS,/function ecosBox\(\)\{return C\.ecos&&C\.ecos\.connected/);
-  assert.match(STATS_JS,/cat==='economy'\?ecosBox\(\)/);assert.match(STATS_JS,/stEcosRetry/);
+  assert.match(STATS_JS,/cat==='economy'\?\[\['ecos',L\('한국은행 ECOS','BOK ECOS'\),ecosBox\(\)\]/);assert.match(STATS_JS,/stEcosRetry/);
   assert.doesNotThrow(()=>new Function(STATS_JS));
 });
 
