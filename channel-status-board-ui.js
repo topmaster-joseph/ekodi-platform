@@ -42,7 +42,7 @@ export function channelStatusBoardHtml({ rows = [], siteLabel = '', editable = t
     <td data-label="7일 게시">${r.published}</td><td data-label="7일 실패">${r.failed}</td><td data-label="대기">${r.pending}</td>
     <td data-label="마지막 게시">${esc(fmt(r.lastPublished))}</td>
     <td data-label="관리">${!editable ? '-' : `<span class="csb-actions">${r.state === 'reconnect' ? '<small>채널 다시 연결</small>' : `<button type="button" data-csb-toggle="${r.id}" data-csb-site="${esc(siteKey)}" data-csb-on="${r.autoOn}">자동게시 ${r.autoOn ? '끄기' : '켜기'}</button>`}<button type="button" data-csb-edit="${r.id}" data-csb-site="${esc(siteKey)}" data-csb-name="${esc(r.name)}" data-csb-url="${esc(r.publicUrl)}">수정</button><button type="button" class="csb-delete" data-csb-delete="${r.id}" data-csb-site="${esc(siteKey)}" data-csb-name="${esc((PROVIDER_LABELS[r.provider] || r.provider) + ' ' + r.name)}">삭제</button></span>`}</td></tr>`).join('')
-    : `<tr><td colspan="7">연결된 채널이 없습니다. 아래에서 채널 계정을 추가해 주세요.</td></tr>`;
+    : `<tr><td colspan="7">연결된 채널이 없습니다. 채널 계정을 먼저 연결해 주세요.</td></tr>`;
   const on = rows.filter(r => r.autoOn).length;
   return `<section class="csb" data-csb-site="${esc(siteKey)}" aria-label="${esc(siteLabel)} 채널별 자동화 현황판">
     <h2>${esc(siteLabel ? `${siteLabel} · ` : '')}채널별 자동화 현황판</h2>
