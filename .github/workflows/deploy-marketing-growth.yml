@@ -20,6 +20,7 @@ on:
       - 'channel-automation-subject.js'
       - 'channel-meta-reels-adapter.js'
       - 'channel-publish-hardening.js'
+      - 'channel-expected-accounts.js'
       - 'mall-growth-dashboard.js'
       - 'mall-autonomous-profit-loop.js'
       - 'owned-tenant-autopost-loop.js'

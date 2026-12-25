@@ -37,7 +37,7 @@ export function channelIdFromAddress(id, value) {
   return '';
 }
 
-export function channelConnectGuideModel({ platform = {}, connections = [], accounts = [], publishChannels = [], oauthNotice = null } = {}) {
+export function channelConnectGuideModel({ platform = {}, connections = [], accounts = [], publishChannels = [], oauthNotice = null, expected = null } = {}) {
   const reasonOf = channelConnectReason;
   const auto = [
     { id: 'youtube', start: 'youtube', label: 'YouTube', providers: ['youtube'], key: 'youtubeConfigured', need: 'Google 로그인 후 게시할 채널 선택' },
@@ -58,11 +58,14 @@ export function channelConnectGuideModel({ platform = {}, connections = [], acco
     const stale = mine.find((c) => c.status !== 'active');
     const registered = accounts.find((a) => item.providers.includes(String(a.channel)) && a.lastError);
     const error = live.length ? notice : notice || stale?.last_error || registered?.lastError || '';
+    // 이 사이트의 채널을 이미 알면 무엇을 고를지 알려 주고, 다른 채널만 연결돼 있으면 맞는 채널을 요청한다.
+    const wanted = item.id === 'youtube' && expected ? `${expected.name} ${expected.handle}`.trim() : '';
     const base = { id: item.id, start: item.start, label: item.label, kind: 'auto', found, need: '', problem: reasonOf(error) };
+    if (wanted && live.length && !live.some((c) => String(c.external_id) === expected.id)) return { ...base, state: 'partial', need: `맞는 채널: ${wanted}`, problem: base.problem || '이 사이트의 채널이 아닌 다른 채널이 연결되어 있습니다.' };
     if (live.length && !missing.length) return { ...base, state: 'done', problem: notice ? base.problem : '' };
     if (platform[item.key] !== true) return { ...base, state: 'platform', need: '에코디 앱 설정(최고관리자)' };
     if (live.length) return { ...base, state: 'partial', need: `${missing.map((p) => names[p]).join(', ')} 계정을 같은 승인 화면에서 함께 선택` };
-    return { ...base, state: stale ? 'again' : 'ready', need: item.need };
+    return { ...base, state: stale ? 'again' : 'ready', need: wanted ? `Google 로그인 후 ${wanted} 채널 선택` : item.need };
   });
   const manual = [
     { id: 'naver_blog', label: '네이버 블로그', example: 'https://blog.naver.com/아이디' },
@@ -81,7 +84,7 @@ export function channelConnectGuideHtml(model, { message = '' } = {}) {
   const TAG = { done: ['완료', 'ok'], partial: ['일부 연결', ''], ready: ['연결 필요', ''], again: ['다시 연결 필요', 'bad'], platform: ['설정 필요', 'na'], address: ['주소 필요', ''] };
   const rows = model.items.map((i) => {
     const [label, tone] = TAG[i.state];
-    const button = i.kind === 'auto' && i.state !== 'platform' ? `<button type="button" class="button ${i.id === model.next ? 'primary' : ''}" data-ccg-connect="${esc(i.start)}">${i.state === 'done' ? '채널 추가' : i.state === 'again' ? '다시 연결' : i.state === 'partial' ? '빠진 계정 연결' : '연결'}</button>` : '';
+    const button = i.kind === 'auto' && i.state !== 'platform' ? `<button type="button" class="button ${i.id === model.next ? 'primary' : ''}" data-ccg-connect="${esc(i.start)}">${i.state === 'done' ? '채널 추가' : i.state === 'again' ? '다시 연결' : i.state === 'partial' ? (i.id === 'youtube' ? '맞는 채널 연결' : '빠진 계정 연결') : '연결'}</button>` : '';
     const form = i.state === 'address' ? `<form class="ccg-form" data-ccg-address="${esc(i.id)}"><input name="address" type="text" inputmode="url" required maxlength="240" aria-label="${esc(i.label)} 공개 주소" placeholder="${esc(i.example)}"><button class="button" type="submit">등록</button></form>` : '';
     return `<li class="ccg-row ${i.id === model.next ? 'next' : ''}" data-ccg="${esc(i.id)}" data-state="${i.state}"><div><div class="ccg-head"><strong>${esc(i.label)}</strong><span class="ccg-tag ${tone}">${label}</span></div>${i.found.map((f) => `<p>${esc(f)}</p>`).join('')}${i.need ? `<p>필요: ${esc(i.need)}</p>` : ''}${i.problem ? `<p class="bad">${esc(i.problem)}</p>` : ''}</div><div class="ccg-act">${button}</div>${form}</li>`;
   }).join('');
