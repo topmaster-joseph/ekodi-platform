@@ -1,10 +1,11 @@
 import COMMON_OCTOBER_2026 from './config/common-scripture/2026-10.json' with { type: 'json' };
 import COMMON_NOVEMBER_2026 from './config/common-scripture/2026-11.json' with { type: 'json' };
 import COMMON_DECEMBER_2026 from './config/common-scripture/2026-12.json' with { type: 'json' };
+import COMMON_JANUARY_2027 from './config/common-scripture/2027-01.json' with { type: 'json' };
 import OUTLINE_2027 from './config/common-scripture/2027-outline.json' with { type: 'json' };
 
 // One file per month under config/common-scripture; register it here to publish it.
-const REGISTRIES=Object.freeze({'2026-10':COMMON_OCTOBER_2026,'2026-11':COMMON_NOVEMBER_2026,'2026-12':COMMON_DECEMBER_2026});
+const REGISTRIES=Object.freeze({'2026-10':COMMON_OCTOBER_2026,'2026-11':COMMON_NOVEMBER_2026,'2026-12':COMMON_DECEMBER_2026,'2027-01':COMMON_JANUARY_2027});
 
 // Yearly reference outlines (e.g. QTIN annual plan). Shown at the top of each month; never resolves a date.
 const OUTLINES=Object.freeze({'2027':OUTLINE_2027});

@@ -26,7 +26,7 @@ test('December 2026 common scripture is approved, 31 days, registered',()=>{
   assert.equal(plan.readings.length,31);
   assert.equal(plan.titles.length,31);
   assert.ok(plan.titles.every(t=>typeof t==='string'&&t.length>1));
-  assert.deepEqual(registeredCommonScriptureMonths(),['2026-10','2026-11','2026-12']);
+  assert.ok(registeredCommonScriptureMonths().includes('2026-12'));
   assert.equal(resolveCommonScripture('2026-12-01').passage,'고린도전서 15:23-34');
   assert.equal(resolveCommonScripture('2026-12-06').passage,'예레미야애가 1:1-9a');
   assert.equal(resolveCommonScripture('2026-12-07').passage,'예레미야애가 1:9b-15');
