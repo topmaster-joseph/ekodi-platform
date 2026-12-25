@@ -11,7 +11,7 @@
 // database; the browser never sees another member's data.
 export const CHECKIN_ROUTE='checkin';
 const PREFIX='/checkin';
-export const CHECKIN_VERSION='2026-12-20.v7';
+export const CHECKIN_VERSION='2026-12-25.v8';
 export const CHECKIN_SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const PUBLISHABLE='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 
@@ -156,7 +156,7 @@ if(site&&site.events){$('ckEventsLink').href=site.events;$('ckEvents').hidden=fa
 function show(h,msg,cls){title.textContent=h;state.textContent=msg;state.className='ck-card '+(cls||'')}
 const MESSAGES={qr_invalid:['QR이 유효하지 않습니다','현장 QR이 새로 만들어졌을 수 있습니다. 화면의 QR을 다시 찍거나 주보 QR을 이용해 주세요.'],
  qr_session_not_open:['출석이 마감되었습니다','이 모임은 출석 접수가 끝났습니다. 담당자에게 말씀해 주세요.'],
- qr_outside_window:['출석 가능 시간이 아닙니다','모임 시작 3시간 전부터 시작 후 12시간까지 출석할 수 있습니다.'],
+ qr_outside_window:['출석 가능 시간이 아닙니다','모임 시작 6시간 전부터 시작 후 6시간까지 출석할 수 있습니다.'],
  identity_required:['이메일 인증이 필요합니다','이메일이 확인된 계정으로 로그인해 주세요.']};
 async function checkIn(sessionId,tokenValue){
  choices.hidden=true;show('출석 요청 중입니다','잠시만 기다려 주세요…');
@@ -203,7 +203,7 @@ async function run(){
  const r=await api(site.tenant,'GET',null,'&open=1');mine.hidden=false;home.hidden=false;
  if(r.status===401){show('다시 로그인해 주세요','로그인이 만료되었습니다.');login.href=loginUrl();login.hidden=false;return}
  const list=(r.status===200&&r.data.sessions)||[];
- if(!list.length){show('지금 출석할 수 있는 모임이 없습니다','모임이 열리면 같은 QR로 출석할 수 있습니다. 모임 시작 3시간 전부터 출석 요청이 가능합니다.','wait');return}
+ if(!list.length){show('지금 출석할 수 있는 모임이 없습니다','모임이 열리면 같은 QR로 출석할 수 있습니다. 모임 시작 6시간 전부터 시작 후 6시간까지 출석 요청이 가능합니다.','wait');return}
  if(list.length===1){await checkIn(list[0].id,null);return}
  show('출석할 모임을 선택해 주세요','지금 열린 모임이 여러 개 있습니다.');choices.replaceChildren(...list.map(x=>{const b=document.createElement('button');b.type='button';b.className='ck-btn';b.textContent=x.title+' · '+when(x.starts_at);b.onclick=()=>checkIn(x.id,null);return b}));choices.hidden=false}
 run().catch(()=>show('지금은 출석을 처리하지 못했습니다','잠시 후 다시 시도해 주세요.','bad'));`;
