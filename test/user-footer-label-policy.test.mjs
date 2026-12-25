@@ -17,7 +17,7 @@ test('service-owned EKODIBIZ footer follows the same label-free rule in every lo
   const [html,client]=await Promise.all([readFile(new URL('../ekodibiz/index.html',import.meta.url),'utf8'),readFile(new URL('../ekodibiz/site.js',import.meta.url),'utf8')]);
   assert.doesNotMatch(html,/운영주체|사업장 소재지|대표\s+정찬균/);
   assert.doesNotMatch(client,/운영주체 에코디비즈|Operator EKODIBIZ|运营主体 EKODIBIZ|運営主体 EKODIBIZ|सञ्चालक EKODIBIZ|Đơn vị vận hành EKODIBIZ/);
-  assert.match(client,/footerCompany:'EKODIBIZ · Jung Chan-gyun/);
+  assert.match(client,/footerCompany:'<span>EKODIBIZ · Jung Chan-gyun/);
   for(const line of client.split('\n').filter(line=>line.includes('footerCompany:')))assert.doesNotMatch(line,/대표\s|Representative\s|代表\s|प्रतिनिधि\s|Đại diện\s/);
 });
 test('shared footer shows the 통신판매업 신고번호 next to the business registration number', async () => {

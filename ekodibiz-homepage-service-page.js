@@ -261,10 +261,9 @@ export function ekodiBizHomepageServiceHtml() {
   <link rel="canonical" href="${EKODIBIZ_HOMEPAGE_SERVICE_URL}">
   <meta name="robots" content="index,follow">
   <style>${PRO_MATRIX_CSS}
-    :root{color-scheme:light dark;--bg:#f7f7f3;--card:#fff;--text:#17211c;--muted:#59635d;--line:#dfe4df;--accent:#1f6b4f;--soft:#eef5f0;--ok:#1f6b4f;--err:#a3302a}
-    @media(prefers-color-scheme:dark){:root{--bg:#101512;--card:#18201b;--text:#edf4ef;--muted:#b0bbb4;--line:#344038;--accent:#8fd2ad;--soft:#202c25;--ok:#8fd2ad;--err:#ff9b93}}
+    :root{color-scheme:light;--bg:#f7f7f3;--card:#fff;--text:#17211c;--muted:#59635d;--line:#dfe4df;--accent:#1f6b4f;--soft:#eef5f0;--ok:#1f6b4f;--err:#a3302a}
     *{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;line-height:1.7}
-    main{flex:1;width:100%;max-width:1040px;margin:0 auto;padding:28px 16px 64px}
+    main{flex:1;width:100%;max-width:calc(var(--biz-page) + 2*var(--biz-gutter));margin:0 auto;padding:28px var(--biz-gutter) 64px}
     section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,4vw,34px);margin-bottom:18px}
     h1{margin:0 0 .4rem;font-size:clamp(1.6rem,5vw,2.3rem);letter-spacing:-.03em}h2{margin:0 0 .7rem;font-size:1.2rem}h3{margin:.2rem 0 .3rem;font-size:1.08rem}
     p,li,td{color:var(--muted)}.lead{font-size:1.04rem}.badge{display:inline-block;padding:3px 10px;border-radius:999px;background:var(--soft);color:var(--accent);font-size:14px;font-weight:800}
@@ -289,7 +288,6 @@ export function ekodiBizHomepageServiceHtml() {
     .calc details{font-size:14px;color:var(--muted)}.calc ul{margin:.3rem 0}
     .trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}.consent{display:flex;gap:8px;align-items:flex-start;font-weight:500;font-size:14px}.consent input{width:auto;min-height:auto;margin-top:5px}
     button[type=submit]{min-height:48px;border:0;border-radius:999px;background:var(--accent);color:#fff;font-weight:800;font-size:15px;cursor:pointer}button[disabled]{opacity:.6}
-    @media(prefers-color-scheme:dark){.cta,button[type=submit],[role=tab][aria-selected=true]{color:#0d1a14}}
     .status{min-height:1.4em;font-weight:700}.status.ok{color:var(--ok)}.status.error{color:var(--err)}
     .done{display:none;padding:18px;border-radius:14px;background:var(--soft);border:1px solid var(--line)}.done strong{color:var(--text)}
     .service-details{border:1px solid var(--line);border-radius:14px;margin-bottom:18px;background:var(--card)}.service-details>summary{padding:16px 20px;font-weight:800;cursor:pointer}.service-details>section{margin:0;border:0;border-top:1px solid var(--line);border-radius:0}.calc{position:static}
@@ -316,7 +314,6 @@ export function ekodiBizHomepageServiceHtml() {
 
     /* 2026-12-09 호감형 디자인: 따뜻한 크림·딥그린·앰버, 휴대폰 완성 예시, 아이콘 카드, 단계 카드 */
     :root{--bg:#faf7f0;--warm:#f3ead8;--amber:#c9822b}
-    @media(prefers-color-scheme:dark){:root{--bg:#0f1411;--warm:#1d2620;--amber:#e3a95a}}
     .hp-hero{display:grid;grid-template-columns:1.25fr .9fr;gap:clamp(18px,4vw,40px);align-items:center;background:linear-gradient(135deg,var(--card) 0%,var(--soft) 58%,var(--warm) 100%);border:0;box-shadow:0 18px 50px rgba(23,33,28,.10);overflow:hidden;position:relative}
     .hp-hero::after{content:"";position:absolute;right:-90px;top:-90px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(201,130,43,.22),transparent 70%);pointer-events:none}
     .hp-hero,.value-points,.process-list,.event-banner{word-break:keep-all}.hp-hero h1{font-size:clamp(1.75rem,5.4vw,2.7rem);line-height:1.25;margin:.6rem 0 .7rem}.hp-hero h1 em{font-style:normal;color:var(--accent);background:linear-gradient(transparent 62%,rgba(201,130,43,.28) 62%)}
@@ -341,7 +338,6 @@ export function ekodiBizHomepageServiceHtml() {
     .showcase-list li{position:relative;overflow:hidden;padding:16px 16px 14px!important;border-radius:14px!important;transition:transform .2s}.showcase-list li:hover{transform:translateY(-2px)}
     .showcase-list li::before{content:"";position:absolute;inset:0 0 auto 0;height:5px;background:var(--accent)}.showcase-list li.sc-store::before{background:#d2572b}.showcase-list li.sc-church::before{background:var(--amber)}
     .showcase-list a,.showcase-list a:visited{color:var(--text)!important;text-decoration:none}.showcase-list a::after{content:" →";color:var(--accent)}
-    @media(prefers-color-scheme:dark){.hp-phone-btns i{color:#0d1a14}.process-list li::before{color:#0d1a14}}
     @media(max-width:860px){.value-points{grid-template-columns:1fr 1fr}.process-list{grid-template-columns:1fr 1fr}}
     @media(max-width:640px){.hp-hero{grid-template-columns:1fr}.hp-phone{width:min(230px,78%)}.value-points{grid-template-columns:1fr 1fr}.value-points li{padding:13px}.process-list{grid-template-columns:1fr}.event-banner{flex-direction:column;align-items:flex-start}}
     @media(max-width:340px){.plan-grid,.audience-grid{grid-template-columns:minmax(0,1fr)}.page-tabs [role=tab]{font-size:12px;letter-spacing:-.03em}}${EKODIBIZ_CHROME_CSS}
@@ -683,10 +679,9 @@ export function ekodiBizHomepageAdminHtml() {
   <title>홈페이지 구독 관리 | 에코디비즈</title>
   <meta name="robots" content="noindex,nofollow">
   <style>
-    :root{color-scheme:light dark;--bg:#f7f7f3;--card:#fff;--text:#17211c;--muted:#59635d;--line:#dfe4df;--accent:#1f6b4f;--soft:#eef5f0}
-    @media(prefers-color-scheme:dark){:root{--bg:#101512;--card:#18201b;--text:#edf4ef;--muted:#b0bbb4;--line:#344038;--accent:#8fd2ad;--soft:#202c25}}
+    :root{color-scheme:light;--bg:#f7f7f3;--card:#fff;--text:#17211c;--muted:#59635d;--line:#dfe4df;--accent:#1f6b4f;--soft:#eef5f0}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;line-height:1.6}
-    body{min-height:100vh;display:flex;flex-direction:column}main{flex:1;width:min(1040px,calc(100% - 32px));margin:0 auto}
+    body{min-height:100vh;display:flex;flex-direction:column}main{flex:1;width:min(var(--biz-page),calc(100% - 2*var(--biz-gutter)));margin:0 auto}
     main{padding:22px 0 60px}h1{margin:.2rem 0}.note{color:var(--muted);font-size:.9rem}a{color:var(--accent)}
     .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}.cards div{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px 14px}.cards b{display:block;font-size:24px}
     .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.filters button{min-height:38px;padding:4px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-weight:700;cursor:pointer}.filters button[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}

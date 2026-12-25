@@ -33,8 +33,11 @@ const current = (id, active) => (id === active ? ' aria-current="page"' : '');
 
 export function ekodiBizHeaderHtml(active = '') {
   return `<header class="topbar" data-site-shell="header" data-ekodi-auth-header="native" role="banner">
-  <a class="brand" href="/ekodibiz" aria-label="에코디비즈 홈"><svg viewBox="0 0 64 64" width="26" height="26" fill="none" aria-hidden="true" focusable="false"><path d="M 8 16 H 22 C 33 16 29 25 41 25 H 56 M 8 48 H 22 C 33 48 29 39 41 39 H 56" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>EKODIBIZ</span></a>
-  <div class="header-actions" data-ekodi-header-actions><span class="ekodi-unified-auth" data-ekodi-unified-auth="v1"><a class="ekodi-unified-auth__link" href="/auth/?site=space">로그인</a></span></div>
+  <a class="brand" href="/ekodibiz" aria-label="에코디비즈 홈"><svg class="ekodi-ci-icon" viewBox="0 0 64 64" fill="none" aria-hidden="true" focusable="false"><path d="M 8 16 H 22 C 33 16 29 25 41 25 H 56 M 8 48 H 22 C 33 48 29 39 41 39 H 56" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>EKODIBIZ</span></a>
+  <div class="header-actions" data-ekodi-header-actions>
+    <div class="lang-toggle" role="group" aria-label="언어 선택"><span class="on" aria-current="true">KO</span><a href="/ekodibiz?lang=en" lang="en" aria-label="English home page">EN</a></div>
+    <span class="ekodi-unified-auth" data-ekodi-unified-auth="v1"><a class="ekodi-unified-auth__link" href="/auth/?site=space">로그인</a></span>
+  </div>
   <nav aria-label="에코디비즈 주요 메뉴">
 ${EKODIBIZ_MENU.map((m) => `    <a href="${m.href}"${current(m.id, active)}>${m.label}</a>`).join('\n')}
   </nav>
@@ -45,30 +48,41 @@ ${EKODIBIZ_MENU.map((m) => `    <a href="${m.href}"${current(m.id, active)}>${m.
 export function ekodiBizFooterHtml(active = '') {
   const o = EKODIBIZ_OPERATOR;
   return `<footer class="footer" data-site-shell="footer" aria-label="에코디비즈 사업자 정보 및 정책">
-  <p class="foot-brand"><strong>EKODIBIZ</strong><span>Turn value into a business.</span></p>
-  <p class="foot-info"><span class="fi">${o.name} · ${o.representative}</span><span class="fi">사업자등록번호 ${o.businessRegistrationNumber}</span></p>
-  <p class="foot-info"><span class="fi fa">${o.address}</span></p>
-  <p class="foot-info"><span class="fi"><a href="mailto:${o.email}">${o.email}</a></span><span class="fi"><a href="tel:+82${o.phone.replace(/\D/g, '').slice(1)}">${o.phone}</a></span></p>
+  <div class="foot-brand"><strong>EKODIBIZ</strong><span>Turn value into a business.</span></div>
+  <div class="foot-info"><span>${o.name} · ${o.representative}</span><span>사업자등록번호 ${o.businessRegistrationNumber}</span><span class="fb">통신판매업신고 ${o.commerceRegistrationNumber}</span><br><span class="fa">${o.address}</span><br><span><a href="mailto:${o.email}">${o.email}</a></span><span><a href="tel:+82${o.phone.replace(/\D/g, '').slice(1)}">${o.phone}</a></span></div>
   <nav aria-label="에코디비즈 푸터 메뉴"><a href="/privacy">개인정보처리방침</a><a href="/terms">이용약관</a><a href="/ekodibiz/refund"${current('refund', active)}>환불정책</a><a href="/">EKODI</a></nav>
 </footer>`;
 }
 
+// 첫 화면(ekodibiz/style.css)과 AI 위탁 화면(ekodibiz/ai-agency*.html)에도 같은 문자열이 들어간다.
+// 여기를 고친 뒤 `node scripts/sync-ekodibiz-chrome.mjs`를 실행한다. 다르면 test/ekodibiz-shared-chrome.test.mjs가 실패한다.
 // html:root인 이유: 공통 셸이 나중에 넣는 html{scroll-padding-top} 기본값(12px)이 머리글 높이를 지우지 못하게 한다.
-// 폭은 본문과 같은 1040px. 색은 각 화면의 --card/--line/--text/--muted/--soft/--accent 토큰을 그대로 쓴다.
 export const EKODIBIZ_CHROME_CSS = `
-    :root{--biz-header-h:64px}html:root{scroll-padding-top:calc(var(--biz-header-h) + 12px)}
-    .topbar{position:sticky;top:0;z-index:20;width:100%;min-height:64px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px max(16px,calc((100vw - 1040px)/2));border-bottom:1px solid var(--line);background:var(--card)}
-    .topbar .brand{display:inline-flex;align-items:center;gap:8px;font-size:16px;font-weight:900;letter-spacing:.08em;white-space:nowrap;color:var(--text);text-decoration:none}
-    .topbar .brand svg{flex:none;color:var(--accent)}.topbar nav{display:flex;gap:2px;margin-left:auto}.header-actions{order:3;flex:none;display:flex;align-items:center}.header-actions .ekodi-unified-auth{margin:0;max-width:none;font-size:14px}.header-actions .ekodi-unified-auth[data-ekodi-unified-auth] a{display:inline-flex!important;align-items:center;min-height:40px;padding:0 6px;font-weight:700!important;color:var(--accent);text-decoration:none;white-space:nowrap}.topbar nav a{display:inline-flex;min-height:44px;align-items:center;justify-content:center;padding:8px 10px;border-radius:9px;font-size:14px;line-height:1.3;color:var(--text);text-decoration:none;word-break:keep-all}
-    .topbar nav a[aria-current="page"],.topbar nav a:hover,.topbar nav a:focus-visible{background:var(--soft);color:var(--accent)}.topbar nav a[aria-current="page"]{font-weight:800}
-    .footer{width:min(1040px,calc(100% - 32px));margin:0 auto 28px;padding:24px 0;border-top:1px solid var(--line);text-align:center;color:var(--muted);font-size:14px}
-    .foot-brand{margin:0 0 .4rem}.foot-brand strong{display:block;color:var(--text);letter-spacing:.08em}.foot-brand span{font-size:12px}
-    .foot-info{margin:.2rem 0;word-break:keep-all;line-height:1.75}.foot-info .fi{white-space:nowrap}.foot-info .fa{white-space:normal}.foot-info .fi+.fi::before{content:"·";margin:0 .5em;color:var(--muted)}
-    .foot-info a{color:var(--accent)}.footer nav{display:flex;flex-wrap:wrap;justify-content:center;gap:0 12px}.footer nav a{display:inline-flex;min-height:44px;align-items:center;color:var(--accent);text-underline-offset:3px}.footer nav a[aria-current="page"]{font-weight:800}
-    @media(max-width:860px){:root{--biz-header-h:100px}.topbar{flex-wrap:wrap;row-gap:0}.header-actions{order:0;margin-left:auto}.topbar nav{flex:1 1 100%;margin:0}}
-    @media(max-width:640px){:root{--biz-header-h:88px}.topbar{flex-wrap:wrap;gap:0;min-height:0;padding:4px 12px 6px}.topbar .brand{display:flex;min-height:32px;font-size:15px}.header-actions{order:0;margin-left:auto}.header-actions .ekodi-unified-auth[data-ekodi-unified-auth] a{min-height:32px}.topbar nav{flex:1 1 100%;margin:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.topbar nav a{padding:4px 2px;border:1px solid var(--line);font-size:13px;text-align:center}}
-    @media(max-width:340px){.topbar{padding-inline:8px}.topbar nav{gap:3px}.topbar nav a{font-size:12px;letter-spacing:-.03em}}
-    @media(max-width:640px){.foot-info .fi{display:block}.foot-info .fi+.fi::before{content:none}}`;
+    :root{--biz-page:1120px;--biz-gutter:20px;--biz-header-h:68px}html:root{color-scheme:light;scroll-padding-top:calc(var(--biz-header-h) + 12px)}body{background:#f7f8f5}
+    .topbar,.footer{font-family:Inter,Pretendard,"Noto Sans KR",system-ui,-apple-system,sans-serif;letter-spacing:0}
+    .topbar{position:sticky;top:0;z-index:20;box-sizing:border-box;width:100%;min-height:68px;display:flex;align-items:center;gap:12px;margin:0;padding:8px max(var(--biz-gutter),calc((100% - var(--biz-page))/2));border:0;border-bottom:1px solid #dce5df;background:rgba(251,252,250,.96);backdrop-filter:blur(14px);box-shadow:none;color:#15231c}
+    .topbar .brand{display:inline-flex;align-items:center;gap:8px;flex:none;color:#15231c;font-size:16px;font-weight:900;letter-spacing:.08em;line-height:1.2;white-space:nowrap;text-decoration:none}
+    .topbar .brand .ekodi-ci-icon{display:block;flex:none;width:28px;height:28px;color:#153e2a}
+    .topbar nav{display:flex;align-items:center;gap:2px;margin:0 0 0 auto}
+    .topbar nav>a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:6px 11px;border-radius:10px;color:#15231c;font-size:14px;font-weight:650;line-height:1.3;text-align:center;text-decoration:none;word-break:keep-all}
+    .topbar nav>a:hover,.topbar nav>a[aria-current="page"]{background:#e6f0e9;color:#153e2a}.topbar nav>a[aria-current="page"]{font-weight:800}
+    .header-actions{order:3;display:flex;align-items:center;gap:8px;min-width:0}
+    .lang-toggle{display:inline-flex;flex:none;padding:2px;border:1px solid #cfdbd3;border-radius:999px;background:#fff}
+    .lang-toggle>*{display:inline-flex!important;align-items:center;justify-content:center;box-sizing:border-box;width:36px!important;min-width:0!important;height:32px!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:999px!important;background:transparent;color:#5b6b62;font:750 12.5px/1 Inter,system-ui,sans-serif!important;text-decoration:none;cursor:pointer}
+    .lang-toggle>.on,.lang-toggle>[aria-pressed="true"]{background:#153e2a!important;color:#fff!important}
+    .header-actions .ekodi-unified-auth[data-ekodi-unified-auth]{display:flex;flex-wrap:nowrap;align-items:center;gap:2px;min-width:0;max-width:none;margin:0;font-size:14px}
+    .header-actions .ekodi-unified-auth[data-ekodi-unified-auth] a{display:block!important;flex:none;min-height:0;padding:11px 6px;color:#153e2a;font-size:14px;font-weight:700!important;line-height:1.3;white-space:nowrap;text-decoration:none}
+    .header-actions .ekodi-unified-auth[data-ekodi-unified-auth] .ekodi-unified-auth__name{flex:0 1 auto;min-width:0;max-width:15ch;overflow:hidden;text-overflow:ellipsis}
+    .footer{box-sizing:border-box;width:min(var(--biz-page),calc(100% - 2*var(--biz-gutter)));max-width:none;margin:0 auto 28px;padding:32px 0;border:0;border-top:1px solid #dce5df;background:none;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;justify-items:center;text-align:center;color:#5b6b62;font-size:13px;line-height:1.7}
+    .footer strong{color:#24372c}.foot-brand strong{display:block;font-size:15px;letter-spacing:.08em}.foot-info{margin:0;font-size:13px;line-height:1.7}
+    .foot-info>span{display:inline-block;white-space:nowrap}.foot-info>.fa{white-space:normal;word-break:keep-all}.foot-info>span+span::before{content:"·";margin:0 .5em}@media(max-width:760px){.foot-info>.fb{display:block}.foot-info>.fb::before{content:none!important}.foot-info>.fb+br{display:none}}
+    .footer a{color:inherit}.footer nav{display:flex;flex-wrap:wrap;gap:0 18px;justify-content:center;margin:0}.footer nav a{display:inline-flex;align-items:center;min-height:40px;font-size:13px;font-weight:650;text-decoration:none}.footer nav a:hover,.footer nav a[aria-current="page"]{text-decoration:underline;text-underline-offset:3px}
+    .footer>small,.footer .ekodi-stats-link{font-size:13px}
+    @media(max-width:960px){:root{--biz-header-h:104px}.topbar{flex-wrap:wrap;gap:4px 12px}.header-actions{order:0;margin-left:auto}.topbar nav{flex:1 1 100%;margin:0}}
+    @media(max-width:760px){:root{--biz-gutter:14px;--biz-header-h:100px}.topbar{padding-block:6px 8px;gap:4px 6px}.topbar .brand{flex:0 0 auto;gap:6px;font-size:15px;letter-spacing:.04em}.topbar .brand .ekodi-ci-icon{width:24px;height:24px}
+      .header-actions{flex:1 1 0;justify-content:flex-end;gap:4px}.lang-toggle>*{width:32px!important;height:30px!important}.header-actions .ekodi-unified-auth[data-ekodi-unified-auth] a{padding-inline:4px;font-size:13px}
+      .topbar nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.topbar nav>a{min-height:44px;padding:4px 2px;border:1px solid #dce5df;background:#fff;font-size:13px}}
+    @media(max-width:350px){.topbar .brand{font-size:13px;letter-spacing:0}.topbar nav>a{font-size:12px;letter-spacing:-.03em}.foot-info{font-size:12px;letter-spacing:-.02em}.lang-toggle>*{width:28px!important}.header-actions .ekodi-unified-auth[data-ekodi-unified-auth] a{padding-inline:3px;font-size:12px}}`;
 
 export function isEkodiBizRefundPolicyPath(pathname = '') {
   return /^\/ekodibiz\/refund(?:-policy)?\/?$/i.test(String(pathname || ''));
@@ -86,10 +100,9 @@ export function ekodiBizRefundPolicyHtml() {
   <link rel="canonical" href="${EKODIBIZ_REFUND_POLICY_URL}">
   <meta name="robots" content="index,follow">
   <style>
-    :root{color-scheme:light dark;--bg:#f7f7f3;--card:#fff;--text:#17211c;--muted:#59635d;--line:#dfe4df;--accent:#1f6b4f;--soft:#eef5f0}
-    @media(prefers-color-scheme:dark){:root{--bg:#101512;--card:#18201b;--text:#edf4ef;--muted:#b0bbb4;--line:#344038;--accent:#8fd2ad;--soft:#202c25}}
+    :root{color-scheme:light;--bg:#f7f7f3;--card:#fff;--text:#17211c;--muted:#59635d;--line:#dfe4df;--accent:#1f6b4f;--soft:#eef5f0}
     *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;line-height:1.72}
-    main{max-width:1040px;margin:0 auto;padding:40px 16px 72px}article{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:clamp(22px,5vw,42px);box-shadow:0 18px 48px rgba(22,36,28,.06)}
+    main{max-width:calc(var(--biz-page) + 2*var(--biz-gutter));margin:0 auto;padding:32px var(--biz-gutter) 72px}article{overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:clamp(22px,5vw,42px);box-shadow:0 18px 48px rgba(22,36,28,.06)}
     h1{margin:.2rem 0 .4rem;font-size:clamp(1.8rem,5vw,2.45rem);letter-spacing:-.035em}h2{margin:2.25rem 0 .7rem;font-size:1.18rem;letter-spacing:-.02em}
     p,li,td{color:var(--muted)}a{color:var(--accent);text-underline-offset:3px}
     .meta{font-size:.9rem}.lead{font-size:1.03rem}.summary{margin:1.4rem 0;padding:16px 18px;background:var(--soft);border:1px solid var(--line);border-radius:14px}.summary strong{color:var(--text)}
@@ -101,15 +114,19 @@ export function ekodiBizRefundPolicyHtml() {
     body{min-height:100vh;display:flex;flex-direction:column}
     main{flex:1;width:100%}.back-link{display:inline-flex;align-items:center;min-height:44px;font-size:13px;font-weight:750;text-decoration:none}
     :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-    @media(max-width:640px){main{padding-top:14px}}${EKODIBIZ_CHROME_CSS}
+    @media(max-width:640px){main{padding-top:14px}}
+    .policy-head{position:relative;margin:calc(-1*clamp(22px,5vw,42px)) calc(-1*clamp(22px,5vw,42px)) 1.4rem;padding:clamp(22px,5vw,42px);min-height:230px;display:flex;flex-direction:column;justify-content:center;background:linear-gradient(90deg,#fbfcfa 30%,rgba(251,252,250,.86) 52%,rgba(251,252,250,0) 82%),url(/shell/assets/ekodibiz/consulting.webp) right center/auto 135% no-repeat #fbfcfa;border-bottom:1px solid var(--line)}
+    @media(max-width:640px){.policy-head{min-height:0;padding-top:150px;background:linear-gradient(180deg,rgba(251,252,250,0) 70px,#fbfcfa 150px),url(/shell/assets/ekodibiz/consulting.webp) center top/100% auto no-repeat #fbfcfa}}${EKODIBIZ_CHROME_CSS}
   </style>
 </head>
 <body>
 ${ekodiBizHeaderHtml('refund')}
 <main><article data-ekodibiz-refund-policy="${EKODIBIZ_REFUND_POLICY_VERSION}">
+  <div class="policy-head">
   <a class="back-link" href="/ekodibiz">← 에코디비즈 홈</a>
   <h1>환불정책</h1>
   <p class="meta">시행일: 2026년 10월 22일 · 에코디비즈 환불정책 ${EKODIBIZ_REFUND_POLICY_VERSION}</p>
+  </div>
   <p class="lead">에코디비즈(이하 “회사”)는 「전자상거래 등에서의 소비자보호에 관한 법률」(이하 “전자상거래법”) 등 관계 법령에 따라 고객이 안심하고 거래할 수 있도록 청약철회와 환불의 기준·절차를 다음과 같이 정합니다.</p>
 
   <div class="summary">
