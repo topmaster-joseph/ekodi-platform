@@ -1,5 +1,5 @@
 /* SITE-ADMIN-SERVICE-PAGES-001: 사이트 안 관리 화면(서점·교육·투자·페이) */
-.ssa{box-sizing:border-box;max-width:1080px;margin:0 auto;padding:32px 20px 72px;color:#1d2420;font:15px/1.65 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+.ssa{box-sizing:border-box;max-width:1080px;margin:24px auto 40px;padding:32px 20px 48px;color:#1d2420;background:#fff;border-radius:18px;color-scheme:light;font:15px/1.65 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
 .ssa *{box-sizing:border-box}
 .ssa-head{padding:8px 0 20px;border-bottom:1px solid #dfe5e1;margin-bottom:22px}
 .ssa-eyebrow{margin:0;color:#0b7a55;font-size:13px;font-weight:800;letter-spacing:.06em}
@@ -23,4 +23,4 @@
 .ssa-card p{margin:0;color:#4f5b55;font-size:14px}
 .ssa-note{margin-top:14px;color:#66726c;font-size:13px}
 @media (max-width:860px){.ssa-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:560px){.ssa{padding:22px 14px 56px}.ssa-grid,.ssa-metrics{grid-template-columns:1fr}}
+@media (max-width:560px){.ssa{margin:12px 8px 28px;padding:22px 14px 40px;border-radius:14px}.ssa-grid,.ssa-metrics{grid-template-columns:1fr}}

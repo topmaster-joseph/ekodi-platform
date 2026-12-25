@@ -9,12 +9,18 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header class="topbar" data-site-shell="header">
+<header class="topbar" data-site-shell="header" data-ekodi-auth-header="native">
   <a class="brand" href="https://ekodibiz.kr/" data-i18n-aria="brandHome" aria-label="에코디비즈 첫 화면으로 이동" data-ekodi-ci="biz-parallel-paths"><svg class="ekodi-ci-icon" viewBox="0 0 64 64" fill="none" aria-hidden="true" focusable="false"><path d="M 8 16 H 22 C 33 16 29 25 41 25 H 56 M 8 48 H 22 C 33 48 29 39 41 39 H 56" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>EKODIBIZ</span></a>
+  <div class="header-actions" data-ekodi-header-actions>
+    <div class="lang-toggle" role="group" aria-label="언어 선택" data-i18n-aria="languageSelect" data-ekodi-language-control="native"><button type="button" lang="ko" data-biz-locale="ko-KR" aria-label="한국어" aria-pressed="true">KO</button><button type="button" lang="en" data-biz-locale="en" aria-label="English" aria-pressed="false">EN</button></div>
+    <span class="ekodi-unified-auth" data-ekodi-unified-auth="v1"><a class="ekodi-unified-auth__link" href="https://ekodi.kr/auth/?site=biz&amp;return_to=https%3A%2F%2Fekodi.kr%2Fekodibiz">로그인</a></span>
+  </div>
   <nav aria-label="주요 메뉴" data-i18n-aria="navLabel">
     <a href="#business" data-i18n="navBusiness">사업분야</a>
+    <a href="https://ekodi.kr/homepage" data-i18n="navHomepage">홈페이지 구독</a>
     <a href="https://ekodi.kr/ekodibiz/ai-agency/apply" data-i18n="navAgency">AI 구매·결제 위탁</a>
     <a href="https://ekodi.kr/ekodibiz/ai-agency/university" data-i18n="navUniversity">대학 계약조회</a>
+    <a href="https://ekodi.kr/ekodibiz/refund" data-i18n="refund">환불정책</a>
   </nav>
 </header>
 <main>
@@ -79,6 +85,7 @@
   <nav aria-label="푸터 메뉴" data-i18n-aria="footerNavLabel"><a href="https://ekodi.kr/privacy" data-i18n="privacy">개인정보처리방침</a><a href="https://ekodi.kr/terms" data-i18n="terms">이용약관</a><a href="https://ekodi.kr/ekodibiz/refund" data-i18n="refund">환불정책</a><a href="https://ekodi.kr/">EKODI</a></nav>
 </footer>
 <script src="/site.js" defer></script>
+<script src="https://ekodi.kr/shell/unified-user-auth.js" defer></script>
   <script src="https://ekodi.kr/shell/native-visit-beacon.js" defer></script>
 <script src="https://ekodi.kr/shell/user-ui-footer.js" defer></script>
 </body>

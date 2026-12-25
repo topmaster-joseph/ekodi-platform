@@ -27,6 +27,13 @@ export function assertSafeAgencyShareUrl(value,route){
     'Share URL must contain no receipt token, admin key, query, fragment, userinfo or aliases');
   return true;
 }
+// VISIT-BEACON-EXEMPT-001: 모든 공개 화면은 익명 방문 집계를 한 번 보낸다(platform-wide). 점검에서는 여전히 차단하되
+// 위탁 화면의 쓰기로 세지 않는다. 주소·방식·본문 항목이 정확히 같을 때만 예외이고 그 밖의 쓰기는 모두 실패다.
+export function isBlockedVisitBeacon(method,value,body=''){
+  if(String(method).toUpperCase()!=='POST'||String(value)!==ORIGIN+'/api/telemetry/visit')return false;
+  try{return Object.keys(JSON.parse(body||'')).every(key=>['sid','site_id','site_path','surface'].includes(key));}
+  catch{return false;}
+}
 function assertThat(condition,reason){assert.ok(condition,reason);}
 
 async function inspectScreen(browser,route,width,outDir){
@@ -60,7 +67,8 @@ async function inspectScreen(browser,route,width,outDir){
       allowed=url.origin===ORIGIN && SAFE_METHODS.has(request.method().toUpperCase());
     }catch{}
     if(!allowed){
-      if(!SAFE_METHODS.has(request.method().toUpperCase()))deniedWrites.push(request.method());
+      if(!SAFE_METHODS.has(request.method().toUpperCase())&&
+        !isBlockedVisitBeacon(request.method(),request.url(),request.postData()||''))deniedWrites.push(request.method());
       return routeHandler.abort('blockedbyclient');
     }
     return routeHandler.continue();

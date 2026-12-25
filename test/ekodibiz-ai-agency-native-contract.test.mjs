@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {agencyNativePlan,assertSafeAgencyShareUrl,ORIGIN,AGENCY_PREFIX,ROUTES,WIDTHS}
+import {agencyNativePlan,assertSafeAgencyShareUrl,isBlockedVisitBeacon,ORIGIN,AGENCY_PREFIX,ROUTES,WIDTHS}
   from '../scripts/verify-ekodibiz-ai-agency-native.mjs';
 
 test('agency native plan covers every canonical route and responsive width without credentials',()=>{
@@ -30,6 +30,16 @@ test('canonical share validation rejects receipts, fragments, credentials, redir
     ])assert.throws(()=>assertSafeAgencyShareUrl(bad,route));
   }
   assert.throws(()=>assertSafeAgencyShareUrl(ORIGIN+AGENCY_PREFIX+'/apply','unknown'));
+});
+
+test('only the exact anonymous visit beacon is exempt from the no-write rule',()=>{
+  const body=JSON.stringify({sid:'x',site_id:'biz',site_path:'ekodibiz',surface:'public'});
+  const url=ORIGIN+'/api/telemetry/visit';
+  assert.equal(isBlockedVisitBeacon('POST',url,body),true);
+  for(const [method,target,data] of [['PUT',url,body],['POST',url+'?a=1',body],['POST',ORIGIN+'/api/telemetry/visits',body],
+    ['POST',ORIGIN+'/ekodibiz/api/ai-agency/applications',body],['POST','https://evil.invalid/api/telemetry/visit',body],
+    ['POST',url,JSON.stringify({sid:'x',email:'a@b.c'})],['POST',url,''],['POST',url,'not json']])
+    assert.equal(isBlockedVisitBeacon(method,target,data),false,method+' '+target);
 });
 
 test('native agency browser proof is isolated and read-only, no form or payment actions',async()=>{
