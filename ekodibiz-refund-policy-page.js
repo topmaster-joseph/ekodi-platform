@@ -12,7 +12,7 @@ export const EKODIBIZ_OPERATOR = Object.freeze({
   businessRegistrationNumber: '213-13-01959',
   commerceRegistrationNumber: '2023-전남무안-0153',
   address: '전남광주통합특별시 무안군 청계면 백련동1길 17-4, 건물 1층',
-  email: 'joseph@ekodibiz.kr',
+  email: 'ekodibiz@gmail.com',
   phone: '010-3501-8542',
   manager: '정찬균',
 });

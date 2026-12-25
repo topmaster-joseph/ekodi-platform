@@ -201,7 +201,7 @@ async function ownerAlert(env,subject,body){
 // 동행 하단: 운영 사업자 정보(PG·본인확인기관 심사와 전자상거래법 제10조 표시 의무). 공통 푸터 설정을 단일 출처로 사용한다.
 function singlesFooter(){
  const o=EKODI_USER_FOOTER.operator,c=EKODI_USER_FOOTER.contact;
- const biz='운영 '+o.name+' · 대표 '+o.representative+' · 사업자등록번호 '+o.businessRegistrationNumber+' · 통신판매업신고 '+o.commerceRegistrationNumber+' · '+c.address+' · 전화 <a href="'+c.phoneHref+'">'+c.phone+'</a> · 문의 <a href="mailto:joseph@ekodibiz.kr">joseph@ekodibiz.kr</a>';
+ const biz='운영 '+o.name+' · 대표 '+o.representative+' · 사업자등록번호 '+o.businessRegistrationNumber+' · 통신판매업신고 '+o.commerceRegistrationNumber+' · '+c.address+' · 전화 <a href="'+c.phoneHref+'">'+c.phone+'</a> · 문의 <a href="mailto:ekodibiz@gmail.com">ekodibiz@gmail.com</a>';
  return '<footer><p><strong>EKODI 동행</strong><span>믿음으로 만나고 존중으로 이어집니다</span></p><a href="/singles/terms">동행 이용약관</a><a href="/singles/terms#refund">청약철회·환불</a><a href="/singles/privacy">동행 개인정보 안내</a><a href="/privacy">공통 개인정보 보호</a><a href="/terms">EKODI 이용약관</a><small class="singles-operator" data-singles-operator>'+biz+'</small></footer>';
 }
 function page(active='처음'){
