@@ -55,7 +55,7 @@ test('edge function validates QR input and only reflects fixed QR error codes',(
 test('guarded Presence release applies the QR migration after the base migrations, staging first',()=>{
   const loops=workflow.match(/for migration in [^;]+;/g)||[];
   assert.equal(loops.length,2);
-  for(const loop of loops)assert.match(loop,/presence_api_functions\.sql supabase\/migrations\/20261213030000_presence_qr_checkin\.sql supabase\/migrations\/20261213120000_presence_qr_approval\.sql supabase\/migrations\/20261213150000_presence_participation_overview\.sql supabase\/migrations\/20261219130000_presence_worship_checkin\.sql supabase\/migrations\/20261220090000_presence_attendance_manage\.sql;/);
+  for(const loop of loops)assert.match(loop,/presence_api_functions\.sql supabase\/migrations\/20261213030000_presence_qr_checkin\.sql supabase\/migrations\/20261213120000_presence_qr_approval\.sql supabase\/migrations\/20261213150000_presence_participation_overview\.sql supabase\/migrations\/20261219130000_presence_worship_checkin\.sql supabase\/migrations\/20261220090000_presence_attendance_manage\.sql supabase\/migrations\/20261225130000_presence_checkin_window_6h\.sql;/);
   assert.match(workflow,/test\/presence-qr-checkin\.test\.mjs/);
 });
 
