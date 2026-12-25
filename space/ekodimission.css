@@ -619,3 +619,4 @@ a.mission-event-fact{color:var(--accent)}
 .aa-tabs button[aria-selected=true]{background:#fff;color:var(--accent);box-shadow:0 1px 3px rgba(23,32,25,.16)}
 .aa-panel[hidden]{display:none!important}
 .apply-form[hidden]{display:none!important}
+.aa-count:not(:empty){margin-left:.35em}
