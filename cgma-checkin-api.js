@@ -13,6 +13,8 @@
 export const CGMA_CHECKIN_PATH = '/cgma-checkin';
 export const CHECKIN_PUBLIC_URL = 'https://ekodi.kr/cgma/checkin/';
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{2,39}$/;
+// EKODI-PARTICIPATION-SUPERADMIN-002: 명단 밖 대신 등록·기록 수정·행사 삭제는 최고관리자 두 계정만(서버가 확인한 세션 이메일 기준).
+const SUPERADMINS = new Set(['topmaster.joseph@gmail.com', 'joseph@ekodi.kr']);
 const FAILURE_WINDOW_MS = 10 * 60 * 1000;
 const FAILURE_LIMIT = 15;
 const ROSTER_TTL_MS = 2 * 60 * 1000;
@@ -122,7 +124,7 @@ export async function handleCgmaCheckin(request, env, deps) {
   await ensureCheckinSchema(db);
   const rest = url.pathname.slice(root.length).replace(/\/+$/, '');
   const now = () => new Date().toISOString();
-  const getEvent = slug => SLUG_RE.test(slug) ? db.prepare(`SELECT * FROM cgma_checkin_events WHERE slug=?`).bind(slug).first() : null;
+  const getEvent = slug => SLUG_RE.test(slug) ? db.prepare(`SELECT * FROM cgma_checkin_events WHERE slug=? AND status<>'deleted'`).bind(slug).first() : null;
   const body = async () => { try { return await request.json(); } catch { return {}; } };
 
   // ── 공개: 행사 안내 ──
@@ -177,9 +179,11 @@ export async function handleCgmaCheckin(request, env, deps) {
   const auth = await deps.adminSession(request, env);
   if (!auth?.session) return auth?.response || reply({ authenticated:false }, 401);
   const actor = String(auth.session.email || '');
+  const superadmin = SUPERADMINS.has(actor.trim().toLowerCase());
+  const superOnly = () => reply({ error:'최고관리자만 할 수 있습니다.', code:'CGMA_CHECKIN_SUPERADMIN_REQUIRED' }, 403);
   if (rest === '/events' && request.method === 'GET') {
-    const rows = await db.prepare(`SELECT e.*, (SELECT COUNT(*) FROM cgma_checkin_records r WHERE r.event_slug=e.slug) AS attendance FROM cgma_checkin_events e ORDER BY starts_at DESC LIMIT 100`).all();
-    return reply({ ok:true, events:(rows.results || []).map(row => ({ ...publicEvent(row), attendance:Number(row.attendance || 0) })) });
+    const rows = await db.prepare(`SELECT e.*, (SELECT COUNT(*) FROM cgma_checkin_records r WHERE r.event_slug=e.slug) AS attendance FROM cgma_checkin_events e WHERE e.status<>'deleted' ORDER BY starts_at DESC LIMIT 100`).all();
+    return reply({ ok:true, superadmin, events:(rows.results || []).map(row => ({ ...publicEvent(row), attendance:Number(row.attendance || 0) })) });
   }
   if (rest === '/events' && request.method === 'POST') {
     const event = normalizeEventInput(await body());
@@ -215,7 +219,43 @@ export async function handleCgmaCheckin(request, env, deps) {
       .bind(crypto.randomUUID(), event.slug, member.no, member.store, member.name, at, actor, 'member:' + member.no).run();
     return reply({ ok:true, result:inserted?.meta?.changes ? 'checked' : 'already', store:member.store, name:member.name });
   }
+  m = rest.match(/^\/events\/([a-z0-9-]+)$/);
+  if (m && request.method === 'DELETE') {
+    if (!superadmin) return superOnly();
+    const event = await getEvent(m[1]);
+    if (!event) return reply({ error:'행사를 찾을 수 없습니다.', code:'CGMA_CHECKIN_EVENT_NOT_FOUND' }, 404);
+    // 처음 심어 둔 행사가 다시 살아나지 않도록 행은 'deleted' 표시로 남기고 출석 기록만 지운다. 같은 코드로 다시 만들면 새로 열린다.
+    await db.batch([
+      db.prepare(`DELETE FROM cgma_checkin_records WHERE event_slug=?`).bind(event.slug),
+      db.prepare(`UPDATE cgma_checkin_events SET status='deleted', updated_at=? WHERE slug=?`).bind(now(), event.slug),
+    ]);
+    return reply({ ok:true, deleted:event.slug });
+  }
+  const person = input => { const store = String(input.store || '').trim(), name = String(input.name || '').trim(); return name.length < 1 || name.length > 30 || store.length > 60 || /[<>]/.test(store + name) ? null : { store, name }; };
+  m = rest.match(/^\/events\/([a-z0-9-]+)\/people$/);
+  if (m && request.method === 'POST') {
+    if (!superadmin) return superOnly();
+    const event = await getEvent(m[1]);
+    if (!event) return reply({ error:'행사를 찾을 수 없습니다.', code:'CGMA_CHECKIN_EVENT_NOT_FOUND' }, 404);
+    const p = person(await body());
+    if (!p) return reply({ error:'성명을 확인해 주세요.', code:'CGMA_CHECKIN_INVALID' }, 400);
+    const inserted = await db.prepare(`INSERT OR IGNORE INTO cgma_checkin_records (id,event_slug,kind,member_no,store,name,method,checked_at,actor,dedupe_key) VALUES (?,?,'guest',NULL,?,?,'manual',?,?,?)`)
+      .bind(crypto.randomUUID(), event.slug, p.store, p.name, now(), actor, 'guest:' + normalizeKey(p.store) + '|' + normalizeKey(p.name)).run();
+    return reply({ ok:true, result:inserted?.meta?.changes ? 'checked' : 'already', ...p });
+  }
   m = rest.match(/^\/events\/([a-z0-9-]+)\/records\/([0-9a-f-]{36})$/);
+  if (m && request.method === 'POST') {
+    if (!superadmin) return superOnly();
+    const p = person(await body());
+    if (!p) return reply({ error:'성명을 확인해 주세요.', code:'CGMA_CHECKIN_INVALID' }, 400);
+    const row = await db.prepare(`SELECT kind,dedupe_key FROM cgma_checkin_records WHERE event_slug=? AND id=?`).bind(m[1], m[2]).first();
+    if (!row) return reply({ error:'출석 기록을 찾을 수 없습니다.', code:'CGMA_CHECKIN_RECORD_NOT_FOUND' }, 404);
+    // 정회원 기록은 회원번호로 중복을 막으므로 열쇠를 그대로 두고 표기만 고친다.
+    const key = row.kind === 'guest' ? 'guest:' + normalizeKey(p.store) + '|' + normalizeKey(p.name) : row.dedupe_key;
+    try { await db.prepare(`UPDATE cgma_checkin_records SET store=?,name=?,dedupe_key=?,actor=? WHERE event_slug=? AND id=?`).bind(p.store, p.name, key, actor, m[1], m[2]).run(); }
+    catch (error) { if (!/UNIQUE/i.test(String(error?.message || error))) throw error; return reply({ error:'같은 상호·성명의 출석 기록이 이미 있습니다.', code:'CGMA_CHECKIN_DUPLICATE' }, 409); }
+    return reply({ ok:true, ...p });
+  }
   if (m && request.method === 'DELETE') {
     const result = await db.prepare(`DELETE FROM cgma_checkin_records WHERE event_slug=? AND id=?`).bind(m[1], m[2]).run();
     return reply({ ok:true, deleted:Number(result?.meta?.changes || 0) });
