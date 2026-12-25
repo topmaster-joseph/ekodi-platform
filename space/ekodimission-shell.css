@@ -390,3 +390,21 @@ a.mission-auth-state{color:var(--mission-muted);text-decoration:none}a.mission-a
   .mission-footer-links,.mission-footer-legal{justify-content:flex-start;gap:.1rem .95rem}
   .mission-footer-links{padding-top:.45rem;border-top:1px solid var(--mission-line)}
 }
+
+/* MISSION-HEADER-ONE-SCREEN-001 (2026-12-26 소유자 지시): 머리글 메뉴는 모두 한 화면에(접는 「메뉴」·「더보기」 없음),
+   스크롤해도 상단에 고정. 배경은 화면 폭 전체로 이어 보이게 한다(내용 폭은 그대로). */
+.mission-site-header{position:sticky;top:0;z-index:90;background:rgba(251,249,244,.95);-webkit-backdrop-filter:saturate(1.2) blur(10px);backdrop-filter:saturate(1.2) blur(10px);box-shadow:0 0 0 100vmax rgba(251,249,244,.95),0 1px 0 100vmax rgba(49,92,70,.10);clip-path:inset(0 -100vmax -1px -100vmax)}
+html{scroll-padding-top:76px}
+.mission-site-header nav>.mission-nav-more,.mission-site-header nav>.mission-nav-mobile{display:none!important}
+.mission-site-header nav>a{display:inline-block!important}
+@media(max-width:850px){
+  html{scroll-padding-top:112px}
+  .mission-site-header{display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:.3rem;padding:.5rem .75rem .35rem}
+  .mission-site-header .mission-brand{grid-column:1;grid-row:1}
+  .mission-site-header .mission-auth-actions{grid-column:2;grid-row:1}
+  .mission-site-header nav{grid-column:1/-1;grid-row:2;display:grid!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-items:center;gap:.15rem;width:100%;max-width:none;margin:0;padding:0;overflow:visible}
+  .mission-site-header nav>a{display:block!important;text-align:center;font-size:.82rem;line-height:1.3;padding:.42rem 0;border-radius:.55rem;white-space:nowrap}
+  .mission-site-header nav>a[aria-current="page"]{background:rgba(49,92,70,.10);color:var(--mission-ink)}
+  .mission-site-header nav .mission-language{grid-column:auto}
+}
+@media(max-width:360px){.mission-site-header nav>a{font-size:.74rem}}
