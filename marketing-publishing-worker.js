@@ -106,7 +106,7 @@ async function automationSnapshot(request,env,subject) {
   const [profiles,connections,channels,jobs,policy]=await Promise.all([
     listAutomationProfiles(env,subject),
     listManagedConnections(env,subject),
-    env.DB.prepare('SELECT id,provider,channel_type,display_name,external_account_id,status,config_json,last_check_at,last_error,created_at,updated_at FROM marketing_publish_channels WHERE subject_type=? AND subject_key=? ORDER BY id DESC').bind(subject.type,subject.key).all(),
+    env.DB.prepare('SELECT id,provider,channel_type,display_name,external_account_id,status,config_json,last_check_at,last_error,created_at,updated_at FROM marketing_publish_channels WHERE subject_type=? AND subject_key=? AND config_json NOT LIKE \'%"removedAt"%\' ORDER BY id DESC').bind(subject.type,subject.key).all(), // 삭제한 채널은 목록에 다시 나오지 않는다(CHANNEL-DELETE-LIST-001)
     env.DB.prepare('SELECT id,channel_id,schedule_kind,scheduled_at,recurrence_rule,status,requested_by,attempt_count,max_attempts,next_attempt_at,external_post_url,last_error,published_at,created_at FROM marketing_publication_jobs WHERE subject_type=? AND subject_key=? ORDER BY created_at DESC LIMIT 50').bind(subject.type,subject.key).all(),
     getPolicy(env,subject),
   ]);
