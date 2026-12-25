@@ -34,10 +34,12 @@ function fakeDb({ channel = null, exists = null, paused = [] } = {}) {
 const manifest = (now) => ({ ok:true, json: async () => ({ items:[{ site:'ekodi-church', key:'ekodi-church-2026-12-11', title:'오늘의 말씀', caption:'c', linkUrl:'https://ekodi.kr/ekodichurch/', createdAt:new Date(now).toISOString(),
   assetUrl:'https://raw.githubusercontent.com/topmaster-joseph/ekodi-platform/media/shorts/ekodi-church/2026-12-11.mp4' }] }) });
 
-test('manifest is ingested only once a channel is connected, and only once', async () => {
+test('owned sites get the content for review before a channel is connected (SITE-AUTOPOST-MANAGE-001); other sites wait; each item only once', async () => {
   const now = Date.now();
   const noChannel = fakeDb();
-  assert.equal((await ingestShortsManifest({ DB:noChannel }, { fetcher: async () => manifest(now), now })).inserted, 0);
+  assert.equal((await ingestShortsManifest({ DB:noChannel }, { fetcher: async () => manifest(now), now })).inserted, 1);
+  const other = OWNED_TENANT_AUTOPOST_ROLLOUT.map(({ ownedDefault, ...item }) => item);
+  assert.equal((await ingestShortsManifest({ DB:fakeDb() }, { rollout:other, fetcher: async () => manifest(now), now })).inserted, 0);
   const connected = fakeDb({ channel:{ id:7 } });
   assert.equal((await ingestShortsManifest({ DB:connected }, { fetcher: async () => manifest(now), now })).inserted, 1);
   assert.match(connected.writes[0].sql, /auto_approved/);
