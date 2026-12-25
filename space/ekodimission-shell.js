@@ -279,35 +279,9 @@
     footer.classList.add('mission-footer');
     footer.prepend(inner);
   }
-  function mountDevotionAuthNextToAdmin(authRow, devotion){
-    const renderer=devotion.querySelector('[data-ekodi-devotion]');
-    if(!renderer)return;
-    const mount=()=>{
-      const adminBar=renderer.querySelector('.dv-adminbar');
-      if(!adminBar)return false;
-      let tools=renderer.querySelector('[data-mission-devotion-tools]');
-      if(!tools){
-        tools=document.createElement('div');
-        tools.className='mission-devotion-tools';
-        tools.dataset.missionDevotionTools='';
-        // The existing admin controls keep their event handlers and their detail
-        // views remain immediately beneath this common row.
-        adminBar.before(tools);
-      }
-      tools.append(adminBar,authRow);
-      return true;
-    };
-    // The shared devotional renderer is a module and usually mounts after this
-    // deferred shell. Observe only until its own lower admin row appears.
-    if(mount())return;
-    const observer=new MutationObserver(()=>{
-      if(mount())observer.disconnect();
-    });
-    observer.observe(renderer,{childList:true});
-  }
   function mountMissionAuth(){
-    const devotion=document.querySelector('main[data-mission-devotion]');
-    const target=devotion||document.querySelector('.mission-site-header');
+    // MISSION-CHROME-SAME-001 (2026-12-26 소유자 지시): 묵상을 포함한 모든 화면에서 로그인 전후 머리글이 같은 자리·같은 크기다.
+    const target=document.querySelector('.mission-site-header');
     if(!target)return null;
     const row=document.createElement('div');
     row.className='mission-auth-actions';
@@ -329,7 +303,6 @@
     // 사용자명은 선교회 마이페이지로 가고, 사이트관리·플랫폼관리는 마이페이지의 탭에서 연다(권한은 서버 확인).
     row.append(state,login,logout);
     target.append(row);
-    if(devotion)mountDevotionAuthNextToAdmin(row,devotion);
     return {state,login,logout};
   }
   const missionAuthUi=mountMissionAuth();
