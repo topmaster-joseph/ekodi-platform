@@ -165,9 +165,36 @@ function trimHero(node){
     else n.style.setProperty('display','none','important');
   }
 }
+// SITE-MYPAGE-TIDY-001 (2026-12-26 소유자 지시: 큐티인·공방·체험·메신저도 다른 사이트처럼).
+// 본문 밖에 따로 있는 첫 화면 소개·주문 막대도 마이페이지에서는 숨긴다(사이트별로 정확히 지정).
+const VIEW_HIDE={qtin:'body>header.top,body>.bar'};
+// 자체 마이페이지 주소가 첫 화면 전체와 함께 열리는 사이트는 그 사람의 내용 칸만 남긴다.
+const OWN_FOCUS={gongbang:'#gb-view'};
+function hideNode(n){if(getComputedStyle(n).display!=='none')n.style.setProperty('display','none','important');}
+// 사이트 머리글이 첫 화면 본문 안에 있어 본문과 함께 숨은 화면(체험·메신저): 공통 예비 머리글(사이트 이름·계정)을 대신 보인다.
+function reviveHeader(){
+  if([...document.querySelectorAll('header')].some(h=>h.getClientRects().length&&!h.closest('[data-ekodi-site-mypage]')))return;
+  const spare=document.querySelector('body>.ekodi-user-ui-fallback-header');if(!spare)return;
+  spare.style.setProperty('display','block','important');
+  const brand=spare.querySelector('.ekodi-user-ui-fallback-header__brand');
+  if(brand&&!brand.textContent.trim()){brand.textContent=document.title.split(/[·|—]/)[0].trim().slice(0,20)||'EKODI';brand.href='/'+first+'/';brand.setAttribute('aria-label',brand.textContent+' 홈');}
+  const auth=document.querySelector('.ekodi-unified-auth'),nav=spare.querySelector('[data-ekodi-header-actions]');
+  if(auth&&nav&&!spare.contains(auth))nav.append(auth);
+}
+let touched=false;
+for(const type of ['wheel','touchstart','keydown','pointerdown'])window.addEventListener(type,()=>{touched=true;},{passive:true,once:true});
+function focusOwn(){
+  if(!ownPage||!root||root.hidden||state?.current!=='my')return;
+  const keep=OWN_FOCUS[first]&&document.querySelector(OWN_FOCUS[first]);if(!keep)return;
+  for(const n of [...keep.parentElement.children])if(n!==keep&&n!==root&&!n.contains(root)&&!SKIP_TAGS.includes(n.tagName))hideNode(n);
+  if(!touched&&window.scrollY>0)window.scrollTo(0,0);
+}
 function settle(){
+  focusOwn();
   if(!viewMode||!root||root.hidden)return;
+  if(VIEW_HIDE[first])for(const n of document.querySelectorAll(VIEW_HIDE[first]))hideNode(n);
   showOriginal(state.container,root,false); // 자료를 받은 뒤 늦게 나타나는 본문(소셜·경영)도 숨긴다.
+  reviveHeader();
   // 숨겨 둔 예비 머리글이 먼저 있는 화면이 있어(서점 등) 실제로 보이는 머리글을 쓴다.
   const header=[...document.querySelectorAll('header')].find(h=>h.getClientRects().length&&!h.closest('section,article,[data-ekodi-site-mypage]'));if(!header)return;
   if(header.querySelector('h1')&&header.getBoundingClientRect().height>300)trimHero(header);
@@ -175,10 +202,11 @@ function settle(){
   // padding-top 은 공통 머리글이 고정 머리글 자리만큼 넣는 값이라 건드리지 않고, 여백(margin)으로만 내린다.
   root.style.removeProperty('margin-top');
   const tab=state?.tabs.querySelector('button:not([hidden])')?.getBoundingClientRect();if(!tab||!tab.width)return;
-  let low=getComputedStyle(header).position==='fixed'?header.getBoundingClientRect().bottom:0;
+  const stuck=getComputedStyle(header).position==='fixed';
+  let low=stuck?header.getBoundingClientRect().bottom:0;
   for(const n of header.querySelectorAll('a,button')){const r=n.getBoundingClientRect();if(r.width&&r.height&&n.checkVisibility?.({opacityProperty:true,visibilityProperty:true})!==false)low=Math.max(low,r.bottom);}
   const cover=document.elementFromPoint(tab.left+tab.width/2,tab.top+tab.height/2);
-  if(cover&&header.contains(cover)&&low>tab.top&&low-tab.top<400)root.style.setProperty('margin-top',Math.ceil(low-tab.top+10+(parseFloat(getComputedStyle(root).marginTop)||0))+'px','important');
+  if((stuck||(cover&&header.contains(cover)))&&low>tab.top&&low-tab.top<400)root.style.setProperty('margin-top',Math.ceil(low-tab.top+10+(parseFloat(getComputedStyle(root).marginTop)||0))+'px','important');
 }
 function openPlatform(){try{window.open(platformAuth('/admin/'),'_blank','noopener');}catch{location.href=platformAuth('/admin/');}}
 function select(id,user){
@@ -430,7 +458,7 @@ async function run(){
   for(const ms of [0,1200,3500,8000])setTimeout(settle,ms);
   try{window.dispatchEvent(new CustomEvent('ekodi:site-mypage',{detail:{subject,platform:!state.tabButtons.platform.hidden,site:!state.tabButtons.site.hidden,role:data?.myPage?.role||''}}));}catch{}
 }
-window.EKODISiteMypage=Object.freeze({version:'2026-12-25.v5',select:id=>select(TAB_ALIASES[id]||'my',true),refresh:()=>{lastKey='';run();}});
+window.EKODISiteMypage=Object.freeze({version:'2026-12-26.v6',select:id=>select(TAB_ALIASES[id]||'my',true),refresh:()=>{lastKey='';run();}});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run();
 window.addEventListener('storage',e=>{if(!e.key||TOKEN_KEY.test(e.key)){lastKey='';run();}});
 window.addEventListener('ekodi:auth-state',e=>{if(e?.detail?.source==='site-mypage')return;lastKey='';run();});
