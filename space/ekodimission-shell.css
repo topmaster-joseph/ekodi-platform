@@ -364,16 +364,12 @@ a.mission-auth-state{color:var(--mission-muted);text-decoration:none}a.mission-a
 .mission-footer-bottom a{color:var(--mission-ink);text-decoration:none}
 .site-footer.mission-footer .ekodi-footer-traffic{margin-top:.8rem}
 
-/* MISSION-HEADER-MEMBER-ROW-001 (2026-12-20 소유자 모바일 캡처, /ekodimission/christmas):
-   로그인하면 「사용자명·마이페이지·로그아웃」이 한 줄에 함께 들어가 브랜드 칸이 0으로 줄고,
-   「메뉴」와 KO·EN 버튼이 「에코디선교회 / EKODI MISSION」 글자 위에 겹쳤다.
-   휴대폰 폭에서는 첫 줄 = 브랜드 + 메뉴 + KO·EN, 둘째 줄 = 계정 버튼(오른쪽 정렬)로 나눈다. */
-@media(max-width:620px){
-  .mission-site-header:has(.mission-auth-actions.is-member){grid-template-columns:minmax(0,1fr) auto}
-  .mission-site-header .mission-auth-actions.is-member{grid-column:1/-1;grid-row:2;justify-content:flex-end;max-width:none;margin-top:.05rem;gap:.35rem}
-  .mission-site-header .mission-auth-actions.is-member .mission-auth-state{max-width:150px}
-  .mission-site-header .mission-brand{min-width:0}
-  .mission-site-header .mission-brand strong,.mission-site-header .mission-brand small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* MISSION-HEADER-MEMBER-ROW-002 (2026-12-26 소유자 모바일 캡처): 메뉴가 둘째 줄로 펼쳐진 뒤 계정 줄과 겹쳤다.
+   첫 줄 = 브랜드 + 「이름 · 로그아웃」, 둘째 줄 = 메뉴. 이름이 길면 이름만 말줄임한다. */
+@media(max-width:850px){
+  .mission-site-header .mission-auth-actions.is-member,.mission-site-header .mission-auth-actions.has-admin{grid-column:2;grid-row:1;justify-content:flex-end;max-width:100%;margin:0;gap:.3rem}
+  .mission-site-header .mission-auth-actions.is-member .mission-auth-state{max-width:min(34vw,150px)}
+  .mission-site-header .mission-brand strong,.mission-site-header .mission-brand small{white-space:nowrap}
 }
 /* MISSION-FOOTER-003 (owner 2026-12-24 「푸터 배치 조정」): 넓은 화면은 소개·바로가기 두 칸, 휴대폰은 한 줄에 한 가지씩 */
 .mission-footer-inner{grid-template-columns:minmax(0,1fr) auto;column-gap:2rem;row-gap:.55rem;align-items:start}
@@ -408,3 +404,7 @@ html{scroll-padding-top:76px}
   .mission-site-header nav .mission-language{grid-column:auto}
 }
 @media(max-width:360px){.mission-site-header nav>a{font-size:.74rem}}
+
+/* MISSION-FOOTER-COPY-001 (2026-12-26 소유자 「헤더 및 푸터 표기 문구 개선」): 항목 이름을 붙이고, 휴대폰에서 「맨 위로」가 오른쪽 「도움」 탭에 가리지 않게 왼쪽에 둔다. */
+.mission-footer-info b{margin-right:.45em;color:var(--mission-ink);font-weight:750}
+@media(max-width:850px){.mission-footer-bottom{justify-content:flex-start;gap:.4rem 1.2rem}}

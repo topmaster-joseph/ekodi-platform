@@ -23,7 +23,7 @@ test('Mission devotion uses exact Mission home header/footer public shell, no fo
   assert.match(devotion,/<link rel="stylesheet" href="\/ekodimission\/assets\/shell.css">/);
   assert.match(devotion,/<script src="\/ekodimission\/assets\/shell.js" defer><\/script>/);
   assert.match(shell,/function normalizeMissionFooter\(\)/);
-  assert.match(shell,/'© 2026 EKODI MISSION · ekodi\.kr\/ekodimission'/,'모든 선교회 화면이 같은 바닥글(2026-12-19 개선)');
+  assert.match(shell,/'© 2026 에코디선교회'/,'모든 선교회 화면이 같은 바닥글(2026-12-19 개선)');
   assert.match(chrome,/main\[data-mission-devotion\]\{\s*width:100%;max-width:840px/);
   assert.doesNotMatch(chrome,/body:has\(main\[data-mission-devotion\]\) \.mission-site-header,\s*body:has\(main\[data-mission-devotion\]\) \.site-footer,\s*main\[data-mission-devotion\]/);
   assert.doesNotMatch(chrome,/body:has\(main\[data-mission-devotion\]\) \.site-footer\{padding-top/);

@@ -38,3 +38,11 @@ test('선교회 머리글: 메뉴 모두 한 화면(접는 메뉴 숨김), 상�
   assert.doesNotMatch(shell, /anchor\('\/ekodimission\/my\/',christmasT\('마이페이지'/);
   assert.doesNotMatch(shell, /anchor\('\/ekodichurch\/my\/\?tab=newsletter'/);
 });
+
+test('MISSION-HEADER-MEMBER-ROW-002 · MISSION-FOOTER-COPY-001: 로그인 이름은 첫 줄, 메뉴는 둘째 줄 · 바닥글은 항목 이름과 함께', () => {
+  const css = read('space/ekodimission-shell.css'), shell = read('space/ekodimission-shell.js');
+  assert.match(css, /\.mission-auth-actions\.is-member,[^{]*\{grid-column:2;grid-row:1/);
+  assert.doesNotMatch(css, /\.is-member\{grid-column:1\/-1;grid-row:2/);
+  assert.match(shell, /매주 토요일 오전 11시 \(특별모임은 따로 안내\)/);
+  assert.match(shell, /선교회 후원금은 영수증을 발급하지 않습니다/);
+});
