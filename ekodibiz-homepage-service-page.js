@@ -7,6 +7,7 @@ import {homepageDesignOwnerClient,HOMEPAGE_OWNER_EDITOR_VERSION} from './homepag
 // 기존 신청·자동 개설 RPC를 재사용하고 공통 문의 API로 담당자에게 제안·후속 업무를 알린다.
 // 예상 구독료 계산은 estimateHomepageSubscription() 하나만 정본으로 쓰고, 같은 함수 원문을 브라우저에 그대로 싣는다.
 import { buildHomepageSalesPlan } from './homepage-sales-automation.js';
+import { EKODIBIZ_OPERATOR, EKODIBIZ_CHROME_CSS, ekodiBizHeaderHtml, ekodiBizFooterHtml } from './ekodibiz-refund-policy-page.js';
 export const EKODIBIZ_HOMEPAGE_SERVICE_PATH = '/homepage';
 export const EKODIBIZ_HOMEPAGE_SERVICE_URL = 'https://ekodi.kr/homepage';
 export const EKODIBIZ_HOMEPAGE_ADMIN_PATH = '/homepage/admin';
@@ -29,11 +30,7 @@ export function featureStatus(text = '') {
   return 'setup';
 }
 
-const OPERATOR = Object.freeze({
-  name: '에코디비즈', representative: '정찬균', businessRegistrationNumber: '213-13-01959',
-  address: '전남광주통합특별시 무안군 청계면 백련동1길 17-4, 건물 1층',
-  email: 'joseph@ekodibiz.kr', phone: '010-3501-8542', manager: '정찬균',
-});
+const OPERATOR = EKODIBIZ_OPERATOR;
 
 // 요금 정본 (부가세 포함, 원)
 export const HOMEPAGE_PRICING = Object.freeze({
@@ -263,10 +260,6 @@ export function ekodiBizHomepageServiceHtml() {
     :root{color-scheme:light dark;--bg:#f7f7f3;--card:#fff;--text:#17211c;--muted:#59635d;--line:#dfe4df;--accent:#1f6b4f;--soft:#eef5f0;--ok:#1f6b4f;--err:#a3302a}
     @media(prefers-color-scheme:dark){:root{--bg:#101512;--card:#18201b;--text:#edf4ef;--muted:#b0bbb4;--line:#344038;--accent:#8fd2ad;--soft:#202c25;--ok:#8fd2ad;--err:#ff9b93}}
     *{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;line-height:1.7}
-    .topbar{position:sticky;top:0;z-index:5;min-height:64px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px max(16px,calc((100vw - 1040px)/2));border-bottom:1px solid var(--line);background:var(--card)}
-    .brand{font-weight:900;letter-spacing:.08em;color:var(--text);text-decoration:none}.topbar nav{display:flex;flex-wrap:wrap;gap:2px}
-    .topbar nav a{display:inline-flex;min-height:44px;align-items:center;padding:8px 10px;border-radius:9px;font-size:14px;color:var(--text);text-decoration:none}
-    .topbar nav a[aria-current="page"],.topbar nav a:hover{background:var(--soft);color:var(--accent)}
     main{flex:1;width:100%;max-width:1040px;margin:0 auto;padding:28px 16px 64px}
     section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,4vw,34px);margin-bottom:18px}
     h1{margin:0 0 .4rem;font-size:clamp(1.6rem,5vw,2.3rem);letter-spacing:-.03em}h2{margin:0 0 .7rem;font-size:1.2rem}h3{margin:.2rem 0 .3rem;font-size:1.08rem}
@@ -275,12 +268,13 @@ export function ekodiBizHomepageServiceHtml() {
     .table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.93rem;min-width:620px}
     th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top}thead th{background:var(--soft);color:var(--text)}tbody th{color:var(--text);white-space:nowrap}.num{text-align:right;white-space:nowrap}
     ul{padding-left:1.2rem}.note{font-size:.88rem}
-    [role=tablist]{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px;scrollbar-width:thin}
+    [role=tablist]{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
     [role=tab]{flex:0 0 auto;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--text);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
     [role=tab][aria-selected=true]{background:var(--accent);border-color:var(--accent);color:#fff}
     .panel{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--bg)}
     .feat{columns:2;column-gap:24px}.feat li{break-inside:avoid}.rec{color:var(--text)}.big{font-size:1.25rem;color:var(--accent)}
     .ghost{min-height:44px;padding:8px 16px;border:1px solid var(--accent);border-radius:999px;background:transparent;color:var(--accent);font:inherit;font-weight:800;cursor:pointer}
+    form,.step,.audience-grid,fieldset{min-width:0}form,.step{grid-template-columns:minmax(0,1fr)}
     form{display:grid;gap:12px}.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
     label{display:grid;gap:6px;font-size:14px;font-weight:700;color:var(--text)}
     input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;background:var(--bg);color:var(--text)}textarea{min-height:100px}
@@ -294,13 +288,10 @@ export function ekodiBizHomepageServiceHtml() {
     @media(prefers-color-scheme:dark){.cta,button[type=submit],[role=tab][aria-selected=true]{color:#0d1a14}}
     .status{min-height:1.4em;font-weight:700}.status.ok{color:var(--ok)}.status.error{color:var(--err)}
     .done{display:none;padding:18px;border-radius:14px;background:var(--soft);border:1px solid var(--line)}.done strong{color:var(--text)}
-    .footer{width:min(1040px,calc(100% - 32px));margin:0 auto 28px;padding:24px 0;border-top:1px solid var(--line);text-align:center;color:var(--muted);font-size:14px}
-    .foot-info{margin:.2rem 0;word-break:keep-all;line-height:1.75}.foot-info .fi{white-space:nowrap}.foot-info .fa{white-space:normal}.foot-info .fi+.fi::before{content:"·";margin:0 .5em;color:var(--muted)}@media(max-width:640px){.foot-info .fi{display:block}.foot-info .fi+.fi::before{content:none}}
-    .footer nav{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px}.footer a{display:inline-flex;min-height:44px;align-items:center;color:var(--accent)}
     .service-details{border:1px solid var(--line);border-radius:14px;margin-bottom:18px;background:var(--card)}.service-details>summary{padding:16px 20px;font-weight:800;cursor:pointer}.service-details>section{margin:0;border:0;border-top:1px solid var(--line);border-radius:0}.calc{position:static}
     .audience-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.audience-choice{position:relative;display:flex;gap:9px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--bg);cursor:pointer}.audience-choice:has(input:checked){border:2px solid var(--accent);padding:13px;background:var(--soft)}.audience-choice input{width:18px;min-height:18px;height:18px;margin-top:5px;accent-color:var(--accent);flex:none}.audience-choice strong{display:block;font-size:16px}.audience-choice small{display:block;color:var(--muted);font-weight:400;font-size:14px;margin-top:4px}.audience-guide{margin:0;padding:12px;background:var(--soft);border-radius:10px;color:var(--text)}@media(max-width:640px){.audience-grid{grid-template-columns:1fr 1fr}.audience-choice{padding:11px}.audience-choice:has(input:checked){padding:10px}}
-    .page-tabs{position:sticky;top:64px;z-index:4;display:flex;gap:6px;overflow-x:auto;padding:8px 0;margin:0 0 12px;background:var(--bg)}
-    .page-tabs [role=tab]{font-size:15px;padding:10px 18px}
+    .page-tabs{position:sticky;top:var(--biz-header-h);z-index:4;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:8px 0;margin:0 0 12px;background:var(--bg)}.page-panel{scroll-margin-top:68px}
+    .page-tabs [role=tab]{font-size:15px;padding:8px 6px;line-height:1.3;word-break:keep-all}
     .hero{padding:clamp(16px,3vw,26px)}.hero .lead{margin:.3rem 0}
     .step{border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:10px;background:var(--card)}.step h3{display:flex;align-items:center;gap:8px;margin:0}.step .num{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-size:14px}
     .plan-choice,.audience-choice{word-break:keep-all;overflow-wrap:anywhere}.plan-choice>span,.audience-choice>span{min-width:0}.pc-price .per{font-size:.78em;font-weight:700;margin-left:1px;opacity:.8}.plan-grid .plan-choice b.pc-price{white-space:nowrap}@media(max-width:420px){.plan-grid .plan-choice{padding:10px 9px;gap:6px}.plan-grid .plan-choice b.pc-price{font-size:14.5px}}@media(max-width:340px){.plan-grid .plan-choice b.pc-price{font-size:13px}}
@@ -312,12 +303,12 @@ export function ekodiBizHomepageServiceHtml() {
     ${SHARED_ROW_CSS}
     .mine-card{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px;background:var(--card);display:grid;gap:8px}.mine-card h3{margin:0}.mine-card form{display:grid;gap:8px}.admin-box{border:2px dashed var(--accent);border-radius:14px;padding:12px 14px;margin-top:14px}.mgr-box summary{font-weight:800;cursor:pointer;min-height:40px;display:flex;align-items:center}.mgr h4{margin:.9rem 0 .3rem}.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}.thumbs figure{margin:0;display:grid;gap:4px}.thumbs img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}.thumbs button{min-height:32px;padding:2px 8px;font-size:12px}.file{display:inline-flex;gap:8px;align-items:center;font-weight:700;margin:.4rem 0}.file input{min-height:auto;border:0;padding:0}.mgr .item{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)}.mgr .item button{min-height:30px;padding:2px 10px;font-size:12px}.mgr form{display:grid;gap:6px;margin-bottom:8px}
     .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-    @media(max-width:640px){.plan-grid{grid-template-columns:1fr 1fr}.topbar{position:static}.page-tabs{top:0}.page-tabs [role=tab]{padding:8px 12px;font-size:14px}.actions{grid-template-columns:1fr}}
+    @media(max-width:640px){.plan-grid{grid-template-columns:1fr 1fr}.page-tabs{gap:4px;padding:6px 0}.page-tabs [role=tab]{min-height:48px;padding:4px 2px;border-radius:12px;font-size:13px}.actions{grid-template-columns:1fr}}
     :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
     .value-line{font-weight:700}.value-points{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:6px}.value-points li{font-size:15px;color:var(--muted,#555)}.value-points strong{color:var(--text);margin-right:6px}
     .process{margin:18px 0}.process h2{font-size:18px;margin:0 0 8px}.process-list{margin:0;padding-left:22px;display:grid;gap:6px}.process-list strong{margin-right:8px}.process-list span{font-size:14px;color:var(--muted,#555)}.event-banner{margin:12px 0 0;padding:10px 14px;border-radius:12px;background:var(--soft,#f4efe6);font-size:15px}.event-banner strong{margin-right:6px}.maint{margin:6px 0 10px}.showcase{margin:18px 0}.showcase h2{font-size:18px;margin:0 0 8px}.showcase-list{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.showcase-list li{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.showcase-list a{font-weight:800;display:block}.showcase-list span{font-size:13px;color:var(--muted,#555)}
     @media(max-width:640px){.showcase-list{grid-template-columns:1fr}}
-    @media(max-width:640px){.row,.row3{grid-template-columns:1fr}.feat{columns:1}.topbar{flex-wrap:wrap}table{min-width:0}thead{display:none}tr{display:block;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;padding:4px 0}th,td{display:block;border:0;padding:6px 12px}tbody th{white-space:normal;background:var(--soft);border-radius:12px 12px 0 0;margin-top:-4px}td[data-label]::before{content:attr(data-label);display:block;font-size:13px;font-weight:800;color:var(--text)}.num{text-align:left}}
+    @media(max-width:640px){.row,.row3{grid-template-columns:1fr}.feat{columns:1}table{min-width:0}thead{display:none}tr{display:block;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;padding:4px 0}th,td{display:block;border:0;padding:6px 12px}tbody th{white-space:normal;background:var(--soft);border-radius:12px 12px 0 0;margin-top:-4px}td[data-label]::before{content:attr(data-label);display:block;font-size:13px;font-weight:800;color:var(--text)}.num{text-align:left}}
 
     /* 2026-12-09 호감형 디자인: 따뜻한 크림·딥그린·앰버, 휴대폰 완성 예시, 아이콘 카드, 단계 카드 */
     :root{--bg:#faf7f0;--warm:#f3ead8;--amber:#c9822b}
@@ -326,7 +317,7 @@ export function ekodiBizHomepageServiceHtml() {
     .hp-hero::after{content:"";position:absolute;right:-90px;top:-90px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(201,130,43,.22),transparent 70%);pointer-events:none}
     .hp-hero,.value-points,.process-list,.event-banner{word-break:keep-all}.hp-hero h1{font-size:clamp(1.75rem,5.4vw,2.7rem);line-height:1.25;margin:.6rem 0 .7rem}.hp-hero h1 em{font-style:normal;color:var(--accent);background:linear-gradient(transparent 62%,rgba(201,130,43,.28) 62%)}
     .hp-cta-row{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 6px}.hp-cta-row .cta{margin:0;box-shadow:0 8px 20px rgba(31,107,79,.25)}.ghost-link{background:transparent!important;color:var(--accent)!important;border:2px solid var(--accent);box-shadow:none!important}
-    .hp-price-note{font-size:14px;margin:.4rem 0 0}
+    .hp-price-note{font-size:14px;margin:.4rem 0 0}.hp-mine-link{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-weight:800;text-underline-offset:3px}
     .hp-phone{margin:0;justify-self:center;width:min(270px,100%)}.hp-phone figcaption{text-align:center;font-size:12px;color:var(--muted);margin-top:8px}
     .hp-phone-screen{border:9px solid #1b221e;border-radius:34px;overflow:hidden;background:var(--card);box-shadow:0 24px 50px rgba(0,0,0,.22);transform:rotate(2deg)}
     .hp-phone-screen>img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
@@ -349,28 +340,21 @@ export function ekodiBizHomepageServiceHtml() {
     @media(prefers-color-scheme:dark){.hp-phone-btns i{color:#0d1a14}.process-list li::before{color:#0d1a14}}
     @media(max-width:860px){.value-points{grid-template-columns:1fr 1fr}.process-list{grid-template-columns:1fr 1fr}}
     @media(max-width:640px){.hp-hero{grid-template-columns:1fr}.hp-phone{width:min(230px,78%)}.value-points{grid-template-columns:1fr 1fr}.value-points li{padding:13px}.process-list{grid-template-columns:1fr}.event-banner{flex-direction:column;align-items:flex-start}}
+    @media(max-width:340px){.page-tabs [role=tab]{font-size:12px;letter-spacing:-.03em}}${EKODIBIZ_CHROME_CSS}
     @media(prefers-reduced-motion:reduce){.value-points li,.showcase-list li{transition:none}.hp-phone-screen{transform:none}}
   </style>
 </head>
 <body>
-<header class="topbar" data-site-shell="header" role="banner">
-  <a class="brand" href="/ekodibiz" aria-label="에코디비즈 홈">EKODIBIZ</a>
-  <nav aria-label="에코디비즈 주요 메뉴">
-    <a href="/ekodibiz/#business">사업분야</a>
-    <a href="/homepage" aria-current="page">홈페이지 구독</a>
-    <a href="#apply">구독 신청</a>
-    <a href="#mine" data-goto="minePanel">내 홈페이지</a>
-    <a href="/ekodibiz/refund">환불정책</a>
-  </nav>
-</header>
+${ekodiBizHeaderHtml('homepage')}
 <main data-ekodibiz-homepage-service="${EKODIBIZ_HOMEPAGE_SERVICE_VERSION}" data-homepage-owner-editor-version="${HOMEPAGE_OWNER_EDITOR_VERSION}">
   <section class="hero hp-hero">
     <div class="hp-hero-copy">
       <span class="badge">제작비 0원 · 월 9,900원부터</span>
       <h1>우리 가게, 우리 교회의 첫인상을<br><em>월 9,900원</em>으로</h1>
       <p class="lead value-line" data-homepage-value-line>직접 만들지 않으셔도 됩니다.<br>자료만 주시면 만들고, 고치고, 지켜 드립니다.</p>
-      <div class="hp-cta-row"><a class="cta" href="#apply" data-hp-cta="apply">바로 시작하기</a><a class="cta ghost-link" href="#process">어떻게 만드나요?</a></div>
+      <div class="hp-cta-row"><a class="cta" href="#apply" data-goto="apply" data-hp-cta="apply">바로 시작하기</a><a class="cta ghost-link" href="#process">어떻게 만드나요?</a></div>
       <p class="hp-price-note">처음 내는 금액 9,900원 · 12개월 이용 합계 118,800원</p>
+      <p class="hp-price-note">이미 이용 중이신가요? <a class="hp-mine-link" href="#mine" data-goto="minePanel">내 홈페이지 열기</a></p>
     </div>
     <figure class="hp-phone" aria-label="완성 홈페이지 예시 화면">
       <div class="hp-phone-screen">
@@ -540,11 +524,7 @@ export function ekodiBizHomepageServiceHtml() {
     <div id="mineBody" aria-live="polite"><p class="note">이 탭을 열면 내 신청을 불러옵니다.</p></div>
   </section>
 </main>
-<footer class="footer" data-site-shell="footer" aria-label="에코디비즈 사업자 정보 및 정책">
-  <p class="foot-info"><span class="fi"><strong>EKODIBIZ</strong> · ${o.name} · 대표 ${o.representative}</span><span class="fi">사업자등록번호 ${o.businessRegistrationNumber}</span></p>
-  <p class="foot-info"><span class="fi fa">${o.address}</span><span class="fi"><a href="mailto:${o.email}">${o.email}</a></span></p>
-  <nav aria-label="에코디비즈 푸터 메뉴"><a href="/privacy">개인정보처리방침</a><a href="/terms">이용약관</a><a href="/ekodibiz/refund">환불정책</a><a href="/">EKODI</a></nav>
-</footer>
+${ekodiBizFooterHtml('homepage')}
 <script>(function(){
   var DESIGN_FIELDS=${JSON.stringify(DESIGN_FIELDS)},DESIGN_LAYOUTS=${JSON.stringify(DESIGN_LAYOUTS)},DESIGN_RIGHTS=${JSON.stringify(DESIGN_ENTITLEMENTS)};
   function designPreference(){var m=v('designChoice').match(/^([a-z]+)-([0-9]{3})$/);return m&&DESIGN_FIELDS.some(function(f){return f.id===m[1];})&&Number(m[2])>=1&&Number(m[2])<=500?{field:m[1],index:Number(m[2])}:null;}
@@ -564,7 +544,13 @@ export function ekodiBizHomepageServiceHtml() {
   var pageTabs=[].slice.call(document.querySelectorAll('#pageTabs [role=tab]'));
   var typeTabs=[].slice.call(document.querySelectorAll('.type-tabs [role=tab]'));
   tabset(pageTabs);tabset(typeTabs);
-  function openPage(panelId){var t=pageTabs.find(function(x){return x.getAttribute('aria-controls')===panelId;});if(t){pick(pageTabs,t);$('pageTabs').scrollIntoView({behavior:'smooth'});}}
+  // 머리글 실제 높이에 맞춰 탭 줄을 바로 아래에 붙인다(글자 크기를 키운 휴대폰 포함).
+  var bar=document.querySelector('.topbar');function fitHeader(){document.documentElement.style.setProperty('--biz-header-h',Math.round(bar.getBoundingClientRect().height)+'px');}
+  fitHeader();if('ResizeObserver' in window)new ResizeObserver(fitHeader).observe(bar);
+  // 탭 줄은 위에 고정돼 있어 화면 기준으로는 늘 보인다. 이동은 선택한 내용의 첫머리로 한다.
+  function showPanel(t,force){var p=$(t.getAttribute('aria-controls'));if(force||p.getBoundingClientRect().top<bar.offsetHeight+$('pageTabs').offsetHeight)p.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});}
+  pageTabs.forEach(function(t){t.addEventListener('click',function(){showPanel(t,false);});});
+  function openPage(panelId){var t=pageTabs.find(function(x){return x.getAttribute('aria-controls')===panelId;});if(t){pick(pageTabs,t);showPanel(t,true);}}
   [].slice.call(document.querySelectorAll('[data-goto]')).forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();openPage(a.getAttribute('data-goto'));});});
   if(location.hash==='#plans')openPage('plansPanel');else if(location.hash==='#types')openPage('typesPanel');else if(location.hash==='#discount')openPage('rulesPanel');else if(location.hash==='#mine')openPage('minePanel');
   function setPlan(id){$('plan').value=id;[].slice.call(document.querySelectorAll('[name=planChoice]')).forEach(function(r){r.checked=r.value===id;});[].slice.call(document.querySelectorAll('.plan-info')).forEach(function(d){d.hidden=d.getAttribute('data-plan')!==id;});}
@@ -694,24 +680,23 @@ export function ekodiBizHomepageAdminHtml() {
     :root{color-scheme:light dark;--bg:#f7f7f3;--card:#fff;--text:#17211c;--muted:#59635d;--line:#dfe4df;--accent:#1f6b4f;--soft:#eef5f0}
     @media(prefers-color-scheme:dark){:root{--bg:#101512;--card:#18201b;--text:#edf4ef;--muted:#b0bbb4;--line:#344038;--accent:#8fd2ad;--soft:#202c25}}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;line-height:1.6}
-    header,main,footer{width:min(1040px,calc(100% - 32px));margin:0 auto}header{display:flex;justify-content:space-between;align-items:center;min-height:60px;border-bottom:1px solid var(--line)}header a{color:var(--text);text-decoration:none;font-weight:800}
+    body{min-height:100vh;display:flex;flex-direction:column}main{flex:1;width:min(1040px,calc(100% - 32px));margin:0 auto}
     main{padding:22px 0 60px}h1{margin:.2rem 0}.note{color:var(--muted);font-size:.9rem}a{color:var(--accent)}
     .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}.cards div{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px 14px}.cards b{display:block;font-size:24px}
     .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.filters button{min-height:38px;padding:4px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-weight:700;cursor:pointer}.filters button[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
     .status.error{color:#b3261e;font-weight:700}.cta{display:inline-flex;min-height:44px;align-items:center;padding:8px 18px;border-radius:999px;background:var(--accent);color:#fff;font-weight:800;text-decoration:none}
     ${SHARED_ROW_CSS}
-    footer{padding:18px 0;border-top:1px solid var(--line);font-size:12px;color:var(--muted);text-align:center}
-    @media(max-width:640px){.cards{grid-template-columns:1fr 1fr}}
+    @media(max-width:640px){.cards{grid-template-columns:1fr 1fr}}${EKODIBIZ_CHROME_CSS}
   </style>
 </head>
 <body>
-<header data-site-shell="header"><a href="/homepage">← 홈페이지 구독</a><span class="note">관리자</span></header>
+${ekodiBizHeaderHtml('homepage')}
 <main data-ekodibiz-homepage-admin="${EKODIBIZ_HOMEPAGE_SERVICE_VERSION}">
   <h1>홈페이지 구독 관리</h1>
   <p class="note">일상적인 확인·내용 수정은 <a href="/homepage#mine">내 홈페이지</a> 탭에서 로그인 권한에 따라 처리합니다. 이 화면에서는 전체 신청과 자동 생성된 제안문·후속 업무를 확인하고 공개 여부를 관리합니다.</p>
   <div id="adminRoot" aria-live="polite"><p class="note">불러오는 중입니다.</p></div>
 </main>
-<footer data-site-shell="footer">EKODIBIZ · ${o.name} · 사업자등록번호 ${o.businessRegistrationNumber}</footer>
+${ekodiBizFooterHtml()}
 <script>(function(){
   ${CLIENT_HELPERS}
   var root=document.getElementById('adminRoot'),rows=[],filter='all';

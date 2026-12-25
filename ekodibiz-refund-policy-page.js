@@ -6,7 +6,7 @@ export const EKODIBIZ_REFUND_POLICY_URL = 'https://ekodi.kr/ekodibiz/refund';
 export const EKODIBIZ_REFUND_POLICY_VERSION = 'v1.0';
 export const EKODIBIZ_REFUND_POLICY_EFFECTIVE = '2026-10-22';
 
-const OPERATOR = Object.freeze({
+export const EKODIBIZ_OPERATOR = Object.freeze({
   name: '에코디비즈',
   representative: '정찬균',
   businessRegistrationNumber: '213-13-01959',
@@ -14,7 +14,57 @@ const OPERATOR = Object.freeze({
   address: '전남광주통합특별시 무안군 청계면 백련동1길 17-4, 건물 1층',
   email: 'joseph@ekodibiz.kr',
   phone: '010-3501-8542',
+  manager: '정찬균',
 });
+
+const OPERATOR = EKODIBIZ_OPERATOR;
+
+// EKODIBIZ-CHROME-001: 에코디비즈 하위 화면(/homepage, /homepage/admin, /ekodibiz/refund)이 함께 쓰는 머리글·바닥글 정본.
+// 화면별로 따로 적지 않는다 — 메뉴·사업자 정보·폭은 여기만 고친다.
+// 이 파일에 두는 이유: Shared Site 배포가 이미 감시하는 경로라 여기만 바꿔도 운영에 반영된다.
+export const EKODIBIZ_MENU = Object.freeze([
+  { id: 'business', label: '사업분야', href: '/ekodibiz/#business' },
+  { id: 'homepage', label: '홈페이지 구독', href: '/homepage' },
+  { id: 'agency', label: 'AI 구매·결제 위탁', href: '/ekodibiz/ai-agency/apply' },
+  { id: 'university', label: '대학 계약조회', href: '/ekodibiz/ai-agency/university' },
+  { id: 'refund', label: '환불정책', href: '/ekodibiz/refund' },
+]);
+const current = (id, active) => (id === active ? ' aria-current="page"' : '');
+
+export function ekodiBizHeaderHtml(active = '') {
+  return `<header class="topbar" data-site-shell="header" role="banner">
+  <a class="brand" href="/ekodibiz" aria-label="에코디비즈 홈"><svg viewBox="0 0 64 64" width="26" height="26" fill="none" aria-hidden="true" focusable="false"><path d="M 8 16 H 22 C 33 16 29 25 41 25 H 56 M 8 48 H 22 C 33 48 29 39 41 39 H 56" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>EKODIBIZ</span></a>
+  <nav aria-label="에코디비즈 주요 메뉴">
+${EKODIBIZ_MENU.map((m) => `    <a href="${m.href}"${current(m.id, active)}>${m.label}</a>`).join('\n')}
+  </nav>
+</header>`;
+}
+
+export function ekodiBizFooterHtml(active = '') {
+  const o = EKODIBIZ_OPERATOR;
+  return `<footer class="footer" data-site-shell="footer" aria-label="에코디비즈 사업자 정보 및 정책">
+  <p class="foot-brand"><strong>EKODIBIZ</strong><span>Turn value into a business.</span></p>
+  <p class="foot-info"><span class="fi">${o.name} · ${o.representative}</span><span class="fi">사업자등록번호 ${o.businessRegistrationNumber}</span></p>
+  <p class="foot-info"><span class="fi fa">${o.address}</span></p>
+  <p class="foot-info"><span class="fi"><a href="mailto:${o.email}">${o.email}</a></span><span class="fi"><a href="tel:+82${o.phone.replace(/\D/g, '').slice(1)}">${o.phone}</a></span></p>
+  <nav aria-label="에코디비즈 푸터 메뉴"><a href="/privacy">개인정보처리방침</a><a href="/terms">이용약관</a><a href="/ekodibiz/refund"${current('refund', active)}>환불정책</a><a href="/">EKODI</a></nav>
+</footer>`;
+}
+
+// 폭은 본문과 같은 1040px. 색은 각 화면의 --card/--line/--text/--muted/--soft/--accent 토큰을 그대로 쓴다.
+export const EKODIBIZ_CHROME_CSS = `
+    :root{--biz-header-h:64px}html{scroll-padding-top:calc(var(--biz-header-h) + 12px)}
+    .topbar{position:sticky;top:0;z-index:20;width:100%;min-height:64px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px max(16px,calc((100vw - 1040px)/2));border-bottom:1px solid var(--line);background:var(--card)}
+    .topbar .brand{display:inline-flex;align-items:center;gap:8px;font-size:16px;font-weight:900;letter-spacing:.08em;white-space:nowrap;color:var(--text);text-decoration:none}
+    .topbar .brand svg{flex:none;color:var(--accent)}.topbar nav{display:flex;gap:2px}.topbar nav a{display:inline-flex;min-height:44px;align-items:center;justify-content:center;padding:8px 10px;border-radius:9px;font-size:14px;line-height:1.3;color:var(--text);text-decoration:none;word-break:keep-all}
+    .topbar nav a[aria-current="page"],.topbar nav a:hover,.topbar nav a:focus-visible{background:var(--soft);color:var(--accent)}.topbar nav a[aria-current="page"]{font-weight:800}
+    .footer{width:min(1040px,calc(100% - 32px));margin:0 auto 28px;padding:24px 0;border-top:1px solid var(--line);text-align:center;color:var(--muted);font-size:14px}
+    .foot-brand{margin:0 0 .4rem}.foot-brand strong{display:block;color:var(--text);letter-spacing:.08em}.foot-brand span{font-size:12px}
+    .foot-info{margin:.2rem 0;word-break:keep-all;line-height:1.75}.foot-info .fi{white-space:nowrap}.foot-info .fa{white-space:normal}.foot-info .fi+.fi::before{content:"·";margin:0 .5em;color:var(--muted)}
+    .foot-info a{color:var(--accent)}.footer nav{display:flex;flex-wrap:wrap;justify-content:center;gap:0 12px}.footer nav a{display:inline-flex;min-height:44px;align-items:center;color:var(--accent);text-underline-offset:3px}.footer nav a[aria-current="page"]{font-weight:800}
+    @media(max-width:640px){:root{--biz-header-h:88px}.topbar{display:block;min-height:0;padding:4px 12px 6px}.topbar .brand{display:flex;min-height:32px;font-size:15px}.topbar nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.topbar nav a{padding:4px 2px;border:1px solid var(--line);font-size:13px;text-align:center}}
+    @media(max-width:340px){.topbar{padding-inline:8px}.topbar nav{gap:3px}.topbar nav a{font-size:12px;letter-spacing:-.03em}}
+    @media(max-width:640px){.foot-info .fi{display:block}.foot-info .fi+.fi::before{content:none}}`;
 
 export function isEkodiBizRefundPolicyPath(pathname = '') {
   return /^\/ekodibiz\/refund(?:-policy)?\/?$/i.test(String(pathname || ''));
@@ -35,41 +85,23 @@ export function ekodiBizRefundPolicyHtml() {
     :root{color-scheme:light dark;--bg:#f7f7f3;--card:#fff;--text:#17211c;--muted:#59635d;--line:#dfe4df;--accent:#1f6b4f;--soft:#eef5f0}
     @media(prefers-color-scheme:dark){:root{--bg:#101512;--card:#18201b;--text:#edf4ef;--muted:#b0bbb4;--line:#344038;--accent:#8fd2ad;--soft:#202c25}}
     *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;line-height:1.72}
-    main{max-width:920px;margin:0 auto;padding:40px 16px 72px}article{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:clamp(22px,5vw,42px);box-shadow:0 18px 48px rgba(22,36,28,.06)}
+    main{max-width:1040px;margin:0 auto;padding:40px 16px 72px}article{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:clamp(22px,5vw,42px);box-shadow:0 18px 48px rgba(22,36,28,.06)}
     h1{margin:.2rem 0 .4rem;font-size:clamp(1.8rem,5vw,2.45rem);letter-spacing:-.035em}h2{margin:2.25rem 0 .7rem;font-size:1.18rem;letter-spacing:-.02em}
-    p,li,td{color:var(--muted)}a{color:var(--accent);text-underline-offset:3px}.brand{font-weight:800;letter-spacing:.08em;color:var(--text);text-decoration:none}
+    p,li,td{color:var(--muted)}a{color:var(--accent);text-underline-offset:3px}
     .meta{font-size:.9rem}.lead{font-size:1.03rem}.summary{margin:1.4rem 0;padding:16px 18px;background:var(--soft);border:1px solid var(--line);border-radius:14px}.summary strong{color:var(--text)}
     ul,ol{padding-left:1.25rem}.table-wrap{overflow-x:auto;margin:.6rem 0}table{width:100%;border-collapse:collapse;font-size:.94rem;min-width:560px}
     th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top}th{background:var(--soft);color:var(--text);font-weight:700}
     .operator{display:grid;grid-template-columns:150px 1fr;gap:7px 14px;margin-top:.8rem;font-size:.94rem}.operator dt{font-weight:700;color:var(--text)}.operator dd{margin:0;color:var(--muted)}
     .links{display:flex;flex-wrap:wrap;gap:12px;margin-top:2rem;padding-top:1.25rem;border-top:1px solid var(--line)}
     @media(max-width:640px){.operator{grid-template-columns:1fr;gap:2px}.operator dd{margin-bottom:8px}}
-    /* EKODIBIZ service-local chrome: mirrors the public home without loading browser scripts. */
     body{min-height:100vh;display:flex;flex-direction:column}
-    .topbar{min-height:68px;width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px max(22px,calc((100vw - 1160px)/2));border-bottom:1px solid var(--line);background:var(--card)}
-    .topbar .brand{font-size:15px;font-weight:950;letter-spacing:.08em;white-space:nowrap}
-    .topbar nav{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
-    .topbar nav a{display:inline-flex;min-height:44px;align-items:center;padding:9px 11px;border-radius:9px;font-size:13px;color:var(--text);text-decoration:none}
-    .topbar nav a:hover,.topbar nav a:focus-visible,.topbar nav a[aria-current="page"]{background:var(--soft);color:var(--accent)}
     main{flex:1;width:100%}.back-link{display:inline-flex;align-items:center;min-height:44px;font-size:13px;font-weight:750;text-decoration:none}
-    .footer{width:min(1120px,calc(100% - 40px));margin:0 auto 28px;padding:28px 0;border-top:1px solid var(--line);display:grid;gap:10px;justify-items:center;text-align:center;color:var(--muted)}
-    .footer strong{display:block;color:var(--text);font-size:13px;letter-spacing:.08em}.footer span{font-size:11px}
-    .footer p{font-size:12px;line-height:1.75;margin:0}.footer nav{display:flex;gap:8px 12px;flex-wrap:wrap;justify-content:center}
-    .footer nav a{display:inline-flex;align-items:center;min-height:44px;font-size:12px;text-decoration:none}
-    .footer nav a[aria-current="page"]{font-weight:800;text-decoration:underline}
     :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-    @media(max-width:640px){.topbar{padding:8px 12px;align-items:flex-start;flex-wrap:wrap}.topbar nav{width:100%}.topbar nav a{padding:8px 10px}.footer{width:calc(100% - 28px)}main{padding-top:20px}}
+    @media(max-width:640px){main{padding-top:14px}}${EKODIBIZ_CHROME_CSS}
   </style>
 </head>
 <body>
-<header class="topbar" data-site-shell="header" role="banner">
-  <a class="brand" href="/ekodibiz" aria-label="에코디비즈 홈">EKODIBIZ</a>
-  <nav aria-label="에코디비즈 주요 메뉴">
-    <a href="/ekodibiz/#business">사업분야</a>
-    <a href="/terms">이용약관</a>
-    <a href="/ekodibiz/refund" aria-current="page">환불정책</a>
-  </nav>
-</header>
+${ekodiBizHeaderHtml('refund')}
 <main><article data-ekodibiz-refund-policy="${EKODIBIZ_REFUND_POLICY_VERSION}">
   <a class="back-link" href="/ekodibiz">← 에코디비즈 홈</a>
   <h1>환불정책</h1>
@@ -160,16 +192,7 @@ export function ekodiBizRefundPolicyHtml() {
 
   <div class="links"><a href="/ekodibiz">에코디비즈 홈</a><a href="/terms">이용약관</a><a href="/privacy">개인정보처리방침</a><a href="mailto:${o.email}">환불 문의</a></div>
 </article></main>
-<footer class="footer" data-site-shell="footer" aria-label="에코디비즈 사업자 정보 및 정책">
-  <div><strong>EKODIBIZ</strong><span>Turn value into a business.</span></div>
-  <p>${o.name} · ${o.representative} · 사업자등록번호 ${o.businessRegistrationNumber}<br>${o.address} · <a href="mailto:${o.email}">${o.email}</a></p>
-  <nav aria-label="에코디비즈 푸터 메뉴">
-    <a href="/privacy">개인정보처리방침</a>
-    <a href="/terms">이용약관</a>
-    <a href="/ekodibiz/refund" aria-current="page">환불정책</a>
-    <a href="/">EKODI</a>
-  </nav>
-</footer>
+${ekodiBizFooterHtml('refund')}
 </body>
 </html>`;
 }
