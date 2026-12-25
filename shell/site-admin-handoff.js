@@ -44,11 +44,12 @@ const reveal=()=>{clearTimeout(shown);root.style.removeProperty('visibility');};
 async function go(bearer){
   // 예전 디자인이 잠깐 보였다 바뀌지 않게 확인하는 동안만 가린다(늦으면 그대로 보인다).
   root.style.setProperty('visibility','hidden');shown=setTimeout(reveal,3000);
+  let touched=false;for(const type of ['pointerdown','keydown','input'])addEventListener(type,()=>{touched=true;},{once:true,capture:true});
   try{
     const r=await fetch('/workspace-api/v1/site-chrome/access?subject_key='+encodeURIComponent(slug)+'&view=my',{headers:{authorization:'Bearer '+bearer,accept:'application/json'},cache:'no-store',credentials:'omit'});
     const target=r.ok?pick(await r.json(),location.href):'';
-    // 그 사이 입력을 시작할 수 있을 만큼 늦어졌으면 옮기지 않는다.
-    if(target&&root.style.visibility==='hidden'){location.replace(target);return;}
+    // 답이 늦어 화면이 먼저 보였더라도 옮긴다. 다만 이미 누르거나 입력하기 시작했으면 그대로 둔다.
+    if(target&&!touched){location.replace(target);return;}
   }catch{}
   reveal();
 }
