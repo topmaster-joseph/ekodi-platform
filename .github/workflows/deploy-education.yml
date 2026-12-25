@@ -351,10 +351,9 @@ jobs:
             study=$(curl -L -sS -o /tmp/edu-study.html -w '%{http_code}' --connect-timeout 5 --max-time 15 'https://ekodi.kr/education/study' || true)
             health=$(curl -sS -o /tmp/edu-health.json -w '%{http_code}' --connect-timeout 5 --max-time 15 'https://ekodi.kr/education/health' || true)
             config=$(curl -sS -o /tmp/edu-config.js -w '%{http_code}' --connect-timeout 5 --max-time 15 'https://ekodi.kr/education/config.js' || true)
-            admin=$(curl -sS -o /dev/null -D /tmp/edu-admin-headers -w '%{http_code}' --connect-timeout 5 --max-time 15 'https://ekodi.kr/education/admin' || true)
-            admin_redirect=false
-            case "$admin" in 301|302|303|307|308) admin_redirect=true;; esac
-            if [[ "$root" == '200' && "$admission" == '200' && "$study" == '200' && "$health" == '200' && "$config" == '200' && "$admin_redirect" == 'true' ]] \
+            # SITE-ADMIN-SERVICE-PAGES-001 (2026-12-25): /admin is the education site's own admin page (200), not a redirect.
+            admin=$(curl -sS -o /tmp/edu-admin.html -D /tmp/edu-admin-headers -w '%{http_code}' --connect-timeout 5 --max-time 15 'https://ekodi.kr/education/admin' || true)
+            if [[ "$root" == '200' && "$admission" == '200' && "$study" == '200' && "$health" == '200' && "$config" == '200' && "$admin" == '200' ]] \
               && grep -Fq 'EKODI Education' /tmp/edu.html \
               && grep -Fq 'ADMISSION · SOURCE FIRST' /tmp/edu-admission.html \
               && grep -Fq 'STUDY · CONTINUITY' /tmp/edu-study.html \
@@ -363,7 +362,8 @@ jobs:
               && grep -Fq '"submissionExecution":false' /tmp/edu-health.json \
               && grep -Fq '"dataEnabled":true' /tmp/edu-config.js \
               && grep -Eiq '^x-ekodi-shell: v2' /tmp/edu-headers \
-              && grep -Eiq '^location: https://ekodi\.kr/admin/?' /tmp/edu-admin-headers; then
+              && grep -Fq 'data-ssa-site="edu"' /tmp/edu-admin.html \
+              && grep -Eiq '^x-robots-tag: noindex' /tmp/edu-admin-headers; then
               # Resolve only the already-registered Education service base (origin + path, e.g. https://ekodi.kr/edu
               # after the apex-only migration); never create a new domain.
               edu_origin=$(node --input-type=module -e "import {EKODI_SERVICE_MANIFEST} from './ekodi-service-manifest.js'; const u=new URL(EKODI_SERVICE_MANIFEST.services.find(row=>row.id==='edu').url); process.stdout.write(u.origin+u.pathname.replace(/\/+$/,''))")
