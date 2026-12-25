@@ -1,0 +1,198 @@
+{
+  "schema": "ekodi.common-scripture.v1",
+  "id": "ekodi-common-scripture-2027-01",
+  "authority": "EKODI Orchestrator",
+  "approvedBy": "에코디교회 담임목사 정찬균",
+  "approvedAt": "2026-12-26",
+  "status": "approved",
+  "timezone": "Asia/Seoul",
+  "month": "2027-01",
+  "nameKo": "에코디 공통본문",
+  "book": "열왕기상",
+  "books": [
+    "열왕기상"
+  ],
+  "range": "열왕기상 1:1-8:66",
+  "continuesFrom": "ekodi-common-scripture-2026-12",
+  "usage": [
+    "daily-devotional",
+    "ekodichurch",
+    "ekodimission",
+    "bible-devotion",
+    "youtube",
+    "ai-context"
+  ],
+  "resolution": {
+    "canonicalKey": "date",
+    "aliases": [
+      "에코디 공통본문",
+      "공통본문",
+      "매일묵상 본문",
+      "오늘 본문",
+      "에코디 매일묵상"
+    ],
+    "rule": "When an EKODI-authorized AI asks for the common scripture for a date, resolve from this registry before model memory or historical chat."
+  },
+  "readings": [
+    "열왕기상 1:1-10",
+    "열왕기상 1:11-21",
+    "열왕기상 1:22-31",
+    "열왕기상 1:31-40",
+    "열왕기상 1:41-53",
+    "열왕기상 2:1-9",
+    "열왕기상 2:10-18",
+    "열왕기상 2:19-27",
+    "열왕기상 2:28-35",
+    "열왕기상 2:36-46",
+    "열왕기상 3:1-9",
+    "열왕기상 3:10-15",
+    "열왕기상 3:16-28",
+    "열왕기상 4:1-19",
+    "열왕기상 4:20-34",
+    "열왕기상 5:1-6",
+    "열왕기상 5:7-18",
+    "열왕기상 6:1-10",
+    "열왕기상 6:11-22",
+    "열왕기상 6:23-38",
+    "열왕기상 7:1-14",
+    "열왕기상 7:15-26",
+    "열왕기상 7:27-39",
+    "열왕기상 7:40-51",
+    "열왕기상 8:1-11",
+    "열왕기상 8:12-21",
+    "열왕기상 8:22-32",
+    "열왕기상 8:33-43",
+    "열왕기상 8:44-53",
+    "열왕기상 8:54-61",
+    "열왕기상 8:62-66"
+  ],
+  "titles": [
+    "스스로 높여 왕이 되려 한 아도니야",
+    "약속을 붙들고 왕 앞에 나아가다",
+    "맹세한 대로 오늘 이루리라",
+    "기름 부음 받은 왕 솔로몬",
+    "제단 뿔을 잡은 아도니야",
+    "힘써 대장부가 되라",
+    "견고해진 나라, 남아 있는 욕심",
+    "말씀하신 대로 이루어지다",
+    "제단 뿔로도 피할 수 없는 죄",
+    "지키지 않은 맹세",
+    "지혜로운 마음을 주소서",
+    "구하지 아니한 것도 주시는 하나님",
+    "하나님의 지혜로 판결하다",
+    "맡은 자리에서 섬기는 사람들",
+    "바닷가의 모래같이 넓은 마음",
+    "성전을 건축하려 하오니",
+    "함께 지어 가는 하나님의 집",
+    "성전 건축을 시작하다",
+    "내가 이스라엘 가운데 거하리라",
+    "칠 년 동안 지은 성전",
+    "왕궁을 짓는 시간, 성전을 짓는 손길",
+    "야긴과 보아스",
+    "씻음을 위해 준비된 물두멍",
+    "모든 일을 마치고 드리다",
+    "여호와의 영광이 가득한 전",
+    "말씀하신 것을 이루신 하나님",
+    "하늘에서 들으시고 사하여 주옵소서",
+    "이방인의 기도도 들으소서",
+    "돌이켜 간구하는 백성을 들으소서",
+    "하나도 이루지 않음이 없도다",
+    "즐거운 마음으로 돌아가다"
+  ],
+  "weeks": [
+    {
+      "from": 1,
+      "to": 2,
+      "theme": "새해, 왕위를 둘러싼 갈림길 (열왕기상 1장)"
+    },
+    {
+      "from": 3,
+      "to": 9,
+      "theme": "약속대로 세워지는 나라 (열왕기상 1-2장)"
+    },
+    {
+      "from": 10,
+      "to": 16,
+      "theme": "지혜를 구하는 왕 (열왕기상 2-5장)"
+    },
+    {
+      "from": 17,
+      "to": 23,
+      "theme": "하나님의 집을 짓다 (열왕기상 5-7장)"
+    },
+    {
+      "from": 24,
+      "to": 31,
+      "theme": "영광이 가득한 전, 봉헌의 기도 (열왕기상 7-8장)"
+    }
+  ],
+  "observances": [
+    {
+      "date": "2027-01-01",
+      "nameKo": "신년"
+    },
+    {
+      "date": "2027-01-03",
+      "nameKo": "성탄 후 둘째 주일"
+    },
+    {
+      "date": "2027-01-06",
+      "nameKo": "주현절"
+    },
+    {
+      "date": "2027-01-10",
+      "nameKo": "주현 후 첫째 주일"
+    },
+    {
+      "date": "2027-01-17",
+      "nameKo": "주현 후 둘째 주일"
+    },
+    {
+      "date": "2027-01-24",
+      "nameKo": "주현 후 셋째 주일"
+    },
+    {
+      "date": "2027-01-31",
+      "nameKo": "주현 후 넷째 주일"
+    }
+  ],
+  "notes": [
+    "열왕기상 1:31은 담임목사가 정한 일정대로 1/3(1:22-31)과 1/4(1:31-40)에 모두 포함됩니다.",
+    "제목은 본문을 바탕으로 한 초안이며 담임목사 검토로 바꿀 수 있습니다."
+  ],
+  "siteApplications": {
+    "rule": "Every site reads the passage for a date from this registry; only the presentation differs per site. Sites must not store their own copy of the passage.",
+    "sites": [
+      {
+        "site": "bible-devotion",
+        "path": "/bible/devotion/{date}",
+        "use": "매일묵상 본문 읽기·공유 페이지"
+      },
+      {
+        "site": "ekodichurch",
+        "path": "/ekodichurch",
+        "use": "주보 '이달의 매일묵상', 주일모임(말씀나눔 원고·예배 PPT) 본문 자동 채움"
+      },
+      {
+        "site": "ekodimission",
+        "path": "/ekodimission",
+        "use": "토요모임 본문 자동 채움, 다음 날 주일 본문 예습"
+      },
+      {
+        "site": "cardnews",
+        "path": "/api/public/scripture/common?date={date}",
+        "use": "카드뉴스 1080x1350: 날짜·제목·장절"
+      },
+      {
+        "site": "youtube",
+        "path": "/api/public/scripture/common?month={month}",
+        "use": "재생목록 '에코디 매일묵상 | {month} {book}', 영상 제목 '[에코디 매일묵상] {M/D}({요일}) {passage} | {title}'"
+      },
+      {
+        "site": "ai-context",
+        "path": "mcp:get_common_scripture",
+        "use": "에코디AI·외부 AI가 날짜별 본문을 조회할 때의 기준"
+      }
+    ]
+  }
+}
