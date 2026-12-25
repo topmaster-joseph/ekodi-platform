@@ -34,5 +34,20 @@
     void load();
     return load;
   }
-  window.EKODIActivityApplicants=Object.freeze({mount});
+  // 신청서 하나에 「신청하기 | 신청현황」 탭을 붙인다. 신청 마감 뒤에도 신청현황은 그대로 보인다.
+  function attachTabs(form,url){
+    const bar=el('div',undefined,'aa-tabs'),panel=el('div',undefined,'aa-panel'),count=el('span'),buttons=[];
+    bar.setAttribute('role','tablist');bar.setAttribute('aria-label','활동 신청');panel.hidden=true;panel.setAttribute('role','tabpanel');panel.setAttribute('aria-label','신청현황');
+    const select=on=>{form.hidden=on===1;panel.hidden=on!==1;buttons.forEach((b,i)=>{b.setAttribute('aria-selected',String(i===on));b.tabIndex=i===on?0:-1})};
+    ['신청하기','신청현황'].forEach((label,i)=>{
+      const button=el('button',label);button.type='button';button.setAttribute('role','tab');if(i)button.append(count);
+      button.addEventListener('click',()=>select(i));
+      button.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();select(1-i);buttons[1-i].focus()}});
+      buttons.push(button);bar.append(button);
+    });
+    form.before(bar);form.after(panel);select(location.hash==='#status'?1:0);
+    return mount(panel,url,{onCount:n=>{count.textContent=' '+n}});
+  }
+  window.EKODIActivityApplicants=Object.freeze({mount,attachTabs});
+  for(const box of document.querySelectorAll('[data-activity-applicants]'))mount(box,box.dataset.activityApplicants);
 })();

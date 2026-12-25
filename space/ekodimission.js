@@ -241,6 +241,7 @@ function formatActivityShare(organization,activity,date,url,action='신청하기
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshMissionAdmin()});
   refreshMissionAdmin();
   if(!form)return;
+  const reloadApplicants=window.EKODIActivityApplicants?.attachTabs(form,`/ekodimission/api/activities/${encodeURIComponent(applicationRecordKey)}/applicants`);
   const status=form.querySelector('[data-application-status]');const submit=form.querySelector('button[type="submit"]');
   // Per-event consent precedes every private profile read or application write.
   // The existing manual/anonymous form and server-side registration gate remain authoritative.
@@ -326,7 +327,7 @@ function formatActivityShare(organization,activity,date,url,action='신청하기
       if(!response.ok||!result.ok||!result.applicationId)throw new Error(result.message||'신청 저장을 확인하지 못했습니다. 다시 신청해 주세요.');
       status.dataset.state='success';status.textContent='신청이 완료되었습니다. 아직 참가비를 납부하지 않았다면 바로 납부해 주세요.';
       try{const bus=new BroadcastChannel('ekodi-mission-applications-v1');bus.postMessage({activityKey:applicationRecordKey,applicationId:result.applicationId,at:Date.now()});bus.close()}catch{}
-      applicationCompleted=true;submit.textContent='신청 완료';syncQuick();
+      applicationCompleted=true;void reloadApplicants?.();submit.textContent='신청 완료';syncQuick();
       const after=document.createElement('button');after.type='button';after.className='apply-submit mission-pay-after';after.dataset.missionPayOpen='';after.textContent='참가비 바로 납부하기';status.insertAdjacentElement('afterend',after);
       setTimeout(()=>after.focus(),0);
     }catch(error){status.dataset.state='error';status.textContent=error?.message||'신청을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.';submit.disabled=false;submit.textContent='다시 신청하기';}

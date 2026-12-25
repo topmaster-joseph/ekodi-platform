@@ -62,7 +62,7 @@ if(form){
   bricks:'Briquettes to donate',perBriquette:'1 briquette = 1,300 KRW',
   donationPayment:'A pledge is not a completed payment. Please make a separate bank transfer to the account below.',
   privacyHeading:'I agree to the collection and use of personal information. *',
-  privacyDetails:'Collected: name, phone number, optional affiliation, and application details. Purpose: to manage registration, event notices, donation pledges, and contact. Information is used only as needed for event operations and verification. Contact the event organizer to request deletion.',
+  privacyDetails:'Collected: name, phone number, optional affiliation, and application details. Purpose: to manage registration, event notices, donation pledges, and contact. Information is used only as needed for event operations and verification. Contact the event organizer to request deletion. The status list publicly shows your name and phone number partly hidden.',
   photoConsent:'I agree to photos/videos of this activity being taken and published. (Optional; not required to apply.)',
   note:'Message (optional)',notePlaceholder:'Accessibility needs or notes for the organizer',
   submit:'Submit application',completed:'Application received',
