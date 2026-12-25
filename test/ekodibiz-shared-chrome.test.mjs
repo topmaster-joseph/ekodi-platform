@@ -58,6 +58,8 @@ test('every EKODIBIZ screen is light, uses committed local photos and says they 
     const bytes = await readFile(new URL(`../shell/assets/ekodibiz/${file}`, import.meta.url));
     assert.ok(bytes.length > 5000 && bytes.length < 80000, file);
   }
+  // A wide service card keeps its photo inside its own column; the bleed width is only for the tall cards.
+  assert.match(css, /\.business-card\[data-service\] img\{grid-row:1\/-1;width:100%!important;/);
   assert.match(home, /data-i18n="photoNote">[^<]*AI 연출 이미지/);
 });
 
