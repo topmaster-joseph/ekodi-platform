@@ -501,3 +501,18 @@ html.xmas-show-open{overflow:hidden}
 .christmas-page #slideshow[data-christmas-panel]{scroll-margin-top:calc(var(--christmas-tabs-top,0px) + 140px)}
 @media(min-width:861px){.christmas-page .christmas-tabs{display:flex;flex-wrap:wrap}.christmas-page .christmas-tabs a{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:center;white-space:nowrap}}
 @media(max-width:860px){.christmas-page .christmas-tabs a[data-christmas-tab="messages"]{grid-column:1/-1}}
+/* CHRISTMAS-VIDEOS-001: celebration & meal videos (YouTube) */
+.christmas-page .christmas-tabs a[data-christmas-tab="videos"]{--tab:#9a3412;--tint:#fcefe6}
+.christmas-page .xmas-video-list{list-style:none;margin:0;padding:0;display:grid;gap:1.2rem}
+.christmas-page .xmas-video-list.is-shorts{grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr))}
+.christmas-page .xmas-video{min-width:0}
+.christmas-page .xmas-video-frame{overflow:hidden;border-radius:14px;background:#0a1d18}
+.christmas-page .xmas-video-frame iframe{display:block;width:100%;aspect-ratio:16/9;border:0}
+.christmas-page .xmas-video.is-short iframe{aspect-ratio:9/16}
+.christmas-page .xmas-video h3{margin:.7rem 0 .2rem;font-size:1.05rem;word-break:keep-all}
+.christmas-page .xmas-video-shorts-title{margin:1.4rem 0 .6rem}
+.christmas-page .xmas-video-link{margin:0 0 .6rem;font-size:.92rem;overflow-wrap:anywhere}
+.christmas-page .xmas-video-actions{display:flex;flex-wrap:wrap;gap:.45rem}
+.christmas-page .xmas-video-status{margin:.6rem 0 0;font-size:.9rem;overflow-wrap:anywhere}
+@media(max-width:600px){.christmas-page .xmas-video-actions .button{flex:1 1 calc(50% - .3rem);text-align:center;justify-content:center}}
+@media(max-width:860px){.christmas-page .christmas-tabs a[data-christmas-tab="messages"]{grid-column:span 2}}
