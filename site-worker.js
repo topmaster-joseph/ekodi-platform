@@ -798,7 +798,12 @@ export default {
           // 원장 관리 화면: 마이페이지 「사이트관리」 프레임(?embed=my, 같은 출처)에서만 끼워 넣을 수 있다.
           const embedded = url.searchParams.get('embed') === 'my';
           const secured = withHostSecurity(publicAccountingNoticePage(url.pathname, url.search), embedded ? PUBLIC_CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : PUBLIC_CSP, 'no-store', 'ledger-roster');
-          if (embedded) secured.headers.set('X-Frame-Options', 'SAMEORIGIN');
+          if (embedded) {
+            secured.headers.set('X-Frame-Options', 'SAMEORIGIN');
+            // 바깥 마이페이지가 이미 가진 방문통계·소식지 연결을 프레임 안에 한 번 더 붙이지 않는다.
+            secured.headers.set('x-ekodi-footer-traffic', 'embed');
+            secured.headers.set('x-ekodi-newsletter-embed', 'v1');
+          }
           return secured;
         }
         return withHostSecurity(publicAccountingNoticePage(url.pathname), PUBLIC_CSP, 'public, max-age=120', 'public-accounting-notice');

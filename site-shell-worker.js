@@ -136,6 +136,10 @@ function effectiveRequest(request, env) {
   };
 }
 
+export function isEmbeddedLedgerPage(response){
+  return response?.headers.get('x-ekodi-route')==='ledger-roster'&&String(response.headers.get('x-frame-options')||'').toUpperCase()==='SAMEORIGIN';
+}
+
 export default {
   async fetch(request, env, ctx) {
     const effective = effectiveRequest(request, env);
@@ -145,6 +149,9 @@ export default {
       // Age verification is an isolated trust UI, never a Workspace or an injected Shell home.
       if(pathname==='/verify/adult'||pathname.startsWith('/verify/adult/'))return response;
       if(rootInternalPath(pathname)||isWorkspaceAdminPathShape(pathname))return response;
+      // 마이페이지 「사이트관리」 안에서 여는 원장 화면(교인명부·교세통계·수입지출 원장, ?embed=my)은 본문만 보인다.
+      // 바깥 마이페이지에 이미 머리글·바닥글·방문통계가 있으므로 공통 셸을 겹쳐 입히지 않는다.
+      if(isEmbeddedLedgerPage(response))return response;
       if(standaloneBrandPlacePath(pathname))return injectEkodiTenantReadability(response);
       const serviceId=rootUserService(pathname);
       if(serviceId)return injectRootServiceShell(response,serviceId,isUserHomePath(pathname,serviceId));
