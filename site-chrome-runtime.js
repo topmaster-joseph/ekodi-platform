@@ -311,10 +311,12 @@ export function siteAdminCatalog({tenants=[],minutesSites=new Set()}={}){
     seenSubject.add(identityKey);seenAdmin.add(adminRoot);
     const projection=siteMyPageProjection({subjectKey,label,role,platformAdmin:true,canManage:true,adminRoot,myUrl,workspaceAdmin});
     const hubPath=siteAdminHubPath(subjectKey);
-    const hub=minutesSites.has(minutesSite(subjectKey))?withMinutesMenu(projection.adminHub,subjectKey):projection.adminHub;
+    // SITE-ADMIN-SAME-DESIGN-001: 사이트관리 탭과 같은 배치(1차 기능 · 2차 세부)로 돌려준다.
+    const withModules=minutesSites.has(minutesSite(subjectKey))?withMinutesMenu(projection.adminHub,subjectKey):projection.adminHub;
+    const hub=layoutSiteAdminHub(withLiveMenu(withModules,subjectKey),subjectKey);
     const groups=Array.isArray(hub?.groups)?hub.groups:[];
     sites.push({subject:subjectKey,label:projection.myPage.label||label||`/${subjectKey}`,myUrl,adminRoot,hasMyPage:projection.myPage.enabled===true,
-      siteEntry:siteManagementEntry(myUrl,hubPath||adminRoot),kind:tenant?'workspace':STORE_ONLY_SITES.includes(subjectKey)?'store':'service',groups});
+      siteEntry:siteManagementEntry(myUrl,hubPath||adminRoot),kind:tenant?'workspace':STORE_ONLY_SITES.includes(subjectKey)?'store':'service',groups,aliases:hub?.aliases||{}});
   }
   sites.sort((a,b)=>String(a.label).localeCompare(String(b.label),'ko'));
   return {version:SITE_ADMIN_CATALOG_VERSION,policy:'ADMIN-SITE-FUNCTION-HUB-001',sites};

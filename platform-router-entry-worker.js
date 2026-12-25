@@ -814,7 +814,8 @@ async function routePlatform(request,env,ctx){
         if(isStoreAdminPathShape(url.pathname)){
           const storeRoute=await resolveStoreAdminRoute(url.pathname);
           if(storeRoute){
-            if(url.searchParams.get('embed')==='cmpmyi')return storeAdminPage({...storeRoute,pathname:url.pathname,embed:true});
+            // SITE-ADMIN-SAME-DESIGN-001: 매장 「사이트관리」 프레임(?embed=my)도 통합매장 프레임처럼 본문만 연다(전에는 프레임이 거부되어 빈 화면이었다).
+            if(['cmpmyi','my'].includes(url.searchParams.get('embed')))return storeAdminPage({...storeRoute,pathname:url.pathname,embed:true});
             return injectEkodiShell(storeAdminPage({...storeRoute,pathname:url.pathname}),'business','admin');
           }
         }
