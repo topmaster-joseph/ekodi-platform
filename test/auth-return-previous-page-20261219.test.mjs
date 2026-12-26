@@ -56,8 +56,8 @@ test('사이트 전용 로그인 영역의 경계(교회·상인회 등)는 그�
 test('직전 페이지 복귀는 저장된 로그인 세션을 쓰므로 일회용 토큰을 주소에 붙이지 않는다', () => {
   assert.match(client, /if\(target\.origin===location\.origin&&PREVIOUS_PAGE_ONLY\.has\(target\.href\)\)\{location\.assign\(target\.href\);return;\}\n  target\.hash=new URLSearchParams\(\{ekodi_token:proof\.tokenHash/);
   assert.match(client, /persistSession:true/);
-  assert.match(read('auth-site/auth-router.js'), /client-auth\.js\?v=20261219-previous-page-1/);
-  assert.ok(read('deploy/manifests/shared-site.worker.json').includes('"client-auth.js?v=20261219-previous-page-1"'));
+  assert.match(read('auth-site/auth-router.js'), /client-auth\.js\?v=20261226-return-stall-1/);
+  assert.ok(read('deploy/manifests/shared-site.worker.json').includes('"client-auth.js?v=20261226-return-stall-1"'));
 });
 
 test('공통 화면틀(ekodi·community)로 그려진 사이트의 로그인 링크는 그 페이지로 돌아오는 영역을 쓴다', () => {
