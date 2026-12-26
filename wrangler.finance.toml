@@ -17,3 +17,8 @@ binding = "DB"
 database_name = "ekodi-auth"
 database_id = "e38778f1-b059-4fe7-8816-300f3eec6e19"
 migrations_dir = "migrations"
+
+# 통장 거래내역 증빙 이미지(LEDGER-EVIDENCE-001). 원장 증빙과 같은 비공개 저장소.
+[[r2_buckets]]
+binding = "R2_BUCKET"
+bucket_name = "ekodi-storage"

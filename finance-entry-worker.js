@@ -35,8 +35,14 @@ export function namespaceFinanceSql(sql) {
   return String(sql).replace(TABLE_PATTERN, table => FINANCE_TABLES[table]);
 }
 
+// 같은 DB에는 같은 대리 객체를 돌려준다(표 준비 확인을 요청마다 되풀이하지 않도록).
+const namespacedDatabases = new WeakMap();
 function namespacedDatabase(db) {
   if (!db) return db;
+  if (!namespacedDatabases.has(db)) namespacedDatabases.set(db, createNamespacedDatabase(db));
+  return namespacedDatabases.get(db);
+}
+function createNamespacedDatabase(db) {
   return new Proxy(db, {
     get(target, property) {
       if (property === 'prepare') {
