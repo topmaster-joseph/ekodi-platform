@@ -49,8 +49,8 @@ test('최고관리자 사이트별 기능은 사이트관리와 같은 배치·�
   const hub = read('admin-site-function-hub.js');
   assert.match(hub, /\/shell\/site-admin-hub\.js/); assert.match(hub, /hub\.mount\(host/); assert.doesNotMatch(hub, /<iframe/);
   const mission = catalog.sites.find((s) => s.subject === 'ekodimission');
-  assert.deepEqual(mission.groups.slice(0, 2).map((g) => g.label), ['토요모임', '성탄 · 송년']);
+  assert.deepEqual(mission.groups.slice(0, 2).map((g) => g.label), ['모임 · 행사', '방송 · 채널']);
   const channels = siteFunctionGroups(mission, 'channels');
-  assert.ok(channels.some((g) => g.label === '채널관리' && g.items.some((i) => i.key === 'publishing-auto' && i.view)));
+  assert.ok(channels.some((g) => g.label === '방송 · 채널' && g.items.some((i) => i.key === 'publishing-auto' && i.view)));
   assert.equal(siteFunctionGroups(mission).flatMap((g) => g.items).length, siteFunctionItems(mission).length);
 });

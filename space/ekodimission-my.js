@@ -224,6 +224,13 @@
     if(!on){if(adminTab.getAttribute('aria-selected')==='true')select('notices');return;}
     if(new URL(location.href).searchParams.get('tab')==='admin')select('admin');
   });
+  // SITE-ADMIN-HUB-ONCE-001 (2026-12-26): 「사이트관리」로 바로 열면 관리 메뉴가 준비될 때까지 한 가지 안내만 보인다.
+  const opening=document.documentElement;
+  if(opening.hasAttribute('data-my-opening')){
+    const reveal=()=>opening.removeAttribute('data-my-opening');
+    window.addEventListener('ekodi:site-mypage',reveal,{once:true});
+    setTimeout(reveal,tokens().length?9000:1500);
+  }
   setInterval(paintLive,30e3);
   window.addEventListener('ekodi:mission-auth-changed',()=>void refreshAuth());
   select(new URL(location.href).searchParams.get('tab')||'notices');

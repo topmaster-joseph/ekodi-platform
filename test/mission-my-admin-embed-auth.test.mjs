@@ -7,7 +7,7 @@ test('admin hub frame fit has no +8 feedback growth and resets on load',()=>{
  assert.match(s,/if\(h<=cur&&cur-h<=2\)return;/);
  assert.match(s,/\+\+grown>60\|\|h>MAX_HEIGHT/);
  assert.match(s,/flattenFrame\(\);startView\(\);fit\(true\);loading\(false\);/);
- assert.ok(read('space/ekodimission-my.page').includes('/shell/site-admin-hub.js?v=20261226-1'),'cache-busted');
+ assert.ok(read('space/ekodimission-my.page').includes('/shell/site-admin-hub.js?v=20261226-2'),'cache-busted');
 });
 test('mission header and my page read the central session like the admin hub',()=>{
  for(const p of ['space/ekodimission-shell.js','space/ekodimission-my.js']){
