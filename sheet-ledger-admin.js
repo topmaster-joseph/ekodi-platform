@@ -9,14 +9,18 @@ import {
   canManageCare, composeCareRecord, defaultStatYear, kstStamp, newMemberId, normalizePhone,
 } from './church-roster-care.js';
 import { REPORT_COLUMNS, REPORT_FIELDS, REPORT_GUIDES, REPORT_INPUTS, REPORT_MONEY, VERIFIED_FORM, churchReport, ledgerTotals } from './church-statistics-report.js';
+import { addEvidence, assertEvidenceRoom, checkEvidenceImage, evidenceImageResponse, listEvidence, removeEvidence } from './ledger-evidence.js';
 export const SHEET_LEDGER_PATH = '/sheet-ledger';
-const GIVING_COLUMNS = Object.freeze(['일자', '구분', '계정', '후원자·항목', '금액', '유형', '주기', '상태', '비고']);
+// 증빙번호: 내역과 증빙 이미지를 잇는 번호. 첫 이미지를 올릴 때 원장 행에 적히므로 행이 옮겨지거나 내용이 바뀌어도 증빙이 따라간다.
+// 원장은 공개 문서지만 번호만으로는 이미지를 볼 수 없다(관리자 로그인 필요).
+const EVIDENCE_COLUMN = '증빙번호';
+const GIVING_COLUMNS = Object.freeze(['일자', '구분', '계정', '후원자·항목', '금액', '유형', '주기', '상태', '비고', EVIDENCE_COLUMN]);
 export const SHEET_LEDGERS = Object.freeze({
   'giving/ekodichurch': { title: '에코디교회 후원·재정 공개원장', org: '에코디교회', sheetId: '1_Sxt9W0l6TJJCqK7fCsOYuqlyglZqbMBYPYNRGqql-k', gid: 0, visibility: 'public',
-    tenants: ['ekodi-church', 'ekodichurch'], columns: GIVING_COLUMNS, required: ['구분', '후원자·항목', '금액'], numeric: ['금액'], dates: ['일자'],
+    tenants: ['ekodi-church', 'ekodichurch'], columns: GIVING_COLUMNS, autoColumns: [EVIDENCE_COLUMN], evidenceColumn: EVIDENCE_COLUMN, required: ['구분', '후원자·항목', '금액'], numeric: ['금액'], dates: ['일자'],
     choices: { 구분: ['수입', '지출'], 유형: ['거래', '약정', '예상', '결산', '예산'] }, mask: '후원자·항목' },
   'giving/ekodimission': { title: '에코디선교회 후원·재정 공개원장', org: '에코디선교회', sheetId: '1760B2X9k3LWXWGMeHPGF8zqQw-5COQeNZhWyqa2iGAc', gid: 0, visibility: 'public',
-    tenants: ['ekodimission', 'mission'], columns: GIVING_COLUMNS, required: ['구분', '후원자·항목', '금액'], numeric: ['금액'], dates: ['일자'],
+    tenants: ['ekodimission', 'mission'], columns: GIVING_COLUMNS, autoColumns: [EVIDENCE_COLUMN], evidenceColumn: EVIDENCE_COLUMN, required: ['구분', '후원자·항목', '금액'], numeric: ['금액'], dates: ['일자'],
     choices: { 구분: ['수입', '지출'], 유형: ['거래', '약정', '예상', '결산', '예산'] }, mask: '후원자·항목' },
   'roster/ekodichurch': { title: '에코디교회 교인명부 원장', org: '에코디교회', sheetId: '1hyAmTzhRKC1j5-Npcq8R4aDyPOj7mpv_fmL3sNSVJcg', gid: 0, visibility: 'private',
     tenants: ['ekodi-church', 'ekodichurch'], columns: [...ROSTER_BASE_COLUMNS, ...ROSTER_STAT_COLUMNS, ROSTER_ID_COLUMN], required: ['이름', '연락처'], numeric: [], dates: ['등록일', '생년월일', '신급일'],
@@ -35,6 +39,9 @@ const REPORT_LEDGER = Object.freeze({ title: '에코디교회 교세통계', org
   columns: REPORT_COLUMNS, autoColumns: REPORT_COLUMNS, required: ['연도'], numeric: REPORT_MONEY, dates: [], phones: ['교회전화'], long: REPORT_FIELDS.notes });
 export const SHEET_LEDGER_ADMIN_ROLES = new Set(['platform_admin', 'tenant_admin', 'workspace_admin', 'owner', 'admin', 'manager', 'client_admin']);
 const ROUTE = /^\/sheet-ledger\/(giving|roster)\/(ekodichurch|ekodimission)(?:\/rows(?:\/(\d{1,5}))?|\/(care)(?:\/(C\d{6}-[0-9a-f]{6}))?|\/(statistics))?\/?$/;
+const EVIDENCE_ROUTE = /^\/sheet-ledger\/(giving\/(?:ekodichurch|ekodimission))\/(?:rows\/(\d{1,5})\/evidence|evidence\/([0-9a-f-]{36}))\/?$/;
+const EVIDENCE_ID = /^E\d{6}-[0-9a-f]{12}$/;
+const newEvidenceId = () => `E${kstStamp().replace(/\D/g, '').slice(2, 8)}-${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
 const MAX_ROWS = 3000;
 const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
 // 주민등록번호(######-#######)·긴 계좌번호 형태는 받지 않는다.
@@ -210,7 +217,7 @@ export async function sheetLedgerSession(request, ledger, deps, { careOnly = fal
 }
 
 const jsonReply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-ekodi-route': 'sheet-ledger-admin' } });
-const publicLedger = (key, ledger) => ({ key, title: ledger.title, org: ledger.org, visibility: ledger.visibility, columns: ledger.columns, required: ledger.required, numeric: ledger.numeric, dates: ledger.dates, choices: ledger.choices || {}, maskColumn: ledger.mask || '', phones: ledger.phones || [], strict: ledger.strict || [], stats: ledger.stats || [], idColumn: ledger.idColumn || '', sheetUrl: sheetLedgerUrl(key) });
+const publicLedger = (key, ledger) => ({ key, title: ledger.title, org: ledger.org, visibility: ledger.visibility, columns: ledger.columns, required: ledger.required, numeric: ledger.numeric, dates: ledger.dates, choices: ledger.choices || {}, maskColumn: ledger.mask || '', phones: ledger.phones || [], strict: ledger.strict || [], stats: ledger.stats || [], idColumn: ledger.idColumn || '', evidenceColumn: ledger.evidenceColumn || '', sheetUrl: sheetLedgerUrl(key) });
 
 const fail = (status, code, message) => Object.assign(new Error(message), { status, code });
 const checked = (ledger, input, options) => { const out = validateLedgerRow(ledger, input, options); if (out.error) throw fail(422, 'VALIDATION_FAILED', out.error); return out.row; };
@@ -218,9 +225,12 @@ const checked = (ledger, input, options) => { const out = validateLedgerRow(ledg
 const CARE_VIEW_COLUMNS = ['이름', '구분', '상태', ROSTER_ID_COLUMN];
 
 // 화면에 보낼 원장 전체. 교회 교인명부는 돌봄 이력을 함께 보낸다(교세통계는 별도 메뉴).
-async function ledgerView(access, key, ledger, session, fetcher) {
-  const [sheet, care] = await Promise.all([readLedger(access, ledger, fetcher), session.care ? readLedger(access, CARE_LEDGER, fetcher) : null]);
+async function ledgerView(access, key, ledger, session, fetcher, evidenceStore) {
+  const [sheet, care, evidence] = await Promise.all([readLedger(access, ledger, fetcher), session.care ? readLedger(access, CARE_LEDGER, fetcher) : null,
+    // 증빙 목록을 못 읽어도 원장은 보인다(evidence: null → 화면에서 증빙 버튼만 쉰다).
+    ledger.evidenceColumn && evidenceStore ? listEvidence(evidenceStore, key).catch(error => { console.error('Ledger evidence list unavailable', error?.message || error); return null; }) : null]);
   const view = { ledger: publicLedger(key, ledger), rows: sheet.rows.map(r => ({ row: r.row, values: r.values })), syncedAt: new Date().toISOString() };
+  if (ledger.evidenceColumn) view.evidence = evidence;
   if (!ledger.care) return view;
   if (!session.full) {
     view.rows = view.rows.map(r => ({ row: r.row, values: Object.fromEntries(CARE_VIEW_COLUMNS.map(c => [c, r.values[c]])) }));
@@ -276,8 +286,51 @@ async function mutateCare(access, ledger, route, method, body, session, fetcher)
   return { id: route.careId };
 }
 
-// deps: { supabaseJson(path, token, init), sheetsAccess(), fetch?, audit?(event) }
+const errorReply = error => {
+  const status = [401, 403, 404, 409, 422].includes(Number(error?.status)) ? (Number(error.status) === 401 ? 503 : Number(error.status)) : Number(error?.status) === 503 && error?.code ? 503 : 502;
+  const message = error?.code === 'SHEET_LEDGER_ACCESS_DENIED' ? '에코디 기본 Google 연결 계정이 이 원장을 편집할 수 없습니다. 원장 공유 설정을 확인해 주세요.'
+    : error?.code === 'GOOGLE_REAUTH_REQUIRED' ? '에코디 기본 Google 연결을 다시 승인해야 합니다.' : String(error?.message || '원장 동기화에 실패했습니다.');
+  return jsonReply({ ok: false, code: error?.code || 'SHEET_LEDGER_FAILED', error: message }, status);
+};
+
+// 내역별 증빙 이미지: 올리기(rows/{n}/evidence, multipart file+expect) · 보기 · 삭제. 그 기관 원장의 관리자만 쓴다.
+async function handleLedgerEvidence(request, match, deps) {
+  const [, key, row, id] = match, ledger = SHEET_LEDGERS[key], method = request.method.toUpperCase();
+  if (!(row ? ['POST'] : ['GET', 'DELETE']).includes(method)) return jsonReply({ ok: false, code: 'METHOD_NOT_ALLOWED' }, 405);
+  const auth = await sheetLedgerSession(request, ledger, deps);
+  if (auth.error) return jsonReply({ ok: false, code: auth.error.code, error: auth.error.message }, auth.error.status);
+  const actor = auth.session.email, store = deps.evidence;
+  try {
+    if (method === 'GET') return await evidenceImageResponse(store, { scope: key, id });
+    if (method === 'DELETE') {
+      const { entryId } = await removeEvidence(store, { scope: key, id, actor });
+      return jsonReply({ ok: true, evidenceId: entryId, items: (await listEvidence(store, key, entryId))[entryId] || [] });
+    }
+    const form = await request.formData().catch(() => null), file = form?.get('file');
+    let expect = null;
+    try { expect = JSON.parse(String(form?.get('expect') || '')); } catch {}
+    if (!file || typeof file.arrayBuffer !== 'function' || !expect || typeof expect !== 'object') return jsonReply({ ok: false, code: 'BAD_REQUEST', error: '입력 형식이 올바르지 않습니다.' }, 400);
+    const bytes = await file.arrayBuffer();
+    checkEvidenceImage(bytes);
+    const fetcher = deps.fetch || fetch, access = await deps.sheetsAccess(), rowNumber = Number(row);
+    const current = (await readLedger(access, ledger, fetcher)).rows.find(r => r.row === rowNumber);
+    if (!current || !sameRow(ledger, current.values, expect)) throw fail(409, 'SHEET_LEDGER_CONFLICT', '원장이 그사이 바뀌었습니다. 새로 불러온 뒤 증빙을 다시 올려 주세요.');
+    let evidenceId = cellText(current.values[ledger.evidenceColumn]);
+    if (evidenceId && !EVIDENCE_ID.test(evidenceId)) throw fail(409, 'EVIDENCE_ID_INVALID', `원장 ${rowNumber}행의 「${ledger.evidenceColumn}」 칸이 직접 고쳐져 있습니다. 원장 문서에서 그 칸을 비운 뒤 다시 올려 주세요.`);
+    await assertEvidenceRoom(store, key, evidenceId);
+    if (!evidenceId) {
+      evidenceId = newEvidenceId();
+      await updateLedgerRow(access, ledger, rowNumber, { ...current.values, [ledger.evidenceColumn]: evidenceId }, current.values, fetcher);
+    }
+    await addEvidence(store, { scope: key, entryId: evidenceId, bytes, actor });
+    return jsonReply({ ok: true, evidenceId, items: (await listEvidence(store, key, evidenceId))[evidenceId] || [] }, 201);
+  } catch (error) { return errorReply(error); }
+}
+
+// deps: { supabaseJson(path, token, init), sheetsAccess(), fetch?, audit?(event), evidence?: { db, bucket } }
 export async function handleSheetLedgerAdmin(request, subpath, deps) {
+  const evidenceMatch = EVIDENCE_ROUTE.exec(String(subpath || ''));
+  if (evidenceMatch) return handleLedgerEvidence(request, evidenceMatch, deps);
   const route = parseSheetLedgerRoute(subpath);
   if (!route) return null;
   const { key, ledger } = route;
@@ -294,7 +347,7 @@ export async function handleSheetLedgerAdmin(request, subpath, deps) {
   try {
     if (method === 'GET' && route.statistics) return jsonReply({ ok: true, ...(await statisticsView(await deps.sheetsAccess(), ledger, statYear, fetcher)) });
     if (method === 'GET') {
-      return jsonReply({ ok: true, ...(await ledgerView(await deps.sheetsAccess(), key, ledger, session, fetcher)), editor: session.email });
+      return jsonReply({ ok: true, ...(await ledgerView(await deps.sheetsAccess(), key, ledger, session, fetcher, deps.evidence)), editor: session.email });
     }
     let body = await request.json().catch(() => null);
     // 예전 화면은 삭제 확인 값을 주소로 보낸다(개인정보가 주소에 남지 않도록 새 화면은 본문으로 보낸다).
@@ -314,17 +367,14 @@ export async function handleSheetLedgerAdmin(request, subpath, deps) {
       if (id && (await readLedger(access, CARE_LEDGER, fetcher)).rows.some(r => r.values.교인번호 === id)) throw fail(409, 'ROSTER_HAS_CARE_HISTORY', '돌봄 이력이 있는 교인은 삭제할 수 없습니다. 상태를 이명·별세 등으로 바꾸거나 돌봄 이력을 먼저 정리해 주세요.');
       result = await deleteLedgerRow(access, ledger, route.row, expect, fetcher);
     } else {
-      const values = checked(ledger, body.values || {}, { maskName: Boolean(body.maskName) });
+      const values = checked(ledger, ledger.evidenceColumn ? { ...body.values, [ledger.evidenceColumn]: '' } : body.values || {}, { maskName: Boolean(body.maskName) });
       // 교인번호는 화면에서 바꾸지 못한다: 기존 번호를 유지하고, 없으면 새로 매긴다.
       if (ledger.idColumn) values[ledger.idColumn] = (method === 'PUT' && cellText(expect[ledger.idColumn])) || newMemberId();
+      // 증빙번호도 화면에서 바꾸지 못한다: 증빙을 올릴 때만 매긴다.
+      if (ledger.evidenceColumn) values[ledger.evidenceColumn] = method === 'PUT' ? cellText(expect[ledger.evidenceColumn]) : '';
       result = method === 'POST' ? await createLedgerRow(access, ledger, values, fetcher) : await updateLedgerRow(access, ledger, route.row, values, expect, fetcher);
     }
     await deps.audit?.({ ledger: route.care ? `${key}/care` : key, action: method === 'POST' ? 'create' : method === 'PUT' ? 'update' : 'delete', row: result.row || result.id, actor: session.email })?.catch?.(() => {});
-    return jsonReply({ ok: true, result, ...(await ledgerView(access, key, ledger, session, fetcher)) });
-  } catch (error) {
-    const status = [401, 403, 404, 409, 422].includes(Number(error?.status)) ? (Number(error.status) === 401 ? 503 : Number(error.status)) : 502;
-    const message = error?.code === 'SHEET_LEDGER_ACCESS_DENIED' ? '에코디 기본 Google 연결 계정이 이 원장을 편집할 수 없습니다. 원장 공유 설정을 확인해 주세요.'
-      : error?.code === 'GOOGLE_REAUTH_REQUIRED' ? '에코디 기본 Google 연결을 다시 승인해야 합니다.' : String(error?.message || '원장 동기화에 실패했습니다.');
-    return jsonReply({ ok: false, code: error?.code || 'SHEET_LEDGER_FAILED', error: message }, status);
-  }
+    return jsonReply({ ok: true, result, ...(await ledgerView(access, key, ledger, session, fetcher, deps.evidence)) });
+  } catch (error) { return errorReply(error); }
 }

@@ -860,6 +860,7 @@ export async function handleGoogleDriveStorageControl(request, env) {
     const handled = await handleSheetLedgerAdmin(request, url.pathname.slice(BASE.length), {
       supabaseJson:(path, token, init) => cheonggyeSupabaseJson(path, token, env, init),
       sheetsAccess:async () => (await cheonggyeAccess(env)).access,
+      evidence:{ db:env.DB, bucket:env.R2_BUCKET },
     });
     if (handled) return handled;
   }

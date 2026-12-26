@@ -53,7 +53,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   }
   let filter = { kind:'', category:'', q:'' };
   let editing = null, editingBudget = '', editingAccount = null, armed = '';
-  // 영수증을 펼친 거래 id(지출 줄 🧾 버튼).
+  // 증빙을 펼친 거래 id(수입·지출 줄 🧾 버튼).
   let receiptOpen = '';
   // 표 안 입력줄의 작성 중 값: 검색·필터로 표를 다시 그려도 입력한 내용이 사라지지 않게 보관한다.
   let newDraft = {}, editDraft = {};
@@ -261,13 +261,13 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     // 이월금 줄: 직전 연도 장부가 없을 때만(서버가 openingEditable 로 알려 줌) 금액·내역을 고친다. 삭제는 없다.
     const openingEditable = manage && data.openingEditable === true;
     const editable = entry => manage && entry.direction !== 'carry-out' && (entry.direction !== 'opening' || openingEditable);
-    // 2026-12-19 회장 요청: 지출 거래마다 영수증 사진 — 🧾 버튼(장수)을 누르면 그 줄 아래에서 찍거나 골라 올린다.
+    // 2026-12-19 회장 요청(2026-12-26 수입까지 확대): 거래마다 증빙(영수증·이체확인) 사진 — 🧾 버튼(장수)을 누르면 그 줄 아래에서 찍거나 골라 올린다.
     const receipts = manage ? (data.receipts || {}) : {};
-    const receiptButton = entry => entry.direction === 'out' ? `<button type="button" class="cgma-acc-receipt-btn${(receipts[entry.id] || []).length ? ' has' : ''}" data-receipt-open="${esc(entry.id)}" aria-expanded="${receiptOpen === entry.id}" aria-label="영수증 ${(receipts[entry.id] || []).length}장">🧾${(receipts[entry.id] || []).length ? ` ${(receipts[entry.id] || []).length}` : ''}</button>` : '';
+    const receiptButton = entry => ['out', 'in'].includes(entry.direction) ? `<button type="button" class="cgma-acc-receipt-btn${(receipts[entry.id] || []).length ? ' has' : ''}" data-receipt-open="${esc(entry.id)}" aria-expanded="${receiptOpen === entry.id}" aria-label="증빙 ${(receipts[entry.id] || []).length}장">🧾${(receipts[entry.id] || []).length ? ` ${(receipts[entry.id] || []).length}` : ''}</button>` : '';
     const receiptRow = entry => {
       const list = receipts[entry.id] || [];
-      const photos = list.map(r => `<figure><img class="cgma-acc-thumb" data-receipt-img="${esc(r.id)}" data-receipt-view="${esc(r.id)}" alt="영수증" title="눌러서 크게 보기" tabindex="0" role="button"><figcaption>${esc(String(r.uploadedAt || '').slice(5, 10).replace('-', '.'))}<button type="button" class="danger" data-receipt-delete="${esc(r.id)}">삭제</button></figcaption></figure>`).join('');
-      return `<tr class="cgma-acc-receipts-row" data-row-mode="receipts"><td colspan="7"><div class="cgma-acc-receipts"><strong>🧾 ${esc(ledgerDate(entry.date))} ${esc(entry.description)} · ${num(entry.amount)}원</strong><div class="cgma-acc-receipt-list">${photos || '<p class="cgma-acc-receipt-empty">아직 영수증이 없습니다.</p>'}</div><div class="cgma-acc-receipt-actions"><label class="cgma-acc-proof-btn">📷 영수증 찍기<input type="file" accept="image/*" capture="environment" data-receipt-upload="${esc(entry.id)}" hidden></label><label class="cgma-acc-proof-btn">🖼 사진 올리기<input type="file" accept="image/*" multiple data-receipt-upload="${esc(entry.id)}" hidden></label><button type="button" data-receipt-close>닫기</button></div></div></td></tr>`;
+      const photos = list.map(r => `<figure><img class="cgma-acc-thumb" data-receipt-img="${esc(r.id)}" data-receipt-view="${esc(r.id)}" alt="증빙" title="눌러서 크게 보기" tabindex="0" role="button"><figcaption>${esc(String(r.uploadedAt || '').slice(5, 10).replace('-', '.'))}<button type="button" class="danger" data-receipt-delete="${esc(r.id)}">삭제</button></figcaption></figure>`).join('');
+      return `<tr class="cgma-acc-receipts-row" data-row-mode="receipts"><td colspan="7"><div class="cgma-acc-receipts"><strong>🧾 ${esc(ledgerDate(entry.date))} ${esc(entry.description)} · ${num(entry.amount)}원</strong><div class="cgma-acc-receipt-list">${photos || '<p class="cgma-acc-receipt-empty">아직 증빙 이미지가 없습니다.</p>'}</div><div class="cgma-acc-receipt-actions"><label class="cgma-acc-proof-btn">📷 증빙 찍기<input type="file" accept="image/*" capture="environment" data-receipt-upload="${esc(entry.id)}" hidden></label><label class="cgma-acc-proof-btn">🖼 이미지 올리기<input type="file" accept="image/*" multiple data-receipt-upload="${esc(entry.id)}" hidden></label><button type="button" data-receipt-close>닫기</button></div></div></td></tr>`;
     };
     const actions = entry => !manage ? '' : entry.direction === 'carry-out' ? '<td></td>' : entry.direction === 'opening' ? (openingEditable ? `<td class="cgma-acc-row-actions"><button type="button" data-edit="${esc(entry.id)}">수정</button></td>` : '<td></td>') : `<td class="cgma-acc-row-actions">${receiptButton(entry)}<button type="button" data-edit="${esc(entry.id)}">수정</button><button type="button" class="danger" data-delete="${esc(entry.id)}">삭제</button></td>`;
     // 구분·항목은 버튼으로 바로 조회한다(건수 표시, 같은 항목을 다시 누르면 해제).
@@ -499,7 +499,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     if (t.dataset.receiptClose != null) { receiptOpen = ''; return renderPanel(); }
     if (t.dataset.receiptDelete) {
       if (!confirmTwice(`receipt:${t.dataset.receiptDelete}`, t)) return;
-      return act('영수증 삭제', () => request(`/receipts/${t.dataset.receiptDelete}`, { method:'DELETE' }), '영수증을 삭제했습니다.');
+      return act('증빙 삭제', () => request(`/receipts/${t.dataset.receiptDelete}`, { method:'DELETE' }), '증빙을 삭제했습니다.');
     }
     if (t.dataset.edit) return startEdit(t.dataset.edit);
     if (t.id === 'cgmaAccCancel') { editing = null; editDraft = {}; return renderPanel(); }
@@ -551,7 +551,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     if (!token) throw Object.assign(new Error('로그인이 필요합니다.'), { status:401 });
     const response = await fetch(`${API}/entries/${encodeURIComponent(entryId)}/receipts?year=${encodeURIComponent(year)}`, { method:'POST', headers:{ authorization:`Bearer ${token}`, 'content-type':blob.type || 'image/jpeg' }, body:blob });
     const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(body.error || `영수증 올리기 실패 (${response.status})`);
+    if (!response.ok) throw new Error(body.error || `증빙 올리기 실패 (${response.status})`);
   }
   // 통장사본 크게 보기: 목록의 [보기] 또는 사진을 누르면 화면 가득 보여 준다(닫기·Esc·바깥 누르기).
   async function proofObjectUrl(id, kind = 'proof') {
@@ -567,7 +567,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     const account = kind === 'receipt' ? null : ((data?.accounts || []).find(a => a.proof?.id === id) || (data?.accounts || []).find(a => a.id === hist?.accountId));
     const receiptEntryId = kind === 'receipt' ? Object.keys(data?.receipts || {}).find(key => (data.receipts[key] || []).some(r => r.id === id)) : '';
     const receiptEntry = receiptEntryId ? (data?.entries || []).find(e => e.id === receiptEntryId) : null;
-    const title = kind === 'receipt' ? (receiptEntry ? `영수증 · ${ledgerDate(receiptEntry.date)} ${receiptEntry.description}` : '영수증') : account ? `${account.purpose} · ${account.bank} 통장사본` : '통장사본';
+    const title = kind === 'receipt' ? (receiptEntry ? `증빙 · ${ledgerDate(receiptEntry.date)} ${receiptEntry.description}` : '증빙') : account ? `${account.purpose} · ${account.bank} 통장사본` : '통장사본';
     const box = document.createElement('div');
     box.className = 'cgma-acc-viewer'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', title);
     box.innerHTML = `<div class="cgma-acc-viewer-bar"><strong>${esc(title)}</strong><span>${(hist?.uploadedAt || account?.proof?.uploadedAt) ? esc(String(hist?.uploadedAt || account.proof.uploadedAt).slice(0, 10)) + ' 올림' : ''}</span><a class="cgma-acc-viewer-open" target="_blank" rel="noopener" hidden>새 창</a><button type="button" class="cgma-acc-viewer-close" aria-label="닫기">✕ 닫기</button></div><div class="cgma-acc-viewer-body"><p>사진을 불러오는 중…</p></div>`;
@@ -609,7 +609,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     if (receiptInput) {
       const files = [...(receiptInput.files || [])]; if (!files.length) return;
       const entryId = receiptInput.dataset.receiptUpload; receiptOpen = entryId;
-      return act('영수증 올리기', async () => { for (const file of files) await uploadReceipt(entryId, file); }, `영수증 ${files.length}장을 올렸습니다.`);
+      return act('증빙 올리기', async () => { for (const file of files) await uploadReceipt(entryId, file); }, `증빙 ${files.length}장을 올렸습니다.`);
     }
     const proofInput = event.target.closest?.('[data-proof-upload]');
     if (proofInput) {
