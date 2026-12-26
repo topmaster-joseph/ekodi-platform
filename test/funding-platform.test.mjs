@@ -14,6 +14,7 @@ const NOW = new Date('2026-12-05T03:00:00.000Z');
 const SESSIONS = {
   op: { userId: 'u-op', email: 'joseph@ekodi.kr', isOperator: true },
   member: { userId: 'u-m', email: 'member@example.com', isOperator: false },
+  mgr: { userId: 'u-mgr', email: 'ekodibiz@gmail.com', isOperator: false, isManager: true },
   other: { userId: 'u-o', email: 'other@example.com', isOperator: false },
 };
 const STORY = '이 펀딩은 테스트를 위한 충분히 긴 이야기입니다. 무엇을 왜 만드는지, 후원금을 어디에 쓰는지 설명합니다.';
@@ -465,4 +466,25 @@ test('discovery: funding sitemap lists public pages only, campaign pages carry t
   const { DISCOVERY_SERVICE_SITEMAPS, DISCOVERY_PRIVATE_PREFIXES } = await import('../discovery-layer.js');
   assert.ok(DISCOVERY_SERVICE_SITEMAPS.includes('/funding/sitemap.xml'));
   assert.ok(DISCOVERY_PRIVATE_PREFIXES.includes('/funding/admin') && DISCOVERY_PRIVATE_PREFIXES.includes('/funding/studio'));
+});
+
+test('FUNDING-SITE-MANAGER-001: 사이트관리자는 심사·종료·후원 내역만, 정산·지급과 자기 펀딩 승인은 못 한다', async () => {
+  const h = harness();
+  const made = await h.call('/api/funding/studio/campaigns', { method: 'POST', as: 'member', body: { ownerOrg: 'member', ...draft({ directPledgeUrl: 'https://example.com/give' }) } });
+  const id = made.data.campaign?.id || made.data.id; assert.ok(id, JSON.stringify(made.data));
+  assert.equal((await h.call(`/api/funding/studio/campaigns/${id}/submit`, { method: 'POST', as: 'member', body: {} })).status, 200);
+  assert.equal((await h.call('/api/funding/admin/me', { as: 'mgr' })).data.role, 'manager');
+  assert.equal((await h.call('/api/funding/admin/me', { as: 'op' })).data.role, 'operator');
+  assert.equal((await h.call('/api/funding/admin/campaigns', { as: 'member' })).status, 403);
+  assert.equal((await h.call('/api/funding/admin/campaigns', { as: 'mgr' })).status, 200);
+  assert.equal((await h.call('/api/funding/admin/settlements', { as: 'mgr' })).data.code, 'OPERATOR_REQUIRED');
+  assert.equal((await h.call(`/api/funding/admin/settlements/${id}/refresh`, { method: 'POST', as: 'mgr', body: {} })).data.code, 'OPERATOR_REQUIRED');
+  assert.equal((await h.call(`/api/funding/admin/campaigns/${id}/settle`, { method: 'POST', as: 'mgr', body: { confirm: true } })).data.code, 'OPERATOR_REQUIRED');
+  assert.equal((await h.call(`/api/funding/admin/campaigns/${id}/approve`, { method: 'POST', as: 'mgr', body: {} })).status, 200);
+  assert.equal((await h.call(`/api/funding/admin/campaigns/${id}/close`, { method: 'POST', as: 'mgr', body: {} })).status, 200);
+  const own = await h.call('/api/funding/studio/campaigns', { method: 'POST', as: 'mgr', body: { ownerOrg: 'member', ...draft({ slug: 'mgr-own', directPledgeUrl: 'https://example.com/give' }) } });
+  const ownId = own.data.campaign?.id || own.data.id; await h.call(`/api/funding/studio/campaigns/${ownId}/submit`, { method: 'POST', as: 'mgr', body: {} });
+  assert.equal((await h.call(`/api/funding/admin/campaigns/${ownId}/approve`, { method: 'POST', as: 'mgr', body: {} })).data.code, 'OPERATOR_REQUIRED');
+  const r = await authenticate(new Request(ORIGIN, { headers: { authorization: 'Bearer t' } }), { OPERATOR_EMAILS: 'joseph@ekodi.kr', MANAGER_EMAILS: 'ekodibiz@gmail.com' }, async () => new Response(JSON.stringify({ id: 'u1', email: 'ekodibiz@gmail.com', email_confirmed_at: '2026-01-01' })));
+  assert.deepEqual([r.data.isOperator, r.data.isManager], [false, true]);
 });

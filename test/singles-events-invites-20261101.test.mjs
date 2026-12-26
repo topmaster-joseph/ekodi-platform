@@ -37,7 +37,10 @@ test('events and groups: capacity enforced under a row lock, free only, members 
  assert.match(f,/ev\.fee_krw>0 then raise exception 'event_fee_verification_not_configured'/);
  assert.match(social,/admin\.rpc\('singles_event_rsvp_cancel',\{p_user:userId,p_event:rsvpId\}\)/);
  const a=social.indexOf("if(p==='/admin/program'||");
- assert.match(social.slice(a,a+300),/role\?\.can_configure!==true\)return reply\(req,\{error:'owner_capability_required'\},403\)/);
+ assert.match(social.slice(a,a+300),/role\?\.enabled!==true\)return reply\(req,\{error:'owner_capability_required'\},403\)/);
+ // 2026-12-26: 설정 권한이 없는 운영자는 행사를 만들고 공개할 수 있지만 참가비·취소(환불)는 소유자만.
+ assert.match(social,/if\(!owner\)\{\s*if\(row\.state==='cancelled'\)return reply\(req,\{error:'owner_capability_required'\},403\);\s*if\(row\.fee_krw!==undefined\)/);
+ assert.ok(social.indexOf("if(!owner){")<social.indexOf("admin.rpc('singles_event_cancel'"));
  assert.match(social,/if\(v\.region!==undefined\)\{if\(typeof v\.region!=='string'\|\|\(v\.region&&!REGIONS\.includes\(v\.region\)\)\)/);
 });
 test('worker forwards only exact program/invite/rsvp-cancel routes and requires sign-in',async()=>{

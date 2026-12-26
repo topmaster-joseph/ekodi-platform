@@ -307,10 +307,11 @@ export async function handleSinglesSocial(req:Request,p:string,admin:Admin,userI
   if(error){if(String(error.message||'').includes('rsvp_not_found'))return reply(req,{error:'rsvp_not_found'},404);throw error}
   return reply(req,{ok:true,...data});
  }
- // 운영자(설정 권한): 행사·모임 만들기·고치기·공개·취소와 신청자 보기.
+ // 운영자: 행사·모임 만들기·고치기·공개와 신청자 보기. 참가비와 취소(환불 발생)는 설정 권한이 있는 소유자만(2026-12-26 소유자 결정).
  if(p==='/admin/program'||p.startsWith('/admin/program/')){
   const role=await one(admin.from('singles_bank_operators').select('enabled,can_configure').eq('user_id',userId));
-  if(role?.enabled!==true||role?.can_configure!==true)return reply(req,{error:'owner_capability_required'},403);
+  if(role?.enabled!==true)return reply(req,{error:'owner_capability_required'},403);
+  const owner=role.can_configure===true;
   if(p==='/admin/program'&&method==='GET'){
    const rows=await many(admin.from('singles_events').select('id,kind,title,summary,description,region,starts_at,schedule_note,capacity,fee_krw,min_age,state')
     .order('starts_at',{ascending:false}).limit(80));
@@ -334,6 +335,13 @@ export async function handleSinglesSocial(req:Request,p:string,admin:Admin,userI
    if(v.state!==undefined){if(!['draft','published','cancelled'].includes(v.state))return reply(req,{error:'invalid_program'},400);row.state=v.state}
    if(v.min_age!==undefined){if(!EVENT_MIN_AGES.includes(v.min_age))return reply(req,{error:'invalid_min_age'},400);row.min_age=v.min_age}
    if(v.fee_krw!==undefined){if(!Number.isInteger(v.fee_krw)||v.fee_krw<0||v.fee_krw>1000000||(v.fee_krw>0&&v.fee_krw<1000))return reply(req,{error:'invalid_event_fee'},400);row.fee_krw=v.fee_krw}
+   if(!owner){
+    if(row.state==='cancelled')return reply(req,{error:'owner_capability_required'},403);
+    if(row.fee_krw!==undefined){
+     const cur=programId?await one(admin.from('singles_events').select('fee_krw').eq('id',programId)):null;
+     if(row.fee_krw!==(cur?.fee_krw??0))return reply(req,{error:'owner_capability_required'},403);
+    }
+   }
    // 행사 취소는 결제한 분 전액 환불 대상 기록과 함께 한 번에 처리한다.
    if(programId&&row.state==='cancelled'){
     if(Object.keys(row).length>1)return reply(req,{error:'invalid_program'},400);
