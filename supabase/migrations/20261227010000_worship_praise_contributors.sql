@@ -14,7 +14,7 @@ create table if not exists public.church_praise_contributors (
   primary key (email, service_type)
 );
 alter table public.church_praise_contributors enable row level security;
-revoke all on public.church_praise_contributors from public, anon, authenticated;
+revoke all on public.church_praise_contributors from public, anon, authenticated, service_role;
 
 -- 등록된 이메일이 확인된 로그인이거나, 같은 사람으로 연결된 확인된 로그인일 때만 담당자로 본다.
 create or replace function public.worship_praise_can_edit(p_service_type text)
