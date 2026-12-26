@@ -12,9 +12,9 @@ export function isPublicAccountingNoticePath(pathname){const site=publicAccounti
 // 원장 관리 화면(사이트 관리자 전용, 원본은 구글시트): 교인·회원명부 /{site}/roster, 수입지출 원장 /{site}/ledger.
 // 마이페이지 「사이트관리」 안에서는 ?embed=my 로 머리글·바닥글 없이 본문만 연다.
 const ROSTER_TITLES=Object.freeze({ekodichurch:'교인명부',ekodimission:'회원명부'});
-const LEDGER_ADMIN_PAGES=Object.freeze({roster:{eyebrow:'MEMBER REGISTER',title:k=>ROSTER_TITLES[k],kind:'roster',script:'sheet-ledger-admin-ui.js?v=20261226b'},ledger:{eyebrow:'INCOME · EXPENSE LEDGER',title:()=>'수입지출 원장',kind:'giving',script:'sheet-ledger-admin-ui.js?v=20261226b'},
+const LEDGER_ADMIN_PAGES=Object.freeze({roster:{eyebrow:'MEMBER REGISTER',title:k=>ROSTER_TITLES[k],kind:'roster',script:'sheet-ledger-admin-ui.js?v=20261226c'},ledger:{eyebrow:'INCOME · EXPENSE LEDGER',title:()=>'수입지출 원장',kind:'giving',script:'sheet-ledger-admin-ui.js?v=20261226c'},
   // CHURCH-STATISTICS-001 (2026-12-25 소유자 지시): 교회 마이페이지 「사이트관리 › 교인 › 교세통계」.
-  statistics:{eyebrow:'CHURCH STATISTICS',title:()=>'교세통계',kind:'roster',script:'church-statistics-ui.js?v=20261226a'}});
+  statistics:{eyebrow:'CHURCH STATISTICS',title:()=>'교세통계',kind:'roster',script:'church-statistics-ui.js?v=20261226b'}});
 function ledgerAdminKind(pathname){const site=publicAccountingSiteFromPath(pathname);if(!site||!ROSTER_TITLES[site.key])return '';const tail=cleanPath(pathname).slice(site.home.length);return tail==='/roster'?'roster':tail==='/ledger'?'ledger':tail==='/roster/statistics'&&site.key==='ekodichurch'?'statistics':'';}
 export function isLedgerRosterPath(pathname){return Boolean(ledgerAdminKind(pathname))}
 // 교회·선교회 회계공지는 각 사이트와 같은 머리·바닥을 쓰고, 후원 공개원장(구글시트)과 실시간 연동된 총괄표·수입지출 내역을 함께 보여준다.
