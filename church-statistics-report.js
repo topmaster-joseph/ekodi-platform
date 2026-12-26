@@ -5,14 +5,21 @@
 import { CHURCH_OFFICES, FAITH_LEVELS, ageBand, churchStatistics, officeOf } from './church-roster-care.js';
 
 export const VERIFIED_FORM = false;
+// 연도별 총회 공문 안내(공개 문서: 통계위원회 「교회 교세 통계 인터넷 입력 요청」, 행정·재무처-15490, 2026.12.08).
+// 공문 별지의 교회 접속코드는 로그인 수단이므로 코드·화면·원장 어디에도 기록하지 않는다.
+export const REPORT_GUIDES = Object.freeze({ 2026: Object.freeze({
+  source: '총회 통계위원회 공문(행정·재무처-15490, 2026.12.08)', opens: '2027-01-01', closes: '2027-03-31', presbytery: '목포노회', contact: '총회 행정·재무처 02-741-4350 (내선 9111~2)',
+}) });
 export const REPORT_FIELDS = Object.freeze({
   basic: Object.freeze(['교회명', '노회·시찰', '담임목사', '교회주소', '교회전화']),
+  // 총회는 해마다 한 해의 수입·지출 결산액을 받고, 세부 결산은 노회 안내에 따른다(2026.12.08 공문).
+  totals: Object.freeze(['수입 결산액', '지출 결산액']),
   settlement: Object.freeze(['경상수입', '경상지출', '선교비', '교육비', '인건비', '운영관리비']),
   mission: Object.freeze(['국내선교비', '세계선교비']),
   notes: Object.freeze(['부목사 현황', '교회학교 현황', '개척교회·부동산', '국내선교비 내역', '세계선교비 내역', '메모']),
 });
 export const REPORT_INPUTS = Object.freeze(Object.values(REPORT_FIELDS).flat());
-export const REPORT_MONEY = Object.freeze([...REPORT_FIELDS.settlement, ...REPORT_FIELDS.mission]);
+export const REPORT_MONEY = Object.freeze([...REPORT_FIELDS.totals, ...REPORT_FIELDS.settlement, ...REPORT_FIELDS.mission]);
 export const REPORT_COLUMNS = Object.freeze(['연도', ...REPORT_INPUTS, '수정자', '최종수정']);
 
 // 나이별 행: 0~18세는 한 살 단위, 그 뒤는 10년 단위. 출생연도를 함께 보여 총회 입력칸과 바로 맞춰 볼 수 있게 한다.
