@@ -8,7 +8,7 @@ import {
   CARE_COLUMNS, CARE_INPUT_COLUMNS, CARE_STATUSES, CARE_TYPES, CHURCH_OFFICES, FAITH_LEVELS, ROSTER_BASE_COLUMNS, ROSTER_ID_COLUMN, ROSTER_STAT_COLUMNS,
   canManageCare, composeCareRecord, defaultStatYear, kstStamp, newMemberId, normalizePhone,
 } from './church-roster-care.js';
-import { REPORT_COLUMNS, REPORT_FIELDS, REPORT_INPUTS, REPORT_MONEY, VERIFIED_FORM, churchReport, ledgerTotals } from './church-statistics-report.js';
+import { REPORT_COLUMNS, REPORT_FIELDS, REPORT_GUIDES, REPORT_INPUTS, REPORT_MONEY, VERIFIED_FORM, churchReport, ledgerTotals } from './church-statistics-report.js';
 export const SHEET_LEDGER_PATH = '/sheet-ledger';
 const GIVING_COLUMNS = Object.freeze(['일자', '구분', '계정', '후원자·항목', '금액', '유형', '주기', '상태', '비고']);
 export const SHEET_LEDGERS = Object.freeze({
@@ -234,7 +234,7 @@ async function ledgerView(access, key, ledger, session, fetcher) {
 async function statisticsView(access, ledger, year, fetcher) {
   const [roster, saved, giving] = await Promise.all([readLedger(access, ledger, fetcher), readLedger(access, REPORT_LEDGER, fetcher),
     readLedger(access, SHEET_LEDGERS['giving/ekodichurch'], fetcher).catch(() => null)]);
-  return { report: churchReport(roster.rows.map(r => r.values), year), fields: REPORT_FIELDS, money: REPORT_MONEY, verifiedForm: VERIFIED_FORM,
+  return { report: churchReport(roster.rows.map(r => r.values), year), fields: REPORT_FIELDS, money: REPORT_MONEY, verifiedForm: VERIFIED_FORM, guide: REPORT_GUIDES[year] || null,
     input: saved.rows.find(r => r.values.연도 === String(year))?.values || null, previous: saved.rows.find(r => r.values.연도 === String(year - 1))?.values || null,
     ledgerTotals: giving ? ledgerTotals(giving.rows.map(r => r.values), year) : null, syncedAt: new Date().toISOString() };
 }
