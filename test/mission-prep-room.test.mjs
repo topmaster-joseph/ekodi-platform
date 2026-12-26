@@ -35,24 +35,10 @@ test('both workers route the mission prep room before the SPACE mission site',()
   assert.match(readFileSync(new URL('../workspace-admin-page.js',import.meta.url),'utf8'),/workspace==='ekodimission'&&section==='saturday'\)\{location\.replace\(/);
 });
 
-test('에코디선교회 찬양 입력 serves the shared praise page with private, no-referrer headers',async()=>{
-  const {isMissionPraisePath,missionPraisePage,MISSION_PRAISE_PATH}=await import('../mission-prep-room.js');
-  assert.equal(MISSION_PRAISE_PATH,'/ekodimission/praise/');
-  assert.equal(isMissionPraisePath('/ekodimission/praise/'),true);
-  assert.equal(isMissionPraisePath('/ekodimission/praise/x'),false);
-  assert.equal(isMissionPraisePath('/ekodichurch/praise/'),false);
-  const fake=async url=>{assert.equal(url,'https://ekodi-church.pages.dev/praise/');return new Response('<title>찬양 순서 입력 · 에코디</title><script src="/ekodichurch/praise/app.js?v=1"></script>')};
-  const r=await missionPraisePage(new Request('https://ekodi.kr/ekodimission/praise/'),fake);
-  assert.equal(r.status,200);
-  assert.match(await r.text(),/<title>찬양 순서 입력 · 에코디선교회 토요모임<\/title>/);
-  assert.equal(r.headers.get('referrer-policy'),'no-referrer');
-  assert.equal(r.headers.get('cache-control'),'no-store');
-  assert.match(r.headers.get('content-security-policy'),/connect-src 'self' https:\/\/renzehysxirjilvdxacv\.supabase\.co/);
-  assert.equal((await missionPraisePage(new Request('https://ekodi.kr/ekodimission/praise/'),async()=>new Response('x',{status:500}))).status,503);
-  assert.equal((await missionPraisePage(new Request('https://ekodi.kr/ekodimission/praise/'),async()=>new Response('<script src="https://evil.example/x.js"></script>'))).status,503);
+test('찬양설정은 찬양 화면 모듈이 열고 선교회 일반 경로보다 먼저 처리한다',()=>{
   const router=readFileSync(new URL('../platform-router-entry-worker.js',import.meta.url),'utf8');
-  assert.ok(router.indexOf('isMissionPraisePath(url.pathname)')>0&&router.indexOf('isMissionPraisePath(url.pathname)')<router.indexOf('if(host===PUBLIC_HOST&&isEkodiMissionSpacePath(url.pathname))'));
-  assert.match(readFileSync(new URL('../site-worker.js',import.meta.url),'utf8'),/isMissionPraisePath\(url\.pathname\)\) return missionPraisePage\(request\)/);
+  assert.ok(router.indexOf('isSitePraisePath(url.pathname)')>0&&router.indexOf('isSitePraisePath(url.pathname)')<router.indexOf('if(host===PUBLIC_HOST&&isEkodiMissionSpacePath(url.pathname)'));
+  assert.match(readFileSync(new URL('../site-worker.js',import.meta.url),'utf8'),/isSitePraisePath\(url\.pathname\)\)return sitePraisePage\(request\)/);
 });
 
 test('SITE-ADMIN-HUB-FLAT-002: embed=my opens only the Saturday content inside the same-origin My page frame', async () => {

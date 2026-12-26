@@ -154,6 +154,24 @@ export function siteAdminHubMenu(subject, { role = '', platformAdmin = false } =
   return groups.length || commonHref ? Object.freeze({ version: SITE_MEMBER_MENU_VERSION, subject: key, label: site.label, role: effectiveRole, commonHref, groups }) : null;
 }
 
+// SITE-PRAISE-TAB-001 (2026-12-27 소유자 지시): 「찬양설정」 — 교회는 주일모임, 선교회는 토요모임. 두 사이트의 담당자 명단은 서로 독립이다.
+const PRAISE_SITES = Object.freeze({
+  'ekodi-church': Object.freeze({ service: 'sunday', href: '/church/praise?embed=my' }),
+  ekodimission: Object.freeze({ service: 'saturday', href: '/mission/praise?embed=my' }),
+});
+const praiseSite = (subject) => { const key = siteMemberSubject(subject); return Object.hasOwn(PRAISE_SITES, key) ? PRAISE_SITES[key] : null; };
+export function praiseService(subject) { return praiseSite(subject)?.service || ''; }
+// 권한이 확인된 뒤에만 부른다. 다른 관리 권한이 없는 담당자에게는 이 메뉴 하나만 있는 사이트관리가 된다.
+export function withPraiseMenu(hub, subject) {
+  const site = praiseSite(subject);
+  if (!site) return hub;
+  const key = siteMemberSubject(subject);
+  const item = { key: 'praise', label: '찬양설정', href: site.href, top: false };
+  const groups = [...(hub?.groups || [])];
+  groups.splice(Math.min(1, groups.length), 0, { id: 'praise', label: '찬양설정', items: [item] });
+  return Object.freeze({ ...(hub || { version: SITE_MEMBER_MENU_VERSION, subject: key, label: SITE_ADMIN_HUB_MENUS[key].label, role: '', commonHref: null }), groups });
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // SITE-MYPAGE-TABS-001 (2026-12-19 소유자 지시)
 // 에코디의 모든 사이트는 로그인하면 그 사이트의 마이페이지를 쓴다. 사이트 고정 메뉴 밖의 메뉴는 모두
