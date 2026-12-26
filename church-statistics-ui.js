@@ -17,12 +17,34 @@ const msg=el('p',{class:'sla-status',role:'status','aria-live':'polite'}),body=e
 root.replaceChildren(msg,body);
 const say=(text,kind='')=>{msg.textContent=text;msg.dataset.kind=kind};
 let state={data:null,year:'',busy:false,dirty:false},tables=[];
+// 연결 끊김(휴대폰 망 전환·화면 꺼짐)은 fetch가 응답 없이 실패한다. 서버가 답한 오류와 구분한다.
+const NETWORK='인터넷 연결이 끊겨 저장을 마치지 못했습니다. 입력한 내용은 그대로 있으니 잠시 뒤 저장을 다시 눌러 주세요.';
+const wait=ms=>new Promise(done=>setTimeout(done,ms));
+async function send(url,init){try{return await fetch(url,init)}catch(e){throw Object.assign(new Error('인터넷 연결이 끊겼습니다. 연결을 확인한 뒤 다시 시도해 주세요.'),{network:true,cause:e})}}
 async function call(init={}){
   const t=token();if(!t)throw Object.assign(new Error('로그인이 필요합니다.'),{status:401});
-  const r=await fetch(API+(state.year?`?year=${state.year}`:''),{...init,cache:'no-store',headers:{authorization:`Bearer ${t}`,'content-type':'application/json'}});
+  const r=await send(API+(state.year?`?year=${state.year}`:''),{...init,cache:'no-store',headers:{authorization:`Bearer ${t}`,'content-type':'application/json'}});
   const d=await r.json().catch(()=>({}));
   if(!r.ok||!d.ok)throw Object.assign(new Error(d.error||`요청 실패(${r.status})`),{status:r.status,code:d.code});
   return d;
+}
+// 저장: 연결이 끊기면 먼저 원장을 다시 읽어 이미 저장됐는지 확인하고, 안 됐으면 다시 보낸다. 서버가 최종수정 값을 대조하므로 두 번 저장되지 않는다.
+const plain=v=>String(v??'').replace(/[,\s원₩-]/g,'');
+async function saveInput(values,before){
+  const init={method:'PUT',keepalive:true,body:JSON.stringify({values,expect:before?{최종수정:before.최종수정}:null})};
+  const stored=async()=>{const d=await call();return d.input&&d.input.최종수정!==before?.최종수정&&Object.entries(values).every(([k,v])=>plain(v)===plain(d.input[k]))?d:null};
+  for(const delay of [0,1000,3000]){
+    if(delay){say('연결이 끊겨 저장 여부를 확인하고 다시 시도하는 중입니다.');await wait(delay)}
+    try{
+      if(delay){const d=await stored();if(d)return d}
+      return await call(init);
+    }catch(e){
+      // 앞서 응답만 끊긴 저장이 원장에 들어가 있으면 충돌이 아니라 저장 완료다.
+      if(e.code==='SHEET_LEDGER_CONFLICT'){const d=await stored().catch(()=>null);if(d)return d}
+      if(!e.network)throw e;
+    }
+  }
+  throw Object.assign(new Error(NETWORK),{network:true});
 }
 async function load(){
   if(!token()){body.replaceChildren(el('p',{},'교세통계는 사이트 관리자만 볼 수 있습니다. ',el('a',{href:loginUrl},'로그인')));say('');return}
@@ -88,7 +110,7 @@ function render(){
     section(0,'메모',fields('메모')),
     el('div',{class:'sla-actions cst-noprint'},el('button',{type:'submit'},`${R.year}년 입력값 저장`)));
   form.addEventListener('submit',async ev=>{ev.preventDefault();if(state.busy)return;state.busy=true;say('저장하는 중입니다.');
-    try{state.data=await call({method:'PUT',body:JSON.stringify({values:Object.fromEntries(new FormData(form)),expect:D.input?{최종수정:D.input.최종수정}:null})});state.dirty=false;render();say('저장했습니다. 원장 문서의 「교세통계」 탭에 기록되었습니다.','ok')}
+    try{state.data=await saveInput(Object.fromEntries(new FormData(form)),D.input);state.dirty=false;render();say('저장했습니다. 원장 문서의 「교세통계」 탭에 기록되었습니다.','ok')}
     catch(e){say(e.message,'error')}finally{state.busy=false}});
   body.replaceChildren(
     el('div',{class:'cst-bar cst-noprint'},year,el('button',{type:'button',onclick:()=>window.print()},'인쇄 · PDF'),el('button',{type:'button',onclick:()=>download(form)},'엑셀용 내려받기'),el('a',{href:PCK,target:'_blank',rel:'noopener'},'총회 홈페이지 열기')),

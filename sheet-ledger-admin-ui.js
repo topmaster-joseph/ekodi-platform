@@ -23,7 +23,10 @@ function mount(root){
   const say=(text,kind='')=>{msg.textContent=text;msg.dataset.kind=kind};
   async function call(path,init={}){
     const t=token();if(!t)throw Object.assign(new Error('로그인이 필요합니다.'),{status:401});
-    const r=await fetch(API+path,{...init,cache:'no-store',headers:{authorization:`Bearer ${t}`,'content-type':'application/json',...(init.headers||{})}});
+    let r;
+    // 응답 없이 끊긴 요청(휴대폰 망 전환 등). 저장됐는지 알 수 없으므로 자동으로 다시 보내지 않고 확인하게 한다(같은 내역이 두 번 등록되는 것을 막는다).
+    try{r=await fetch(API+path,{...init,cache:'no-store',headers:{authorization:`Bearer ${t}`,'content-type':'application/json',...(init.headers||{})}})}
+    catch(cause){throw Object.assign(new Error(init.method?'인터넷 연결이 끊겨 저장 결과를 받지 못했습니다. 입력한 내용은 그대로 있습니다. 「다시 불러오기」로 저장됐는지 먼저 확인해 주세요.':'인터넷 연결이 끊겼습니다. 연결을 확인한 뒤 「다시 불러오기」를 눌러 주세요.'),{network:true,cause})}
     const d=await r.json().catch(()=>({}));
     if(!r.ok||!d.ok)throw Object.assign(new Error(d.error||`요청 실패(${r.status})`),{status:r.status,code:d.code});
     return d;
