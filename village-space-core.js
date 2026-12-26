@@ -1,6 +1,6 @@
 // EKODI-VILLAGE-SPACE-001 — 마을공동체 공통모듈의 순수 규칙(입출력 없음). 모든 마을이 같은 규칙을 쓴다.
 export const VILLAGE_MODULE_ID = 'EKODI-VILLAGE-SPACE-001';
-export const VILLAGE_MENUS = Object.freeze({ overview: '마을소개', news: '마을소식', schedule: '마을일정', people: '마을조직', stats: '마을통계', finance: '마을회계', proposals: '주민제안', care: '돌봄·나눔', dialogue: '소통광장', support: '지원사업', records: '마을기록', living: '생활안내' });
+export const VILLAGE_MENUS = Object.freeze({ overview: '마을소개', news: '마을소식', schedule: '마을일정', people: '마을조직', stats: '마을통계', finance: '마을회계', proposals: '주민제안', care: '돌봄·나눔', dialogue: '소통광장', support: '지원사업', records: '회의록·기록', living: '생활안내' });
 export const VILLAGE_THEMES = Object.freeze(['green', 'blue', 'amber', 'plum']);
 export const PROPOSAL_AREAS = Object.freeze(['생활환경', '안전', '복지·돌봄', '문화·교육', '공동체 활동', '기타']);
 export const PROPOSAL_STATES = Object.freeze({ received: '접수', reviewing: '검토 중', answered: '답변', done: '처리 완료', declined: '추진 어려움', withdrawn: '철회' });
@@ -49,7 +49,7 @@ export function cleanContent(input) {
 }
 // 공개 전 확인: 승인 전 잠금, 기준일, 출처, 사실·동의 확인. 빠진 것이 없으면 빈 문자열.
 export function publishBlock(category, doc, { official = false, confirmed = false } = {}) {
-  if (OFFICIAL_ONLY.includes(category) && !official) return ['OFFICIAL_APPROVAL_REQUIRED', '마을회계는 마을의 운영 승인이 확인된 뒤 공개할 수 있습니다.'];
+  if (OFFICIAL_ONLY.includes(category) && !official) return ['OFFICIAL_APPROVAL_REQUIRED', '마을회계는 마을의 공개 결정이 확인된 뒤 공개할 수 있습니다.'];
   if (!doc.asOf) return ['AS_OF_REQUIRED', '기준일을 적어야 공개할 수 있습니다.'];
   if (category === 'schedule' && !doc.eventOn) return ['EVENT_DATE_REQUIRED', '행사일을 적어야 공개할 수 있습니다.'];
   if (SOURCE_REQUIRED.includes(category) && !doc.source && !doc.sourceUrl) return ['SOURCE_REQUIRED', '출처를 적어야 공개할 수 있습니다.'];
@@ -89,7 +89,7 @@ export function cleanSettings(input) {
   if (!VILLAGE_THEMES.includes(input?.theme) || !RETENTION_DAYS.includes(days) || typeof input?.proposalsEnabled !== 'boolean') throw new VillageInputError('설정 값을 확인해 주세요.');
   return { tagline: line(input.tagline, 80), theme: input.theme, retentionDays: days, proposalsEnabled: input.proposalsEnabled };
 }
-// 역할: 플랫폼 최고관리자는 시범 사이트를 관리할 수 있지만 공식 마을대표가 아니다.
+// 역할: 플랫폼 최고관리자는 사이트를 관리할 수 있지만 마을대표로 표시하지 않는다.
 export function villageRole({ scope = '', grantRole = '' } = {}) {
   if (scope === 'platform' || scope === 'tenant' || scope === 'tenant-delegated') return 'site_admin';
   if (grantRole === 'staff') return 'committee';
