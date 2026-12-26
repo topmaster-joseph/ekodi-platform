@@ -6,8 +6,8 @@
 - 기준일: 2026-12-06
 - 전체 예약작업: **80건** (GitHub Actions 62 · Cloudflare Worker 16 · Supabase 2)
 - 이유가 아직 확인되지 않은 항목: **36건** (`확인필요`) — 알게 되는 대로 레지스트리의 `reason`을 채웁니다.
-- 하루 실행 횟수(대략): GitHub Actions **740회**, Cloudflare Worker·Supabase **1192회**
-- 자주 도는 작업(하루 96회 이상): Admin Availability Watch(96회/일), Reconcile EKODI Orchestrator Completions(96회/일), Watch EKODI Church Source(96회/일), ekodi-mall-api(144회/일), ekodi-auth-api-development(144회/일), ekodi-auth-api(144회/일), ekodi-marketing-domain-api-development(144회/일), ekodi-marketing-domain-api(144회/일), ekodi-marketing-publishing-api(288회/일) — Cloudflare 크론 실행이 무료 요금제 요청 한도에 얼마나 잡히는지는 공식 문서 확인필요
+- 하루 실행 횟수(대략): GitHub Actions **620회**, Cloudflare Worker·Supabase **928회**
+- 자주 도는 작업(하루 96회 이상): Admin Availability Watch(96회/일), ekodi-mall-api(144회/일), ekodi-auth-api-development(144회/일), ekodi-auth-api(144회/일), ekodi-marketing-domain-api-development(144회/일), ekodi-marketing-publishing-api(96회/일) — Cloudflare 크론 실행이 무료 요금제 요청 한도에 얼마나 잡히는지는 공식 문서 확인필요
 - 시간은 모두 UTC로 설정되어 있고, 표의 "한국시간" 열은 +9시간으로 환산한 값입니다.
 
 ## 운영 원칙
@@ -23,7 +23,7 @@
 | 플랫폼 | 위치 | 작업 | 크론(UTC) | 한국시간 | 하루 실행 | 목적 | 이유·근거 |
 |---|---|---|---|---|---|---|---|
 | GitHub Actions | `.github/workflows/admin-availability-watch.yml` | Admin Availability Watch | `*/15 * * * *` | 15분마다 | 96 | 관리자 화면(ekodi.kr/admin) 접속 가능 여부 감시 | 2026-12-12 최고관리자: ekodi.kr 가용성 감시는 15분 주기를 유지한다. 30분으로 늦추면 멈춤을 알아차리는 시간이 두 배가 되고, 그렇게 얻는 절감은 하루 48회뿐이다. 자동 조절 대상에서 제외(schedule-governor-policy.json fixed). |
-| GitHub Actions | `.github/workflows/autonomous-discovery-cycle.yml` | EKODI Autonomous Discovery Cycle | `17 * * * *` | 매시 17분 | 24 | 자율 발견 주기 — 새 기술·개선 후보 수집 | 확인필요 |
+| GitHub Actions | `.github/workflows/autonomous-discovery-cycle.yml` | EKODI Autonomous Discovery Cycle | `17 */2 * * *` | 2시간마다 17분 (매일) | 12 | 자율 발견 주기 — 새 기술·개선 후보 수집 | 확인필요 | 자동 조절 2026-12-26: 사용량 43.4% (high) — 주기 완화 (EKODI-SCHED-GOVERNOR-001, 기본 17 * * * *) |
 | GitHub Actions | `.github/workflows/autonomous-technology-radar.yml` | EKODI Autonomous Technology Radar | `23 21 * * 0` | 매주 월요일 06:23 | 0.14 | 주간 기술 레이더 — 신기술 평가 후보 정리 | 확인필요 |
 | GitHub Actions | `.github/workflows/backup-ekodi-core.yml` | Backup EKODI Core | `30 18 * * *` | 매일 03:30 | 1 | 핵심 데이터 정기 백업 | 이용이 가장 적은 새벽 03:30 KST에 실행 (시간 선택 근거 문서는 확인필요) |
 | GitHub Actions | `.github/workflows/board-anonymous-write-live-canary.yml` | EKODI Board Anonymous Write Live Canary | `17 23 * * *` | 매일 08:17 | 1 | 게시판 익명 글쓰기 운영 점검(카나리) | 확인필요 |
@@ -39,7 +39,7 @@
 | GitHub Actions | `.github/workflows/deploy-marketing-pages.yml` | Deploy Marketing AI Pages | `23 * * * *` | 매시 23분 | 24 | 마케팅 AI 페이지 배포 수렴 | 2026-08-19 공통 셸 운영 계약에 따라 정기 수렴 (파일 주석, 세부 확인필요) |
 | GitHub Actions | `.github/workflows/deploy-site-core.yml` | Deploy EKODI Shared Site Core | `17 0-5 * * *` | 매일 09:17, 10:17, 11:17, 12:17, 13:17, 14:17 | 6 | 공통 사이트(Shared Site Core) 운영 배포 | Cloudflare 무료 요금제 하루 요청 100,000건 보호(CF-QUOTA-001) — 한도 초기화(09:00 KST) 직후 낮 시간대로 배포 분산, 최고관리자 기억(일괄 배포 시 부하)과 일치 |
 | GitHub Actions | `.github/workflows/device-agent-production-verification.yml` | Device Agent Production Verification | `20 * * * *` | 매시 20분 | 24 | PC 장치 에이전트 운영 검증 | SCHED-PHASE-001: 매시 :17에 6개 작업이 동시에 깨어나 API 할당량을 한꺼번에 소진했다. 빈도가 아니라 위상을 분산한다(횟수 불변). |
-| GitHub Actions | `.github/workflows/ecosystem-performance-watch.yml` | Ecosystem Performance Watch | `37 * * * *` | 매시 37분 | 24 | 에코디 전체 성능 감시 | 확인필요 |
+| GitHub Actions | `.github/workflows/ecosystem-performance-watch.yml` | Ecosystem Performance Watch | `37 */2 * * *` | 2시간마다 37분 (매일) | 12 | 에코디 전체 성능 감시 | 확인필요 | 자동 조절 2026-12-26: 사용량 43.4% (high) — 주기 완화 (EKODI-SCHED-GOVERNOR-001, 기본 37 * * * *) |
 | GitHub Actions | `.github/workflows/education-release-continuity.yml` | EKODI Education Guarded Release Continuity | `27 * * * *` | 매시 27분 | 24 | 교육(ekodi.kr/edu) 배포 연속성 확인 | SCHED-PHASE-001: 매시 :17 등에 작업이 동시에 깨어나 API 할당량을 한꺼번에 소진했다. 빈도가 아니라 위상을 분산한다(횟수 불변). |
 | GitHub Actions | `.github/workflows/ekodi-ai-orchestration-gate.yml` | EKODI AI Orchestration Gate | `17 3 * * *` | 매일 12:17 | 1 | AI 오케스트레이션 게이트 일일 점검 | 확인필요 |
 | GitHub Actions | `.github/workflows/ekodi-credential-broker.yml` | EKODI Credential Broker | `17 0 * * 1` | 매주 월요일 09:17 | 0.14 | 에코디 발급 키 만료 점검(읽기 전용) — 14일 이내 만료 시 회전 요청 PR 생성, 발급 장치 키 30일 전 갱신 안내 | 운영자 지시 '만료전 자동교체 해' — 예약 실행엔 영수증이 없어 직접 교체 대신 승인 PR 경로로 교체 |
@@ -55,7 +55,7 @@
 | GitHub Actions | `.github/workflows/reconcile-ekodi-church-homepage.yml` | Reconcile EKODI Church Production | `33 * * * *` | 매시 33분 | 24 | 교회 홈페이지 운영 상태 수렴 | SCHED-PHASE-001: 매시 :17 등에 작업이 동시에 깨어나 API 할당량을 한꺼번에 소진했다. 빈도가 아니라 위상을 분산한다(횟수 불변). |
 | GitHub Actions | `.github/workflows/reconcile-independent-board-release.yml` | EKODI Independent Board Release Reconciliation | `47 * * * *` | 매시 47분 | 24 | 독립 게시판 배포 수렴 | SCHED-PHASE-001: 매시 :17 등에 작업이 동시에 깨어나 API 할당량을 한꺼번에 소진했다. 빈도가 아니라 위상을 분산한다(횟수 불변). |
 | GitHub Actions | `.github/workflows/reconcile-orchestrated-pr-continuity.yml` | EKODI Orchestrated PR Continuity Reconciliation | `11,41 * * * *` | 매시 11·41분 | 48 | 오케스트레이터 PR 연속성 수렴(멈춘 배포용 PR 처리) | 확인필요 |
-| GitHub Actions | `.github/workflows/reconcile-orchestrator-completions.yml` | Reconcile EKODI Orchestrator Completions | `*/15 * * * *` | 15분마다 | 96 | 오케스트레이터 완료 작업 수렴 | 확인필요 |
+| GitHub Actions | `.github/workflows/reconcile-orchestrator-completions.yml` | Reconcile EKODI Orchestrator Completions | `*/30 * * * *` | 30분마다 | 48 | 오케스트레이터 완료 작업 수렴 | 확인필요 | 자동 조절 2026-12-26: 사용량 43.4% (high) — 주기 완화 (EKODI-SCHED-GOVERNOR-001, 기본 */15 * * * *) |
 | GitHub Actions | `.github/workflows/schedule-governor.yml` | EKODI Schedule Governor | `53 0 * * *` | 매일 09:53 | 1 | 예약주기 자동 조절 — 사용량·실패 신호를 보고 정해진 범위 안에서 주기 완화·복귀 (EKODI-SCHED-GOVERNOR-001) | Cloudflare 일일 한도 초기화(09:00 KST)와 Free Tier Governor(09:45) 다음인 09:53 KST에 하루 1회 판단 — 최고관리자 지시(2026-12-04) |
 | GitHub Actions | `.github/workflows/seonammedi-crawl-alert.yml` | SeonamMedi Crawl Self-Watch | `45 */2 * * *` | 2시간마다 45분 (매일) | 12 | 서남권국립의대 뉴스 수집 자체 감시 — 이상 시 최고관리자 알림 | 수집이 멈추면 GitHub 이슈로 휴대폰 알림 (파일 주석) |
 | GitHub Actions | `.github/workflows/seonammedi-news-monitor-runner.yml` | SeonamMedi News Monitor (Runner Egress) | `25 * * * *` | 매시 25분 | 24 | 서남권국립의대 뉴스 수집(GitHub 러너 경유) | Google News·Bing이 Cloudflare Workers 접속을 거부(503)해 GitHub 러너에서 매시 수집 (파일 주석) |
@@ -76,7 +76,7 @@
 | GitHub Actions | `.github/workflows/verify-seasonal-workforce-native.yml` | Seasonal Workforce Native PC Mobile Verification | `17 0 * * *` | 매일 09:17 | 1 | 계절근로 PC·모바일 실화면 검증 | 확인필요 |
 | GitHub Actions | `.github/workflows/verify-seonammedi-domains.yml` | Verify SeonamMedi Domains | `23 1 * * *` | 매일 10:23 | 1 | 서남권국립의대 도메인 연결 검증 | 확인필요 |
 | GitHub Actions | `.github/workflows/verify-site-search-exposure.yml` | Verify EKODI Site Search Exposure (SEARCH-EXPOSURE-ALL-001) | `17 21 * * *` | 매일 06:17 | 1 | 전체 사이트 검색 노출 점검(SEARCH-EXPOSURE-ALL-001) | 확인필요 |
-| GitHub Actions | `.github/workflows/watch-ekodi-church-source.yml` | Watch EKODI Church Source | `*/15 * * * *` | 15분마다 | 96 | 교회 저장소 변경 감시 | 확인필요 |
+| GitHub Actions | `.github/workflows/watch-ekodi-church-source.yml` | Watch EKODI Church Source | `*/30 * * * *` | 30분마다 | 48 | 교회 저장소 변경 감시 | 확인필요 | 자동 조절 2026-12-26: 사용량 43.4% (high) — 주기 완화 (EKODI-SCHED-GOVERNOR-001, 기본 */15 * * * *) |
 | Cloudflare Worker | `sites/ekodi-insurance/api/wrangler.toml` | ekodi-insurance-api | `17 3 * * *` | 매일 12:17 | 1 | 보험 API 일일 작업 | 확인필요 |
 | Cloudflare Worker | `sites/ekodi-mall/api/wrangler.toml` | ekodi-mall-api | `*/10 * * * *` | 10분마다 | 144 | 에코디몰 결제 대사·만료 주문 정리 | EKODI-MALL-PAY-RECON-001 (파일 주석) |
 | Cloudflare Worker | `wrangler.ai.release.toml` | ekodi-ai-control | `5 * * * *` | 매시 05분 | 24 | AI 관제(ekodi-ai-control) 매시 작업 — 릴리스 설정 | 확인필요 |
@@ -84,8 +84,8 @@
 | Cloudflare Worker | `wrangler.api.development.toml` | ekodi-auth-api-development | `*/10 * * * *` | 10분마다 | 144 | 인증 API 개발환경 10분 주기 작업 | 개발 계정 — 운영 한도와 분리 (주기 근거 확인필요) |
 | Cloudflare Worker | `wrangler.api.toml` | ekodi-auth-api | `*/10 * * * *` | 10분마다 | 144 | 인증 API(ekodi-auth) 10분 주기 작업(알림·정리 등) | 확인필요 |
 | Cloudflare Worker | `wrangler.marketing-domains.development.toml` | ekodi-marketing-domain-api-development | `*/10 * * * *` | 10분마다 | 144 | 마케팅 도메인 API 개발환경 10분 주기 작업 | 개발 계정 — 운영 한도와 분리 (주기 근거 확인필요) |
-| Cloudflare Worker | `wrangler.marketing-domains.toml` | ekodi-marketing-domain-api | `*/10 * * * *` | 10분마다 | 144 | 마케팅 도메인 API 10분 주기 작업 | 확인필요 |
-| Cloudflare Worker | `wrangler.marketing-publishing.toml` | ekodi-marketing-publishing-api | `*/5 * * * *` | 5분마다 | 288 | 마케팅 예약 게시 실행 | 2026-12-12 최고관리자: 예약 게시 정확도는 5분 이내면 충분하고 이 기능을 거의 사용하지 않는다. 1분 주기는 하루 1,440회로 전체 예약 실행의 절반이었다. |
+| Cloudflare Worker | `wrangler.marketing-domains.toml` | ekodi-marketing-domain-api | `*/20 * * * *` | 20분마다 | 72 | 마케팅 도메인 API 10분 주기 작업 | 확인필요 | 자동 조절 2026-12-26: 사용량 43.4% (high) — 주기 완화 (EKODI-SCHED-GOVERNOR-001, 기본 */10 * * * *) |
+| Cloudflare Worker | `wrangler.marketing-publishing.toml` | ekodi-marketing-publishing-api | `*/15 * * * *` | 15분마다 | 96 | 마케팅 예약 게시 실행 | 2026-12-12 최고관리자: 예약 게시 정확도는 5분 이내면 충분하고 이 기능을 거의 사용하지 않는다. 1분 주기는 하루 1,440회로 전체 예약 실행의 절반이었다. | 자동 조절 2026-12-26: 사용량 43.4% (high) — 주기 완화 (EKODI-SCHED-GOVERNOR-001, 기본 */5 * * * *) |
 | Cloudflare Worker | `wrangler.publishing.toml` | ekodi-publishing | `40 0 * * *` | 매일 09:40 | 1 | 출판 AI 원고 초안 작업(PUBLISHING-AI-WEEKLY-001) | 무료 한도 초기화 직후 09:40 KST, 원고 초안은 무료 한도 안에서만 (파일 주석) |
 | Cloudflare Worker | `wrangler.qtin-order.toml` | ekodi-qtin-order | `0 15 * * *` | 매일 00:00 | 1 | 큐티인 공동구매 — 다음 호 준비(14~25일)·가격/표지 동기화·미결제 만료·오래된 개인정보 익명화 | 00:00 KST (파일 주석) |
 | Cloudflare Worker | `wrangler.qtin-order.toml` | ekodi-qtin-order | `0 3 * * *` | 매일 12:00 | 1 | 큐티인 공동구매 — 위와 같은 일일 처리 2회차 | 12:00 KST (파일 주석) |
