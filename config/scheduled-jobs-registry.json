@@ -881,8 +881,19 @@
       "name": "church-worship-auto-publish",
       "cron": "*/5 * * * 0,6",
       "timezone": "UTC",
-      "purpose": "에코디교회 주일모임 자료(주보·PPT·말씀나눔)를 당일 시작 1시간 전에 자동 공개",
+      "purpose": "에코디교회 주일모임·에코디선교회 토요모임 자료(주보·순서지·PPT·말씀나눔)를 당일 시작 1시간 전에 자동 공개",
       "reason": "최고관리자 지시(2026-12-26): 교회 모임은 당일 1시간 전에는 항상 공개. 한국시간 주일이 UTC 토·일에 걸쳐 두 요일만, 모임 시각이 바뀌어도 5분 안에 열리도록 5분마다(데이터베이스 안에서만 실행, Cloudflare 요청 없음)",
+      "decided": "2026-12-26"
+    },
+    {
+      "id": "pg:mission-saturday-auto-publish-early:*/5 15-23 * * 5",
+      "platform": "Supabase pg_cron",
+      "source": "supabase/migrations/20261226150000_mission_saturday_auto_publish.sql",
+      "name": "mission-saturday-auto-publish-early",
+      "cron": "*/5 15-23 * * 5",
+      "timezone": "UTC",
+      "purpose": "토요일 이른 아침 모임의 1시간 전 자동 공개(한국시간 토요일 0~9시)",
+      "reason": "최고관리자 승인(2026-12-26): 토요모임도 당일 1시간 전 자동 공개. 한국시간 토요일 0~9시는 UTC 금요일이라 토·일 예약이 돌지 않는 시간만 보충(데이터베이스 안에서만 실행)",
       "decided": "2026-12-26"
     }
   ]

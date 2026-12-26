@@ -1,17 +1,19 @@
 name: EKODI Church Worship Auto Publish
 
-# CHURCH-WORSHIP-AUTO-PUBLISH-001 (2026-12-26): 주일모임 자료를 당일 시작 1시간 전에 자동 공개하는 함수와 예약을
+# CHURCH-WORSHIP-AUTO-PUBLISH-001 (2026-12-26): 주일모임(교회)·토요모임(선교회) 자료를 당일 시작 1시간 전에 자동 공개하는 함수와 예약을
 # 개발(staging) → 운영 순서로 적용하고, 외부에서 부를 수 없는지와 운영 예약이 켜졌는지 확인한다.
 on:
   pull_request:
     paths:
       - 'supabase/migrations/20261226110000_church_worship_auto_publish.sql'
+      - 'supabase/migrations/20261226150000_mission_saturday_auto_publish.sql'
       - '.github/workflows/deploy-church-worship-auto-publish.yml'
       - 'test/church-worship-auto-publish.test.mjs'
   push:
     branches: [main]
     paths:
       - 'supabase/migrations/20261226110000_church_worship_auto_publish.sql'
+      - 'supabase/migrations/20261226150000_mission_saturday_auto_publish.sql'
       - '.github/workflows/deploy-church-worship-auto-publish.yml'
   workflow_dispatch:
     inputs:
@@ -34,7 +36,7 @@ concurrency:
 env:
   PRODUCTION_PROJECT_REF: renzehysxirjilvdxacv
   STAGING_PROJECT_REF: lxcxwbdwwojjkgybbqii
-  MIGRATION: supabase/migrations/20261226110000_church_worship_auto_publish.sql
+  MIGRATION: supabase/migrations/20261226150000_mission_saturday_auto_publish.sql
 
 jobs:
   validate:
@@ -45,12 +47,12 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
-      - name: Verify one-shot, church-only, internal function
+      - name: Verify one-shot, internal function
         run: |
           set -euo pipefail
           test -s "$MIGRATION"
           grep -Fq "revoke all on function public.church_worship_auto_publish(timestamptz) from public,anon,authenticated,service_role;" "$MIGRATION"
-          grep -Fq "service_type='sunday'" "$MIGRATION"
+          grep -Fq "service_type in ('sunday','saturday')" "$MIGRATION"
           ! grep -Eiq '\b(drop|delete|truncate)\b' "$MIGRATION"
           node --test test/church-worship-auto-publish.test.mjs
 
@@ -120,6 +122,7 @@ jobs:
             if public.church_worship_start_minutes('일요일 오전 11시')<>660 or public.church_worship_start_minutes('오후 3시 30분')<>930 then raise exception 'time parse'; end if;
             if exists(select 1 from pg_extension where extname='pg_cron') then
               if (select count(*) from cron.job where jobname='church-worship-auto-publish' and active)<>1 then raise exception 'schedule missing'; end if;
+              if (select count(*) from cron.job where jobname='mission-saturday-auto-publish-early' and active)<>1 then raise exception 'early schedule missing'; end if;
             end if;
           end $proof$;
           SQL
