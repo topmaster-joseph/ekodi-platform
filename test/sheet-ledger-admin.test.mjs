@@ -16,11 +16,15 @@ function fakeSheets(initial) {
     const json = d => new Response(JSON.stringify(d), { status: 200, headers: { 'content-type': 'application/json' } });
     if (u.searchParams.get('fields')) return json({ sheets: [{ properties: { sheetId: 0, title: 'Untitled', index: 0 } }] });
     if (u.pathname.endsWith(':batchUpdate')) {
+      if (JSON.parse(init.body).requests[0].appendDimension) return json({});
       const req = JSON.parse(init.body).requests[0].deleteDimension.range;
       sheet.values.splice(req.startIndex, 1);
       return json({});
     }
     const range = decodeURIComponent(u.pathname.split('/values/')[1]);
+    // 자동 열(증빙번호)을 머리줄 오른쪽에 더하는 쓰기
+    const head = /!([B-Z])1:/.exec(range);
+    if (init.method === 'PUT' && head) { JSON.parse(init.body).values[0].forEach((v, i) => { sheet.values[0][head[1].charCodeAt(0) - 65 + i] = v; }); return json({}); }
     if ((init.method || 'GET') === 'PUT') {
       const row = Number(/!A(\d+):/.exec(range)[1]);
       sheet.values[row - 1] = JSON.parse(init.body).values[0];

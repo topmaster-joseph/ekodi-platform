@@ -69,6 +69,7 @@ const PUBLIC_ASSETS = new Set([
   '/giving-ledger-view.css',
   '/giving-ledger-view.js',
   '/sheet-ledger-admin-ui.js',
+  '/ledger-evidence-ui.js',
   '/church-statistics-ui.js',
   '/mall.css',
   '/mall.js',

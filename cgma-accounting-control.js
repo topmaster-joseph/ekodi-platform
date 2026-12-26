@@ -534,7 +534,7 @@ export async function handleCgmaAccounting(request, env, deps) {
       const type = String(request.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
       if (!PROOF_TYPES.has(type)) return reply({ error:'JPG·PNG·WEBP 사진만 올릴 수 있습니다.', code:'CGMA_ACCOUNTING_INVALID' }, 400);
       const have = await db.prepare(`SELECT COUNT(*) AS n FROM cgma_acc_receipts WHERE entry_id=?`).bind(entry.id).first();
-      if (Number(have?.n) >= RECEIPT_MAX_PER_ENTRY) return reply({ error:`영수증은 한 거래에 ${RECEIPT_MAX_PER_ENTRY}장까지 올릴 수 있습니다.`, code:'CGMA_ACCOUNTING_INVALID' }, 400);
+      if (Number(have?.n) >= RECEIPT_MAX_PER_ENTRY) return reply({ error:`증빙은 한 거래에 ${RECEIPT_MAX_PER_ENTRY}장까지 올릴 수 있습니다.`, code:'CGMA_ACCOUNTING_INVALID' }, 400);
       const bytes = await request.arrayBuffer();
       if (!bytes.byteLength || bytes.byteLength > PROOF_MAX_BYTES) return reply({ error:'사진은 5MB 이하로 올려 주세요.', code:'CGMA_ACCOUNTING_INVALID' }, 400);
       const id = crypto.randomUUID(), stampNow = nowIso();
