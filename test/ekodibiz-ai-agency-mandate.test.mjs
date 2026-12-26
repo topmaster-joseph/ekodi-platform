@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { agencyApi, agencyStore } from '../ekodibiz-ai-agency.js';
+import { accountFetcher, OWNER } from './helpers/ekodibiz-agency-accounts.mjs';
 
 class MemoryStorage {
   constructor(){this.items=new Map();}
@@ -8,10 +9,10 @@ class MemoryStorage {
   async put(k,v){this.items.set(k,structuredClone(v));}
   async list({prefix}){return new Map([...this.items.entries()].filter(([k])=>k.startsWith(prefix)));}
 }
-const adminKey='dev-only-internal-test-key-minimum-32-chars';
+const adminKey=OWNER;
 function env(){
   const memory=new MemoryStorage();
-  return {memory,AGENCY_ADMIN_KEY:adminKey,AGENCY_SUPPLIER_COLLECTION_VERIFIED:'true',
+  return {memory,AGENCY_SUPPLIER_COLLECTION_VERIFIED:'true',
     REVENUE_STORE:{idFromName:name=>name,get:()=>({
       fetch:(url,init)=>agencyStore(new Request(url,init),memory)
     })}};
@@ -19,8 +20,8 @@ function env(){
 async function api(e,path,body={},key=''){
   const url=new URL('https://ekodi.kr/ekodibiz/api/agency'+path);
   const response=await agencyApi(new Request(url,{method:'POST',headers:{
-    'content-type':'application/json',...(key?{'x-ekodibiz-agency-admin':key}:{})
-  },body:JSON.stringify(body)}),url,e);
+    'content-type':'application/json',...(key?{authorization:'Bearer '+key}:{})
+  },body:JSON.stringify(body)}),url,e,undefined,{fetcher:accountFetcher});
   return {status:response.status,body:await response.json()};
 }
 const form={type:'institution',months:3,provider:'Synthetic Example AI',service:'User-owned account',

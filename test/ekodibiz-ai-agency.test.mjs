@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { agencyApi, agencyStore } from '../ekodibiz-ai-agency.js';
+import { accountFetcher, OWNER } from './helpers/ekodibiz-agency-accounts.mjs';
 
 class MemoryStorage {
   constructor() { this.values = new Map(); }
@@ -12,7 +13,6 @@ function environment() {
   const data = new MemoryStorage();
   return {
     __storage:data,
-    AGENCY_ADMIN_KEY:'dev-authorization-key-32-characters-minimum-only',
     REVENUE_STORE: {
       idFromName: (name) => name,
       get: () => ({ fetch: async (url, init) => agencyStore(new Request(url, init), data) })
@@ -22,15 +22,15 @@ function environment() {
 async function request(env, path, body={}, key='') {
   const url = new URL('https://ekodi.kr/ekodibiz' + path);
   const req = new Request(url, { method:'POST',
-    headers:{'content-type':'application/json',...(key ? {'x-ekodibiz-agency-admin':key} : {})},
+    headers:{'content-type':'application/json',...(key ? {authorization:'Bearer '+key} : {})},
     body:JSON.stringify(body) });
-  const response = await agencyApi(req, url, env);
+  const response = await agencyApi(req, url, env, undefined, { fetcher:accountFetcher });
   return { status:response.status, body:await response.json() };
 }
 const form = {type:'individual',months:4,provider:'Example AI Provider',service:'Individual subscription',
   customer:'Test User',email:'test@example.test',organization:'',
   description:'Buy an authorized subscription',consent:true,terms:true};
-const adminKey='dev-authorization-key-32-characters-minimum-only';
+const adminKey=OWNER;
 
 test('application intake validates consent and forbids collecting credentials', async () => {
   const env = environment();

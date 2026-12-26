@@ -5,15 +5,19 @@
   const apiBase=prefix+'/api/agency/admin';
   let selected=null;
   let settlement=null;
-  // Tab panels preserve the existing server-key financial/authorization boundary.
+  // Tabs only reflect the account role; the server decides every request again.
+  let account=null;
   const adminTabs=Array.from(document.querySelectorAll('[data-admin-tab]'));
   function showAdminTab(target, focus=false){
     for(const tab of adminTabs){
-      const locked=!['list','readiness'].includes(tab.dataset.adminTab)&&!selected;
+      const ownerOnly=tab.dataset.adminTab==='settlement'&&account?.role!=='superadmin';
+      const locked=ownerOnly||(!['list','readiness'].includes(tab.dataset.adminTab)&&!selected);
+      tab.hidden=ownerOnly;
       tab.disabled=locked;
       tab.setAttribute('aria-disabled',locked?'true':'false');
     }
     if(!['list','readiness'].includes(target)&&!selected)return;
+    if(target==='settlement'&&account?.role!=='superadmin')return;
     for(const tab of adminTabs){
       const active=tab.dataset.adminTab===target;
       tab.setAttribute('aria-selected',active?'true':'false');
@@ -43,16 +47,38 @@
   showAdminTab('list');
   const statusMap={awaiting_quote:'견적대기',quoted:'견적제시',accepted:'계약동의',paid_pending_fulfillment:'결제확인·공급사 개시대기',active:'서비스 개시',expired:'기간만료'};
   function message(value, error=false) { $('message').textContent=value; $('message').style.color=error?'#9e3728':'#24593b'; }
+  const AUTH='https://renzehysxirjilvdxacv.supabase.co',AUTH_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_',SESSION='sb-renzehysxirjilvdxacv-auth-token';
+  const errors={admin_access_denied:'이 계정에는 AI 구매대행 관리 권한이 없습니다. 에코디비즈 사이트관리자 계정으로 로그인해 주세요.',
+    superadmin_required:'정산 기록은 최고관리자만 볼 수 있습니다.'};
+  // The shared EKODI login session; this page never stores a secret of its own.
+  async function token() {
+    let s=null;
+    try{s=JSON.parse(localStorage.getItem(SESSION)||'null');}catch(_){}
+    if(!s?.access_token)return '';
+    const now=Math.floor(Date.now()/1000);
+    if(Number(s.expires_at||0)>now+60)return s.access_token;
+    if(!s.refresh_token)return '';
+    const r=await fetch(AUTH+'/auth/v1/token?grant_type=refresh_token',{method:'POST',
+      headers:{apikey:AUTH_KEY,'content-type':'application/json'},body:JSON.stringify({refresh_token:s.refresh_token})}).catch(()=>null);
+    const d=r?.ok?await r.json().catch(()=>null):null;
+    if(!d?.access_token)return '';
+    try{localStorage.setItem(SESSION,JSON.stringify({...s,...d,expires_at:d.expires_at||now+Number(d.expires_in||3600)}));}catch(_){}
+    return d.access_token;
+  }
+  function needLogin() {
+    $('accountName').textContent='로그인이 필요합니다.';
+    $('accountLogin').hidden=false;$('load').hidden=true;
+  }
   async function call(path, body={}) {
-    const key=$('adminKey').value.trim();
-    if(key.length<32) throw new Error('서버에 등록된 관리자 인증키를 입력해 주세요.');
+    const access=await token();
+    if(!access){needLogin();throw new Error('로그인해 주세요.');}
     const response=await fetch(apiBase+path,{
       method:'POST',
-      headers:{'content-type':'application/json','x-ekodibiz-agency-admin':key},
+      headers:{'content-type':'application/json',authorization:'Bearer '+access},
       body:JSON.stringify(body)
     });
     const data=await response.json().catch(()=>({}));
-    if(!response.ok || !data.ok) throw new Error(data.error || '요청 실패 ('+response.status+')');
+    if(!response.ok || !data.ok) throw new Error(errors[data.error] || data.error || '요청 실패 ('+response.status+')');
     return data;
   }
   function cell(tr,value) {const td=document.createElement('td');td.textContent=value;tr.append(td);return td;}
@@ -91,6 +117,19 @@
     } catch(e) { message(e.message,true); }
   }
   $('load').addEventListener('click',load);
+  async function start() {
+    try {
+      const me=await call('/me');
+      account=me.account;
+      $('accountName').textContent=account.email+' · '+(account.role==='superadmin'?'최고관리자':'사이트관리자');
+      $('accountLogin').hidden=true;$('load').hidden=false;
+      showAdminTab('list');
+      await load();
+    } catch(e) {
+      if($('accountLogin').hidden){$('accountName').textContent='관리 권한을 확인하지 못했습니다.';$('accountLogin').hidden=false;$('load').hidden=true;}
+      message(e.message,true);
+    }
+  }
   $('findForm').addEventListener('submit',async event=>{
     event.preventDefault();
     const id=$('findId').value.trim().toUpperCase();
@@ -243,5 +282,6 @@
     document.body.append(link);link.click();link.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   });
+  void start();
 
 })();

@@ -39,7 +39,7 @@ test('tab behavior stays keyboard accessible without replacing secure receipt an
   assert.match(js,/receipt\.id!==queried\.id\|\|receipt\.receiptToken!==queried\.receiptToken/);
   assert.match(js,/months:Number\(form\.elements\.months\.value\)/);
   assert.doesNotMatch(js,/innerHTML\s*=/);
-  assert.doesNotMatch(js,/localStorage\.setItem\(/);
+  assert.doesNotMatch(js,/localStorage\.setItem\((?!SESSION,)/);
 });
 
 test('months still require explicit user input and financial access is honest',async()=>{
@@ -67,8 +67,10 @@ test('premium company admin is a real tabbed view without exposing private acces
   assert.match(js,/showAdminTab\('list'\)/);
   assert.match(js,/if\(!\['list','readiness'\]\.includes\(target\)&&!selected\)return/);
   assert.match(js,/adminTabs\.forEach|for\(const tab of adminTabs\)/);
-  assert.match(js,/x-ekodibiz-agency-admin/);
-  assert.doesNotMatch(js,/localStorage\.setItem\(/);
+  assert.match(js,/authorization:'Bearer '\+access/);
+  assert.doesNotMatch(js+html,/x-ekodibiz-agency-admin|adminKey|type="password"/);
+  // Only the shared EKODI login session may be written back after a refresh.
+  assert.deepEqual(js.match(/localStorage\.setItem\([A-Za-z'"]+/g),['localStorage.setItem(SESSION']);
   assert.doesNotMatch(js,/sessionStorage\.setItem\(/);
   assert.match(html,/input,textarea,select\{width:100%/);
 });
@@ -100,5 +102,5 @@ test('protected approval readiness is an independent company admin tab',async()=
   assert.match(html,/id="readinessResults" class="summary" role="status"/);
   assert.match(js,/call\('\/readiness'\)/);
   assert.match(js,/\$\('approvalPanel'\)\.hidden=target!=='readiness'/);
-  assert.doesNotMatch(js,/localStorage\.setItem\(/);
+  assert.doesNotMatch(js,/localStorage\.setItem\((?!SESSION,)/);
 });
