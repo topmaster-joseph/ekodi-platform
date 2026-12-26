@@ -1,4 +1,5 @@
 const API='/api/finance/banking';
+const EVIDENCE_UI='/ledger-evidence-ui.js?v=20261226a';
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const krw=value=>`${Math.round(Number(value)||0).toLocaleString('ko-KR')}원`;
 const dateText=value=>{if(!value)return'—';const d=new Date(value);return Number.isNaN(d.getTime())?'—':d.toLocaleString('ko-KR',{dateStyle:'short',timeStyle:'short'})};
@@ -201,7 +202,7 @@ export async function mountTenantBankingAdmin({root,summaryRoot,getToken,workspa
       <p class="empty" data-bank-legacy-note hidden></p>
       <div class="cards" data-bank-totals style="grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))"></div>
       <h3>거래 목록</h3>
-      <div class="table-wrap"><table><thead><tr><th>일시</th><th>계좌</th><th>내용</th><th>구분</th><th>금액</th><th>잔액</th></tr></thead><tbody data-bank-transactions><tr><td colspan="6" class="empty">불러오는 중…</td></tr></tbody></table></div>
+      <div class="table-wrap"><table><thead><tr><th>일시</th><th>계좌</th><th>내용</th><th>구분</th><th>금액</th><th>잔액</th><th>증빙</th></tr></thead><tbody data-bank-transactions><tr><td colspan="7" class="empty">불러오는 중…</td></tr></tbody></table></div>
       <div class="actions"><button class="button" type="button" data-bank-more hidden>더 보기</button></div>
     </section>`;
 
@@ -272,14 +273,16 @@ export async function mountTenantBankingAdmin({root,summaryRoot,getToken,workspa
         form.reset();notice('파일연동 계좌를 등록했습니다. 이제 CSV 거래내역을 불러올 수 있습니다.','good');await render();
       }catch(error){notice(`계좌 등록 실패: ${error.message}`,'error');}
     });
-    const ledger={offset:0,filters:{}};
+    const ledger={offset:0,filters:{},evidence:null,rows:new Map()};
     const filterForm=root.querySelector('#bankTxnFilterForm');
     const readFilters=()=>Object.fromEntries([...new FormData(filterForm)].filter(([,value])=>String(value).trim()!==''));
-    const txnRow=t=>`<tr>
+    const evidenceItems=t=>ledger.evidence?.[t.id]||[];
+    const evidenceButton=t=>{const n=evidenceItems(t).length;if(!ledger.evidence||(!n&&!caps.manage))return'—';return`<button type="button" class="button" data-txn-evidence="${esc(t.id)}" aria-expanded="false">${n?`증빙 ${n}`:'증빙 등록'}</button>`;};
+    const txnRow=(t,_index,_list,withEvidence=false)=>`<tr>
       <td>${esc(dateText(t.bookedAt))}</td><td>${esc(accountName(t,accountMap))}</td>
       <td><strong>${esc(t.counterpartyName||t.description||'—')}</strong><br><small>${esc([t.description&&t.counterpartyName?t.description:'',t.category||'미분류'].filter(Boolean).join(' · '))}</small></td>
       <td>${esc(dirLabel(t.direction))}</td><td class="right"><strong>${esc(krw(t.amount))}</strong></td>
-      <td class="right">${t.balanceAfter==null?'—':esc(krw(t.balanceAfter))}</td>
+      <td class="right">${t.balanceAfter==null?'—':esc(krw(t.balanceAfter))}</td>${withEvidence?`<td>${evidenceButton(t)}</td>`:''}
     </tr>`;
     // Legacy fallback: before the Finance API promotion only /overview (latest 50 rows) exists.
     const legacy={on:false,rows:transactions};
@@ -315,9 +318,12 @@ export async function mountTenantBankingAdmin({root,summaryRoot,getToken,workspa
       if(!append){ledger.offset=0;ledger.filters=readFilters();}
       const list=await fetchLedger(ledger.filters,ledger.offset);
       const items=Array.isArray(list.transactions)?list.transactions:[];
-      const rowsHtml=items.map(txnRow).join('');
+      if(!append){ledger.evidence=null;ledger.rows.clear();}
+      if(list.evidence)ledger.evidence={...(ledger.evidence||{}),...list.evidence};
+      items.forEach(t=>ledger.rows.set(String(t.id),t));
+      const rowsHtml=items.map((t,i)=>txnRow(t,i,items,true)).join('');
       if(append)tbody.insertAdjacentHTML('beforeend',rowsHtml);
-      else tbody.innerHTML=rowsHtml||'<tr><td colspan="6" class="empty">조건에 맞는 거래내역이 없습니다.</td></tr>';
+      else tbody.innerHTML=rowsHtml||'<tr><td colspan="7" class="empty">조건에 맞는 거래내역이 없습니다.</td></tr>';
       ledger.offset+=items.length;
       const total=list.totals||{};
       more.hidden=ledger.offset>=Number(total.count||0);
@@ -330,6 +336,32 @@ export async function mountTenantBankingAdmin({root,summaryRoot,getToken,workspa
         select.value=chosen;
       }
     };
+    // LEDGER-EVIDENCE-001: 거래 한 줄 아래에서 증빙 이미지를 올리고 보고 지운다(교회·선교회 원장과 같은 공통 화면).
+    const evidenceRequest=async(t,id='',options={})=>{
+      const url=new URL(`${API}/transactions/${encodeURIComponent(t.id)}/evidence${id?`/${id}`:''}`,location.origin);if(scope)url.searchParams.set('workspace',scope);
+      const response=await fetch(url,{...options,cache:'no-store',headers:{...await headers(),...(options.body?{'content-type':'image/jpeg'}:{})}});
+      if(response.ok&&!options.method)return response.blob();
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok)throw Object.assign(new Error(result.error||`증빙 처리에 실패했습니다(${response.status}).`),{status:response.status});
+      return result.items||[];
+    };
+    root.querySelector('[data-bank-transactions]')?.addEventListener('click',async event=>{
+      const button=event.target.closest('[data-txn-evidence]');if(!button)return;
+      const t=ledger.rows.get(button.dataset.txnEvidence),line=button.closest('tr'),opened=line.nextElementSibling;if(!t)return;
+      const close=()=>{line.nextElementSibling?.matches('[data-evidence-panel]')&&line.nextElementSibling.remove();button.setAttribute('aria-expanded','false');};
+      if(opened?.matches('[data-evidence-panel]')){close();button.focus();return;}
+      const row=document.createElement('tr'),cell=document.createElement('td');row.dataset.evidencePanel='1';cell.colSpan=7;cell.textContent='증빙을 여는 중입니다.';row.append(cell);line.after(row);button.setAttribute('aria-expanded','true');
+      try{
+        const {evidencePanel}=await import(EVIDENCE_UI);
+        const panel=evidencePanel({title:[String(t.bookedAt||'').slice(0,10),dirLabel(t.direction),t.counterpartyName||t.description,krw(t.amount)].filter(Boolean).join(' · '),
+          items:evidenceItems(t),canManage:Boolean(caps.manage),load:id=>evidenceRequest(t,id),upload:blob=>evidenceRequest(t,'',{method:'POST',body:blob}),remove:id=>evidenceRequest(t,id,{method:'DELETE'}),
+          onItems:items=>{ledger.evidence={...(ledger.evidence||{}),[t.id]:items};button.textContent=items.length?`증빙 ${items.length}`:'증빙 등록';},onClose:()=>{close();button.focus();}});
+        // 휴대폰에서 표를 옆으로 민 상태에서도 증빙 창은 보이는 폭 안에 머문다.
+        const wrap=line.closest('.table-wrap');panel.style.boxSizing='border-box';
+        if(wrap&&wrap.scrollWidth>wrap.clientWidth){panel.style.position='sticky';panel.style.left='0';panel.style.width=`${wrap.clientWidth-16}px`;}
+        cell.replaceChildren(panel);
+      }catch{cell.textContent='증빙 화면을 불러오지 못했습니다. 새로 고친 뒤 다시 시도해 주세요.';}
+    });
     let currentReport=null;
     const reportRows=async filters=>{
       if(legacy.on)return localFilter(legacy.rows,filters);

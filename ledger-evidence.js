@@ -49,6 +49,19 @@ export async function listEvidence(store, scope, entryId = '') {
   return out;
 }
 
+// 여러 내역의 증빙을 한 번에 읽는다(D1 한 질의의 값 수 한도 때문에 나눠 읽는다).
+export async function listEvidenceForEntries(store, scope, entryIds) {
+  requireStore(store);
+  await ensureSchema(store.db);
+  const ids = [...new Set(entryIds.map(String))], out = {};
+  for (let i = 0; i < ids.length; i += 90) {
+    const part = ids.slice(i, i + 90);
+    const rows = await store.db.prepare(`SELECT id,entry_id,uploaded_at FROM ledger_evidence WHERE scope=? AND entry_id IN (${part.map(() => '?').join(',')}) AND deleted_at IS NULL ORDER BY uploaded_at,id`).bind(scope, ...part).all();
+    for (const row of rows.results || []) (out[row.entry_id] ||= []).push({ id: row.id, uploadedAt: row.uploaded_at });
+  }
+  return out;
+}
+
 export async function assertEvidenceRoom(store, scope, entryId) {
   const have = entryId ? ((await listEvidence(store, scope, entryId))[entryId] || []).length : 0;
   if (have >= EVIDENCE_MAX_FILES) throw fail(422, 'EVIDENCE_LIMIT', `증빙은 한 내역에 ${EVIDENCE_MAX_FILES}장까지 올릴 수 있습니다.`);
@@ -60,7 +73,7 @@ export async function addEvidence(store, { scope, entryId, bytes, actor }) {
   await ensureSchema(store.db);
   await assertEvidenceRoom(store, scope, entryId);
   const id = crypto.randomUUID(), uploadedAt = new Date().toISOString();
-  const key = `ledger-evidence/${scope}/${entryId}/${id}.${EXTENSIONS[type]}`;
+  const key = `ledger-evidence/${scope}/${encodeURIComponent(entryId)}/${id}.${EXTENSIONS[type]}`;
   await store.bucket.put(key, bytes, { httpMetadata: { contentType: type } });
   try {
     await store.db.prepare(`INSERT INTO ledger_evidence(id,scope,entry_id,r2_key,content_type,size,uploaded_by,uploaded_at) VALUES(?,?,?,?,?,?,?,?)`)
@@ -72,21 +85,21 @@ export async function addEvidence(store, { scope, entryId, bytes, actor }) {
   return { id, uploadedAt };
 }
 
-async function evidenceRow(store, scope, id) {
+async function evidenceRow(store, scope, id, entryId = '') {
   requireStore(store);
   await ensureSchema(store.db);
   const row = await store.db.prepare(`SELECT id,entry_id,r2_key,content_type FROM ledger_evidence WHERE id=? AND scope=? AND deleted_at IS NULL`).bind(id, scope).first();
-  if (!row) throw fail(404, 'EVIDENCE_NOT_FOUND', '증빙 이미지를 찾을 수 없습니다.');
+  if (!row || (entryId && row.entry_id !== entryId)) throw fail(404, 'EVIDENCE_NOT_FOUND', '증빙 이미지를 찾을 수 없습니다.');
   return row;
 }
-export async function evidenceImageResponse(store, { scope, id }) {
-  const row = await evidenceRow(store, scope, id);
+export async function evidenceImageResponse(store, { scope, id, entryId }) {
+  const row = await evidenceRow(store, scope, id, entryId);
   const object = await store.bucket.get(row.r2_key);
   if (!object) throw fail(404, 'EVIDENCE_NOT_FOUND', '증빙 이미지를 찾을 수 없습니다.');
   return new Response(object.body, { headers: { 'content-type': row.content_type, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', 'content-disposition': 'inline' } });
 }
-export async function removeEvidence(store, { scope, id, actor }) {
-  const row = await evidenceRow(store, scope, id);
+export async function removeEvidence(store, { scope, id, entryId, actor }) {
+  const row = await evidenceRow(store, scope, id, entryId);
   await store.bucket.delete(row.r2_key);
   await store.db.prepare(`UPDATE ledger_evidence SET deleted_by=?,deleted_at=? WHERE id=? AND scope=?`).bind(actor, new Date().toISOString(), id, scope).run();
   return { id, entryId: row.entry_id };
