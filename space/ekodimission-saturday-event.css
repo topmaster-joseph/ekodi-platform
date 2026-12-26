@@ -107,6 +107,7 @@
 .se-embed{background:transparent}
 .se-embed .se{padding:.4rem .2rem 1.5rem}
 @media(max-width:560px){.se{padding-inline:1rem}.se-form{padding:1.05rem}.se-hero{padding:1.2rem}.se-hero .button{flex:1 1 auto}.se-edit{grid-template-columns:1fr}.se-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.se-count{display:flex;align-items:center;gap:.4rem;white-space:nowrap}.se-count input{flex:1}
 /* 휴대폰: 옆으로 밀지 않도록 신청자 한 사람을 두 줄 목록으로 보인다(대표 지시 2026-12-26). 인쇄는 표 그대로다. */
 @media screen and (max-width:720px){
 .se-table{overflow:visible}.se-table table{display:block;min-width:0;font-size:.84rem;line-height:1.4}.se-table thead{display:none}.se-table tbody{display:block}
@@ -119,7 +120,7 @@
 .se-person td:nth-child(7){grid-area:2/3;color:var(--muted);font-size:.7rem;white-space:nowrap}.se-person td.se-none{display:none}
 .se-person td:nth-child(8){grid-area:1/4/span 2;display:flex;gap:.25rem}.se-table button{min-height:36px;max-width:3.9rem;padding:.15rem .45rem;font-size:.78rem}
 .se-table .se-editor{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.35rem}.se-editor td:empty,.se-editor td:first-child{display:none}
-.se-editor td{grid-column:span 2}.se-editor td:nth-child(3){grid-column:span 4}.se-editor input,.se-editor select{width:100%;height:100%;min-height:40px;box-sizing:border-box;padding:.3rem .5rem;font-size:16px}.se-editor td:nth-child(6){grid-column:1/-1;order:1}.se-editor button{width:100%;height:100%;max-width:none}
+.se-editor td{grid-column:span 2}.se-editor td:nth-child(3),.se-editor td:nth-child(5){grid-column:span 4}.se-editor td:nth-child(4):not(:empty)~td:last-child{grid-column:1/-1;order:2}.se-count{height:100%}.se-editor input,.se-editor select{width:100%;height:100%;min-height:40px;box-sizing:border-box;padding:.3rem .5rem;font-size:16px}.se-editor td:nth-child(6){grid-column:1/-1;order:1}.se-editor button{width:100%;height:100%;max-width:none}
 }
 @media print{.mission-site-header,.site-footer,.se-noprint,.se-admin-head a,footer,.se-state{display:none!important}body{background:#fff}.se-admin{max-width:none;padding:0}.se-table table{min-width:0}}
 @media print{.se-share{padding:0;max-width:none}.se-share-list{margin-top:.6rem}.se-share-list>li{padding:.45rem 0}.se-share-list h2{font-size:1.05rem;margin-bottom:.2rem}.se-share-list p{margin:.25rem 0;line-height:1.5}.se-share-list li li{margin:.1rem 0;line-height:1.5}}
