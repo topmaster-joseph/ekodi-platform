@@ -55,13 +55,13 @@
     $('[data-sa-stats]').replaceChildren(...stats.map(([label,value,extra])=>{const d=el('div');const dd=el('dd',value);if(extra)dd.append(el('small',extra));d.append(el('dt',label),dd);return d}));
     $('[data-sa-note]').textContent=data.plannedWithoutForm?'정기참여나 홈에서 참석으로 표시했지만 이 신청서는 내지 않은 회원이 '+data.plannedWithoutForm+'명 있습니다. 위 인원에는 넣지 않았습니다.':'';
     const rows=data.applicants.map((a,i)=>{
-      const tr=el('tr'),name=el('td',a.name);
+      const tr=el('tr',undefined,'se-person'),name=el('td',a.name);
       if(a.sameName)name.append(el('small','같은 이름 있음'));
       const manage=el('td',undefined,'se-noprint'),button=el('button','삭제');button.type='button';button.setAttribute('aria-label',a.name+' 신청 삭제');
       button.addEventListener('click',()=>removeRow(button,a));manage.append(button);
       const phone=el('td');if(a.phone){const link=el('a',a.phone);link.href='tel:'+a.phone.replace(/[^+\d]/g,'');phone.append(link)}else phone.append(el('small','연락처 없음'));
       const edit=el('button','수정');edit.type='button';edit.setAttribute('aria-label',a.name+' 신청 수정');edit.addEventListener('click',()=>tr.replaceWith(editor(a)));manage.prepend(edit,' ');
-      tr.append(el('td',String(i+1)),name,phone,el('td',LABEL[a.attendance]),el('td',a.companions?a.companions+'명':'-'),el('td',a.mealNote||'-'),el('td',when(a.createdAt)),manage);
+      tr.append(el('td',String(i+1)),name,phone,el('td',LABEL[a.attendance]),el('td',a.companions?a.companions+'명':'-',a.companions?'se-has':'se-none'),el('td',a.mealNote||'-',a.mealNote?'se-has':'se-none'),el('td',when(a.createdAt)),manage);
       return tr;
     });
     if(!rows.length){const tr=el('tr'),td=el('td','아직 신청이 없습니다.');td.colSpan=8;tr.append(td);rows.push(tr)}
@@ -75,7 +75,7 @@
   }
   // 신청 대신 등록(a 없음)·수정. 마감되었거나 지난 모임도 저장된다.
   function editor(a){
-    const tr=el('tr',undefined,'se-noprint'),input=(name,value,label,type='text')=>{const n=document.createElement('input');n.name=name;n.type=type;n.value=value;n.placeholder=label;n.setAttribute('aria-label',label);n.style.cssText='width:100%;min-width:64px;box-sizing:border-box';return n};
+    const tr=el('tr',undefined,'se-noprint se-editor'),input=(name,value,label,type='text')=>{const n=document.createElement('input');n.name=name;n.type=type;n.value=value;n.placeholder=label;n.setAttribute('aria-label',label);n.style.cssText='width:100%;min-width:64px;box-sizing:border-box';return n};
     const name=input('name',a?.name||'','이름'),phone=input('phone',a?.phone||'','연락처(선택)','tel'),count=input('companions',String(a?.companions||0),'동반 인원','number'),pick=document.createElement('select');
     count.min='0';count.max='10';pick.setAttribute('aria-label','참석 여부');for(const [k,t] of Object.entries(LABEL)){const o=el('option',t);o.value=k;o.selected=k===(a?.attendance||'join');pick.append(o)}
     const save=el('button',a?'저장':'대신 등록');save.type='button';
