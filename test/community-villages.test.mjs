@@ -13,7 +13,7 @@ test('village history returns to overview, keyboard moves across resident menus'
  const listeners={}, clicks=[];
  const links=['overview','schedule'].map(tab=>({dataset:{tab},setAttribute(){},removeAttribute(){},addEventListener(k,f){this[k+'Handler']=f},focus(){},click(){clicks.push(tab);this.clickHandler({preventDefault(){}})}}));
  const panels=links.map(a=>({id:a.dataset.tab}));
- const doc={getElementById:()=>null,querySelector:()=>null,querySelectorAll:s=>s.includes('data-tab')?links:panels};
+ const doc={getElementById:()=>null,querySelector:()=>null,querySelectorAll:s=>s.includes('data-tab')?links:s.includes('data-panel')?panels:[]};
  const globals={document:doc,location:{hash:'#schedule',search:'',pathname:'/village/dorim3'},window:{addEventListener:(k,f)=>listeners[k]=f},history:{pushState(){}}};
  const previous=Object.getOwnPropertyDescriptors(globalThis);
  try{
