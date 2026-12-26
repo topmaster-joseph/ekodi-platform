@@ -82,7 +82,9 @@ export const ROOT_PATH_SITE_IDS = Object.freeze({
   // 2026-12-13 EKODI-PRESENCE-QR-001: 공통 QR 출석체크(/checkin) — footer showed 404 for the unregistered prefix.
   checkin:'checkin',
   // 2026-12-13 #12047: 에코디여행 허브(/travel) — 교회·선교회 공동 여행 계획.
-  travel:'travel'
+  travel:'travel',
+  // 2026-12-26: 마을공동체(/village) — 바닥글 방문 통계가 계속 '준비 중'이었다.
+  village:'village'
 });
 const KNOWN_SITE_IDS = new Set(Object.values(ROOT_PATH_SITE_IDS));
 
