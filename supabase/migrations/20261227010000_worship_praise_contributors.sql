@@ -1,13 +1,16 @@
 -- EKODI-PRAISE-CONTRIBUTOR-004 (2026-12-27 소유자 지시): 찬양 담당자 계정 등록.
 -- 고정 주소(/ekodichurch/praise/)에서 로그인한 찬양 담당자가 날짜를 골라 찬양곡만 입력한다.
 --  * 담당자는 찬양 칸만 바꾼다. 공개/비공개, 본문·주보·설교, 다른 날짜 링크 관리(새 링크·끄기)는 운영관리자만 한다.
+--  * 교회(sunday)와 선교회(saturday)는 명단이 따로다. 한쪽 담당자·관리자는 다른 쪽에 아무 권한이 없다.
 --  * 명단(이메일)은 저장소에 적지 않고 이 표에만 둔다. Data API로는 읽거나 쓸 수 없다.
 create table if not exists public.church_praise_contributors (
   email text not null check (email = lower(btrim(email)) and email like '%_@_%'),
   service_type text not null check (service_type in ('sunday','saturday')),
+  display_name text not null default '' check (length(display_name) <= 40),
   status text not null default 'active' check (status in ('active','revoked')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
+  updated_by uuid,
   primary key (email, service_type)
 );
 alter table public.church_praise_contributors enable row level security;
@@ -25,7 +28,7 @@ set search_path=pg_catalog,public as $$
       or exists (select 1 from public.login_identities me
                   join public.login_identities v on v.person_id=me.person_id
                  where me.auth_user_id=(select auth.uid()) and me.status='active'
-                   and v.status='active' and v.email_verified and lower(v.email)=c.email))
+                   and v.status='active' and to_jsonb(v)->>'email_verified'='true' and lower(v.email)=c.email))
   )
 $$;
 revoke all on function public.worship_praise_can_edit(text) from public, anon;
@@ -35,18 +38,45 @@ grant execute on function public.worship_praise_can_edit(text) to authenticated;
 create or replace function public.worship_praise_dates(p_service_type text)
 returns jsonb language plpgsql stable security definer
 set search_path=pg_catalog,public as $$
-declare v_today date := (now() at time zone 'Asia/Seoul')::date; v_rows jsonb;
+declare v_today date := (now() at time zone 'Asia/Seoul')::date; v_rows jsonb; v_admin boolean; v_people jsonb; v_name text;
 begin
   if not public.worship_praise_can_edit(p_service_type) then return jsonb_build_object('allowed', false); end if;
   select coalesce(jsonb_agg(jsonb_build_object('service_date', m.service_date, 'title', m.title, 'songs', m.songs,
            'is_published', m.is_published, 'updated_at', m.updated_at) order by m.service_date), '[]'::jsonb)
     into v_rows from public.church_worship_materials m
    where m.service_type=p_service_type and m.service_date between v_today and v_today + 42;
-  return jsonb_build_object('allowed', true, 'admin', public.worship_praise_is_admin(p_service_type), 'rows', v_rows);
+  v_admin := public.worship_praise_is_admin(p_service_type);
+  -- 담당자 명단은 그 사이트 운영관리자에게만 보인다.
+  if v_admin then
+    select coalesce(jsonb_agg(jsonb_build_object('email', c.email, 'name', c.display_name) order by c.created_at), '[]'::jsonb)
+      into v_people from public.church_praise_contributors c where c.service_type=p_service_type and c.status='active';
+  end if;
+  select c.display_name into v_name from public.church_praise_contributors c join auth.users u on lower(u.email)=c.email
+   where u.id=(select auth.uid()) and c.service_type=p_service_type and c.status='active';
+  return jsonb_build_object('allowed', true, 'admin', v_admin, 'name', coalesce(v_name,''), 'rows', v_rows, 'contributors', v_people);
 end;
 $$;
 revoke all on function public.worship_praise_dates(text) from public, anon;
 grant execute on function public.worship_praise_dates(text) to authenticated;
+
+-- 운영관리자: 자기 사이트의 찬양 담당자를 등록·해제한다. 해제해도 기록은 남긴다.
+create or replace function public.worship_praise_set_contributor(p_service_type text, p_email text, p_name text, p_active boolean)
+returns jsonb language plpgsql volatile security definer
+set search_path=pg_catalog,public as $$
+declare v_email text := lower(btrim(coalesce(p_email,'')));
+begin
+  if not public.worship_praise_is_admin(p_service_type) then raise exception 'forbidden' using errcode='42501'; end if;
+  if v_email !~ '^[^@[:space:]]+@[^@[:space:]]+[.][^@[:space:]]+$' or length(v_email) > 200 then raise exception 'invalid_email'; end if;
+  insert into public.church_praise_contributors(email, service_type, display_name, status, updated_by)
+  values (v_email, p_service_type, left(btrim(coalesce(p_name,'')),40), case when p_active then 'active' else 'revoked' end, (select auth.uid()))
+  on conflict (email, service_type) do update
+    set display_name=case when excluded.display_name<>'' then excluded.display_name else public.church_praise_contributors.display_name end,
+        status=excluded.status, updated_at=now(), updated_by=excluded.updated_by;
+  return jsonb_build_object('ok', true);
+end;
+$$;
+revoke all on function public.worship_praise_set_contributor(text,text,text,boolean) from public, anon;
+grant execute on function public.worship_praise_set_contributor(text,text,text,boolean) to authenticated;
 
 -- 찬양 칸만 반영한다(공개된 자료 포함). 주일은 Google 주보 원본에도 쓰도록 표시한다(주보 편집과 같은 _pendingOriginal).
 create or replace function public.worship_praise_apply(p_service_type text, p_service_date date, p_songs text)

@@ -6,7 +6,8 @@ import { canonicalTrackingQueryRedirect } from './canonical-query-policy.js';
 import { isWorkspaceAdminPath, workspaceAdminPage, workspaceAdminCss, workspaceAdminScript } from './workspace-admin-page.js';
 import { businessCenterCss, businessCenterScript } from './ekodibiz-business-center.js';
 import { legacyAdminAliasTarget } from './admin-address-policy.js';
-import { isMissionPrepPath, missionPrepRedirect, missionPrepRoom, isMissionPraisePath, missionPraisePage } from './mission-prep-room.js';
+import { isMissionPrepPath, missionPrepRedirect, missionPrepRoom } from './mission-prep-room.js';
+import { isSitePraisePath, sitePraisePage } from './site-praise-page.js';
 import { churchPastorAdminPage, churchPastorAdminScript, churchWorshipEditorRedirect, isChurchPastorAdminPath } from './church-pastor-admin-page.js';
 import { siteAdminBootstrapPage, siteAdminBootstrapScript } from './site-admin-bootstrap-page.js';
 import { personAuthorityPage, personAuthorityScript } from './person-authority-page.js';
@@ -1030,7 +1031,7 @@ export default {
       if (['GET','HEAD'].includes(request.method)) { const moved = churchWorshipEditorRedirect(url.pathname); if (moved) return moved; }
       if (['GET','HEAD'].includes(request.method)) { const chapel261224=url.hostname==='ekodi.kr'&&chapelPage(url.pathname); if(chapel261224)return chapel261224;
       const christmas261225=url.hostname==='ekodi.kr'&&christmasWorshipPage(url.pathname,url.search); if(christmas261225)return christmas261225;
-      const moved = missionPrepRedirect(url.pathname); if (moved) return moved; if (isMissionPrepPath(url.pathname)) return missionPrepRoom(request); if (isMissionPraisePath(url.pathname)) return missionPraisePage(request); }
+      const moved = missionPrepRedirect(url.pathname); if (moved) return moved; if (isMissionPrepPath(url.pathname)) return missionPrepRoom(request); if(isSitePraisePath(url.pathname))return sitePraisePage(request); }
       if (['GET','HEAD'].includes(request.method) && isChurchPastorAdminPath(url.pathname)) return injectEkodiShell(churchPastorAdminPage(), 'church', 'admin');
       if (['GET','HEAD'].includes(request.method) && url.pathname.startsWith('/cgma/admin/')) { const cg = cgmaAdminHandoff(url); if (cg?.response) return cg.response; if (cg?.embed) return workspaceAdminPage(url.pathname, { embed: true }); }
       // SITE-MYPAGE-PERSONAL-001 (2026-12-19): 기존 라우터(목포노회 등 정식 주소 경유 사이트)도 마이페이지 「사이트관리」 탭 프레임(?embed=my)에는 관리자 머리·메뉴 없이 본문만(권한 확인은 그대로). 상인회는 위 자체 인계.
