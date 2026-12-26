@@ -237,7 +237,8 @@ export async function loadStatsBrief(env,{fetchImpl=globalThis.fetch,ctx,now=()=
 const fmtYm=p=>String(p).slice(0,4)+'.'+String(p).slice(4,6);
 function lastAndYearAgo(points){const pts=(points||[]).filter(x=>x.value!=null);const last=pts[pts.length-1];if(!last)return null;
   const want=shiftMonth(last.period,-12),prev=pts.find(x=>x.period===want);
-  return {last,yoy:prev&&prev.value?Math.round((last.value-prev.value)/prev.value*10000)/100:null}}
+  return {last,diff:prev?last.value-prev.value:null,yoy:prev&&prev.value?Math.round((last.value-prev.value)/prev.value*10000)/100:null}}
+const signed=v=>(v>0?'+':'')+Number(v).toLocaleString('ko-KR');
 export async function loadSiteTopic(env,site,{fetchImpl=globalThis.fetch,ctx,now=()=>Date.now()}={}){
   const topic=resolveSiteTopic(site),opt={fetchImpl,ctx,now},want=new Set(topic.items);
   const off=Promise.reject(new Error('off'));off.catch(()=>{});
@@ -247,7 +248,7 @@ export async function loadSiteTopic(env,site,{fetchImpl=globalThis.fetch,ctx,now
     (want.has('muan_population')||want.has('region_yoy'))&&kosisConnected(env)?loadKosisPopulation(env,{...opt,regions:['전남광주통합특별시','무안군'],months:13}):off,
     (want.has('base_rate')||want.has('cpi')||want.has('usdkrw'))&&ecosConnected(env)?loadEcosIndicators(env,{...opt,months:13}):off,
     (want.has('mokpo_temp30')||want.has('mokpo_rain30'))&&datagokrConnected(env)?loadWeather(env,opt):off,
-    kosisConnected(env)?sourceFetch('kosis',kosisSearchUrl(env.KOSIS_API_KEY.trim(),topic.search,4),24*3600,{...opt,cacheId:kosisSearchCacheId,parse:p=>parseKosisSearch(p,4)}):off]);
+    kosisConnected(env)?sourceFetch('kosis',kosisSearchUrl(env.KOSIS_API_KEY.trim(),topic.search,4,topic.org||''),24*3600,{...opt,cacheId:kosisSearchCacheId,parse:p=>parseKosisSearch(p,4)}):off]);
   const pool=new Map(),put=(id,x)=>pool.set(id,{id,...x});
   if(sg.status==='fulfilled'){const c=sg.value.rows.find(r=>r.name==='청계면'),y=sg.value.populationYear,by=sg.value.businessYear;
     if(c?.population!=null)put('cheonggye_population',{ko:'청계면 인구',en:'Cheonggye population',value:c.population,unit:'명',basis:y+'년 총조사',source:'SGIS'});
@@ -260,7 +261,7 @@ export async function loadSiteTopic(env,site,{fetchImpl=globalThis.fetch,ctx,now
     if(top)put('cheonggye_top_industry',{ko:'청계면 최다 업종 · '+top.name,en:'Top industry · '+top.name,value:top.count,unit:'곳',basis:'상가(상권)정보',source:'소상공인시장진흥공단'});}
   if(kp.status==='fulfilled'){const ser=n=>kp.value.series.find(x=>x.name===n);
     const m=lastAndYearAgo(ser('무안군')?.points),r=lastAndYearAgo(ser('전남광주통합특별시')?.points);
-    if(m)put('muan_population',{ko:'무안군 인구',en:'Muan population',value:m.last.value,unit:'명',basis:fmtYm(m.last.period)+(m.yoy!=null?' · 1년 '+(m.yoy>0?'+':'')+m.yoy+'%':''),source:'KOSIS 주민등록인구'});
+    if(m)put('muan_population',{ko:'무안군 인구',en:'Muan population',value:m.last.value,unit:'명',basis:fmtYm(m.last.period)+(m.diff!=null?' · 1년 '+signed(m.diff)+'명'+(m.yoy?' ('+signed(m.yoy)+'%)':''):''),source:'KOSIS 주민등록인구'});
     if(r&&r.yoy!=null)put('region_yoy',{ko:'전남광주 인구 1년 변화',en:'Jeonnam-Gwangju 1-yr change',value:r.yoy,unit:'%',basis:fmtYm(r.last.period),source:'KOSIS 주민등록인구'});}
   if(ec.status==='fulfilled'){const L={base_rate:['기준금리','Base rate','%'],cpi:['소비자물가지수','Consumer price index','2020=100'],usdkrw:['원/달러','KRW/USD','원']};
     for(const id of ['base_rate','cpi','usdkrw']){const s=ec.value.series.find(x=>x.id===id),p=s&&[...s.points].reverse().find(x=>x.value!=null);

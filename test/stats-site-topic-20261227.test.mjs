@@ -31,6 +31,10 @@ test('KOSIS 통합검색 URL keeps the key out of cache ids; parser rebuilds off
   assert.match(url, /searchNm=%EC%A2%85%EA%B5%90/);
   assert.doesNotMatch(kosisSearchCacheId(url), /SECRET/);
   assert.throws(() => kosisSearchUrl('k', '<script>'), /invalid_search/);
+  assert.match(kosisSearchUrl('k', '종교', 4, '101'), /orgId=101/);
+  assert.doesNotMatch(kosisSearchUrl('k', '귀농', 4), /orgId=/);
+  assert.throws(() => kosisSearchUrl('k', '종교', 4, 'x y'), /invalid_org/);
+  assert.equal(resolveSiteTopic('church').org, '101');
   const rows = parseKosisSearch([
     { ORG_ID: '101', ORG_NM: '국가데이터처', TBL_ID: 'DT_1PM1502', TBL_NM: '<b>종교</b>별 인구', STRT_PRD_DE: '2015', END_PRD_DE: '2015', LINK_URL: 'https://evil.example/' },
     { ORG_ID: '101', ORG_NM: '국가데이터처', TBL_ID: 'DT_1PM1502', TBL_NM: 'dup' },

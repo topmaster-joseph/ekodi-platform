@@ -7,7 +7,7 @@
 
 export const SITE_TOPICS=Object.freeze({
   community:{ko:'지역 공동체',en:'Local community',lead:'교회·선교 공동체가 함께하는 청계면·무안군의 사람과 변화',leadEn:'People and change in Cheonggye and Muan',
-    items:['cheonggye_population','cheonggye_avg_age','cheonggye_households','muan_population','region_yoy'],search:'종교'},
+    items:['cheonggye_population','cheonggye_avg_age','cheonggye_households','muan_population','region_yoy'],search:'종교',org:'101'},
   market:{ko:'상권·소상공인',en:'Local business',lead:'청계면 상권의 점포·업종·사업체와 금리',leadEn:'Shops, industries, businesses and rates in Cheonggye',
     items:['cheonggye_stores','cheonggye_top_industry','cheonggye_companies','cheonggye_workers','base_rate'],search:'소상공인'},
   village:{ko:'마을·생활환경',en:'Village life',lead:'마을 인구와 고령화, 최근 날씨',leadEn:'Village population, ageing and recent weather',
@@ -49,12 +49,15 @@ export function resolveSiteTopic(raw){
 
 // KOSIS 통합검색 (https://kosis.kr/openapi/devGuide/devGuide_0701List.do):
 // statisticsSearch.do?method=getList&apiKey&searchNm&format=json, optional sort/startCount/resultCount.
-export function kosisSearchUrl(apiKey,searchNm,resultCount=4){
+export function kosisSearchUrl(apiKey,searchNm,resultCount=4,orgId=''){
   if(!apiKey||typeof apiKey!=='string')throw new TypeError('kosis_key_missing');
   if(!/^[가-힣A-Za-z0-9 ]{1,20}$/.test(String(searchNm||'')))throw new TypeError('invalid_search');
   const n=Math.max(1,Math.min(10,Number(resultCount)||4));
+  if(orgId&&!/^[0-9A-Za-z]{1,12}$/.test(String(orgId)))throw new TypeError('invalid_org');
   const u=new URL('https://kosis.kr/openapi/statisticsSearch.do');
   for(const [k,v] of Object.entries({method:'getList',apiKey,searchNm,format:'json',jsonVD:'Y',sort:'RANK',startCount:'1',resultCount:String(n)}))u.searchParams.set(k,v);
+  // 주제에 맞지 않는 기관 표가 섞이면(예: '종교' → 범죄 통계) 공식 작성기관으로 좁힌다. 2026-12-27 운영 확인.
+  if(orgId)u.searchParams.set('orgId',String(orgId));
   return u.toString();
 }
 export function kosisSearchCacheId(url){const u=new URL(url);u.searchParams.delete('apiKey');return u.toString()}
