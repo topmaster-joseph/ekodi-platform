@@ -16,7 +16,7 @@ test('모임마다 한 번만 처리해 관리자의 비공개 전환을 되돌�
   assert.match(sql,/set is_published=true, auto_published_at=p_now/);
 });
 test('외부에서 부를 수 없고 자료를 지우지 않는다',()=>{
-  assert.match(sql,/revoke all on function public\.church_worship_auto_publish\(timestamptz\) from public,anon,authenticated;/);
+  assert.match(sql,/revoke all on function public\.church_worship_auto_publish\(timestamptz\) from public,anon,authenticated,service_role;/);
   assert.doesNotMatch(sql,/\b(drop|delete|truncate|create policy|grant)\b/i);
   assert.match(sql,/btrim\(coalesce\(title,''\)\|\|coalesce\(scripture,''\)\)<>''/);
 });

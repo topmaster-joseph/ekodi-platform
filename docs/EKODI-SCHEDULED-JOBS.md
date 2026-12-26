@@ -4,9 +4,9 @@
 > 자동 점검: `test/scheduled-jobs-registry.test.mjs` — 저장소의 모든 예약작업이 레지스트리에 있고, 목적·이유가 적혀 있으며, 이 문서가 최신인지 확인합니다.
 
 - 기준일: 2026-12-06
-- 전체 예약작업: **79건** (GitHub Actions 62 · Cloudflare Worker 16 · Supabase 1)
+- 전체 예약작업: **80건** (GitHub Actions 62 · Cloudflare Worker 16 · Supabase 2)
 - 이유가 아직 확인되지 않은 항목: **36건** (`확인필요`) — 알게 되는 대로 레지스트리의 `reason`을 채웁니다.
-- 하루 실행 횟수(대략): GitHub Actions **740회**, Cloudflare Worker·Supabase **1110회**
+- 하루 실행 횟수(대략): GitHub Actions **740회**, Cloudflare Worker·Supabase **1192회**
 - 자주 도는 작업(하루 96회 이상): Admin Availability Watch(96회/일), Reconcile EKODI Orchestrator Completions(96회/일), Watch EKODI Church Source(96회/일), ekodi-mall-api(144회/일), ekodi-auth-api-development(144회/일), ekodi-auth-api(144회/일), ekodi-marketing-domain-api-development(144회/일), ekodi-marketing-domain-api(144회/일), ekodi-marketing-publishing-api(288회/일) — Cloudflare 크론 실행이 무료 요금제 요청 한도에 얼마나 잡히는지는 공식 문서 확인필요
 - 시간은 모두 UTC로 설정되어 있고, 표의 "한국시간" 열은 +9시간으로 환산한 값입니다.
 
@@ -101,3 +101,4 @@
 | GitHub Actions | `.github/workflows/points-site-auto-enroll.yml` | EKODI Points Site Auto-Enrollment | `23 */3 * * *` | 3시간마다 23분 (매일) | 8 | 새 서비스·공간을 활동시간 포인트 대상으로 자동 등록(1분 5P, 하루 50P) | 새 공간이 생겨도 포인트가 바로 적립되도록 3시간마다 확인 |
 | GitHub Actions | `.github/workflows/ekodi-policy-contents-snapshot.yml` | EKODI Policy Contents Snapshot | `47 20 * * *` | 매일 05:47 | 1 | 에코디정책 '정책 내용'(최근 국무회의 부처보고·안건 분야별 분류, 법제처 Open API 법령정보)을 수집해 완전한 경우에만 R2(policy/contents-snapshot.json)에 저장 | 지시서 §10 매일 06시 공식 정책정보 수집 — 트렌드 수집(05:37) 10분 뒤, 배포 시간대(09:17~14:17 KST) 밖; 페이지마다 원문을 읽지 않아 건수 흔들림·Cloudflare 요청을 줄임(CF-QUOTA-001) |
 | GitHub Actions | `.github/workflows/ekodi-policy-contents-snapshot.yml` | EKODI Policy Contents Snapshot | `47 8 * * *` | 매일 17:47 | 1 | 에코디정책 '정책 내용'(최근 국무회의 부처보고·안건 분야별 분류, 법제처 Open API 법령정보)을 수집해 완전한 경우에만 R2(policy/contents-snapshot.json)에 저장 | 지시서 §10 매일 18시 추가 정책 변경 확인 — 배포 시간대 밖, 정각 회피; 페이지마다 원문을 읽지 않아 건수 흔들림·Cloudflare 요청을 줄임(CF-QUOTA-001) |
+| Supabase pg_cron | `supabase/migrations/20261226110000_church_worship_auto_publish.sql` | church-worship-auto-publish | `*/5 * * * 0,6` | 5분마다 | 82 | 에코디교회 주일모임 자료(주보·PPT·말씀나눔)를 당일 시작 1시간 전에 자동 공개 | 최고관리자 지시(2026-12-26): 교회 모임은 당일 1시간 전에는 항상 공개. 한국시간 주일이 UTC 토·일에 걸쳐 두 요일만, 모임 시각이 바뀌어도 5분 안에 열리도록 5분마다(데이터베이스 안에서만 실행, Cloudflare 요청 없음) |

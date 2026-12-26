@@ -49,7 +49,7 @@ jobs:
         run: |
           set -euo pipefail
           test -s "$MIGRATION"
-          grep -Fq "revoke all on function public.church_worship_auto_publish(timestamptz) from public,anon,authenticated;" "$MIGRATION"
+          grep -Fq "revoke all on function public.church_worship_auto_publish(timestamptz) from public,anon,authenticated,service_role;" "$MIGRATION"
           grep -Fq "service_type='sunday'" "$MIGRATION"
           ! grep -Eiq '\b(drop|delete|truncate)\b' "$MIGRATION"
           node --test test/church-worship-auto-publish.test.mjs

@@ -36,8 +36,8 @@ begin
   select count(*) filter (where not was) into opened from done;
   return opened;
 end $$;
-revoke all on function public.church_worship_start_minutes(text) from public,anon,authenticated;
-revoke all on function public.church_worship_auto_publish(timestamptz) from public,anon,authenticated;
+revoke all on function public.church_worship_start_minutes(text) from public,anon,authenticated,service_role;
+revoke all on function public.church_worship_auto_publish(timestamptz) from public,anon,authenticated,service_role;
 
 -- pg_cron이 있는 환경(운영)에서만 등록. 한국시간 주일은 UTC 토·일에 걸친다.
 do $$ begin
