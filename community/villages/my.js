@@ -1,4 +1,4 @@
-const MENUS=Object.freeze({overview:'마을소개',news:'마을소식',schedule:'마을일정',people:'마을조직',stats:'마을통계',finance:'마을회계',proposals:'주민제안',care:'돌봄·나눔',dialogue:'소통광장',support:'지원사업',records:'마을기록',living:'생활안내'});
+const MENUS=Object.freeze({overview:'마을소개',news:'마을소식',schedule:'마을일정',people:'마을조직',stats:'마을통계',finance:'마을회계',proposals:'주민제안',care:'돌봄·나눔',dialogue:'소통광장',support:'지원사업',records:'회의록·기록',living:'생활안내'});
 const VILLAGE='baengnyeondong';
 const LIMIT=20;
 function validateDraft(raw){
@@ -10,7 +10,7 @@ function validateDraft(raw){
  return {category,title,body,date,source,review};
 }
 function validateFile(raw,village=VILLAGE){if(typeof raw!=='string'||raw.length>250000)throw Error('파일이 너무 큽니다.');let d;try{d=JSON.parse(raw.replace(/^\uFEFF/,''))}catch{throw Error('JSON 초안 파일을 확인하세요.')}if(d?.village!==village||d.version!==1||!Array.isArray(d.items)||d.items.length>LIMIT)throw Error('이 마을의 초안 파일만 불러올 수 있습니다.');return d.items.map(validateDraft)}
-function requestText(items,name='백련동마을'){return [name+' 홈페이지 콘텐츠 검토 요청문 (초안)','※ 미게시·미승인. 공식 접수·게시 아님. 개인정보와 사실관계·공개 동의 확인 필요.','',...items.flatMap((x,i)=>[i+1+'. '+MENUS[x.category]+' / '+x.title,'기준일: '+(x.date||'미정'),'출처: '+(x.source||'추가 확인 필요'),x.body,'확인 사항: '+(x.review||'사실·공개 범위 검토'),''])].join('\n')}
+function requestText(items,name='백련동마을'){return [name+' 홈페이지 콘텐츠 검토 요청문 (초안)','※ 아직 게시되지 않은 초안입니다. 개인정보와 사실관계·공개 동의 확인 필요.','',...items.flatMap((x,i)=>[i+1+'. '+MENUS[x.category]+' / '+x.title,'기준일: '+(x.date||'미정'),'출처: '+(x.source||'추가 확인 필요'),x.body,'확인 사항: '+(x.review||'사실·공개 범위 검토'),''])].join('\n')}
 function init(){
  const $=id=>document.getElementById('my-'+id);if(!$('form'))return;
  const slug=/^\/(?:village|community\/villages)\/([a-z][a-z0-9-]*)/.exec(location.pathname)?.[1]||'dorim3',village=slug==='dorim3'?VILLAGE:slug,villageName=document.querySelector('.village-my')?.dataset.villageName||'백련동마을';

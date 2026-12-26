@@ -12,11 +12,13 @@
 //   PUT  /api/village/{마을}/settings
 //   POST /api/village/{마을}/contents · PUT …/{id} · POST …/{id}/{submit|publish|return|unpublish|archive}
 //   PUT  /api/village/{마을}/finance/{연도} · POST …/{연도}/approve
+//   POST /api/village/{마을}/resident-{login|apply|logout}  이름+휴대폰 번호 주민 로그인(village-resident.js)
+//   POST /api/village/{마을}/residents · POST …/{id}/{approve|remove}  주민 명단(사이트관리자)
 //   POST /api/village/{마을}/media · POST /api/village/{마을}/ai-draft
 //
 // 지키는 것
 // - 권한은 매 요청 서버에서 확인한다. 모든 조회·쓰기는 마을(village)로 격리한다.
-// - 플랫폼 최고관리자는 시범 사이트 운영자일 뿐 공식 마을대표가 아니다. 공식 승인은 화면·API로 켤 수 없다.
+// - 플랫폼 최고관리자는 사이트 운영자이며 마을대표로 표시하지 않는다. 공식 승인은 화면·API로 켤 수 없다.
 // - 회계 공개는 마을의 운영 승인 + 작성자와 다른 사람의 승인이 모두 있어야 한다.
 // - 게시본은 스냅숏이다. 고치는 동안 주민에게는 직전 게시본이 보인다. 동시 수정은 version 으로 막는다.
 // - 제안에는 이메일·이름을 저장하지 않는다. AI는 초안만 만들고 저장·게시하지 않는다.
@@ -25,6 +27,7 @@ import { principalFromSupabaseRequest } from './ekodi-principal.js';
 import { runWorkersAi } from './ekodi-workers-ai.js';
 import { resolveTenantAccessAuthority } from './tenant-access-authority.js';
 import { magicMatches } from './workspace-documents-api.js';
+import { RESIDENT_ID_RE, addResidents, approveResident, listResidents, purgeResidentRecords, removeResident, residentApply, residentFromRequest, residentLogin, residentLogout, residentReady } from './village-resident.js';
 import { cleanContent, cleanFinance, cleanProposal, cleanSettings, cleanSpace, isOfficial, isRepresentative, publishBlock, villageRole, villageSlug, villageTenant, MEDIA_RE, PROPOSAL_AREAS, PROPOSAL_STATES, RETENTION_DAYS, VILLAGE_MENUS, VILLAGE_THEMES, VillageInputError } from './village-space-core.js';
 
 export const VILLAGE_API_PREFIX = '/api/village';
@@ -63,7 +66,11 @@ export async function resolveVillageActor(request, env, space, deps = {}) {
   const resolve = deps.resolveAuthority || resolveTenantAccessAuthority, person = deps.principal || principalFromSupabaseRequest;
   const [authority, principal] = await Promise.all([resolve(request, env, { tenantSlug: space.tenant_slug }), person(request)]);
   const email = String(authority?.ok ? authority.email : principal?.email || '').toLowerCase();
-  if (!email) return null;
+  if (!email) {
+    // 이름+번호 주민은 언제나 「주민」이다. 이 길로는 어떤 관리 권한도 생기지 않는다.
+    const pass = await residentFromRequest(request, env, space.slug);
+    return pass ? { id: pass.id, name: pass.name, email: '', role: 'resident', platform: false, representative: false, resident: true, pass: true } : null;
+  }
   let grantRole = '';
   if (!authority?.ok) {
     const grant = await env.DB.prepare('SELECT g.role,g.enabled,g.expires_at FROM customer_access_grants g JOIN customer_tenants t ON t.id=g.tenant_id WHERE t.slug=? AND t.status=\'active\' AND lower(trim(g.email))=?').bind(space.tenant_slug, email).first();
@@ -114,11 +121,11 @@ async function publicData(env, space) {
 const ownProposal = (r) => ({ id: r.id, area: r.area, title: r.title, body: r.body, state: r.state, reply: r.reply, publicOk: Number(r.public_ok) === 1, version: Number(r.version), createdAt: r.created_at, updatedAt: r.updated_at });
 async function myData(env, space, actor) {
   const rows = actor.id ? (await env.DB.prepare('SELECT * FROM village_proposals WHERE village=? AND author_id=? ORDER BY created_at DESC LIMIT 50').bind(space.slug, actor.id).all())?.results || [] : [];
-  return json({ ok: true, village: publicSpace(space), me: { role: actor.role, resident: actor.resident, platform: actor.platform, representative: actor.representative, canEdit: canEdit(actor), canManage: canManage(actor) }, proposals: rows.map(ownProposal), areas: PROPOSAL_AREAS, states: PROPOSAL_STATES });
+  return json({ ok: true, village: publicSpace(space), me: { role: actor.role, resident: actor.resident, pass: actor.pass === true, name: actor.name || '', platform: actor.platform, representative: actor.representative, canEdit: canEdit(actor), canManage: canManage(actor) }, proposals: rows.map(ownProposal), areas: PROPOSAL_AREAS, states: PROPOSAL_STATES });
 }
 async function createProposal(env, space, actor, input) {
   if (Number(space.proposals_enabled) !== 1) return fail('INTAKE_CLOSED', '온라인 제안 접수를 아직 열지 않았습니다.', 409);
-  if (!actor.id) return fail('LOGIN_REQUIRED', '에코디 계정으로 다시 로그인해 주세요.', 401);
+  if (!actor.id) return fail('LOGIN_REQUIRED', '다시 로그인해 주세요.', 401);
   const p = cleanProposal(input), at = now(), id = 'vp-' + crypto.randomUUID();
   const since = new Date(Date.now() - 86400e3).toISOString();
   // 하루 한도 확인과 저장을 한 문장으로 처리해 동시에 보내도 넘지 않는다.
@@ -150,15 +157,16 @@ async function processProposal(env, space, actor, id, input) {
 const contentRow = (slug, r) => { const d = parse(r.draft_json) || {}; return { id: r.id, category: r.category, state: r.state, version: Number(r.version), ...d, media: mediaUrl(slug, d.mediaId), published: Boolean(r.published_json), publishedAt: r.published_at, publishedBy: r.published_by, createdBy: r.created_by, updatedBy: r.updated_by, updatedAt: r.updated_at }; };
 async function manageData(env, space, actor) {
   const v = space.slug, admin = canManage(actor), all = async (sql) => (await env.DB.prepare(sql).bind(v).all())?.results || [];
-  const [contents, finance, media, proposals, events] = await Promise.all([
+  const [contents, finance, media, proposals, events, residents] = await Promise.all([
     all("SELECT * FROM village_contents WHERE village=? AND state<>'archived' ORDER BY updated_at DESC LIMIT 300"),
     admin ? all('SELECT * FROM village_finance WHERE village=? ORDER BY year DESC LIMIT 30') : [],
     all('SELECT id,size_bytes,uploaded_by,created_at FROM village_media WHERE village=? ORDER BY created_at DESC LIMIT 100'),
     admin ? all("SELECT * FROM village_proposals WHERE village=? AND state<>'withdrawn' ORDER BY created_at DESC LIMIT 200") : [],
     admin ? all('SELECT target,action,actor,detail,created_at FROM village_events WHERE village=? ORDER BY id DESC LIMIT 100') : [],
+    admin ? listResidents(env, v) : [],
   ]);
   return json({ ok: true, village: { ...publicSpace(space), tenant: space.tenant_slug }, me: { role: actor.role, platform: actor.platform, representative: actor.representative, canManage: admin, email: actor.email }, menus: VILLAGE_MENUS, themes: VILLAGE_THEMES, retention: RETENTION_DAYS, states: PROPOSAL_STATES,
-    contents: contents.map((r) => contentRow(v, r)), media: media.map((m) => ({ id: m.id, url: mediaUrl(v, m.id), size: Number(m.size_bytes), by: m.uploaded_by, at: m.created_at })),
+    residents, contents: contents.map((r) => contentRow(v, r)), media: media.map((m) => ({ id: m.id, url: mediaUrl(v, m.id), size: Number(m.size_bytes), by: m.uploaded_by, at: m.created_at })),
     proposals: proposals.map((r) => ({ ...ownProposal(r), resident: Number(r.resident) === 1, published: Number(r.published) === 1 })),
     finance: finance.map((r) => ({ ...parse(r.draft_json), version: Number(r.version), preparedBy: r.prepared_by, preparedAt: r.prepared_at, published: Boolean(r.published_json), approvedBy: r.approved_by, approvedAt: r.approved_at })),
     events: events.map((e) => ({ target: e.target, action: e.action, actor: e.actor, detail: e.detail, at: e.created_at })) });
@@ -217,7 +225,7 @@ async function saveFinance(env, space, actor, year, input) {
   return json({ ok: true, finance: doc });
 }
 async function approveFinance(env, space, actor, year, input) {
-  if (!isOfficial(space)) return fail('OFFICIAL_APPROVAL_REQUIRED', '마을의 운영 승인이 확인된 뒤 결산을 공개할 수 있습니다.', 409);
+  if (!isOfficial(space)) return fail('OFFICIAL_APPROVAL_REQUIRED', '마을의 공개 결정이 확인된 뒤 결산을 공개할 수 있습니다.', 409);
   const row = await env.DB.prepare('SELECT * FROM village_finance WHERE village=? AND year=?').bind(space.slug, Number(year)).first();
   if (!row) return fail('NOT_FOUND', '해당 연도 자료가 없습니다.', 404);
   if (String(row.prepared_by).toLowerCase() === actor.email) return fail('INDEPENDENT_REVIEW_REQUIRED', '작성한 사람이 아닌 다른 관리자가 승인해야 합니다.', 409);
@@ -280,6 +288,7 @@ async function aiDraft(env, space, actor, input) {
 export async function purgeExpiredVillageProposals(env) {
   if (!env?.DB) return 0;
   const r = await env.DB.prepare("DELETE FROM village_proposals WHERE state IN ('answered','done','declined','withdrawn') AND julianday('now')-julianday(updated_at)>(SELECT proposal_retention_days FROM village_spaces s WHERE s.slug=village_proposals.village)").run();
+  await purgeResidentRecords(env);
   return Number(r?.meta?.changes || 0);
 }
 
@@ -303,6 +312,12 @@ export async function handleVillageApi(request, env, deps = {}) {
     if (!space || extra) return fail('VILLAGE_NOT_FOUND', '등록된 마을이 아닙니다.', 404);
     if (method === 'GET' && area === 'public' && !id) return await publicData(env, space);
     if (method === 'GET' && area === 'media' && MEDIA_RE.test(id || '') && !action) return await readMedia(request, env, space, id, deps);
+    if (method === 'POST' && !id && ['resident-login', 'resident-apply', 'resident-logout'].includes(area)) {
+      if (!residentReady(env)) return fail('RESIDENT_LOGIN_UNAVAILABLE', '주민 로그인을 준비하고 있습니다. 다른 방법으로 로그인해 주세요.', 503);
+      if (area === 'resident-logout') { await residentLogout(request, env, space.slug); return json({ ok: true }); }
+      const { status, ...result } = await (area === 'resident-login' ? residentLogin : residentApply)(request, env, space.slug, await readJson(request));
+      return json({ ok: status < 400, ...result }, status);
+    }
     const actor = await resolveVillageActor(request, env, space, deps);
     if (!actor) return fail('LOGIN_REQUIRED', '로그인이 필요합니다.', 401);
     if (method === 'GET') {
@@ -328,6 +343,14 @@ export async function handleVillageApi(request, env, deps = {}) {
     }
     if (area === 'ai-draft' && !id && method === 'POST') return await aiDraft(env, space, actor, input);
     if (!canManage(actor)) return forbidden();
+    if (area === 'residents' && method === 'POST') {
+      if (!residentReady(env)) return fail('RESIDENT_LOGIN_UNAVAILABLE', '주민 명단을 사용할 수 없습니다.', 503);
+      if (!id) { const n = await addResidents(env, space.slug, actor.email, input); await log(env, space.slug, '', 'residents-added', actor.email, `${n}명`).run(); return json({ ok: true, added: n }, 201); }
+      if (!RESIDENT_ID_RE.test(id) || !['approve', 'remove'].includes(action)) return notFound();
+      if (!(await (action === 'approve' ? approveResident : removeResident)(env, space.slug, id))) return fail('NOT_FOUND', '주민을 찾을 수 없습니다.', 404);
+      await log(env, space.slug, id, 'resident-' + action, actor.email).run();
+      return json({ ok: true, id });
+    }
     if (area === 'settings' && !id && method === 'PUT') return await saveSettings(env, space, actor, input);
     if (area === 'finance' && /^\d{4}$/.test(id || '')) {
       if (!action && method === 'PUT') return await saveFinance(env, space, actor, id, input);

@@ -13,6 +13,7 @@ function d1() {
   const db = new DatabaseSync(':memory:');
   db.exec("CREATE TABLE customer_tenants (id INTEGER PRIMARY KEY, slug TEXT UNIQUE, name TEXT, domain TEXT UNIQUE, status TEXT, created_at TEXT); CREATE TABLE customer_access_grants (tenant_id INTEGER, email TEXT, role TEXT, enabled INTEGER, expires_at TEXT);");
   db.exec(read('migrations/202612230900_village_space.sql'));
+  db.exec(read('migrations/202612270200_village_residents.sql'));
   const stmt = (sql, b = []) => ({ sql, b, bind: (...x) => stmt(sql, x), first: async () => db.prepare(sql).get(...b) ?? null, all: async () => ({ results: db.prepare(sql).all(...b) }), run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...b).changes) } }) });
   return { raw: db, prepare: (sql) => stmt(sql), batch: async (list) => { db.exec('BEGIN'); try { const out = []; for (const s of list) out.push(await s.run()); db.exec('COMMIT'); return out; } catch (e) { db.exec('ROLLBACK'); throw e; } } };
 }
