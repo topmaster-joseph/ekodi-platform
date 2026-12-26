@@ -357,9 +357,9 @@ function loadUserAssist(){
 function loadStatsStrip(){
   if(window.__EKODI_STATS_STRIP_BOOTED||document.querySelector('script[data-ekodi-stats-strip-loader]'))return;
   const script=document.createElement('script');
-  script.src='https://ekodi.kr/shell/stats-strip.js?v=4';
+  script.src='https://ekodi.kr/shell/stats-strip.js?v=5';
   script.defer=true;
-  script.dataset.ekodiStatsStripLoader='v4';
+  script.dataset.ekodiStatsStripLoader='v5';
   const nonce=document.querySelector('script[nonce]')?.nonce;
   if(nonce)script.nonce=nonce;
   (document.body||document.head||document.documentElement).append(script);
