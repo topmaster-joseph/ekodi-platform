@@ -168,17 +168,20 @@ test('company admin tabs stay disabled before contract selection and reset after
   const item={id:'R1',type:'institution',customer:'Test',email:'test@example.test',
     organization:'Test Org',provider:'OpenAI',service:'Test',months:2,
     status:'awaiting_quote',feeAmount:null,supplierAmount:0,totalAmount:null};
-  let quotes=0;
+  let quotes=0, role='superadmin';
   const fetcher=async url=>{
+    if(url.endsWith('/me'))return response(200,{ok:true,account:{email:'joseph@ekodi.kr',role}});
     if(url.endsWith('/list'))return response(200,{ok:true,items:[item]});
     if(url.endsWith('/quote')){quotes+=1;return response(200,{ok:true});}
     throw Error('unexpected admin API '+url);
   };
-  get('adminKey').value='a'.repeat(40);
   const env=contextFor(document,fetcher,'/ekodibiz/ai-agency/manage');
+  env.localStorage={getItem:()=>JSON.stringify({access_token:'t',expires_at:9999999999}),setItem(){}};
   runInNewContext(await read('../ekodibiz/ai-agency-admin.js'),env);
   assert.equal(adminTabs[1].disabled,true);
   assert.equal(adminTabs[2].disabled,true);
+  await new Promise(resolve=>setTimeout(resolve,20));
+  assert.match(get('accountName').textContent,/joseph@ekodi\.kr · 최고관리자/);
   await get('load').events.click();
   const review=created.find(el=>el.textContent==='검토');
   assert.ok(review,'selectable authorized contract list row');
@@ -191,4 +194,30 @@ test('company admin tabs stay disabled before contract selection and reset after
   assert.equal(get('adminApplications').hidden,false);
   assert.equal(adminTabs[1].disabled,true);
   assert.equal(adminTabs[2].disabled,true);
+});
+
+test('company admin page: a site manager never sees the settlement tab, a signed-out visitor gets the login link',async()=>{
+  const run=async(role,session)=>{
+    const {document,get,adminTabs,created}=fakeDocument({admin:true});const calls=[];
+    get('accountLogin').hidden=true;
+    const fetcher=async url=>{calls.push(url);
+      if(url.endsWith('/me'))return role?response(200,{ok:true,account:{email:'ekodibiz@gmail.com',role}}):response(403,{ok:false,error:'admin_access_denied'});
+      return response(200,{ok:true,items:[{id:'R1',status:'quoted',months:2,totalAmount:1000}]});};
+    const env=contextFor(document,fetcher,'/ekodibiz/ai-agency/manage');
+    env.localStorage={getItem:()=>session?JSON.stringify({access_token:'t',expires_at:9999999999}):null,setItem(){}};
+    runInNewContext(await read('../ekodibiz/ai-agency-admin.js'),env);
+    await new Promise(resolve=>setTimeout(resolve,20));
+    return {get,adminTabs,created,calls};
+  };
+  const m=await run('manager',true);
+  m.created.find(el=>el.textContent==='검토').events.click();
+  assert.equal(m.adminTabs[1].disabled,false);
+  assert.equal(m.adminTabs[2].disabled,true);assert.equal(m.adminTabs[2].hidden,true);
+  m.adminTabs[2].events.click();
+  assert.ok(!m.calls.some(u=>u.endsWith('/settlement')));
+  const out=await run('manager',false);
+  assert.equal(out.calls.length,0);assert.equal(out.get('accountLogin').hidden,false);
+  const denied=await run('',true);
+  assert.equal(denied.get('accountLogin').hidden,false);
+  assert.match(denied.get('message').textContent,/관리 권한이 없습니다/);
 });

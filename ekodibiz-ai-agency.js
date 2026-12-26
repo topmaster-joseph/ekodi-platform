@@ -26,10 +26,29 @@ async function digest(value) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
   return Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('');
 }
-function adminAuthorized(request, env) {
-  const key = text(env.AGENCY_ADMIN_KEY, 500);
-  const header = text(request.headers.get('x-ekodibiz-agency-admin'), 500);
-  return key.length >= 32 && constantTimeEqual(key, header);
+// AGENCY-ACCOUNT-LOGIN-001 (2026-12-27 소유자 결정): 공용 비밀키를 없애고 EKODI 로그인 계정으로 판정한다.
+// manager = 에코디비즈(ekodi-biz) 사이트관리자: 신청·견적·개시. superadmin = 최고관리자: 정산 기록까지.
+// 권한은 요청마다 Supabase가 토큰의 본인 기준으로 답하며, 확인하지 못하면 거부한다.
+const SUPABASE_URL = 'https://renzehysxirjilvdxacv.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
+const AGENCY_TENANT = 'ekodi-biz';
+const SUPERADMIN_PATHS = new Set(['/api/agency/admin/settlement','/api/agency/admin/record-cycle','/api/agency/admin/stop-renewal']);
+export async function agencyAccount(request, fetcher = fetch) {
+  const raw = String(request.headers.get('authorization') || '');
+  const token = /^bearer /i.test(raw) ? raw.slice(7).trim() : '';
+  if (!token || token.length > 8192) return null;
+  const headers = { apikey:SUPABASE_KEY, authorization:'Bearer ' + token, 'content-type':'application/json' };
+  const ask = async (path, init) => {
+    const r = await fetcher(SUPABASE_URL + path, { ...init, headers, signal:AbortSignal.timeout(10000) }).catch(() => null);
+    return r?.ok ? r.json().catch(() => null) : null;
+  };
+  const user = await ask('/auth/v1/user', { method:'GET' });
+  if (!user?.id || !user.email || !user.email_confirmed_at) return null;
+  const email = text(user.email, 240).toLowerCase();
+  if (await ask('/rest/v1/rpc/is_platform_admin', { method:'POST', body:'{}' }) === true) return { email, role:'superadmin' };
+  const contexts = await ask('/rest/v1/rpc/current_site_activity_contexts', { method:'POST', body:'{}' });
+  return Array.isArray(contexts) && contexts.some(c => c?.tenant === AGENCY_TENANT && c?.authorization_role === 'tenant_admin')
+    ? { email, role:'manager' } : null;
 }
 // These are references to records held in the approved private archive, never the contents of approval letters.
 function approvalRefPresent(value) {
@@ -160,7 +179,7 @@ export async function notifyAgencyIntake(env,record,ctx) {
   if(ctx?.waitUntil) {ctx.waitUntil(task);return {ok:true,queued:true};}
   return task;
 }
-export async function agencyApi(request, url, env, ctx) {
+export async function agencyApi(request, url, env, ctx, { fetcher = fetch } = {}) {
   const path = url.pathname.replace(/^\/ekodibiz(?=\/)/, '');
   if (!path.startsWith('/api/agency/')) return null;
   if (path === '/api/agency/health' && request.method === 'GET') {
@@ -240,9 +259,13 @@ export async function agencyApi(request, url, env, ctx) {
         return reply({ ok:true, record:publicRecord(saved.record) });
       }
     }
-    if (['/api/agency/admin/readiness','/api/agency/admin/list','/api/agency/admin/find','/api/agency/admin/quote','/api/agency/admin/activate',
+    if (['/api/agency/admin/me','/api/agency/admin/readiness','/api/agency/admin/list','/api/agency/admin/find','/api/agency/admin/quote','/api/agency/admin/activate',
       '/api/agency/admin/record-cycle','/api/agency/admin/stop-renewal','/api/agency/admin/settlement'].includes(path)) {
-      if (!adminAuthorized(request, env)) return fault('admin_access_denied', 403);
+      const account = await agencyAccount(request, fetcher);
+      if (!account) return fault('admin_access_denied', 403);
+      if (SUPERADMIN_PATHS.has(path) && account.role !== 'superadmin') return fault('superadmin_required', 403);
+      const actor = account.email;
+      if (path === '/api/agency/admin/me') return reply({ ok:true, account });
       if (path === '/api/agency/admin/readiness') {
         const own=gates(env,0);
         const supplierListed=approvedSupplierList(env).length>0;
@@ -286,17 +309,17 @@ export async function agencyApi(request, url, env, ctx) {
               !validPaidOn(paidOn))
             return fault('cycle_evidence_invalid',422);
           return reply({ok:true,...(await store(env,'/agency/admin/record-cycle',
-            {id,cycle,amount,paidOn,receiptRef}))});
+            {id,cycle,amount,paidOn,receiptRef,actor}))});
         }
         const cancellationRef = text(body.cancellationRef,80);
         if (!/^[A-Za-z0-9][A-Za-z0-9._:\/-]{5,79}$/.test(cancellationRef) || body.personalAccountKept !== true)
           return fault('renewal_stop_evidence_invalid',422);
-        return reply({ok:true,...(await store(env,'/agency/admin/stop-renewal',{id,cancellationRef,personalAccountKept:true}))});
+        return reply({ok:true,...(await store(env,'/agency/admin/stop-renewal',{id,cancellationRef,personalAccountKept:true,actor}))});
       }
       if (path === '/api/agency/admin/activate') {
         const id = text(body.id, 64);
         if (!/^EBAI-[A-Z0-9]{24}$/.test(id) || body.confirmed !== true) return fault('activation_confirmation_required', 422);
-        const result = await store(env, '/agency/admin/activate', { id });
+        const result = await store(env, '/agency/admin/activate', { id, actor });
         return reply({ ok:true, record:publicRecord(result.record) });
       }
       const id = text(body.id, 64), fee = integer(body.feeAmount, MAX_FEE), supplier = integer(body.supplierAmount, MAX_SUPPLIER);
@@ -304,7 +327,7 @@ export async function agencyApi(request, url, env, ctx) {
           fee + supplier < 100 || (supplier > 0 && env.AGENCY_SUPPLIER_COLLECTION_VERIFIED !== 'true'))
         return fault('invalid_quote_or_supplier_scope', 422);
       const result = await store(env, '/agency/admin/quote', {
-        id, feeAmount:fee, supplierAmount:supplier, guidance:text(body.guidance, 400)
+        id, feeAmount:fee, supplierAmount:supplier, guidance:text(body.guidance, 400), actor
       });
       return reply({ ok:true, record:publicRecord(result.record) });
     }
@@ -404,7 +427,7 @@ export async function agencyStore(request, storage) {
     if (!Number.isSafeInteger(sum)||sum>r.supplierAmount) return fault('supplier_budget_exceeded',409);
     const at=new Date().toISOString();
     r.monthlyRecords=[...cycles,{cycle,amount,paidOn,receiptRef,recordedAt:at}].sort((a,b)=>a.cycle-b.cycle);
-    r.audit.push({at,action:'manual_supplier_payment_evidence_recorded',cycle});
+    r.audit.push({at,action:'manual_supplier_payment_evidence_recorded',cycle,by:text(data.actor,240)});
   } else if (url.pathname === '/agency/admin/stop-renewal') {
     if (!ALLOWED.has(r.type) || !Number.isSafeInteger(r.months) || r.months<1 || r.months>MAX_MONTHS) return fault('invalid_contract_term',409);
     if (!['active','expired'].includes(activeStatus(r))) return fault('service_not_active',409);
@@ -415,13 +438,13 @@ export async function agencyStore(request, storage) {
     const at=new Date().toISOString();
     r.renewalStopReceipt={receiptRef:ref,recordedAt:at};
     r.accountKeptAttested=true;
-    r.audit.push({at,action:'manual_provider_renewal_stop_evidence_recorded'});
+    r.audit.push({at,action:'manual_provider_renewal_stop_evidence_recorded',by:text(data.actor,240)});
   } else if (url.pathname === '/agency/admin/quote') {
     if (!['awaiting_quote', 'quoted'].includes(r.status)) return fault('invalid_state', 409);
     r.feeAmount=data.feeAmount;r.supplierAmount=data.supplierAmount;
     r.totalAmount=data.feeAmount + data.supplierAmount;
     r.guidance=data.guidance;r.quoteAt=new Date().toISOString();r.status='quoted';
-    r.audit.push({ at:r.quoteAt, action:'quoted' });
+    r.audit.push({ at:r.quoteAt, action:'quoted', by:text(data.actor,240) });
   } else if (url.pathname === '/agency/accept') {
     if (!constantTimeEqual(r.tokenHash, data.tokenHash)) return fault('not_found', 404);
     if (r.status!=='quoted') return fault('invalid_state', 409);
@@ -440,7 +463,7 @@ export async function agencyStore(request, storage) {
     r.activatedAt = new Date().toISOString();
     r.expiresAt = addMonths(r.activatedAt, r.months);
     r.status = 'active';
-    r.audit.push({at:r.activatedAt,action:'supplier_activation_verified'});
+    r.audit.push({at:r.activatedAt,action:'supplier_activation_verified',by:text(data.actor,240)});
   } else return fault('not_found', 404);
   await storage.put('agency:' + r.id, r);
   return reply({ok:true,record:r});

@@ -443,6 +443,9 @@ export default {
       const response = withSecurity(await env.ASSETS.fetch(new Request(assetUrl, request)));
       const headers = new Headers(response.headers);
       headers.set('content-security-policy', "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self' https://js.tosspayments.com https://ekodi.kr; connect-src 'self' https://*.tosspayments.com https://*.toss.im; frame-src https://*.tosspayments.com https://*.toss.im; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://*.tosspayments.com");
+      // 관리 화면만 만료된 로그인을 갱신할 수 있게 인증 서버 연결을 허용한다.
+      if (path.startsWith('/ai-agency/manage') || path.startsWith('/ai-agency/admin'))
+        headers.set('content-security-policy', headers.get('content-security-policy').replace("connect-src 'self'", "connect-src 'self' https://renzehysxirjilvdxacv.supabase.co"));
       headers.set('cache-control', 'no-store');
       if (path.startsWith('/ai-agency/manage') || path.startsWith('/ai-agency/admin') || path.startsWith('/ai-agency/university') ||
           path.startsWith('/ai-agency-admin')) headers.set('x-robots-tag', 'noindex, nofollow');
