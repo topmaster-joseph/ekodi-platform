@@ -7,7 +7,7 @@ const sql=read('supabase/migrations/20261227010000_worship_praise_contributors.s
 const yml=read('.github/workflows/deploy-worship-praise-contributors.yml');
 const fn=name=>{const i=sql.indexOf('function public.'+name+'(');return sql.slice(i,sql.indexOf('\nrevoke all on function',i));};
 test('담당자 명단은 비공개이고 저장소에 주소를 적지 않는다',()=>{
-  assert.match(sql,/revoke all on public\.church_praise_contributors from public, anon, authenticated;/);
+  assert.match(sql,/revoke all on public\.church_praise_contributors from public, anon, authenticated, service_role;/);
   assert.doesNotMatch(sql+yml,/[a-z0-9._-]+@[a-z0-9-]+\.[a-z]/i);
 });
 test('확인된 로그인만 담당자로 인정한다',()=>{

@@ -51,7 +51,7 @@ jobs:
         run: |
           set -euo pipefail
           test -s "$MIGRATION"
-          grep -Fq "revoke all on public.church_praise_contributors from public, anon, authenticated;" "$MIGRATION"
+          grep -Fq "revoke all on public.church_praise_contributors from public, anon, authenticated, service_role;" "$MIGRATION"
           ! grep -Eiq '\b(drop|delete|truncate)\b' "$MIGRATION"
           ! grep -Eiq '[a-z0-9._-]+@[a-z0-9-]+\.[a-z]' "$MIGRATION"
           node --test test/worship-praise-contributors.test.mjs
