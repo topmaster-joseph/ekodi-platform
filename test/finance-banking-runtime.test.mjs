@@ -224,3 +224,30 @@ test('namespacing covers every banking table used by new queries', () => {
   const sql = namespaceFinanceSql('SELECT * FROM bank_transactions t LEFT JOIN bank_connections c');
   assert.equal(sql, 'SELECT * FROM finance_bank_transactions t LEFT JOIN finance_bank_connections c');
 });
+
+test('LEDGER-EVIDENCE-001: 거래마다 증빙 이미지를 올리고, 다른 조직은 보거나 지우지 못한다', async () => {
+  const { env, call, bizAccount, sqlite } = await seeded();
+  await call('tok-biz-owner', 'POST', '/transactions/import', { bankConnectionId: bizAccount, transactions: ROWS });
+  assert.equal((await call('tok-biz-owner', 'GET', '/transactions')).data.evidence, null, '저장소가 없어도 거래내역은 열린다');
+  const store = new Map();
+  env.R2_BUCKET = { put: async (k, v) => { store.set(k, new Uint8Array(v)); }, get: async k => store.has(k) ? { body: store.get(k) } : null, delete: async k => { store.delete(k); } };
+  const id = (await call('tok-biz-owner', 'GET', '/transactions')).data.transactions[0].id;
+  const other = (await call('tok-biz-owner', 'GET', '/transactions')).data.transactions[1].id;
+  const jpg = new Uint8Array([0xff, 0xd8, 0xff, 1]);
+  const raw = (token, method, path, body) => entryWorker.fetch(new Request(`https://ekodi.kr/api/finance/banking/transactions/${encodeURIComponent(id)}/evidence${path}?workspace=${TOKENS[token]?.workspace || 'ekodibiz'}`, { method, headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body ? { 'content-type': 'image/jpeg' } : {}) }, body }), env, {});
+  const up = await raw('tok-biz-owner', 'POST', '', jpg);
+  assert.equal(up.status, 201);
+  const [item] = (await up.json()).items;
+  assert.deepEqual((await call('tok-biz-owner', 'GET', '/transactions')).data.evidence, { [id]: [item] });
+  const image = await raw('tok-biz-owner', 'GET', `/${item.id}`);
+  assert.equal(image.headers.get('content-type'), 'image/jpeg');
+  assert.deepEqual(new Uint8Array(await image.arrayBuffer()), jpg);
+  assert.equal((await raw('', 'GET', `/${item.id}`)).status, 401);
+  for (const [method, path, body] of [['GET', `/${item.id}`], ['DELETE', `/${item.id}`], ['POST', '', jpg]]) assert.equal((await raw('tok-cgma-owner', method, path, body)).status, 404, `${method} 다른 조직`);
+  assert.equal((await call('tok-biz-owner', 'GET', `/transactions/${encodeURIComponent(other)}/evidence/${item.id}`)).status, 404, '다른 거래의 증빙으로는 열리지 않는다');
+  assert.equal((await raw('tok-biz-owner', 'POST', '', new TextEncoder().encode('<svg/>'))).status, 422);
+  assert.equal(store.size, 1);
+  assert.equal((await raw('tok-biz-owner', 'DELETE', `/${item.id}`)).status, 200);
+  assert.equal(store.size, 0);
+  assert.deepEqual(sqlite.prepare("SELECT action FROM finance_bank_audit_log WHERE action LIKE 'transaction.evidence%' ORDER BY id").all().map(r => r.action), ['transaction.evidence.upload', 'transaction.evidence.delete']);
+});

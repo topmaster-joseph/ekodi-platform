@@ -1,5 +1,6 @@
 import authWorker from './auth-worker.js';
 import { effectiveAccessActions, readAccessRules } from './access-matrix-core.js';
+import { addEvidence, checkEvidenceImage, evidenceImageResponse, listEvidenceForEntries, removeEvidence } from './ledger-evidence.js';
 import { TENANT_ADMIN_CAPABILITIES, tenantAdminCan } from './tenant-admin-policy.js';
 
 const CENTRAL_SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
@@ -32,7 +33,7 @@ const workspaceKey=value=>{const raw=clean(value,100).toLowerCase().replace(/^\/
 function cors(origin=''){
   const headers=new Headers({
     'access-control-allow-headers':'authorization, content-type, idempotency-key, x-ekodi-workspace',
-    'access-control-allow-methods':'GET, POST, PATCH, OPTIONS',
+    'access-control-allow-methods':'GET, POST, PATCH, DELETE, OPTIONS',
     'access-control-max-age':'86400',vary:'Origin'
   });
   if(origin&&ALLOWED_ORIGINS.has(origin))headers.set('access-control-allow-origin',origin);
@@ -238,6 +239,34 @@ async function listTransactions(env,actor,params){
     categories:(categories.results||[]).map(row=>String(row.category||'')).filter(Boolean),
     page:{limit,offset}
   };
+}
+// LEDGER-EVIDENCE-001: 통장 거래내역마다 증빙 이미지. 이미지는 비공개 R2, 거래가 속한 조직의 재무 권한으로만 다룬다.
+const EVIDENCE_SCOPE='bank';
+const evidenceStore=env=>({db:env.DB,bucket:env.R2_BUCKET});
+async function pageEvidence(env,transactions){
+  // 증빙 목록을 못 읽어도 거래내역은 보인다(null → 화면에서 증빙 버튼만 숨긴다).
+  if(!env.R2_BUCKET)return null;
+  try{return await listEvidenceForEntries(evidenceStore(env),EVIDENCE_SCOPE,transactions.map(t=>t.id));}
+  catch(error){console.error('finance evidence list unavailable',error?.message||error);return null;}
+}
+async function handleTransactionEvidence(request,env,actor,transactionId,evidenceId,origin){
+  const method=request.method;
+  if(!(evidenceId?['GET','DELETE']:['POST']).includes(method))return json({error:'METHOD_NOT_ALLOWED'},405,origin);
+  if(method!=='GET'&&!actor.canManage)return json({error:'증빙을 올리거나 지울 권한이 없습니다.',code:'FINANCE_MANAGE_REQUIRED'},403,origin);
+  const own=orgClause(actor,'t');
+  const row=await env.DB.prepare(`SELECT t.id FROM bank_transactions t${own.sql?`${own.sql} AND`:' WHERE'} t.id=?`).bind(...own.bind,transactionId).first();
+  if(!row)return json({error:'거래내역을 찾을 수 없습니다.',code:'TRANSACTION_NOT_FOUND'},404,origin);
+  const store=evidenceStore(env),target={scope:EVIDENCE_SCOPE,entryId:row.id};
+  if(method==='GET')return evidenceImageResponse(store,{...target,id:evidenceId});
+  if(method==='DELETE'){
+    await removeEvidence(store,{...target,id:evidenceId,actor:actor.email});
+    await audit(env,actor,'transaction.evidence.delete','bank_transaction',row.id,evidenceId);
+  }else{
+    const bytes=await request.arrayBuffer();checkEvidenceImage(bytes);
+    const added=await addEvidence(store,{...target,bytes,actor:actor.email});
+    await audit(env,actor,'transaction.evidence.upload','bank_transaction',row.id,added.id);
+  }
+  return json({ok:true,items:(await listEvidenceForEntries(store,EVIDENCE_SCOPE,[row.id]))[row.id]||[]},method==='POST'?201:200,origin);
 }
 async function monthlySummary(env,actor,params){
   const filter=transactionFilters(actor,params);
@@ -569,7 +598,7 @@ export default{
       }
       if(request.method==='GET'&&url.pathname==='/api/finance/banking/transactions'){
         const data=await listTransactions(env,actor,url.searchParams);
-        return json({...data,scope:{workspace:actor.workspace||null,organizationId:actor.organizationId||null,platform:actor.platform}},200,origin);
+        return json({...data,evidence:await pageEvidence(env,data.transactions),scope:{workspace:actor.workspace||null,organizationId:actor.organizationId||null,platform:actor.platform}},200,origin);
       }
       if(request.method==='POST'&&url.pathname==='/api/finance/banking/transactions/import'){
         const result=await importTransactions(env,actor,await body(request)||{});return json({ok:true,...result},201,origin);
@@ -585,6 +614,8 @@ export default{
           'x-content-type-options':'nosniff','referrer-policy':'no-referrer','access-control-expose-headers':'x-ekodi-export-rows, x-ekodi-export-truncated, content-disposition'}))headers.set(key,value);
         return new Response(result.csv,{status:200,headers});
       }
+      const evidence=url.pathname.match(/^\/api\/finance\/banking\/transactions\/([^/]+)\/evidence(?:\/([0-9a-f-]{36}))?$/);
+      if(evidence)return await handleTransactionEvidence(request,env,actor,decodeURIComponent(evidence[1]),evidence[2]||'',origin);
       const accountPatch=url.pathname.match(/^\/api\/finance\/banking\/accounts\/([^/]+)$/);
       if(accountPatch&&request.method==='PATCH'){
         const result=await updateConnection(env,actor,decodeURIComponent(accountPatch[1]),await body(request)||{});return json({ok:true,...result},200,origin);
