@@ -268,10 +268,11 @@ test('운영자는 마감 뒤에도 신청을 대신 등록·수정하고, 감�
   const {call,db}=setup(t);
   const {data}=await call();
   await call('PUT',{path:'/admin',as:'boss',body:{...data.event,expected:null,budget:null,mealPrice:null,cafePrice:null,registrationOpen:false}});
-  const row={name:'새손님',phone:'',attendance:'join',companions:1};
+  const row={name:'새손님',phone:'010-1234-5678',attendance:'join',companions:1};
   assert.ok([401,403].includes((await call('POST',{path:'/admin',as:'member',body:row})).status));
   const added=await call('POST',{path:'/admin',as:'boss',body:row});assert.equal(added.status,200);
   const id=added.data.applicants[0].id;assert.equal(added.data.summary.headcount,2);
+  for(const phone of ['','123',undefined])assert.equal((await call('POST',{path:'/admin',as:'boss',body:{...row,phone}})).data.error,'invalid_phone');
   assert.equal((await call('POST',{path:'/admin',as:'boss',body:{...row,name:''}})).status,400);
   assert.equal((await call('POST',{path:'/admin',as:'boss',body:{...row,companions:11}})).status,400);
   assert.equal((await call('POST',{path:'/admin',as:'boss',body:{...row,id:99999}})).status,404);

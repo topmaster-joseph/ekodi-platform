@@ -331,10 +331,10 @@ async function eventAdmin(request,env,{method,who,instance,audit,date,row}){
     ]);
     await audit('saturday.event.admin_remove',date,{id});
   }else if(method==='POST'){
-    // 운영자가 대신 등록하거나(번호 없음) 고친다. 마감되었거나 지난 모임도 된다. 이름은 감사 기록에 남기지 않는다.
-    const body=await readBody(request,4096),name=eventName(body?.name),phone=body?.phone?eventPhone(body.phone):'';
+    // 운영자가 대신 등록하거나(번호 없음) 고친다. 연락처는 여기서도 필수다(대표 지시 2026-12-26). 마감되었거나 지난 모임도 된다. 이름은 감사 기록에 남기지 않는다.
+    const body=await readBody(request,4096),name=eventName(body?.name),phone=eventPhone(body?.phone);
     if(!body||!name)return fail('invalid_name',400);
-    if(body.phone&&!phone)return fail('invalid_phone',400);
+    if(!phone)return fail('invalid_phone',400);
     if(!['join','cancel','maybe'].includes(body.attendance))return fail('invalid_attendance',400);
     const companions=body.attendance==='cancel'?0:body.companions;
     if(!Number.isInteger(companions)||companions<0||companions>10)return fail('invalid_companions',400);

@@ -76,16 +76,20 @@
   // 신청 대신 등록(a 없음)·수정. 마감되었거나 지난 모임도 저장된다.
   function editor(a){
     const tr=el('tr',undefined,'se-noprint se-editor'),input=(name,value,label,type='text')=>{const n=document.createElement('input');n.name=name;n.type=type;n.value=value;n.placeholder=label;n.setAttribute('aria-label',label);n.style.cssText='width:100%;min-width:64px;box-sizing:border-box';return n};
-    const name=input('name',a?.name||'','이름'),phone=input('phone',a?.phone||'','연락처(선택)','tel'),count=input('companions',String(a?.companions||0),'동반 인원','number'),pick=document.createElement('select');
-    count.min='0';count.max='10';pick.setAttribute('aria-label','참석 여부');for(const [k,t] of Object.entries(LABEL)){const o=el('option',t);o.value=k;o.selected=k===(a?.attendance||'join');pick.append(o)}
+    const name=input('name',a?.name||'','이름'),phone=input('phone',a?.phone||'','연락처(필수)','tel'),count=input('companions',String(a?.companions||0),'추가 인원','number'),pick=document.createElement('select');
+    phone.required=true;phone.inputMode='tel';count.min='0';count.max='10';count.inputMode='numeric';
+    const extra=el('label',undefined,'se-count');extra.append(el('span','추가 인원'),count);
+    // 대신 등록은 늘 「참석」으로 넣는다. 참석 여부는 등록한 뒤 「수정」에서만 바꾼다.
+    pick.setAttribute('aria-label','참석 여부');for(const [k,t] of Object.entries(LABEL)){const o=el('option',t);o.value=k;o.selected=k===(a?.attendance||'join');pick.append(o)}
     const save=el('button',a?'저장':'대신 등록');save.type='button';
     save.addEventListener('click',async()=>{
+      if(!phone.value.trim()){say('연락처를 입력해 주세요.','error');phone.focus();return}
       save.disabled=true;
       try{data=await call('/admin'+query,{method:'POST',body:JSON.stringify({...(a?{id:a.id}:{}),name:name.value,phone:phone.value,attendance:pick.value,companions:Number(count.value||0)})});paint({keepForm:true});say(a?'신청을 수정했습니다.':'신청을 등록했습니다.')}
-      catch(error){save.disabled=false;say({invalid_name:'이름을 확인해 주세요.',invalid_phone:'연락처를 확인해 주세요.',invalid_companions:'동반 인원은 0~10명입니다.'}[error.message]||'저장하지 못했습니다. 다시 시도해 주세요.','error')}
+      catch(error){save.disabled=false;say({invalid_name:'이름을 확인해 주세요.',invalid_phone:'연락처를 확인해 주세요.',invalid_companions:'추가 인원은 0~10명입니다.'}[error.message]||'저장하지 못했습니다. 다시 시도해 주세요.','error')}
     });
     const cell=(...n)=>{const d=el('td');d.append(...n);return d};
-    tr.append(el('td',a?'':'+'),cell(name),cell(phone),cell(pick),cell(count),el('td',a?.mealNote||''),el('td',''),cell(save));return tr;
+    tr.append(el('td',a?'':'+'),cell(name),cell(phone),a?cell(pick):el('td',''),cell(extra),el('td',a?.mealNote||''),el('td',''),cell(save));return tr;
   }
   async function removeRow(button,a){
     if(button.dataset.sure!=='1'){button.dataset.sure='1';button.textContent='한 번 더 누르면 삭제';setTimeout(()=>{button.dataset.sure='';button.textContent='삭제'},4000);return}
