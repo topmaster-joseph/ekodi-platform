@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { agencyApi, agencyStore } from '../ekodibiz-ai-agency.js';
+import { accountFetcher, OWNER } from './helpers/ekodibiz-agency-accounts.mjs';
 
 class MemoryStorage {
   constructor() { this.values = new Map(); }
@@ -9,11 +10,10 @@ class MemoryStorage {
   async put(key, value) { this.values.set(key, structuredClone(value)); }
   async list({prefix}) { return new Map([...this.values].filter(([key]) => key.startsWith(prefix))); }
 }
-const key='dev-authorization-key-32-characters-minimum-only';
+const key=OWNER;
 function setup() {
   const storage=new MemoryStorage();
   return {storage,env:{
-    AGENCY_ADMIN_KEY:key,
     REVENUE_STORE:{
       idFromName:()=> 'ekodibiz-global',
       get:()=>({fetch:async (url,init)=>agencyStore(new Request(url,init),storage)})
@@ -24,9 +24,9 @@ async function request(env,path,body={},adminKey='') {
   const url=new URL('https://ekodi.kr/ekodibiz'+path);
   const result=await agencyApi(new Request(url,{
     method:'POST',
-    headers:{'content-type':'application/json',...(adminKey?{'x-ekodibiz-agency-admin':adminKey}:{})},
+    headers:{'content-type':'application/json',...(adminKey?{authorization:'Bearer '+adminKey}:{})},
     body:JSON.stringify(body)
-  }),url,env);
+  }),url,env,undefined,{fetcher:accountFetcher});
   return {status:result.status,data:await result.json()};
 }
 function seed(id,issuedAt,more={}) {

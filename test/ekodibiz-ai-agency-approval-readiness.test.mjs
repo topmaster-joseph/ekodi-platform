@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {agencyApi,agencyStore} from '../ekodibiz-ai-agency.js';
+import {accountFetcher,OWNER} from './helpers/ekodibiz-agency-accounts.mjs';
 
 class MemoryStorage {
   constructor(){this.values=new Map();}
@@ -8,11 +9,10 @@ class MemoryStorage {
   async put(key,value){this.values.set(key,structuredClone(value));}
   async list({prefix}){return new Map([...this.values].filter(([key])=>key.startsWith(prefix)));}
 }
-const adminKey='test-agency-readiness-admin-key-long-enough';
+const adminKey=OWNER;
 function environment(){
   const storage=new MemoryStorage();
   return {
-    AGENCY_ADMIN_KEY:adminKey,
     REVENUE_STORE:{idFromName:name=>name,get:()=>({
       fetch:(url,init)=>agencyStore(new Request(url,init),storage)
     })}
@@ -21,8 +21,8 @@ function environment(){
 async function api(env,path,body={},admin=false){
   const url=new URL('https://ekodi.kr/ekodibiz/api/agency'+path);
   const res=await agencyApi(new Request(url,{method:'POST',headers:{
-    'content-type':'application/json',...(admin?{'x-ekodibiz-agency-admin':adminKey}:{})
-  },body:JSON.stringify(body)}),url,env);
+    'content-type':'application/json',...(admin?{authorization:'Bearer '+adminKey}:{})
+  },body:JSON.stringify(body)}),url,env,undefined,{fetcher:accountFetcher});
   return {status:res.status,body:await res.json()};
 }
 const application={type:'individual',provider:'Example AI',service:'Business account',
@@ -66,7 +66,7 @@ test('readiness API is company-admin-only and returns booleans, never secrets or
   assert.equal(own.body.readiness.legalApprovalReferenceRecorded,false);
   assert.equal(own.body.readiness.pgApprovalReferenceRecorded,false);
   const serialized=JSON.stringify(own.body);
-  for(const privateData of [env.AGENCY_ADMIN_KEY,env.TOSS_CLIENT_KEY,env.TOSS_SECRET_KEY,'LEGAL-APPROVAL-2026']){
+  for(const privateData of [env.TOSS_CLIENT_KEY,env.TOSS_SECRET_KEY,'LEGAL-APPROVAL-2026']){
     assert.ok(!serialized.includes(privateData));
   }
 });
