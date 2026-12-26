@@ -315,6 +315,14 @@ function routeTarget(proof){
   target.hash=new URLSearchParams({ekodi_token:proof.tokenHash,ekodi_type:proof.type||'email'}).toString();
   location.assign(target.href);
 }
+// AUTH-RETURN-STALL-001 (2026-12-26 소유자 보고: 「원래 보던 화면으로 돌아갑니다」에서 멈춤): 휴대폰 통신이 끊겨 일회용 토큰 요청이
+// 서버에 닿지 않으면 화면이 그대로 멈췄다. 선교회·교회 화면과 직전 페이지 복귀 화면은 같은 출처에 저장된 로그인을 그대로 읽으므로 토큰 없이 돌아가도 된다.
+const SHARED_RETURN_WAIT_MS=4000;
+function sharedSessionTarget(){
+  const target=postLoginTarget();
+  if(target.origin!==location.origin)return null;
+  return ['mission','church'].includes(site)||PREVIOUS_PAGE_ONLY.has(target.href)?target:null;
+}
 let awaitingAccountChoice=false;
 async function handoffExistingSession(s){
   if(awaitingAccountChoice)return false;
@@ -339,7 +347,16 @@ async function handoffExistingSession(s){
   document.documentElement.setAttribute('data-ekodi-login-routing','1');
   const access=$('accessStatus');if(access){access.textContent=busyText;access.className='notice busy';}
   try{
-    const proof=await identity('/session/handoff',{method:'POST',authenticated:true,session:s});
+    const direct=sharedSessionTarget();
+    let proof;
+    try{proof=await timeout(identity('/session/handoff',{method:'POST',authenticated:true,session:s}),direct?SHARED_RETURN_WAIT_MS:12000,'handoff_timeout')}
+    catch(error){
+      // 서버가 거절한 경우(status 있음)는 기존 복구 절차로 보내고, 응답이 없을 때만 저장된 로그인으로 바로 돌아간다.
+      if(!direct||error?.status)throw error;
+      console.warn('central session handoff stalled; returning with the shared session',error);
+      location.assign(direct.href);
+      return true;
+    }
     routeTarget(proof);
     return true;
   }catch(error){
