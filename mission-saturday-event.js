@@ -3,7 +3,7 @@
 //   이 모듈은 그 행에 딸린 상세(주제·순서·신청 접수 여부)와 신청 명단만 더한다. 일정표·알림·홈은 같은 행을 읽는다.
 // - 비로그인 신청자는 기기에서 만든 확인코드(약 50비트)로만 자기 신청을 열고 고친다. 서버에는 해시만 남긴다.
 // - 명단·식사 요청·예산은 선교회 게시판 운영권한(manage)이 있는 계정에만 준다. 이 저장소는 공개이므로 예산 금액은 코드에 두지 않는다.
-import { readShare, shareSchema, shareSections, shareSeeds } from './mission-saturday-event-share.js';
+import { readShare, refreshShareScripture, shareSchema, shareSections, shareSeeds } from './mission-saturday-event-share.js';
 import { activityApplicants } from './activity-applicants-core.js';
 import { sendOperatorPush, operatorPushReady } from './operator-push.js';
 
@@ -23,7 +23,7 @@ const SEEDS=Object.freeze({[MISSION_YEAREND_SATURDAY.date]:Object.freeze({
     afterPlace:'인근 카페(추후 확정)',
     program:'저녁 식사, 말씀 묵상, 감사와 소망 나눔, 기도',
     noticeProgram:'저녁 식사, 카페 교제, 감사와 소망 나눔',
-    scripture:'사도행전 2:46~47',
+    scripture:'요한일서 4:14~21',
     venueNote:'',
     contact:'정찬균 010-3501-8542'
   }),
@@ -31,6 +31,8 @@ const SEEDS=Object.freeze({[MISSION_YEAREND_SATURDAY.date]:Object.freeze({
 })});
 // 2026-12-25 대표 확인: 식당 예약 확정. 처음 심었던 이 문구가 그대로 남은 행에서만 지우고, 관리자가 고친 문구는 그대로 둔다.
 const UNCONFIRMED_VENUE_NOTE='식당 예약은 확정 전입니다. 장소가 바뀌면 이 페이지에서 바로 안내합니다.';
+// 2026-12-26 대표 지시: 말씀은 그날의 에코디 공통본문을 쓴다. 처음 심었던 본문이 그대로 남은 행만 바꾼다.
+const REPLACED_SCRIPTURE='사도행전 2:46~47';
 const TEXT_LIMITS=Object.freeze({theme:60,intro:300,address:120,departure:80,afterPlace:80,program:160,noticeProgram:160,scripture:60,venueNote:200,contact:60});
 const MONEY=Object.freeze(['budget','mealPrice','cafePrice']);
 const CONTROL=/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
@@ -120,6 +122,10 @@ async function ensure(env,boardId){
     .bind(seed.public.departure,boardId,date)));
   await env.DB.prepare(`UPDATE ekodi_mission_saturday_event_details SET public_json=json_set(public_json,'$.venueNote','')
     WHERE board_id=? AND meeting_date=? AND json_extract(public_json,'$.venueNote')=?`).bind(boardId,MISSION_YEAREND_SATURDAY.date,UNCONFIRMED_VENUE_NOTE).run();
+  const yearend=SEEDS[MISSION_YEAREND_SATURDAY.date].public.scripture;
+  await env.DB.prepare(`UPDATE ekodi_mission_saturday_event_details SET public_json=json_set(public_json,'$.scripture',?)
+    WHERE board_id=? AND meeting_date=? AND json_extract(public_json,'$.scripture')=?`).bind(yearend,boardId,MISSION_YEAREND_SATURDAY.date,REPLACED_SCRIPTURE).run();
+  await refreshShareScripture(env,boardId,stampNow());
   READY.add(env.DB);
 }
 // 행사 뒤 30일이 지난 신청 명단은 지운다. 토요모임 화면을 읽을 때 날짜마다 한 번 실행한다.

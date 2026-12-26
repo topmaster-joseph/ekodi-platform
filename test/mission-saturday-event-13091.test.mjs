@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {DatabaseSync} from 'node:sqlite';
 import {handleSiteBoardRequest} from '../site-board-control.js';
 import {eventCode,eventName,eventPhone,eventSummary} from '../mission-saturday-event.js';
+import {MISSION_SHARE_SEEDS,REPLACED_SHARE_SECTIONS} from '../mission-saturday-event-share.js';
 import {siteAdminHubMenu} from '../site-member-menu.js';
 
 const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
@@ -143,8 +144,8 @@ test('the sharing guide stays a manager-only draft until it is opened, and quote
   assert.deepEqual([(await call('GET',{path:'/share'})).data.error,(await call('GET',{path:'/share',as:'member'})).data.error,(await call()).data.event.shareOpen],['share_not_open','share_not_open',false]);
   const draft=(await call('GET',{path:'/share',as:'boss'})).data.share;
   assert.equal(draft.open,false);
-  const acts=JSON.parse(await read('bible/data/krv/ACT.json')),verses=JSON.stringify(acts),text=draft.sections.map(s=>s.body).join('\n');
-  for(const number of ['46','47'])assert.ok(verses.includes(new RegExp('^'+number+' (.+)$','m').exec(text)[1]),number);
+  const john=JSON.parse(await read('bible/data/krv/1JN.json')).chapters.find(c=>c.chapter===4).verses,text=draft.sections.map(s=>s.body).join('\n');
+  for(const {verse,text:line} of john.filter(v=>v.verse>=14&&v.verse<=21))assert.ok(text.includes('\n'+verse+' '+line),String(verse));
   assert.equal((await call('PUT',{path:'/share',body:{open:true,sections:draft.sections}})).status,401);
   assert.equal((await call('PUT',{path:'/share',as:'member',body:{open:true,sections:draft.sections}})).status,403);
   assert.equal((await call('PUT',{path:'/share',as:'boss',body:{open:true,sections:[{title:'',time:'',body:'x'}]}})).data.error,'invalid_share');
@@ -277,4 +278,25 @@ test('운영자는 마감 뒤에도 신청을 대신 등록·수정하고, 감�
   const edited=await call('POST',{path:'/admin',as:'boss',body:{id,name:'고친이름',phone:'010-1234-5678',attendance:'cancel',companions:3}});
   assert.deepEqual([edited.data.applicants.length,edited.data.applicants[0].name,edited.data.applicants[0].attendance,edited.data.applicants[0].companions],[1,'고친이름','cancel',0]);
   assert.doesNotMatch(JSON.stringify(db.raw.prepare('SELECT * FROM ekodi_board_audit').all()),/새손님|고친이름|1234-5678/);
+});
+
+test('the scripture follows the common scripture of the day; only untouched seed text is replaced',async t=>{
+  const {call,db,env}=setup(t);
+  const plan=JSON.stringify(JSON.parse(await read('config/devotional-activities/2026-12.json')).days.find(d=>d.day===26).passage);
+  assert.equal((await call()).data.event.scripture.replace('~','-'),JSON.parse(plan));
+  const seed=MISSION_SHARE_SEEDS['2026-12-26'],reset=()=>{env.DB={raw:db.raw,prepare:db.prepare,batch:db.batch}};
+  const stored=(sections,open,scripture)=>{
+    db.raw.prepare('UPDATE ekodi_mission_saturday_event_share SET sections_json=?,is_open=?').run(JSON.stringify(sections),open);
+    db.raw.prepare("UPDATE ekodi_mission_saturday_event_details SET public_json=json_set(public_json,'$.scripture',?)").run(scripture);reset();
+  };
+  const share=async()=>(await call('GET',{path:'/share',as:'boss'})).data;
+  const old=seed.map((s,i)=>i===3||i===4?REPLACED_SHARE_SECTIONS[i-3]:s);
+  stored(old,0,'사도행전 2:46~47');
+  let data=await share();
+  assert.equal(data.event.scripture,'요한일서 4:14~21');assert.deepEqual(data.share.sections,seed);assert.equal(data.share.open,false);
+  const edited=old.map((s,i)=>i===4?{...s,body:'관리자가 쓴 묵상'}:s);
+  stored(edited,1,'시편 23편');
+  data=await share();
+  assert.equal(data.event.scripture,'시편 23편');assert.equal(data.share.open,true);
+  assert.equal(data.share.sections[3].body,seed[3].body);assert.equal(data.share.sections[4].body,'관리자가 쓴 묵상');
 });
