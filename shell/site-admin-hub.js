@@ -56,9 +56,10 @@ function mount(host,data,options={}){
   if(!top.childElementCount)top.hidden=true;
   const groupBar=el('div','ekodi-admin-hub__groups');groupBar.setAttribute('role','tablist');groupBar.setAttribute('aria-label','사이트관리 메뉴');
   const itemBar=el('div','ekodi-admin-hub__items');itemBar.setAttribute('role','tablist');itemBar.setAttribute('aria-label','세부 메뉴');
+  const subBar=el('div','ekodi-admin-hub__subs');subBar.setAttribute('role','tablist');subBar.hidden=true;
   const frame=el('iframe','ekodi-admin-hub__frame');frame.title='사이트관리 화면';frame.setAttribute('loading','lazy');
   const note=el('p','ekodi-admin-hub__note','');note.setAttribute('role','status');note.hidden=true;
-  host.append(top,groupBar,itemBar,note,frame);
+  host.append(top,groupBar,itemBar,subBar,note,frame);
   if(!groups.length){groupBar.hidden=itemBar.hidden=frame.hidden=true;note.hidden=false;note.textContent=commonHref?'이 사이트의 전용 관리 메뉴가 없습니다. 공통메뉴는 플랫폼관리 또는 사이트 관리자 화면에서 엽니다.':'이 사이트에서 맡은 관리 메뉴가 없습니다.';announce(subject,commonHref?1:0,data);return;}
   // SITE-ADMIN-HUB-CATEGORY-001 (2026-12-23 소유자 지시, FLAT-001·002 대체): 사이트관리 아래에는 분류명만 보이고,
   // 분류명을 누르면 그 분류의 세부 메뉴 탭이 바로 아래 줄에 열린다.
@@ -68,6 +69,17 @@ function mount(host,data,options={}){
   // 메뉴가 하나뿐이면(예: 그 사이트 관리자 화면 하나) 탭 이름과 겹치는 버튼 줄을 숨기고 바로 아래 화면만 보인다.
   if(all.length===1&&all[0].key==='home')groupBar.hidden=true;
   let openGroup='';
+  const setOf=i=>i.set?.id||i.id;
+  function drawSubs(item){
+    const list=item.set?all.filter(i=>i.group===item.group&&setOf(i)===setOf(item)):[];
+    const key=list.length>1?item.group+'/'+setOf(item):'';
+    if(subBar.dataset.hubSubs!==key){
+      subBar.dataset.hubSubs=key;subBar.setAttribute('aria-label',(item.set?.label||'')+' 할 일');
+      subBar.replaceChildren(...(key?list:[]).map(i=>{const b=el('button','ekodi-admin-hub__sub',i.label);b.type='button';b.setAttribute('role','tab');b.dataset.hubItem=i.id;b.onclick=()=>open(i);return b;}));
+    }
+    subBar.hidden=!key;
+    for(const b of subBar.children)b.setAttribute('aria-selected',String(b.dataset.hubItem===item.id));
+  }
   function drawItems(groupId){
     openGroup=groupId;
     for(const b of groupBar.children)b.setAttribute('aria-selected',String(b.dataset.hubGroup===groupId));
@@ -75,6 +87,16 @@ function mount(host,data,options={}){
     itemBar.replaceChildren();
     if(list.length<2||groupBar.hidden){itemBar.hidden=true;return;}
     const g=groups.find(x=>x.id===groupId);itemBar.setAttribute('aria-label',(g?.label||'')+' 세부 메뉴');
+    // SITE-ADMIN-HUB-3LEVEL-001 (2026-12-26): 서버가 묶음(set)을 준 메뉴는 2차에 대상, 3차에 그 대상의 할 일을 보인다. 묶음이 없는 사이트는 전과 같다.
+    if(list.some(i=>i.set)){
+      const ids=[...new Set(list.map(setOf))];
+      for(const id of ids){
+        const i=list.find(x=>setOf(x)===id);
+        const b=el('button','ekodi-admin-hub__item',i.set?.label||i.label);b.type='button';b.setAttribute('role','tab');b.dataset.hubSet=id;b.setAttribute('aria-selected','false');
+        b.onclick=()=>{if(current&&current.group===groupId&&setOf(current)===id&&frame.getAttribute('src')){keepInView();return;}open(i);};itemBar.append(b);
+      }
+      itemBar.hidden=ids.length<2;return;
+    }
     for(const i of list){
       const b=el('button','ekodi-admin-hub__item',i.label);b.type='button';b.setAttribute('role','tab');b.dataset.hubItem=i.id;
       b.setAttribute('aria-selected',String(frame.dataset.hubItem===i.id));b.onclick=()=>open(i);itemBar.append(b);
@@ -139,7 +161,7 @@ function mount(host,data,options={}){
   function allowScroll(on){if(scrolls===on)return;scrolls=on;paintView();}
   function fit(reset){
     try{const w=frame.contentWindow,doc=frame.contentDocument;if(!doc?.body||host.closest('[hidden]'))return;
-      if(viewOf(current).studio){frame.style.height=Math.max(560,window.innerHeight-headerOffset()-(itemBar.hidden?72:124))+'px';return;}
+      if(viewOf(current).studio){frame.style.height=Math.max(560,window.innerHeight-headerOffset()-(72+(itemBar.hidden?0:52)+(subBar.hidden?0:46)))+'px';return;}
       if(reset){grown=0;allowScroll(false);}
       const body=doc.body,gap=parseFloat(w.getComputedStyle(body).marginBottom)||0;
       let h=Math.ceil(Math.max(body.getBoundingClientRect().bottom+w.scrollY+gap,body.scrollHeight));
@@ -212,7 +234,8 @@ function mount(host,data,options={}){
     current=item;frame.dataset.hubItem=item.id;
     if(openGroup!==item.group)drawItems(item.group);
     for(const b of groupBar.children)b.setAttribute('aria-selected',String(b.dataset.hubGroup===item.group));
-    for(const b of itemBar.children)b.setAttribute('aria-selected',String(b.dataset.hubItem===item.id));
+    for(const b of itemBar.children)b.setAttribute('aria-selected',String(b.dataset.hubSet?b.dataset.hubSet===setOf(item):b.dataset.hubItem===item.id));
+    drawSubs(item);
     // 숨은 채로 준비만 할 때는 주소를 바꾸지 않는다(마이페이지를 열었는데 주소가 tab=site 로 바뀌어 새로고침하면 사이트관리가 열리던 문제).
     if(options.syncUrl!==false)if(!host.closest('[hidden]'))try{const next=new URL(location.href);next.searchParams.set('tab',host.closest('[data-ekodi-site-mypage]')?'site':'admin');next.searchParams.set('admin',item.key);history.replaceState(history.state,'',next.pathname+next.search+next.hash);}catch{}
     try{options.onSelect?.(item);}catch{}
@@ -258,12 +281,24 @@ function mount(host,data,options={}){
 // SITE-ADMIN-SAME-DESIGN-001 (2026-12-26 소유자 지시): 최고관리자 「사이트별 기능」도 이 부품으로 그려 사이트관리와 디자인이 같다.
 window.EKODISiteAdminHub=Object.freeze({mount});
 
+// SITE-ADMIN-HUB-ONCE-001 (2026-12-26 소유자 지시: 여는 동안 화면이 여러 번 바뀐다)
+// 공통 마이페이지 탭(/shell/site-mypage.js)이 이 자리를 「사이트관리」 탭으로 옮기는 화면에서는, 옮긴 뒤 한 번만 그린다.
+// 예전에는 옮기기 전에 한 번, 옮긴 뒤에 또 한 번 그려 메뉴와 화면이 두 번 떴다. 탭 스크립트가 못 오면 6초 뒤 여기서 그린다.
+let waited=false,waitTimer=0;
+function willBeAdopted(host){
+  if(waited||host.closest('[data-ekodi-site-mypage]')||document.querySelector('[data-ekodi-site-mypage-native]'))return false;
+  return Boolean(window.__EKODI_SITE_MYPAGE_BOOTED||document.querySelector('script[src*="/shell/site-mypage.js"]'));
+}
 let lastKey='';
 async function run(){
   const host=document.querySelector('[data-ekodi-site-admin-hub]');if(!host)return;
   const subject=host.dataset.ekodiSiteAdminHub;if(!SUBJECT_RE.test(subject||''))return;
   const s=session();const key=(s?.user?.id||'-')+':'+subject;if(key===lastKey)return;lastKey=key;
   if(!s){host.replaceChildren();host.hidden=true;announce(subject,0,null);return;}
+  if(willBeAdopted(host)){lastKey='';if(!waitTimer)waitTimer=setTimeout(()=>{waited=true;run();},6000);return;}
+  // 탭 스크립트가 방금 받은 같은 계정의 응답을 넘겨주면 다시 묻지 않는다(화면 표시용 — 권한은 목적지가 확인한다).
+  const given=host.__ekodiHubAccess;delete host.__ekodiHubAccess;
+  if(given?.data&&given.user===s.user?.id){mount(host,given.data);return;}
   try{
     const r=await fetch(SITE_ACCESS+'?subject_key='+encodeURIComponent(subject)+'&view=my',{headers:{authorization:'Bearer '+s.access_token,accept:'application/json'},cache:'no-store',credentials:'omit'});
     mount(host,r.ok?await r.json():null);
