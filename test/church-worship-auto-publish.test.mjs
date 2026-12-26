@@ -24,3 +24,14 @@ test('개발 확인 뒤 운영에 적용하고 공식 릴리스에서만 실행�
   assert.match(yml,/for ref in "\$STAGING_PROJECT_REF" "\$PRODUCTION_PROJECT_REF"/);
   assert.match(yml,/validate-ekodi-ai-change-orchestration\.mjs --release/);
 });
+
+// MISSION-SATURDAY-AUTO-PUBLISH-001 (2026-12-26 소유자 승인): 선교회 토요모임도 같은 규칙.
+const sat=readFileSync(new URL('../supabase/migrations/20261226150000_mission_saturday_auto_publish.sql',import.meta.url),'utf8');
+test('토요모임을 더하되 규칙은 그대로다',()=>{
+  const body=s=>s.slice(s.indexOf('create or replace function public.church_worship_auto_publish'),s.indexOf('return opened;'));
+  assert.equal(body(sat),body(sql).replace("service_type='sunday'","service_type in ('sunday','saturday')"));
+  assert.match(sat,/revoke all on function public\.church_worship_auto_publish\(timestamptz\) from public,anon,authenticated,service_role;/);
+  assert.match(sat,/'\*\/5 15-23 \* \* 5'/);
+  assert.doesNotMatch(sat,/\b(drop|delete|truncate|create policy|grant)\b/i);
+  assert.match(yml,/MIGRATION: supabase\/migrations\/20261226150000_mission_saturday_auto_publish\.sql/);
+});
