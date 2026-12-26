@@ -117,7 +117,8 @@
         "expect": [
           "도림3리 백련동마을",
           "data-fixed-village=\"baengnyeondong\"",
-          "공식 운영 미승인",
+          "주민이 함께 만드는 마을 홈페이지",
+          "주민 로그인",
           "data-tab=\"overview\"",
           "다른 마을 찾기",
           "data-live-intake",
@@ -132,10 +133,7 @@
         ],
         "redirect": "manual",
         "expect": [
-          "마을 운영 준비",
-          "공식 관리 권한 없음",
-          "공식 운영 기능별 연결 상태",
-          "미연동",
+          "백련동마을 문서 도구",
           "coop-export",
           "draft-download"
         ],
@@ -162,6 +160,7 @@
         "expect": [
           "마이페이지",
           "vm-manage",
+          "vm-resident",
           "my-form"
         ],
         "rollbackVerify": false
