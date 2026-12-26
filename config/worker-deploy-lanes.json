@@ -13,7 +13,7 @@
     "wrangler.cgma-naver-proof.toml": { "workflow": "deploy-cgma-naver-proof.yml" },
     "wrangler.church-history.toml": { "workflow": "deploy-church-history.yml" },
     "wrangler.church-naver-proof.toml": { "workflow": "deploy-church-naver-proof.yml", "watch_files": ["scripts/cloudflare-church-naver-redirect-exception.mjs"] },
-    "wrangler.community.toml": { "workflow": "deploy-community.yml" },
+    "wrangler.community.toml": { "workflow": "deploy-community.yml", "watch_files": ["deploy/manifests/community.worker.json"] },
     "wrangler.delivery.toml": { "workflow": "deploy-delivery-hub-ai.yml" },
     "wrangler.education.toml": { "workflow": "deploy-education.yml", "inputs": { "release_sha": "$PROTECTED_MERGE_SHA" } },
     "wrangler.ekodibiz-pay-gateway.toml": { "workflow": "deploy-ekodibiz-payment-gateway.yml" },

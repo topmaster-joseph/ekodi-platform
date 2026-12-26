@@ -11,3 +11,8 @@ test('every village marker in the Community release manifest exists in its sourc
     for(const marker of c.expect||[]){assert.ok(html.includes(marker),path+' 에 「'+marker+'」 없음');checked++}}
   assert.ok(checked>=15);
 });
+test('changing only the Community release manifest still redeploys Community',async()=>{
+  const {lanesForChangedFiles}=await import('../scripts/lib/worker-bundle-graph.mjs');
+  const root=new URL('..',import.meta.url).pathname;
+  for(const file of ['deploy/manifests/community.worker.json','community/villages/styles.css'])assert.ok(lanesForChangedFiles(root,[file]).dispatches.some(l=>l.workflow==='deploy-community.yml'),file);
+});
