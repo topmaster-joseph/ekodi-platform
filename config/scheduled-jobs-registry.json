@@ -873,6 +873,17 @@
       "purpose": "에코디정책 '정책 내용'(최근 국무회의 부처보고·안건 분야별 분류, 법제처 Open API 법령정보)을 수집해 완전한 경우에만 R2(policy/contents-snapshot.json)에 저장",
       "reason": "지시서 §10 매일 18시 추가 정책 변경 확인 — 배포 시간대 밖, 정각 회피; 페이지마다 원문을 읽지 않아 건수 흔들림·Cloudflare 요청을 줄임(CF-QUOTA-001)",
       "decided": "2026-12-14"
+    },
+    {
+      "id": "pg:church-worship-auto-publish:*/5 * * * 0,6",
+      "platform": "Supabase pg_cron",
+      "source": "supabase/migrations/20261226110000_church_worship_auto_publish.sql",
+      "name": "church-worship-auto-publish",
+      "cron": "*/5 * * * 0,6",
+      "timezone": "UTC",
+      "purpose": "에코디교회 주일모임 자료(주보·PPT·말씀나눔)를 당일 시작 1시간 전에 자동 공개",
+      "reason": "최고관리자 지시(2026-12-26): 교회 모임은 당일 1시간 전에는 항상 공개. 한국시간 주일이 UTC 토·일에 걸쳐 두 요일만, 모임 시각이 바뀌어도 5분 안에 열리도록 5분마다(데이터베이스 안에서만 실행, Cloudflare 요청 없음)",
+      "decided": "2026-12-26"
     }
   ]
 }

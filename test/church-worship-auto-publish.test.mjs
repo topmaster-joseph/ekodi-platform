@@ -1,0 +1,26 @@
+// CHURCH-WORSHIP-AUTO-PUBLISH-001 (2026-12-26 소유자 지시): 교회 모임 자료는 당일 1시간 전 자동 공개, 관리자는 언제든 미리 공개.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const sql=readFileSync(new URL('../supabase/migrations/20261226110000_church_worship_auto_publish.sql',import.meta.url),'utf8');
+const yml=readFileSync(new URL('../.github/workflows/deploy-church-worship-auto-publish.yml',import.meta.url),'utf8');
+
+test('주일모임만, 한국시간 당일 시작 1시간 전부터 연다',()=>{
+  assert.match(sql,/at time zone 'Asia\/Seoul'/);
+  assert.match(sql,/service_type='sunday' and service_date=local_now::date/);
+  assert.match(sql,/church_worship_start_minutes\(service_time\)-60/);
+  assert.match(sql,/cron\.schedule\('church-worship-auto-publish','\*\/5 \* \* \* 0,6'/);
+});
+test('모임마다 한 번만 처리해 관리자의 비공개 전환을 되돌리지 않는다',()=>{
+  assert.match(sql,/auto_published_at is null/);
+  assert.match(sql,/set is_published=true, auto_published_at=p_now/);
+});
+test('외부에서 부를 수 없고 자료를 지우지 않는다',()=>{
+  assert.match(sql,/revoke all on function public\.church_worship_auto_publish\(timestamptz\) from public,anon,authenticated,service_role;/);
+  assert.doesNotMatch(sql,/\b(drop|delete|truncate|create policy|grant)\b/i);
+  assert.match(sql,/btrim\(coalesce\(title,''\)\|\|coalesce\(scripture,''\)\)<>''/);
+});
+test('개발 확인 뒤 운영에 적용하고 공식 릴리스에서만 실행한다',()=>{
+  assert.match(yml,/for ref in "\$STAGING_PROJECT_REF" "\$PRODUCTION_PROJECT_REF"/);
+  assert.match(yml,/validate-ekodi-ai-change-orchestration\.mjs --release/);
+});

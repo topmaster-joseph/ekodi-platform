@@ -1,0 +1,134 @@
+name: EKODI Church Worship Auto Publish
+
+# CHURCH-WORSHIP-AUTO-PUBLISH-001 (2026-12-26): 주일모임 자료를 당일 시작 1시간 전에 자동 공개하는 함수와 예약을
+# 개발(staging) → 운영 순서로 적용하고, 외부에서 부를 수 없는지와 운영 예약이 켜졌는지 확인한다.
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261226110000_church_worship_auto_publish.sql'
+      - '.github/workflows/deploy-church-worship-auto-publish.yml'
+      - 'test/church-worship-auto-publish.test.mjs'
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/20261226110000_church_worship_auto_publish.sql'
+      - '.github/workflows/deploy-church-worship-auto-publish.yml'
+  workflow_dispatch:
+    inputs:
+      release_branch_ref:
+        description: 'Real EKODI Orchestrator task branch (ai/<agent>/orch_<task>)'
+        required: true
+        type: string
+      release_task_id:
+        description: 'Matching, officially issued Orchestrator task ID'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ekodi-church-worship-auto-publish-production
+  cancel-in-progress: false
+
+env:
+  PRODUCTION_PROJECT_REF: renzehysxirjilvdxacv
+  STAGING_PROJECT_REF: lxcxwbdwwojjkgybbqii
+  MIGRATION: supabase/migrations/20261226110000_church_worship_auto_publish.sql
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Verify one-shot, church-only, internal function
+        run: |
+          set -euo pipefail
+          test -s "$MIGRATION"
+          grep -Fq "revoke all on function public.church_worship_auto_publish(timestamptz) from public,anon,authenticated,service_role;" "$MIGRATION"
+          grep -Fq "service_type='sunday'" "$MIGRATION"
+          ! grep -Eiq '\b(drop|delete|truncate)\b' "$MIGRATION"
+          node --test test/church-worship-auto-publish.test.mjs
+
+  release:
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: read
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TOKEN_A: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      TOKEN_B: ${{ secrets.SUPABASE_TOKEN }}
+      TOKEN_C: ${{ secrets.SUPABASE_PAT }}
+      TOKEN_D: ${{ secrets.SUPABASE_MANAGEMENT_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Recover the exact official EKODI release provenance
+        env:
+          INPUT_BRANCH: ${{ inputs.release_branch_ref || '' }}
+          INPUT_TASK: ${{ inputs.release_task_id || '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            metadata=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls")
+            release_branch=$(jq -r --arg sha "$GITHUB_SHA" '[.[] | select(.merged_at != null and .merge_commit_sha == $sha) | .head.ref] | first // empty' <<<"$metadata")
+            [[ -n "$release_branch" ]] || { echo "No merged PR found for the exact current commit"; exit 1; }
+            release_task="${release_branch##*/}"
+          else
+            [[ "$GITHUB_REF" == 'refs/heads/main' ]] || { echo "Manual production dispatch must run on main"; exit 1; }
+            release_branch="$INPUT_BRANCH"
+            release_task="$INPUT_TASK"
+          fi
+          [[ "$release_branch" =~ ^ai/[A-Za-z0-9._-]+/orch_[A-Za-z0-9._-]+$ ]] || { echo "Not an official EKODI Orchestrator release branch"; exit 1; }
+          [[ "$release_task" == "${release_branch##*/}" ]] || { echo "Release branch and task do not match"; exit 1; }
+          echo "EKODI_RELEASE_BRANCH_REF=$release_branch" >> "$GITHUB_ENV"
+          echo "EKODI_RELEASE_TASK_ID=$release_task" >> "$GITHUB_ENV"
+      - name: Verify real Orchestrator issuance and production guardrails
+        run: |
+          set -euo pipefail
+          node scripts/validate-ekodi-ai-change-orchestration.mjs --release
+          node scripts/validate-deployment-guardrails.mjs
+      - name: Apply to staging, then production, and prove the schedule
+        shell: bash
+        run: |
+          set -euo pipefail
+          token="$TOKEN_A"
+          [[ -n "$token" ]] || token="$TOKEN_B"
+          [[ -n "$token" ]] || token="$TOKEN_C"
+          [[ -n "$token" ]] || token="$TOKEN_D"
+          [[ -n "$token" ]] || { echo 'Missing Supabase deployment credential; no writes'; exit 1; }
+          echo "::add-mask::$token"
+          cat > /tmp/proof.sql <<'SQL'
+          do $proof$
+          begin
+            if has_function_privilege('anon','public.church_worship_auto_publish(timestamptz)','execute') or has_function_privilege('authenticated','public.church_worship_auto_publish(timestamptz)','execute') then raise exception 'public can execute'; end if;
+            if public.church_worship_start_minutes('일요일 오전 11시')<>660 or public.church_worship_start_minutes('오후 3시 30분')<>930 then raise exception 'time parse'; end if;
+            if exists(select 1 from pg_extension where extname='pg_cron') then
+              if (select count(*) from cron.job where jobname='church-worship-auto-publish' and active)<>1 then raise exception 'schedule missing'; end if;
+            end if;
+          end $proof$;
+          SQL
+          for ref in "$STAGING_PROJECT_REF" "$PRODUCTION_PROJECT_REF"; do
+            { echo 'begin;'; cat "$MIGRATION"; echo "notify pgrst, 'reload schema';"; echo 'commit;'; } | jq -Rs '{query:.,read_only:false}' > /tmp/q.json
+            code=$(curl -sS -o /tmp/r.json -w '%{http_code}' --max-time 80 -X POST "https://api.supabase.com/v1/projects/$ref/database/query" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' --data-binary @/tmp/q.json)
+            [[ "$code" == 201 ]] || { echo "Migration failed on $ref (HTTP $code)"; jq -r '.message // empty' /tmp/r.json | head -c 400; exit 1; }
+            jq -Rs '{query:.,read_only:false}' /tmp/proof.sql > /tmp/q.json
+            code=$(curl -sS -o /tmp/r.json -w '%{http_code}' --max-time 40 -X POST "https://api.supabase.com/v1/projects/$ref/database/query" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' --data-binary @/tmp/q.json)
+            [[ "$code" == 201 ]] || { echo "Proof failed on $ref (HTTP $code)"; jq -r '.message // empty' /tmp/r.json | head -c 400; exit 1; }
+            echo "Applied and proven on $ref"
+          done
