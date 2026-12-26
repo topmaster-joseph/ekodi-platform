@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SHEET_LEDGERS, handleSheetLedgerAdmin, parseSheetLedgerRoute, validateLedgerRow } from '../sheet-ledger-admin.js';
 import { ageBand, canManageCare, churchStatistics, defaultStatYear, normalizePhone, officeOf } from '../church-roster-care.js';
-import { ledgerTotals } from '../church-statistics-report.js';
+import { REPORT_COLUMNS, ledgerTotals } from '../church-statistics-report.js';
 import { isLedgerRosterPath, publicAccountingNoticePage } from '../public-accounting-notice-page.js';
 import { siteAdminHubMenu } from '../site-member-menu.js';
 
@@ -160,6 +160,9 @@ test('statistics menu: automatic report, saved manual figures per year, and no o
   assert.equal((await api(book, 'PUT', '/statistics?year=2026', { values: {}, expect: null })).status, 409);
   const s2 = await api(book, 'PUT', '/statistics?year=2026', { values: { ...s1.input, 경상지출: '1000' }, expect: s1.input });
   assert.equal(s2.input.경상지출, '1000');
+  assert.equal(d.guide.closes, '2027-03-31');
+  assert.equal((await api(book, 'GET', '/statistics?year=2025')).guide, null);
+  assert.ok(REPORT_COLUMNS.length <= 26 && REPORT_COLUMNS.includes('수입 결산액'));
   assert.equal(book.tab('교세통계').values.length, 2);
   assert.equal((await api(book, 'GET', '/statistics?year=2027')).previous.교회명, '시험교회');
   assert.match((await api(book, 'PUT', '/statistics?year=2026', { values: { 인건비: '많음' }, expect: s2.input })).error, /숫자/);
