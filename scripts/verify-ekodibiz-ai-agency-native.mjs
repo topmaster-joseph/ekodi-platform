@@ -104,7 +104,10 @@ async function inspectScreen(browser,route,width,outDir){
         assert.equal(await page.locator('[data-admin-tab="'+name+'"]').isDisabled(),true,
           'Anonymous admin must not unlock '+name);
       }
-      assert.equal(await page.locator('#adminKey').inputValue(),'');
+      // AGENCY-ACCOUNT-LOGIN-001: signed-out visitors get the login link only; no shared-key field may return.
+      await page.locator('#accountLogin').waitFor({state:'visible',timeout:10000});
+      assert.equal(await page.locator('#adminKey, input[type="password"]').count(),0);
+      assert.equal(await page.locator('#load').isVisible(),false);
       await page.locator('[data-admin-tab="readiness"]').click();
       assert.equal(await page.locator('[data-admin-panel="readiness"]').isVisible(),true);
       assert.equal(await page.locator('[data-admin-panel="list"]').isVisible(),false);
