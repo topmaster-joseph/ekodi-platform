@@ -1,4 +1,4 @@
-import { villageOperationStatusResponse, villageReadinessMarkup } from './village-operation-contract.js';
+import { villageOperationStatusResponse } from './village-operation-contract.js';
 import { injectEkodiShell } from './ekodi-shell-injector.js';
 
 const SECURITY_HEADERS={
@@ -15,7 +15,7 @@ async function registeredVillage(env,slug){
 }
 const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 async function villageTemplate(response,headers,space){
-  const values={NAME:space.name,SLUG:space.slug,REGION:[space.province,space.county,space.town,space.ri].filter(Boolean).join(' '),STATUS:space.official?'공식 운영 승인':'공식 운영 미승인 · 주민협력 시범 홈페이지'};
+  const values={NAME:space.name,SLUG:space.slug,REGION:[space.province,space.county,space.town,space.ri].filter(Boolean).join(' '),STATUS:'주민이 함께 만드는 마을 홈페이지'};
   const html=(await response.text()).replace(/\{\{(NAME|SLUG|REGION|STATUS)\}\}/g,(_,key)=>escapeHtml(values[key]));
   for(const name of ['content-length','content-encoding','etag'])headers.delete(name);
   return new Response(html,{status:response.status,headers});
@@ -47,7 +47,7 @@ export default {
       if(request.method==='HEAD'){const h=new Headers(response.headers);if(admin||my){h.set('x-robots-tag','noindex, nofollow');h.set('cache-control','no-store')}return new Response(null,{status:response.status,headers:h})}
       if(detail&&response.ok){const h=new Headers(response.headers);h.set('x-ekodi-village',slug);return injectEkodiShell(slug==='dorim3'?new Response(response.body,{status:response.status,headers:h}):await villageTemplate(response,h,space),'community')}
       if(my){const h=new Headers(response.headers);h.set('x-robots-tag','noindex, nofollow');h.set('cache-control','no-store');h.set('x-ekodi-village-my','integrated');return injectEkodiShell(await villageTemplate(response,h,space),'community')}
-      if(admin){const h=new Headers(response.headers);h.set('x-robots-tag','noindex, nofollow');h.set('cache-control','no-store');h.set('x-ekodi-village-admin','preparation-only');const content=await response.text();h.delete('content-length');h.delete('content-encoding');h.delete('etag');return injectEkodiShell(new Response(content.replace('<!--VILLAGE-READINESS-->',villageReadinessMarkup()),{status:response.status,headers:h}),'community')}
+      if(admin){const h=new Headers(response.headers);h.set('x-robots-tag','noindex, nofollow');h.set('cache-control','no-store');h.set('x-ekodi-village-admin','preparation-only');return injectEkodiShell(new Response(response.body,{status:response.status,headers:h}),'community')}
       return page?injectEkodiShell(response,'community'):response;
     }
     if(readingPath==='/reading'||readingPath==='/reading/'){
