@@ -70,3 +70,11 @@ test('existing EKODIBIZ guarded release owns a separate native proof job after p
   assert.match(workflow,/upload-artifact@v4/);
   assert.doesNotMatch(workflow,/AGENCY_LIVE_ENABLED\s*=\s*true/);
 });
+
+test('native canary follows the account-login operator page, not the retired shared key',async()=>{
+  const [canary,html]=await Promise.all(['../scripts/verify-ekodibiz-ai-agency-native.mjs','../ekodibiz/ai-agency-admin.html']
+    .map(p=>readFile(new URL(p,import.meta.url),'utf8')));
+  for(const id of ['accountLogin','load'])assert.ok(canary.includes("'#"+id+"'")&&html.includes('id="'+id+'"'),id);
+  assert.doesNotMatch(canary,/#adminKey'\)/);
+  assert.doesNotMatch(html,/id="adminKey"/);
+});
