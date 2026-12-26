@@ -14,7 +14,11 @@ function initialize(){
  }
  const tabs=[...document.querySelectorAll('#v-tabs [data-tab]')],panels=[...document.querySelectorAll('[data-panel]')];
  function tab(id){if(!tabs.some(a=>a.dataset.tab===id))return false;tabs.forEach(a=>{if(a.dataset.tab===id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});panels.forEach(p=>p.hidden=p.id!==id);return true}
- tabs.forEach(a=>a.addEventListener('click',event=>{event.preventDefault();if(tab(a.dataset.tab)&&location.hash!=='#'+a.dataset.tab)history.pushState(null,'',location.pathname+location.search+'#'+a.dataset.tab)}));
+ // 누른 메뉴의 내용이 화면 밖으로 나가면 메뉴를 화면 맨 위로 올려 내용을 바로 보이게 한다.
+ function reveal(id){const nav=$('v-tabs'),panel=$(id);if(!nav||!panel)return;if(nav.getBoundingClientRect().top>=0&&panel.getBoundingClientRect().bottom<=innerHeight)return;window.scrollBy({top:nav.getBoundingClientRect().top-6,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}
+ function open(id){if(!tab(id))return;if(location.hash!=='#'+id)history.pushState(null,'',location.pathname+location.search+'#'+id);reveal(id)}
+ tabs.forEach(a=>a.addEventListener('click',event=>{event.preventDefault();open(a.dataset.tab)}));
+ document.querySelectorAll('[data-village-jump]').forEach(a=>a.addEventListener('click',event=>{event.preventDefault();open(a.dataset.villageJump)}));
  if(tabs.length){
    const restore=()=>{if(!tab(location.hash.slice(1)))tab('overview')};
    window.addEventListener('hashchange',restore);

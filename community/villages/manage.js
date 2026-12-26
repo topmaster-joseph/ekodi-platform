@@ -1,5 +1,5 @@
 // 마을 마이페이지: 「내 활동」과 권한이 확인된 사람에게만 열리는 「사이트관리」. 화면은 표시일 뿐이고 권한은 서버가 매번 확인한다.
-import {el,day,won,article,financeView,loadNotices,noticeList,applyTheme,pageSlug} from './live.js?v=13044';
+import {el,day,won,article,financeView,loadNotices,noticeList,applyTheme,pageSlug} from './live.js?v=20261226';
 const SLUG=pageSlug(location.pathname),API='/api/village/'+SLUG,$=id=>document.getElementById(id);
 const {token,loginUrl,consumeHandoff}=await import('/checkin/common.js');
 const ROLE={site_admin:'사이트관리자',committee:'운영위원',resident:'주민',visitor:'주민 확인 전'};
