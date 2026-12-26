@@ -14,3 +14,6 @@ begin
      where t.slug='homepage' and t.status='active' and m.user_id=auth.uid() and m.status='active' and m.role::text='tenant_admin');
 end
 $function$;
+-- 권한은 이전 정의(20261122010000)와 같다: 로그인 사용자만 실행.
+revoke all on function public.homepage_subscription_is_admin() from public;
+grant execute on function public.homepage_subscription_is_admin() to authenticated;
