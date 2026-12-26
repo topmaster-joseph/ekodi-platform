@@ -603,7 +603,7 @@ ${['live', 'waiting_payout'].includes(c.status) ? `<button class="ghost" data-ac
   (async () => {
     try {
       const s = await auth.session(); if (!s?.accessToken) { auth.login(); return; }
-      token = s.accessToken; const me = await api('/admin/me'); $('who').textContent = me.email + ' · 운영자';
+      token = s.accessToken; const me = await api('/admin/me'); $('who').textContent = me.email + (me.role === 'manager' ? ' · 사이트관리자' : ' · 운영자');
       document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filter = b.dataset.f; render(); });
       $('app').classList.remove('hide'); await load(); const wait = countOf('review'); say(wait ? `심사 대기 ${wait}건이 있습니다.` : `심사 대기 없음 · 전체 펀딩 ${list.length}건`, wait ? '' : 'ok');
     } catch (x) { say(x.message, 'err'); }
@@ -825,9 +825,11 @@ export function createApp({ store, authenticate, pay, payout = CLOSED_PAYOUT, no
 
   async function adminApi(request, url, parts) {
     const s = await session(request); if (s.response) return s.response; const me = s.data;
-    if (!me.isOperator) return J({ error: '에코디 펀딩 운영자 권한이 필요합니다.' }, 403);
+    if (!me.isOperator && !me.isManager) return J({ error: '에코디 펀딩 운영자 권한이 필요합니다.' }, 403);
     const method = request.method;
-    if (parts[0] === 'me' && method === 'GET') return J({ email: me.email, role: 'operator' });
+    // FUNDING-SITE-MANAGER-001: 사이트관리자는 정산·지급을 보거나 할 수 없고, 자기 펀딩은 승인할 수 없다.
+    if (!me.isOperator && (parts[0] === 'settlements' || parts[2] === 'settle')) return J({ error: '정산·지급은 최고관리자만 할 수 있습니다.', code: 'OPERATOR_REQUIRED' }, 403);
+    if (parts[0] === 'me' && method === 'GET') return J({ email: me.email, role: me.isOperator ? 'operator' : 'manager' });
     if (parts[0] === 'settlements' && parts.length === 1 && method === 'GET') return J({ items: await settlementRows(), payout: { enabled: Boolean(payout.enabled), reason: payout.enabled ? '' : payout.reason, feeBp: payout.feeBp ?? null } });
     if (parts[0] === 'settlements' && parts[2] === 'refresh' && method === 'POST') {
       const record = await store.getSettlement(parts[1]);
@@ -889,6 +891,7 @@ export function createApp({ store, authenticate, pay, payout = CLOSED_PAYOUT, no
     const note = clean(body.note, 500);
     const now = clock().toISOString();
     if (parts[2] === 'approve') {
+      if (!me.isOperator && c.organizerUserId === me.userId) return J({ error: '자기가 만든 펀딩은 최고관리자가 승인합니다.', code: 'OPERATOR_REQUIRED' }, 403);
       // Org campaigns (에코디비즈·에코디출판) are run by the operators themselves, so an operator may approve their draft directly.
       if (!(c.status === 'review' || c.status === 'waiting_payout' || (c.status === 'draft' && Object.hasOwn(PHASE1_ORGS, c.ownerOrg)))) return J({ error: '심사 중인 펀딩만 승인할 수 있습니다. 회원 펀딩은 개설자가 먼저 심사를 요청해야 합니다.' }, 409);
       const errors = validateCampaign(c, { forSubmit: true, digitalApproved });

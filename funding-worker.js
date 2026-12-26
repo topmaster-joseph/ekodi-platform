@@ -23,6 +23,11 @@ export function operators(env) {
   return new Set(String(env.OPERATOR_EMAILS || '').split(',').map(v => v.trim().toLowerCase()).filter(Boolean));
 }
 
+/** 사이트관리자: 심사·운영만. 정산·지급·운영자 전용 모금은 열리지 않는다. */
+export function managers(env) {
+  return new Set(String(env.MANAGER_EMAILS || '').split(',').map(v => v.trim().toLowerCase()).filter(Boolean));
+}
+
 export async function authenticate(request, env, fetcher = fetch) {
   const header = String(request.headers.get('authorization') || '');
   const token = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : '';
@@ -34,7 +39,7 @@ export async function authenticate(request, env, fetcher = fetch) {
   } catch { identity = null; }
   if (!identity?.id || !identity?.email || !identity?.email_confirmed_at) return deny('로그인을 확인할 수 없습니다. 다시 로그인해 주세요.', 401);
   const email = String(identity.email).toLowerCase();
-  return { data: { userId: String(identity.id), email, isOperator: operators(env).has(email) } };
+  return { data: { userId: String(identity.id), email, isOperator: operators(env).has(email), isManager: managers(env).has(email) } };
 }
 
 /** Payment adapter over the central gateway. Every failure path reports "closed", never throws open. */

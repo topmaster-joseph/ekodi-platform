@@ -11,6 +11,8 @@ preview_urls = false
 [vars]
 ENVIRONMENT = "production"
 OPERATOR_EMAILS = "topmaster.joseph@gmail.com,joseph@ekodi.kr,joseph@ekodibiz.kr"
+# FUNDING-SITE-MANAGER-001 (소유자 2026-12-26): 심사·공개·종료·후원 내역만. 정산·지급은 OPERATOR_EMAILS 만 한다.
+MANAGER_EMAILS = "ekodibiz@gmail.com"
 EKODIPAY_PROFILE = "mall"
 FUNDING_PAYMENTS_ENABLED = "false"
 FUNDING_MID_APPROVED = "false"
