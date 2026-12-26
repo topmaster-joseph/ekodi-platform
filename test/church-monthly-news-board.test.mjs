@@ -38,7 +38,8 @@ function fixture(){
 }
 
 test('11 verified completed Sunday bulletins each publish one dated notice, never a fabricated Wednesday notice',()=>{
-  assert.equal(CHURCH_WEEKLY_NEWS_2026.length,11);
+  assert.equal(CHURCH_WEEKLY_NEWS_2026.length,12);
+  assert.match(CHURCH_WEEKLY_NEWS_2026.at(-1).items.at(-1),/12월 26일\(토\) 오전 11시, 청계면 도림3리\(백련동마을\) 마을총회/);
   assert.equal(previousCompletedChurchSunday(new Date('2026-11-22T01:00:00+09:00')),'2026-11-15');
   assert.equal(previousCompletedChurchSunday(new Date('2026-11-23T01:00:00+09:00')),'2026-11-22');
   const items=approvedChurchWeeklyPublications(new Date('2026-11-22T01:00:00+09:00'));
@@ -75,8 +76,10 @@ test('Church official news is stored in the existing tenant-scoped board, catego
     const list=await f.call('/api/posts?category=notice');
     assert.equal(list.status,200);
     assert.equal(list.data.boardId,'site:ekodichurch:main');
-    assert.equal(list.data.items.length,11);
-    assert.deepEqual(list.data.items.slice(0,2).map(x=>x.title),['11월 15일 교회소식','11월 8일 교회소식']);
+    // The live request runs at the real clock, so the 2026-12-20 notice is due as well.
+    assert.equal(list.data.items.length,12);
+    assert.equal(list.data.items[0].title,'12월 20일 교회소식');
+    assert.deepEqual(list.data.items.slice(1,3).map(x=>x.title),['11월 15일 교회소식','11월 8일 교회소식']);
     const crossTenant=await f.call('/api/posts?category=mission-notice');
     assert.equal(crossTenant.status,200);
     assert.equal(crossTenant.data.categoryId,null);
