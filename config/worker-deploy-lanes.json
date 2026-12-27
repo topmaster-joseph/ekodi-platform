@@ -11,7 +11,7 @@
     "wrangler.business.toml": { "excluded": "Orphaned Worker: no code calls the BUSINESS service binding, its former public hostname is retired, and deploy-business.yml production only retires that hostname. /ekodibiz is served by Site Core and ekodibiz-revenue-os." },
     "wrangler.cgma-board-internal.toml": { "workflow": "deploy-cgma-apex-edge.yml" },
     "wrangler.cgma-naver-proof.toml": { "workflow": "deploy-cgma-naver-proof.yml" },
-    "wrangler.church-history.toml": { "workflow": "deploy-church-history.yml" },
+    "wrangler.church-history.toml": { "workflow": "deploy-church-history.yml", "watch_files": ["migrations/0093_church_history_archive.sql", "migrations/202612272200_site_history_management.sql"] },
     "wrangler.church-naver-proof.toml": { "workflow": "deploy-church-naver-proof.yml", "watch_files": ["scripts/cloudflare-church-naver-redirect-exception.mjs"] },
     "wrangler.community.toml": { "workflow": "deploy-community.yml", "watch_files": ["deploy/manifests/community.worker.json"] },
     "wrangler.delivery.toml": { "workflow": "deploy-delivery-hub-ai.yml" },
