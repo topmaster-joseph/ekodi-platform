@@ -5,7 +5,7 @@
   if(!main)return;
   const tabs=[
     ['mine','나의 배움'],['explore','배움찾기'],['courses','교육과정'],
-    ['community','커뮤니티'],['support','교육지원']
+    ['link','교육·학습 연계'],['community','커뮤니티'],['support','교육지원']
   ];
   const nav=document.createElement('nav');
   nav.className='edu-tabs';
@@ -24,6 +24,7 @@
     mine:['.my-learning-section','#today'],
     explore:['.hero','.discover-section','.paths-section'],
     courses:['.edu-service-panel','.visual-banners','section[aria-labelledby="areasTitle"]'],
+    link:['#education-learning-bridge'],
     community:['#learningCommunity'],
     support:['#resources']
   };
@@ -48,7 +49,7 @@
     return target?.closest('[data-edu-panel]')?.dataset.eduPanel||null;
   };
   function paint(){
-    const visibleTabs=authenticated?tabs.map(t=>t[0]):['explore','courses','community','support'];
+    const visibleTabs=authenticated?tabs.map(t=>t[0]):['explore','courses','link','community','support'];
     if(!visibleTabs.includes(active))active=authenticated?'mine':'explore';
     for(const [id,button] of buttons){
       button.hidden=!visibleTabs.includes(id);
@@ -67,10 +68,31 @@
     if(heroHeading)heroHeading.textContent=authenticated?'오늘의 배움이 내일의 삶을 바꿉니다.':'누구나 배울 수 있는 EKODI Education';
     guestSummary.hidden=authenticated;
   }
+  // 탭 줄은 상단 헤더 바로 아래에 고정(sticky). 헤더 높이는 기기·로그인 상태마다 달라 실제 높이를 잰다.
+  // 숨은 대체 헤더(높이 0)도 sticky라서, 실제로 보이는 고정 헤더 중 가장 아래 경계를 쓴다.
+  function headerOffset(){
+    let bottom=0;
+    for(const h of document.querySelectorAll('header')){
+      if(h.closest('main'))continue;
+      const pos=getComputedStyle(h).position;const r=h.getBoundingClientRect();
+      if((pos==='sticky'||pos==='fixed')&&r.height>0&&r.top<=1)bottom=Math.max(bottom,r.bottom);
+    }
+    return Math.max(0,Math.round(bottom));
+  }
+  function syncStickyTop(){document.documentElement.style.setProperty('--edu-tabs-top',headerOffset()+'px');}
+  addEventListener('resize',syncStickyTop,{passive:true});
+  addEventListener('scroll',()=>{if(!syncStickyTop.raf)syncStickyTop.raf=requestAnimationFrame(()=>{syncStickyTop.raf=0;syncStickyTop();});},{passive:true});
   function activate(id,scroll=true){
     if(!buttons.has(id))return;
-    active=id;paint();
-    if(scroll)nav.scrollIntoView({block:'start',behavior:'smooth'});
+    active=id;paint();syncStickyTop();
+    const btn=buttons.get(id);if(btn&&nav.scrollWidth>nav.clientWidth)nav.scrollTo({left:Math.max(0,btn.offsetLeft-nav.offsetLeft-12),behavior:'smooth'});
+    if(!scroll)return;
+    // 선택한 탭의 첫 내용이 고정된 탭 줄 바로 아래에서 시작하도록 스크롤한다.
+    const first=managed.find(el=>!el.hidden&&el.dataset.eduPanel===id);
+    if(!first)return;
+    const top=first.getBoundingClientRect().top+scrollY-headerOffset()-nav.offsetHeight-8;
+    const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    scrollTo({top:Math.max(0,top),behavior:reduce?'auto':'smooth'});
   }
   nav.addEventListener('click',event=>{
     const button=event.target.closest('button[data-edu-target]');
@@ -94,7 +116,7 @@
   });
   // Auth may resolve before this deferred script executes.
   if(window.EKODI_EDU_SESSION){authenticated=Boolean(window.EKODI_EDU_SESSION.authenticated);resolved=true;active=tabFromHash()||(authenticated?'mine':'explore');}
-  paint();
+  paint();syncStickyTop();
   // If the optional remote auth module fails to initialize, keep public guidance usable.
   window.addEventListener('load',()=>{
     if(!resolved){resolved=true;authenticated=false;active='explore';paint();}
