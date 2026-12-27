@@ -145,3 +145,10 @@ test('migration equals the runtime schema', () => {
   const src = read('ekodi-photos.js'), sql = read('migrations/202612280010_photo_platform.sql');
   for (const m of sql.matchAll(/CREATE [^;]+(?=;)/g)) assert.ok(src.includes(m[0]), m[0].slice(0, 60));
 });
+test('photo screens paint their own light surface over the dark workspace shell', () => {
+  // 2026-12-28 소유자 휴대폰 캡처: 공통 셸이 바탕을 #071522 로 칠해 글자가 보이지 않았다.
+  const css = read('my/photos/styles.css');
+  assert.match(css, /html:has\(body\.my-subpage:is\(\[data-ekodi-feature=photo-platform\],\[data-ekodi-feature=photo-album\]\)\)\{background:#f7f8f3!important;color-scheme:light\}/);
+  assert.match(css, /body\.my-subpage\[data-ekodi-ui=USER\]:is\([^)]+\)\{background:#f7f8f3!important;color:#172033!important\}/);
+  assert.match(css, /\.ph-grid \.ph-open img\{width:100%!important;height:100%!important/);
+});

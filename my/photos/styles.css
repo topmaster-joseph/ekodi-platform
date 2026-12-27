@@ -21,3 +21,26 @@ body.my-subpage main.ph-main{width:var(--my-content-width,min(1120px,calc(100vw 
 @media(max-width:480px){.ph-tabs{grid-template-columns:repeat(2,1fr)}}
 /* 머리글이 제목을 가리지 않게 문서 흐름 안에 둔다 */
 body[data-ekodi-ui=USER][data-ekodi-feature=photo-platform] .topbar.my-comfort-header{position:static!important}
+/* EKODI-PHOTO-002: 공통 셸(workspace.css)이 바탕과 입력칸을 남색으로 칠한다. 관리 화면과 공유 앨범은
+ * 휴대폰의 어두운 모드에서도 같은 밝은 화면으로 직접 칠한다. */
+html:has(body.my-subpage:is([data-ekodi-feature=photo-platform],[data-ekodi-feature=photo-album])){background:#f7f8f3!important;color-scheme:light}
+body.my-subpage[data-ekodi-ui=USER]:is([data-ekodi-feature=photo-platform],[data-ekodi-feature=photo-album]){background:#f7f8f3!important;color:#172033!important}
+body.my-subpage :is(.ph-main,.ph-dialog){color:#172033}
+body.my-subpage .ph-dialog{background:#fff;color-scheme:light}
+body.my-subpage :is(.ph-main,.ph-dialog) :is(h1,h2,p,dt,dd,li,strong,label,summary){color:#172033}
+body.my-subpage .ph-main h1{font-size:1.35rem;line-height:1.3;margin:0;letter-spacing:normal}
+body.my-subpage :is(.ph-main,.ph-dialog) h2{font-size:1.05rem;line-height:1.35;margin:6px 0 0;letter-spacing:normal}
+body.my-subpage :is(.ph-main,.ph-dialog) p{margin:0;line-height:1.5}
+body.my-subpage :is(.ph-main,.ph-dialog) :is(.ph-muted,p.ph-muted){color:#4f5968}
+body.my-subpage .ph-main p.ph-status.ok{color:#18794e}
+body.my-subpage .ph-main p.ph-status.err{color:#b42318}
+body.my-subpage .ph-main :is(input:not([type=checkbox]),select){background:#fff;color:#172033;border:1px solid #8a94a3;border-radius:8px;padding:6px 10px}
+body.my-subpage .ph-main input::placeholder{color:#5b6472;opacity:1}
+body.my-subpage .ph-main .ph-tabs button{background:#fff;color:#172033}
+body.my-subpage .ph-main .ph-tabs button[aria-selected=true]{background:#1f3c88;color:#fff}
+body.my-subpage :is(.ph-main,.ph-dialog) .primary{background:#1f3c88;color:#fff}
+body.my-subpage :is(.ph-main,.ph-dialog) .ghost{background:#fff;color:#1f3c88}
+body.my-subpage .ph-main .ghost.danger{color:#b42318}
+body.my-subpage .ph-main :is(li,dd) a:not(.primary,.ghost){color:#1f3c88}
+body.my-subpage .ph-main .ph-albums li{background:#fff}
+body.my-subpage .ph-grid .ph-open img{width:100%!important;height:100%!important;max-width:none;object-fit:cover}
