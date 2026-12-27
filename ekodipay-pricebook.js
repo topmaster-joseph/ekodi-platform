@@ -8,14 +8,15 @@
 // 시장 비교(2026년 기준, 조사일 2026-12-13): 웹빌더 월 1~3만원대·관리형 홈페이지 월 3~5만원, 아임웹 교회 템플릿 제작 30만~77만원,
 // ChatGPT Plus 월 20달러, 한컴독스 개인 연구독 월 약 4,084원, SNS 자동화 구축 55만~110만원(일회).
 
-export const PRICEBOOK_VERSION = 'v2026-12-13';
+// v2026-12-28: 홈페이지 기본·비즈니스 월 수정 횟수를 요금 정본(HOMEPAGE_MAINTENANCE: S1 1회·S2 3회)과 통일 (최고관리자 결정, 안 A).
+export const PRICEBOOK_VERSION = 'v2026-12-28';
 
 /** 구독(자동결제) 요금제: 구독관리 요금제(ekodipay_plans)와 같은 모양. id 가 같으면 DB 값이 우선. */
 export const PRICEBOOK_PLANS = Object.freeze([
   { id: 'homepage-basic', site: 'homepage', name: '홈페이지 기본', amount: 9900, interval: 'month', trialDays: 0, active: true,
-    features: ['반응형 홈페이지 1개(ekodi.kr 주소)', '게시판·갤러리·지도·문의', '문구·사진 수정 요청 월 2회'], basis: '웹빌더 월 1~3만원대보다 낮게' },
+    features: ['반응형 홈페이지 1개(ekodi.kr 주소)', '게시판·갤러리·지도·문의', '문구·사진 수정 요청 월 1회'], basis: '웹빌더 월 1~3만원대보다 낮게' },
   { id: 'homepage-business', site: 'homepage', name: '홈페이지 비즈니스', amount: 19900, interval: 'month', trialDays: 0, active: true,
-    features: ['기본 전체', '연결 도메인', '검색·AI 노출 최적화', '수정 요청 월 5회'], basis: '관리형 월 3~5만원의 절반 수준' },
+    features: ['기본 전체', '연결 도메인', '검색·AI 노출 최적화', '수정 요청 월 3회'], basis: '관리형 월 3~5만원의 절반 수준' },
   { id: 'homepage-basic-year', site: 'homepage', name: '홈페이지 기본(연간)', amount: 99000, interval: 'year', trialDays: 0, active: true,
     features: ['기본과 같음', '연간 결제 시 2개월 할인'], basis: '월 9,900원 × 10개월' },
   { id: 'church-small', site: 'church', name: '작은교회 홈페이지', amount: 9900, interval: 'month', trialDays: 0, active: true,
