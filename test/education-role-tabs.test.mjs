@@ -35,3 +35,14 @@ test('auth-dependent dashboard is not rendered before verified session',()=>{
   assert.match(tabs,/guestSummary.hidden=authenticated/);
   assert.match(tabs,/addEventListener\('load'/);
 });
+
+test('every home section belongs to a tab, the tab row sticks under the visible header, and clicks land on the content',()=>{
+  assert.match(tabs,/\['link','교육·학습 연계'\]/);
+  assert.match(tabs,/link:\['#education-learning-bridge'\]/,'bridge no longer shows on every tab');
+  assert.match(style,/\.edu-tabs\{[^}]*position:sticky;top:var\(--edu-tabs-top,0px\)/);
+  assert.match(tabs,/--edu-tabs-top/);
+  assert.match(tabs,/r\.height>0/,'hidden zero-height fallback header is ignored');
+  assert.match(tabs,/headerOffset\(\)-nav\.offsetHeight/,'scroll target sits right below the sticky tabs');
+  assert.match(tabs,/prefers-reduced-motion/);
+  assert.match(home,/edu-role-tabs\.js\?v=20261228-1/);
+});
