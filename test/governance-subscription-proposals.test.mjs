@@ -29,3 +29,8 @@ test('central review rejects subscription kinds the constitution does not allow'
 test('owner approval is never recorded by the proposal module', () => {
   for (const x of subscriptionGovernanceSnapshot()) assert.equal(x.ownerApproval, 'pending');
 });
+
+test('homepage pricebook and pricing source of truth promise the same terms (owner decision 2026-12-28: 안 A)', () => {
+  const r = centralReview(homepageSubscriptionProposal());
+  assert.deepEqual(r.findings.filter(f => f.severity === 'blocking'), []);
+});
