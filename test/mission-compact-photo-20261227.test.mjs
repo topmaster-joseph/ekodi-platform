@@ -30,3 +30,35 @@ test('공통 셸이 덧씌워지는 화면도 선교회 머리글 배치와 색�
   assert.match(await page('/ekodimission/activities'), /<html[^>]*data-ekodi-header-standard="off"/);
   assert.match(String(await read('space/ekodimission-shell.css')), /:root\[data-ekodi-service="mission"\]\{--accent:#315c46!important\}/);
 });
+
+test('탭 줄은 머리글 바로 아래에 고정되고 토요모임은 세 갈래로 나뉜다', async () => {
+  const [css, trip, shell, home] = await Promise.all(['space/ekodimission.css', 'space/ekodimission-mission-trip.css', 'space/ekodimission-shell.js', 'space/ekodimission.page'].map(async (p) => String(await read(p))));
+  assert.match(css, /\.mission-content-tabs:not\(#_\)\{position:sticky;top:var\(--mission-sticky-top,0px\)/);
+  assert.match(trip, /\.mt-tabs\{position:sticky;top:var\(--mission-sticky-top,0px\)/);
+  assert.match(shell, /setProperty\('--mission-sticky-top'/);
+  for (const key of ['attend', 'guide', 'list']) {
+    assert.equal(home.split('data-mission-subtab="' + key + '"').length, 2);
+    assert.equal(home.split('data-mission-subtab-panel="' + key + '"').length, 2);
+  }
+});
+
+test('선교여행 참가신청만 로그인 없이 받고 이름·연락처·동의는 필수다', async () => {
+  const { routeMissionTripApi } = await import('../mission-trip-route.js');
+  const calls = [];
+  const env = { DATA_ENABLED: 'true', SUPABASE_URL: 'https://x.test', SUPABASE_PUBLISHABLE_KEY: 'k' };
+  const send = async (body, headers = {}) => (await routeMissionTripApi(new Request('https://ekodi.kr/ekodimission/api/mission-trip/2027-fukuoka', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://ekodi.kr', ...headers }, body: JSON.stringify(body) }), env, '/ekodimission/api/mission-trip/2027-fukuoka',
+    { json: (data, status) => Response.json(data, { status }) }, { fetchImpl: async (url, init) => { calls.push([url, init]); return Response.json({ ok: true, guest: true }); } })).status;
+  const form = { name: '박비회', phone: '010-7777-8888', consent: true };
+  assert.equal(await send({ action: 'apply', form: { ...form, name: '' } }), 400);
+  assert.equal(await send({ action: 'apply', form: { ...form, phone: '' } }), 400);
+  assert.equal(await send({ action: 'apply', form: { ...form, consent: false } }), 400);
+  assert.equal(await send({ action: 'apply', cancel: true }), 401);
+  for (const action of ['me', 'post', 'vote', 'interest', 'admin_state', 'admin_application']) assert.equal(await send({ action, form }), 401, action);
+  assert.equal(await send({ action: 'apply', form }, { authorization: 'Bearer short' }), 401);
+  assert.equal(await send({ action: 'apply', form }, { origin: 'https://evil.example' }), 403);
+  assert.equal(await send({ action: 'apply', form: { ...form, website: 'spam' } }), 200);
+  assert.equal(calls.length, 0, '거절되거나 걸러진 요청은 저장소에 닿지 않는다');
+  assert.equal(await send({ action: 'apply', form }), 200);
+  assert.match(calls[0][0], /rpc\/mission_trip_guest_apply$/);
+  assert.equal(calls[0][1].headers.authorization, undefined);
+});

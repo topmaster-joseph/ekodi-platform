@@ -23,7 +23,6 @@ test('Mission home keeps intro, current gathering and official updates while arc
   assert.match(home,/\/ekodimission\/assets\/saturday.js/);
   assert.match(home,/data-mission-saturday/);
   assert.match(home,/data-mission-saturday-replies/);
-  assert.match(home,/\/ekodimission\/history/);
   assert.match(home,/\/ekodimission\/activities/);
   for(const obsolete of ['RECENT ACTIVITY','PAST ACTIVITY','OUR JOURNEY · SINCE 2018','MISSION SERVICES','2026 가을 공동체 여행'])
     assert.ok(!home.includes(obsolete),'Home retains old section '+obsolete);

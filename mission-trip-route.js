@@ -16,7 +16,7 @@ export const MISSION_TRIP_AI_MODEL='@cf/meta/llama-3.1-8b-instruct-fast';
 
 const KNOWN_ERRORS={
   MISSION_TRIP_AUTH_REQUIRED:401,MISSION_TRIP_FORBIDDEN:403,TRIP_NOT_FOUND:404,POLL_NOT_FOUND:404,POST_NOT_FOUND:404,APPLICATION_NOT_FOUND:404,WORKSPACE_NOT_FOUND:404,
-  APPLICATION_CLOSED:409,PLAN_REVISION_CONFLICT:409,TRIP_SLUG_TAKEN:409,POST_RATE_LIMITED:429,
+  APPLICATION_CLOSED:409,PLAN_REVISION_CONFLICT:409,TRIP_SLUG_TAKEN:409,POST_RATE_LIMITED:429,GUEST_RATE_LIMIT:429,
   PRIVACY_CONSENT_REQUIRED:400,NAME_REQUIRED:400,PHONE_INVALID:400,EMAIL_INVALID:400,TYPE_INVALID:400,ROOM_INVALID:400,COMPANIONS_INVALID:400,
   POST_KIND_INVALID:400,POST_BODY_INVALID:400,POST_TARGET_INVALID:400,POST_PARENT_INVALID:400,POLL_OPTION_INVALID:400,POLL_SINGLE_CHOICE:400,
   INTEREST_LEVEL_INVALID:400,PLAN_INVALID:400,POST_STATUS_INVALID:400,APPLICATION_STATUS_INVALID:400,PUBLICATION_INVALID:400,
@@ -82,8 +82,10 @@ async function handleAction(request,env,h,slug,fetchImpl){
   const url=new URL(request.url),origin=String(request.headers.get('origin')||'');
   if(url.hostname==='ekodi.kr'&&origin!=='https://ekodi.kr')return h.json({ok:false,error:'origin_not_allowed'},403);
   const authorization=String(request.headers.get('authorization')||'');
-  if(!/^Bearer [A-Za-z0-9._~+\/=-]{20,}$/.test(authorization))return h.json({ok:false,error:'MISSION_TRIP_AUTH_REQUIRED'},401);
-  const parsed=await readJson(request,460000);if(parsed.error)return h.json({ok:false,error:parsed.error},parsed.status);
+  const member=/^Bearer [A-Za-z0-9._~+\/=-]{20,}$/.test(authorization);
+  // MISSION-TRIP-GUEST-APPLY-001 (2026-12-27): a new application is the only action open to visitors without a login.
+  const parsed=await readJson(request,member?460000:16384);if(parsed.error)return h.json({ok:false,error:parsed.error},parsed.status);
+  if(!member&&(authorization||parsed.body.action!=='apply'||parsed.body.cancel===true))return h.json({ok:false,error:'MISSION_TRIP_AUTH_REQUIRED'},401);
   const b=parsed.body,action=String(b.action||'');const call=(name,args)=>missionTripRpc(env,name,{...args,p_workspace:'ekodimission'},{authorization,fetchImpl});
   if(action==='me')return respondRpc(h,await call('mission_trip_my_state',{p_slug:slug}));
   if(action==='post'){
@@ -107,6 +109,10 @@ async function handleAction(request,env,h,slug,fetchImpl){
     const clean={name:String(form.name||'').trim(),phone:String(form.phone||'').trim(),email:String(form.email||'').trim(),church:String(form.church||'').slice(0,80),
       type:String(form.type||'participant'),room:String(form.room||'any'),companions:Number(form.companions||0),role:String(form.role||'participant').slice(0,40),
       roleWish:String(form.roleWish||'').slice(0,80),diet:String(form.diet||'').slice(0,300),note:String(form.note||'').slice(0,500),consent:form.consent===true};
+    if(!member){
+      if(String(form.website||'').trim())return h.json({ok:true,guest:true},200);
+      return respondRpc(h,await call('mission_trip_guest_apply',{p_slug:slug,p_form:clean}));
+    }
     return respondRpc(h,await call('mission_trip_apply',{p_slug:slug,p_form:cancel?{}:clean,p_cancel:cancel}));
   }
   if(action==='admin_state')return respondRpc(h,await call('mission_trip_admin_state',{p_slug:slug}));
