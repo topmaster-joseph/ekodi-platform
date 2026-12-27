@@ -44,9 +44,9 @@ body[data-area="home"] .hero--photo .hero-actions a.primary{background:linear-gr
 body[data-area="home"] .hero--photo .ekodi-mission-statement{background:rgba(255,255,255,.1)!important;border:1px solid rgba(255,255,255,.24)!important;border-radius:14px;backdrop-filter:blur(8px)}
 body[data-area="home"] .hero--photo .ekodi-mission-label{color:#9fd8ec!important}
 body[data-area="home"] .hero--photo .ekodi-mission-statement p{color:#eef5ff!important}
-/* 모바일 상단 메뉴: 3줄로 쌓이지 않고 한 줄 가로 스크롤 */
+/* 모바일 상단 메뉴: 3줄로 쌓이지 않고 한 줄 가로 스크롤. 공통 셸의 모바일 줄바꿈 규칙보다 우선하도록 :not(#…)로 우선순위를 높임(이 메뉴에만 적용). */
 @media (max-width:720px){
-  .topbar .home-nav{flex-wrap:nowrap!important;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;gap:8px;padding-bottom:4px;mask-image:linear-gradient(90deg,#000 88%,transparent)}
-  .topbar .home-nav::-webkit-scrollbar{display:none}
-  .topbar .home-nav a{flex:0 0 auto}
+  .topbar .home-nav:not(#ekodi-edu-nav-a):not(#ekodi-edu-nav-b){flex-wrap:nowrap!important;overflow-x:auto!important;max-width:100%!important;min-width:0!important;-webkit-overflow-scrolling:touch;scrollbar-width:none;gap:8px;padding-bottom:4px;mask-image:linear-gradient(90deg,#000 88%,transparent)}
+  .topbar .home-nav:not(#ekodi-edu-nav-a):not(#ekodi-edu-nav-b)::-webkit-scrollbar{display:none}
+  .topbar .home-nav:not(#ekodi-edu-nav-a):not(#ekodi-edu-nav-b) a{flex:0 0 auto}
 }
