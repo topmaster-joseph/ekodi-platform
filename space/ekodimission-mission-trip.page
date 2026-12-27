@@ -5,7 +5,7 @@
 <div class="mt-strip" data-mt-strip hidden></div>
 <nav class="mt-tabs" data-mt-tabs aria-label="선교여행 메뉴" hidden></nav>
 <div class="mt-content" data-mt-content tabindex="-1"><noscript>선교여행 정보를 보려면 브라우저에서 JavaScript를 켜 주세요.</noscript></div>
-<div class="mt-actions" data-mt-actions hidden><button type="button" class="mt-act primary" data-mt-go="apply">참가 의향</button><button type="button" class="mt-act" data-mt-go="community">의견 제안</button><button type="button" class="mt-act" data-mt-share>공유하기</button></div>
+<div class="mt-actions" data-mt-actions hidden><button type="button" class="mt-act primary" data-mt-go="apply">참가신청</button><button type="button" class="mt-act" data-mt-go="community">의견 제안</button><button type="button" class="mt-act" data-mt-share>공유하기</button></div>
 <dialog class="mt-dialog" data-mt-share-dialog><form method="dialog"><h2 data-mt-share-title>공유하기</h2><p class="mt-share-url" data-mt-share-url></p><div class="mt-qr" data-mt-qr aria-label="QR 코드"></div><div class="mt-dialog-actions"><button type="button" data-mt-copy>링크 복사</button><button value="close">닫기</button></div></form></dialog>
 </main>
 <footer class="site-footer"><div><strong>에코디선교회</strong><p>말씀대로 살아내고, 곁을 내어주며, 사람과 공동체를 살려내는 선교.</p></div><p class="footnote">EKODI MISSION · ekodi.kr/ekodimission</p></footer></body></html>

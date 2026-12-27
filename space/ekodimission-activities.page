@@ -12,7 +12,7 @@
     <button type="button" role="tab" id="join" aria-controls="mission-activity-join" aria-selected="false" tabindex="-1" data-mission-tab="join">함께하기</button>
     <button type="button" role="tab" id="partners" aria-controls="mission-activity-partners" aria-selected="false" tabindex="-1" data-mission-tab="partners">협력</button>
     <button type="button" role="tab" id="news" aria-controls="mission-activity-news" aria-selected="false" tabindex="-1" data-mission-tab="news">소식</button>
-    <a class="mission-tab-link" href="/qtin/mission" data-mission-tab-link="qtin">큐티인 신청</a>
+    <a class="mission-tab-link" href="/qtin/mission" data-mission-tab-link="qtin">큐티인</a>
     <a class="mission-tab-link" href="/ekodimission/mission-trip" data-mission-tab-link="trip">선교여행</a>
   </div>
   <section role="tabpanel" id="mission-activity-events" aria-labelledby="events" data-mission-tab-panel="events">

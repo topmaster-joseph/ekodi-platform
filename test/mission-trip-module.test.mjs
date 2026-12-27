@@ -171,6 +171,10 @@ test('wiring: space worker routes, assets, header menu, private data guard, rele
   // 2026-12-20 소유자 지시: 선교여행은 헤더에서 빼고 「활동」 메뉴 안(선교여행 탭)으로 옮긴다.
   assert.ok(!shell.includes("href:'/ekodimission/mission-trip',label:'선교여행'"));
   assert.match(await read('space/ekodimission-activities.page'),/href="\/ekodimission\/mission-trip" data-mission-tab-link="trip">선교여행</);
+  // 다섯 갈래 탭은 모든 화면을 빠짐없이 한 번씩 담고, 비로그인으로는 새 신청만 보낼 수 있다.
+  const keys=client.match(/const TAB_KEYS=\[([^\]]+)\]/)[1].match(/[a-z]+/g),grouped=client.match(/const TAB_GROUPS=(\[.*\]);/)[1].matchAll(/'([a-z]+)'(?!,\[)/g);
+  assert.deepEqual([...grouped].map(m=>m[1]).sort(),[...keys].sort());
+  assert.match(client,/if\(!bearer&&action!=='apply'\)/);
   assert.match(ignore,/mission-trip-2027-fukuoka\.data\.js/);
   assert.doesNotMatch(client,/innerHTML|insertAdjacentHTML|document\.write|eval\(/,'client never injects HTML');
   assert.match(client,/function go\(k\)\{if\(!data\)return;/,'tab navigation waits for trip data (trip list page has none)');
@@ -191,6 +195,8 @@ test('postgres: migration + permission scenario',{skip:!process.env.MISSION_TRIP
   run('supabase/migrations/20261213170000_ekodi_travel_org_codes.sql');
   run('supabase/migrations/20261225120000_activity_public_applicants.sql');
   assert.match(run('test/fixtures/mission-trip-pg-scenario.sql'),/SCENARIO_OK/);
+  run('supabase/migrations/20261227130000_mission_trip_guest_apply.sql');run('supabase/migrations/20261227130000_mission_trip_guest_apply.sql');
+  assert.match(run('test/fixtures/mission-trip-pg-guest-scenario.sql'),/GUEST_OK/);
   // Repair proof: corrupt like the first release, repair, then the postflight is clean and idempotent.
   execFileSync('psql',[url,'-v','ON_ERROR_STOP=1','-q','-c',"update public.activities set metadata=jsonb_set(metadata,'{revision}','1') || jsonb_build_object('plan',replace((metadata->'plan')::text,'적정하다','적'||chr(65533)||'하다')::jsonb) where metadata->>'trip_slug'='2027-fukuoka'"]);
   assert.match(run('scripts/sql/mission-trip-postflight.sql'),/"seed_text_clean": false/);
