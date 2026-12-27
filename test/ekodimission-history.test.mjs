@@ -63,8 +63,7 @@ test('shared header and homepage now present history as distinct from activities
  assert.ok(home.includes('href="/ekodimission/history"'),'Landing directs to the independent history page');
  assert.ok(home.includes('이번 주 토요모임'));
  assert.ok(!home.includes('href="/ekodimission/history#history-2018"'),'No history timeline on home');
- assert.ok(activities.includes('href="/ekodimission/history#history-2025"'));
- assert.ok(activities.includes('href="/ekodimission/history"'));
+ assert.ok(!activities.includes('href="/ekodimission/history'),'연혁은 머리글 메뉴 하나로만 연결한다(2026-12-27 중복 제거)');
  assert.ok(stories.includes('href="/ekodimission/history"'));
  assert.doesNotMatch(stories,/id="history-2018"|id="history-2025"|MISSION HISTORY · 2018–2026/);
  assert.ok(worker.includes("['/ekodimission/history','/ekodimission-history.page']"));

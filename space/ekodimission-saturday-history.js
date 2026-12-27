@@ -34,20 +34,18 @@
     time.append(strong,yearEl);
     const copy=document.createElement('div');copy.className='mission-activity-row-copy';
     const meta=document.createElement('div');meta.className='mission-activity-row-meta';
-    const badge=document.createElement('span');badge.className='mission-status completed';
-    badge.textContent=meeting.status==='cancelled'?'휴회': '지난 모임 일정';
     const when=document.createElement('span');
-    const date=new Date(meeting.date+'T00:00:00Z');
-    const day=date.toLocaleDateString('ko-KR',{timeZone:'UTC',month:'long',day:'numeric',weekday:'long'});
     const hour=Number(String(meeting.time||'11:00').split(':')[0]);
     const minute=String(meeting.time||'11:00').split(':')[1]||'00';
-    when.textContent=day+' '+(hour>=12?'오후 ':'오전 ')+(hour%12||12)+'시'+(minute==='00'?'':(' '+minute+'분'));
+    when.textContent=(hour>=12?'오후 ':'오전 ')+(hour%12||12)+'시'+(minute==='00'?'':(' '+minute+'분'));
     const venue=document.createElement('span');venue.textContent=meeting.venue||'에코디교회';
-    meta.append(badge,when,venue);
+    if(meeting.status==='cancelled'){
+      const badge=document.createElement('span');badge.className='mission-status completed';badge.textContent='휴회';
+      meta.append(badge);
+    }
+    meta.append(when,venue);
     const title=document.createElement('h3');title.textContent=meeting.title||'토요 성경토론과 함께하는 식사';
-    const description=document.createElement('p');
-    description.textContent=meeting.status==='cancelled'?'이 주의 정기모임은 휴회 일정으로 표시되어 있습니다.':'매주 토요일 · 성경토론과 식사 · 일정 기록';
-    copy.append(meta,title,description);
+    copy.append(meta,title);
     article.append(time,copy);
     return article;
   }
@@ -58,7 +56,7 @@
     loading=true;more.disabled=true;
     const query=new URLSearchParams({year:year.value,month:month.value,limit:'12'});
     if(cursor)query.set('cursor',cursor);
-    report('지난 토요모임 일정을 확인하고 있습니다.');
+    report('불러오는 중입니다.');
     try{
       const response=await fetch(endpoint+'?'+query,{headers:{accept:'application/json'},credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(10000)});
       const data=await response.json().catch(()=>null);
@@ -83,7 +81,7 @@
       }
       cursor=data.nextCursor||'';
       more.hidden=!cursor;
-      report(cursor?'더 오래된 모임 일정도 확인할 수 있습니다.':'표시할 지난 모임 일정을 모두 확인했습니다.');
+      report('');
     }catch(error){
       if(current!==generation)return;
       report(error.message||'지난 모임을 불러오지 못했습니다. 다시 시도해 주세요.');

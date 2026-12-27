@@ -32,6 +32,8 @@
       const activeFromUrl=()=>{
         const hash=decodeURIComponent(location.hash.slice(1));
         if(groupName==='home'&&hash==='mission-updates')return 'notices';
+        // 공유한 지난 모임 주소(#saturday-YYYY-MM-DD)는 토요모임 탭을 연다.
+        if(/^saturday-\d{4}-\d{2}-\d{2}$/.test(hash)&&values.has('saturday'))return 'saturday';
         return values.has(hash)?hash:defaultTab;
       };
       const show=(value)=>{

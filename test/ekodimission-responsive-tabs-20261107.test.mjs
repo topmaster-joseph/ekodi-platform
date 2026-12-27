@@ -87,9 +87,15 @@ test('activity menu opens on volunteer and event list with Christmas 2026 visibl
   assert.ok(activities.indexOf('data-mission-tab="events"')<activities.indexOf('data-mission-tab="saturday"'));
   assert.match(activities,/data-mission-tab="events">봉사·행사</);
   assert.match(activities,/data-mission-tab-panel="saturday" hidden>/);
-  for(const k of ['261218-christmas-outreach','261225-christmas-worship','261225-christmas-open-table','261205-coal-delivery'])assert.match(activities,new RegExp('data-event-item data-activity-key="'+k+'"'));
-  assert.match(activities,/href="\/ekodimission\/christmas\/2026#outreach"/);
-  assert.match(activities,/data-activity-key="261225-christmas-2026"/);
+  // 2026-12-27 소유자 지시: 한 활동은 한 번만, 탭 이름을 되풀이하는 제목·설명 없이.
+  const keys=[...activities.matchAll(/data-activity-key="([^"]+)"/g)].map(m=>m[1]);
+  assert.equal(new Set(keys).size,keys.length,'같은 활동을 두 번 싣지 않는다');
+  for(const k of ['261225-christmas-2026','261205-coal-delivery'])assert.ok(keys.includes(k),k);
+  const eventPanel=activities.slice(activities.indexOf('data-mission-tab-panel="events"'),activities.indexOf('data-mission-tab-panel="saturday"'));
+  assert.equal((eventPanel.match(/data-activity-item/g)||[]).length,keys.length,'활동 목록은 봉사·행사 탭 한 곳에만 둔다');
+  assert.equal((activities.match(/href="\/ekodimission\/christmas\/2026"/g)||[]).length,1);
+  assert.doesNotMatch(activities,/<h2|class="eyebrow"|신청 접수|기록 배경/);
+  assert.match(site,/\^saturday-\\d\{4\}-\\d\{2\}-\\d\{2\}\$\/\.test\(hash\)/,'공유한 지난 모임 주소는 토요모임 탭을 연다');
   assert.match(activities,/href="\/volunteer"/);
   assert.match(site,/group\.dataset\.missionTabDefault/);
 });
