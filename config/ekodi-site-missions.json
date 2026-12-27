@@ -30,7 +30,7 @@
     },
     {
       "id": "bible",
-      "officialName": "에코디말씀대화",
+      "officialName": "에코디성경읽기",
       "mission": "우리는 성경의 말씀을 삶의 질문과 함께 읽고 나누며, 깨달음이 사랑과 실천으로 이어지도록 돕는다.",
       "ownerScope": "ekodi-first-party",
       "publication": "requires-site-owned-release"
