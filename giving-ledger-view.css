@@ -108,3 +108,32 @@ body[data-accounting-chrome="site"] main.giving-shell{width:calc(100% - 12px);ma
 .giving-ledger h3{margin:8px 0 4px}
 .gl-head,.gl-row{padding:6px 8px}
 }
+
+/* 2026-12-28 EKODI-DESIGN-TAB-PHOTO-001: 실사 히어로 + 탭으로 한눈에, 줄간격 축소 */
+.giving-shell[data-giving-accent="church"]{--gl-accent:#24553f;--gl-accent-soft:#e8f0ec}
+.giving-shell[data-giving-accent="mission"]{--gl-accent:#1d6a86;--gl-accent-soft:#e6f1f5}
+.giving-hero{position:relative;margin:0 0 10px;border-radius:16px;overflow:hidden;min-height:180px;background:#1d2a24;box-shadow:0 10px 28px rgba(16,30,24,.16)}
+.giving-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 40%}
+.giving-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,20,16,.05) 20%,rgba(10,20,16,.78) 100%)}
+.giving-hero-text{position:relative;z-index:1;display:flex;flex-direction:column;justify-content:flex-end;min-height:180px;padding:16px 18px;color:#fff}
+.giving-hero-text h1{margin:0;color:#fff!important;font-size:clamp(24px,5.5vw,36px);line-height:1.15;letter-spacing:-.01em}
+.giving-hero-text p{margin:4px 0 0;max-width:46em;color:rgba(255,255,255,.9)!important;font-size:.86rem;line-height:1.45}
+.giving-ledger{border-radius:16px;border-color:#e3e9e5;box-shadow:0 6px 20px rgba(16,30,24,.06)}
+.giving-ledger .giving-tabs{display:flex!important;flex-wrap:wrap!important;gap:6px;margin:8px 0 4px;overflow:visible}
+.giving-ledger .giving-tabs button{flex:1 1 auto!important;min-height:40px;padding:0 14px;border:1px solid #d5ded8;border-radius:999px;background:#fff;color:#22302a;font-weight:700;font-size:.9rem;white-space:normal;word-break:keep-all;cursor:pointer;transition:background .15s,color .15s}
+.giving-ledger .giving-tabs button[aria-selected="true"]{background:var(--gl-accent,#24553f);border-color:var(--gl-accent,#24553f);color:#fff}
+.giving-ledger .giving-tabs button:focus-visible{outline:3px solid var(--gl-accent-soft,#e8f0ec);outline-offset:2px}
+.giving-ledger .giving-controls{grid-template-columns:1fr;margin:6px 0}
+.giving-ledger .giving-year{max-width:280px}
+.giving-ledger h3{color:var(--gl-accent,#24553f)}
+.giving-table th{background:var(--gl-accent-soft,#f4f7f5)}
+.gl-head{background:var(--gl-accent-soft,#f4f7f5)!important}
+.giving-ledger .giving-head{border-bottom:1px solid #eef2ef;padding-bottom:6px}
+@media (min-width:761px){.giving-hero,.giving-hero-text{min-height:240px}.giving-hero-text{padding:22px 26px}}
+@media (max-width:760px){
+.giving-hero{border-radius:12px;margin:0 0 8px}
+.giving-ledger{border-radius:12px}
+.giving-ledger .giving-tabs button{min-height:38px;padding:0 10px;font-size:.86rem}
+.giving-panel h3{margin:6px 0 4px}
+}
+@media (prefers-reduced-motion:reduce){.giving-ledger .giving-tabs button{transition:none}}
