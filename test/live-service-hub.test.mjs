@@ -68,5 +68,22 @@ test('Live special handler preserves the platform slash-parity contract',async()
   assert.ok(source.includes("if(url.pathname==='/live'){const target=new URL(request.url);target.pathname='/live/'"));
   assert.ok(source.includes("status:308"));
   assert.ok(source.includes("x-ekodi-route':'live-canonical-slash'"));
-  assert.ok(source.includes("if(url.pathname==='/live/')return liveShell(liveServicePage());"));
+  assert.ok(source.includes("if(url.pathname==='/live/')return liveShell(liveServicePage({lang:url.searchParams.get('lang')==='zh'?'zh':'ko'}));"));
+  assert.ok(source.includes("if(url.pathname==='/wechat/')return liveShell(liveServicePage({lang:'zh'}));"));
+  assert.ok(source.includes("x-ekodi-route':'wechat-canonical-slash'"));
+});
+
+test('EKODI broadcast platform hub: live status, meeting entrance per site, and a Chinese/WeChat mode', async () => {
+  const ko = await liveServicePage().text();
+  for (const tenant of realtimeTenantList()) assert.match(ko, new RegExp(`data-live-tenant="${escapeRe(tenant.apiTenant)}"`), tenant.id);
+  assert.match(ko, /href="\/meet\/church\/"/);
+  assert.match(ko, /\/api\/realtime\/live\?tenant=/);
+  assert.match(ko, /href="\/wechat\/"/);
+  const zhResponse = liveServicePage({ lang: 'zh' });
+  assert.equal(zhResponse.headers.get('x-ekodi-route'), 'live-service-hub-zh');
+  const zh = await zhResponse.text();
+  assert.match(zh, /<html lang="zh-CN">/);
+  assert.match(zh, /在浏览器中打开/);
+  assert.match(zh, /每周日 10:00/, 'Beijing time is one hour behind KST');
+  assert.match(zh, /<link rel="canonical" href="https:\/\/ekodi\.kr\/wechat\/">/);
 });

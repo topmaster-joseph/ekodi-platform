@@ -91,8 +91,8 @@ test('contacts consent reuses the EKODI Mail Google client with only the contact
   const payload = Buffer.from(JSON.stringify({ email: 'Topmaster.Joseph@gmail.com', email_verified: true })).toString('base64url');
   assert.equal(emailFromGoogleIdToken(`x.${payload}.y`), 'topmaster.joseph@gmail.com');
   const control = read('mail-control.js');
-  assert.match(control, /\['read','send','read_send','contacts'\]/);
-  assert.match(control, /if\(capability!=='contacts'\)await env\.DB\.prepare\("UPDATE mail_accounts SET connection_status='pending_oauth'/);
+  assert.match(control, /\['read','send','read_send','contacts','photos'\]/);
+  assert.match(control, /if\(capability!=='contacts'&&capability!=='photos'\)await env\.DB\.prepare\("UPDATE mail_accounts SET connection_status='pending_oauth'/);
   assert.match(control, /stateRow\.capability==='contacts'&&!hasGoogleContactsScope\(scopes\)/);
   assert.match(control, /new URL\('https:\/\/ekodi\.kr\/mail\/contacts\/'\)/); // 2026-12-23 주소록 경로 이동
   assert.match(control, /if\(back!=='contacts'\)return callbackHtml\(message,ok\)/);
@@ -182,7 +182,7 @@ test('contacts stays in the same light workspace as mail even when the phone is 
   const css = read('my/contacts/styles.css');
   assert.match(html, /<meta name="color-scheme" content="only light">/);
   assert.match(html, /data-ekodi-feature="contacts-book"/);
-  assert.match(html, /contacts\/styles\.css\?v=20261226-dense-1/);
+  assert.match(html, /contacts\/styles\.css\?v=20261228-contacts-card-1/);
   // 2026-12-23 소유자 지시(업무함 화면 설정 동일하게): 주소록만 어두워지지 않게 하고, 브라우저의 강제 어둡게도 막는다.
   assert.doesNotMatch(css, /prefers-color-scheme:dark/);
   assert.match(css, /html\[data-mhub-frame\]\[lang\]\{color-scheme:only light!important\}/);

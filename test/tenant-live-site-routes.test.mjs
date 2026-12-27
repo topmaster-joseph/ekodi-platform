@@ -91,8 +91,14 @@ test('canonical /live and /live/admin are owned by the apex Live service',async(
   assert.equal(hub.headers.get('location'),null);
   assert.equal(hub.headers.get('x-ekodi-route'),'live-service-hub');
   const hubHtml=await hub.text();
-  assert.match(hubHtml,/라이브 방송 전문서비스|LIVE BROADCAST PROFESSIONAL SERVICE/);
+  assert.match(hubHtml,/에코디방송|EKODI BROADCAST PLATFORM/);
   assert.doesNotMatch(hubHtml,/EKODI Auth/);
+  const wechat=await platformRouter.fetch(new Request('https://ekodi.kr/wechat/'),{});
+  assert.equal(wechat.status,200);
+  assert.equal(wechat.headers.get('x-ekodi-route'),'live-service-hub-zh');
+  const bare=await platformRouter.fetch(new Request('https://ekodi.kr/wechat'),{});
+  assert.equal(bare.status,308);
+  assert.equal(bare.headers.get('location'),'https://ekodi.kr/wechat/');
 
   const admin=await platformRouter.fetch(new Request('https://ekodi.kr/live/admin'),{});
   assert.equal(admin.status,200);

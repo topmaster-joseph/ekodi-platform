@@ -89,9 +89,17 @@ export const shareSchema=env=>env.DB.prepare(`CREATE TABLE IF NOT EXISTS ekodi_m
   updated_at TEXT NOT NULL, PRIMARY KEY(board_id,meeting_date))`);
 export const shareSeeds=(env,boardId,stamp)=>Object.entries(MISSION_SHARE_SEEDS).map(([date,sections])=>env.DB.prepare(
   'INSERT OR IGNORE INTO ekodi_mission_saturday_event_share (board_id,meeting_date,sections_json,is_open,updated_at) VALUES (?,?,?,0,?)').bind(boardId,date,JSON.stringify(sections),stamp));
-export async function readShare(env,boardId,date){
+// 2026-12-27 대표 지시: 모임 자료는 시작 1시간 전에 자동 공개하고, 지난 모임도 모두 공개한다. 취소된 행사는 열지 않으며,
+// 자동 공개 시각 뒤에 관리자가 직접 비공개로 저장했으면 그 결정을 따른다.
+const AUTO_OPEN_SINCE=Date.parse('2026-12-27T15:00:00Z'); // 이 규칙이 생기기 전의 비공개는 관리자의 결정이 아니라 검토 대기였다.
+export function shareAutoOpen(event,updatedAt,at=Date.now()){
+  if(!event||event.status==='cancelled')return false;
+  const opens=Date.parse(event.meeting_date+'T'+event.starts_at+':00+09:00')-3600000;
+  return Number.isFinite(opens)&&at>=opens&&!(Date.parse(updatedAt)>=Math.max(opens,AUTO_OPEN_SINCE));
+}
+export async function readShare(env,boardId,date,event=null){
   const row=await env.DB.prepare('SELECT sections_json,is_open,updated_at FROM ekodi_mission_saturday_event_share WHERE board_id=? AND meeting_date=?').bind(boardId,date).first();
   if(!row)return null;
   let sections=[];try{sections=shareSections(JSON.parse(row.sections_json))||[];}catch{}
-  return {open:Number(row.is_open)===1,sections,updatedAt:row.updated_at};
+  return {open:Number(row.is_open)===1||shareAutoOpen(event,row.updated_at),sections,updatedAt:row.updated_at};
 }

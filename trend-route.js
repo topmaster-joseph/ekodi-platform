@@ -77,7 +77,8 @@ export function sourcesWithStatus(env={},snapshot=null){
     if(KEYED[s.id])return {...s,mode:KEYED[s.id](env)||'credential_required'};
     const f=SNAPSHOT_FIELDS[s.id];
     if(f&&snapshot?.topics){const rows=Object.values(snapshot.topics),ok=rows.filter(r=>r[f]&&(!Array.isArray(r[f])||r[f].length)).length;
-      if(rows.length&&ok===0)return {...s,mode:'upstream_limited',note:s.note+` · 최근 수집(${snapshot.generatedAt.slice(0,10)})에서 원출처가 응답하지 않음(접속 제한) — 매일 자동 재시도`};
+      // A source that answered for fewer than half the topics is not presented as live.
+      if(rows.length&&ok*2<rows.length)return {...s,mode:'upstream_limited',note:s.note+` · 최근 수집(${snapshot.generatedAt.slice(0,10)})에서 원출처가 대부분 응답하지 않음(접속 제한, ${ok}/${rows.length}개 주제 성공) — 매일 자동 재시도`};
       if(rows.length)return {...s,note:s.note+` · 최근 수집 ${ok}/${rows.length}개 주제 성공`};}
     return s;
   });

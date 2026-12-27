@@ -184,7 +184,7 @@ test('contacts page has an owner-session 에코디 명령 tab wired to the comma
   assert.match(html, /data-tab="command"/);
   assert.match(html, /data-panel="command"/);
   assert.match(app, /mountCommand\(\{sb,/);
-  assert.match(app, /'google','command'\]\.includes/);
+  assert.match(app, /'google','card','command'\]\.includes/);
   assert.match(cmd, /'idempotency-key':pendingKey/);
   assert.match(cmd, /owner:'self'/);
   assert.doesNotMatch(cmd, /localStorage|sessionStorage|console\.log/);
@@ -285,4 +285,22 @@ test('contacts list toolbar: search + 새 연락처 on one row, 전체 + 분류 
   assert.match(html, /<div class="ct-bar">\s*<div id="groupChips"[^>]*><\/div>\s*<select id="groupFilter"/);
   const css = readFileSync(new URL('../my/contacts/styles.css', import.meta.url), 'utf8');
   assert.match(css, /\.ct-bar #search\{[^}]*padding:10px 12px 10px 14px!important/);
+});
+
+test('명함 tab reuses EKODI digital card: share link, received contacts, prefill without guessing category', async () => {
+  const html = readFileSync(new URL('../my/contacts/index.html', import.meta.url), 'utf8');
+  assert.match(html, /data-tab="card"[^>]*>명함</);
+  assert.match(html, /id="cardInbox"/);
+  const card = readFileSync(new URL('../my/contacts/card.js', import.meta.url), 'utf8');
+  assert.match(card, /rpc\('get_my_contact_exchanges',\{p_limit:50\}\)/);
+  assert.match(card, /rpc\('get_my_public_profile'\)/);
+  const { exchangeToForm, isRegistered, yymmdd } = await import('../my/contacts/card.js');
+  const f = exchangeToForm({ name: '갑', affiliation: '가나상회', title: '대표', phone: '010-0000-1111', email: 'a@example.test', last_shared_at: '2026-12-27T16:30:00Z' });
+  assert.deepEqual([f.org, f.title, f.name, f.phone, f.logDate, f.logText], ['가나상회', '대표', '갑', '010-0000-1111', '261228', '디지털 명함 교환.']);
+  assert.equal('category' in f, false);
+  assert.equal(isRegistered({ phone: '010-0000-1111' }, [{ phones: [{ value: '01000001111' }] }]), true);
+  assert.equal(isRegistered({ phone: '' }, [{ phones: [{ value: '01000001111' }] }]), false);
+  assert.equal(yymmdd('bad'), '');
+  const cmd = readFileSync(new URL('../my/contacts/command.js', import.meta.url), 'utf8');
+  assert.match(cmd, /return \{prefill,async open\(\)/);
 });

@@ -25,6 +25,7 @@ const state = {
 };
 
 function persist() {
+  scheduleSettingsSync();
   writeStore({ mode: state.mode, startYear: state.startYear, tz: state.tz, done: [...state.done], font: state.font, theme: state.theme });
 }
 function options() { return { mode: state.mode, startYear: state.startYear }; }
@@ -73,8 +74,7 @@ function readingItem(date, reading, large) {
   const box = el('input', { type: 'checkbox', 'aria-label': `${reading.label} 읽음` });
   box.checked = state.done.has(key);
   box.addEventListener('change', () => {
-    if (box.checked) state.done.add(key); else state.done.delete(key);
-    persist();
+    setDone(key, box.checked);
     renderProgress();
     renderMonth();
   });
@@ -167,8 +167,8 @@ function renderMonth() {
         const box = el('input', { type: 'checkbox', 'aria-label': `${row.date} ${r.label} 읽음` });
         box.checked = state.done.has(key);
         box.addEventListener('change', () => {
-          if (box.checked) state.done.add(key); else state.done.delete(key);
-          persist(); renderProgress(); renderToday();
+          setDone(key, box.checked);
+          renderProgress(); renderToday();
         });
         const btn = el('button', { type: 'button', class: 'plan-link' }, r.label);
         btn.addEventListener('click', () => openReading(r));
@@ -217,6 +217,97 @@ function bindControls() {
   $('readerClose').addEventListener('click', () => { $('readerSection').hidden = true; });
 }
 
+// ---- 에코디ID 저장 (로그인 시) — 서버 오류·미배포 시 이 기기 저장으로 안전하게 유지 ----
+const cfg = window.EKODI_BIBLE_CONFIG || {};
+const sync = { sb: null, user: null, ready: false, settingsTimer: 0 };
+
+function setSyncStatus(text, showLogin = false) {
+  $('syncStatus').textContent = text;
+  $('syncLogin').hidden = !showLogin;
+}
+
+function setDone(key, done) {
+  if (done) state.done.add(key); else state.done.delete(key);
+  persist();
+  if (!sync.ready) return;
+  const [date, column] = key.split('|');
+  const query = done
+    ? sync.sb.from('bible_reading_progress').upsert({ user_id: sync.user.id, plan_id: 'mccheyne', reading_date: date, column_id: column }, { onConflict: 'user_id,plan_id,reading_date,column_id', ignoreDuplicates: true })
+    : sync.sb.from('bible_reading_progress').delete().eq('user_id', sync.user.id).eq('plan_id', 'mccheyne').eq('reading_date', date).eq('column_id', column);
+  query.then(({ error }) => { if (error) setSyncStatus('저장 연결이 잠시 끊겼습니다 · 이 기기에는 저장됨'); });
+}
+
+function scheduleSettingsSync() {
+  if (!sync.ready) return;
+  clearTimeout(sync.settingsTimer);
+  sync.settingsTimer = setTimeout(() => {
+    sync.sb.from('bible_reading_settings').upsert({ user_id: sync.user.id, plan_id: 'mccheyne', mode: state.mode, start_year: state.startYear, timezone: state.tz, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
+      .then(({ error }) => { if (error) setSyncStatus('설정 저장이 잠시 끊겼습니다 · 이 기기에는 저장됨'); });
+  }, 600);
+}
+
+function loginUrl() {
+  const url = new URL(cfg.authUrl || 'https://ekodi.kr/auth/?site=bible');
+  url.searchParams.set('site', 'bible');
+  url.searchParams.set('return_to', `${location.origin}${location.pathname}`);
+  return url.href;
+}
+
+async function startSync() {
+  if (!(cfg.dataEnabled && cfg.supabaseUrl && cfg.supabasePublishableKey)) return;
+  $('syncLogin').addEventListener('click', () => location.assign(loginUrl()));
+  try {
+    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+    sync.sb = createClient(cfg.supabaseUrl, cfg.supabasePublishableKey, { auth: { detectSessionInUrl: true, persistSession: true } });
+    const params = new URLSearchParams(location.hash.slice(1));
+    if (params.get('ekodi_token')) {
+      await sync.sb.auth.verifyOtp({ token_hash: params.get('ekodi_token'), type: params.get('ekodi_type') || 'email' });
+      history.replaceState({}, document.title, location.pathname);
+    }
+    const { data } = await sync.sb.auth.getSession();
+    sync.user = data.session?.user || null;
+    if (!sync.user) { setSyncStatus('이 기기에 저장됩니다 · 로그인하면 다른 기기에서도 이어집니다', true); return; }
+    const [rows, settings] = await Promise.all([
+      sync.sb.from('bible_reading_progress').select('reading_date,column_id').eq('user_id', sync.user.id).eq('plan_id', 'mccheyne').limit(20000),
+      sync.sb.from('bible_reading_settings').select('mode,start_year,timezone').eq('user_id', sync.user.id).maybeSingle(),
+    ]);
+    if (rows.error || settings.error) { setSyncStatus('에코디ID 저장 준비 중 · 지금은 이 기기에 저장됩니다'); return; }
+    const server = new Set(rows.data.map(r => `${r.reading_date}|${r.column_id}`));
+    const localOnly = [...state.done].filter(k => !server.has(k) && /^\d{4}-\d{2}-\d{2}\|(family|secret)-[12]$/.test(k));
+    for (const k of server) state.done.add(k);
+    if (settings.data) {
+      state.mode = settings.data.mode === 'two-year' ? 'two-year' : 'one-year';
+      state.startYear = Number(settings.data.start_year) || state.startYear;
+      state.tz = safeTimezone(settings.data.timezone);
+    }
+    sync.ready = true;
+    if (localOnly.length) {
+      const payload = localOnly.map(k => { const [d, c] = k.split('|'); return { user_id: sync.user.id, plan_id: 'mccheyne', reading_date: d, column_id: c }; });
+      const { error } = await sync.sb.from('bible_reading_progress').upsert(payload, { onConflict: 'user_id,plan_id,reading_date,column_id', ignoreDuplicates: true });
+      if (error) setSyncStatus('일부 기록을 올리지 못했습니다 · 이 기기에는 저장됨');
+    }
+    if (!settings.data) scheduleSettingsSync();
+    persist();
+    syncControls();
+    state.view = null;
+    renderAll();
+    const name = sync.user.user_metadata?.full_name || sync.user.user_metadata?.name || sync.user.email?.split('@')[0] || '에코디 회원';
+    setSyncStatus(`${name}님의 에코디ID에 저장됩니다 · 다른 기기에서도 이어집니다`);
+  } catch {
+    sync.ready = false;
+    setSyncStatus('에코디ID 연결을 하지 못했습니다 · 이 기기에 저장됩니다');
+  }
+}
+
+function syncControls() {
+  $('planMode').value = state.mode;
+  $('planStartYear').value = String(state.startYear);
+  $('startYearLabel').hidden = state.mode !== 'two-year';
+  const tzSelect = $('planTimezone');
+  if (![...tzSelect.options].some(o => o.value === state.tz)) tzSelect.append(el('option', { value: state.tz }, state.tz));
+  tzSelect.value = state.tz;
+}
+
 async function boot() {
   applyView();
   bindControls();
@@ -227,6 +318,7 @@ async function boot() {
     const p = state.plan.provenance;
     $('provenanceText').textContent = `읽기표 데이터: ${p.dataset} (${p.license}), 날짜별 표본을 BibleGateway 맥체인 표와 교차 확인 · 변환 ${p.convertedAt}`;
     renderAll();
+    await startSync();
   } catch {
     $('todayMeta').textContent = '읽기표를 불러오지 못했습니다. 새로고침해 주세요.';
   }

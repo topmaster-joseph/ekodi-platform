@@ -33,5 +33,16 @@ test('토요모임을 더하되 규칙은 그대로다',()=>{
   assert.match(sat,/revoke all on function public\.church_worship_auto_publish\(timestamptz\) from public,anon,authenticated,service_role;/);
   assert.match(sat,/'\*\/5 15-23 \* \* 5'/);
   assert.doesNotMatch(sat,/\b(drop|delete|truncate|create policy|grant)\b/i);
-  assert.match(yml,/MIGRATION: supabase\/migrations\/20261226150000_mission_saturday_auto_publish\.sql/);
+});
+
+// MEETING-PUBLISH-AFTER-001 (2026-12-27 소유자 지시): 지난 지 1시간이 넘은 모임 자료는 모두 공개.
+const after=readFileSync(new URL('../supabase/migrations/20261227150000_meeting_publish_after.sql',import.meta.url),'utf8');
+test('지난 모임은 1시간 뒤 공개하고, 처리한 뒤 비공개로 돌린 자료는 다시 열지 않는다',()=>{
+  assert.match(after,/service_date<=local_now::date and auto_published_at is null/);
+  assert.match(after,/church_worship_start_minutes\(service_time\)\+60/);
+  assert.match(after,/created_at <= p_now - interval '1 hour'/);
+  assert.match(after,/cron\.schedule\('meeting-publish-after','7 \* \* \* \*'/);
+  assert.match(after,/revoke all on function public\.church_worship_auto_publish\(timestamptz\) from public,anon,authenticated,service_role;/);
+  assert.doesNotMatch(after,/\b(drop|delete|truncate|create policy|grant)\b/i);
+  assert.match(yml,/MIGRATION: supabase\/migrations\/20261227150000_meeting_publish_after\.sql/);
 });
