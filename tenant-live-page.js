@@ -10,7 +10,7 @@ export function tenantLivePage(tenant){
   // 진행자가 넘기는 위치를 시청자가 따라가며, 방송 화면에 PPT·순서지를 겹쳐 내보낼 수 있다(같은 엔진, 자료만 사이트별).
   const guideShell=churchShell||missionShell;
   const guideOrg=churchShell?'에코디교회':'에코디선교회';
-  const assetVersion='20261225-site-session-refresh';
+  const assetVersion='20261228-worship-layout';
   const shellHead=churchShell?'<link rel="stylesheet" href="/tenant-live-church.css">':missionShell?'<link rel="stylesheet" href="/ekodimission/assets/shell.css"><link rel="stylesheet" href="/tenant-live-church.css">':'';
   const header=churchShell?"<header class=\"church-live-site-header site-header\" id=\"top\">\n    <a class=\"church-live-brand\" href=\"/ekodichurch/\" aria-label=\"에코디교회 홈\"><span class=\"brand-mark\" aria-hidden=\"true\">E</span><span><strong>에코디교회</strong><small>EKODI CHURCH</small></span></a>\n    <button type=\"button\" id=\"churchLiveMenu\" class=\"church-live-menu\" aria-controls=\"churchLiveNav\" aria-expanded=\"false\" aria-label=\"메뉴 열기\"><span></span><span></span></button>\n    <nav id=\"churchLiveNav\" aria-label=\"에코디교회 주요 메뉴\">\n      <a href=\"/ekodichurch/#worship\">예배안내</a>\n      <a href=\"/ekodichurch/#online\" aria-current=\"page\">온라인</a>\n      <a href=\"/ekodichurch/#location\">오시는 길</a>\n      <a href=\"/qtin/church\">큐티인 신청</a>\n      <a href=\"/ekodichurch/my/\">마이페이지</a>\n    </nav>\n    <div class=\"church-live-actions\"><span id=\"liveState\">방송 확인 중</span><a href=\"/ekodichurch/#online\">교회 홈</a></div>\n  </header>"
     :missionShell
@@ -86,7 +86,8 @@ ${header}
       <button id="presenterOverlaySource" class="source-card" type="button" draggable="true"><b>발표자</b><span>화면에 추가</span></button>
       <button id="chatOverlaySource" class="source-card" type="button" draggable="true"><b>채팅</b><span>화면에 추가</span></button>${guideShell?`
       <button id="slidesOverlaySource" class="source-card" type="button" draggable="true"><b>PPT</b><span>화면에 추가</span></button>
-      <button id="orderOverlaySource" class="source-card" type="button" draggable="true"><b>순서지</b><span>화면에 추가</span></button>`:''}
+      <button id="orderOverlaySource" class="source-card" type="button" draggable="true"><b>순서지</b><span>화면에 추가</span></button>
+      <button id="worshipLayoutSource" class="source-card source-card-wide" type="button" aria-pressed="true" title="왼쪽 3분의 2: 순서·말씀·악보 / 오른쪽 위: 방송 제목 / 오른쪽 아래: 인도자 카메라"><b>예배 배치</b><span>켜짐 · 끄기</span></button>`:''}
       <div class="camera-connect"><select id="extraCameraSelect" aria-label="이 기기 추가 카메라"><option value="">이 기기 카메라</option></select><button id="connectExtraCameraButton" type="button">연결</button></div>
       <div id="extraCameraSources" class="source-list"></div>
     </details>

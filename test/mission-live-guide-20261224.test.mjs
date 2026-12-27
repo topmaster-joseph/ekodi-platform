@@ -34,7 +34,7 @@ test('선교회 라이브 화면: 안내(순서지·PPT·나눔원고)·진행 �
     for (const id of ['churchLiveGuide', 'churchGuideOrderList', 'churchGuideSlidesTab', 'churchGuideScriptTab', 'churchGuideScriptBody', 'churchHostGuide', 'churchHostNext', 'slidesOverlaySource', 'orderOverlaySource']) assert.match(html, new RegExp(`id="${id}"`), id);
     assert.match(html, /토요모임 진행 안내/); assert.match(html, /선교회 모임준비실 · 순서지 검토·공개/);
     assert.match(html, /href="\/tenant-live-church\.css"/); assert.doesNotMatch(html, /교회 마이페이지 · 예배자료/);
-    assert.match(html, /tenant-live\.js\?v=20261225-site-session-refresh/);
+    assert.match(html, /tenant-live\.js\?v=20261228-worship-layout/);
     assert.doesNotMatch(church, /churchGuideScriptTab/); assert.match(church, /id="slidesOverlaySource"/);
   });
 });
@@ -69,4 +69,18 @@ test('커서 API: 시청자는 읽기, 로그인 없는 변경은 거절, 방송
   room.status = 'ended';
   assert.equal((await call(env, 'PUT', { deckId: 'saturday-2026-12-26', index: 4 })).status, 409);
   assert.equal((await call(env, 'DELETE')).status, 405);
+});
+
+// LIVE-WORSHIP-LAYOUT-001 (2026-12-28 소유자 지시): 예배 배치 — 왼쪽 2/3 순서·말씀·악보, 오른쪽 위 제목, 오른쪽 아래 인도자 카메라.
+test('worship layout composes left two-thirds guide, right-top title and right-bottom camera by default', async () => {
+  const {readFile} = await import('node:fs/promises');
+  const js = await readFile(new URL('../tenant-live.js', import.meta.url), 'utf8');
+  const page = await readFile(new URL('../tenant-live-page.js', import.meta.url), 'utf8');
+  assert.match(js, /function drawWorshipLayout\(ctx,w,h,camera\)/);
+  assert.match(js, /leftW=Math\.round\(w\*2\/3\)/);
+  assert.match(js, /drawCovered\(ctx,camera,rightX,cy,rightW,ch\)/);
+  assert.match(js, /if\(state\.worshipLayout&&!\(state\.screen&&screen\?\.videoWidth\)\)/);
+  assert.match(js, /image:typeof slide\?\.image==='string'\?slide\.image:''/);
+  assert.match(js, /if\(\$\('worshipLayoutSource'\)\)\{state\.worshipLayout=true;/);
+  assert.match(page, /id="worshipLayoutSource"[^>]*><b>예배 배치<\/b>/);
 });
