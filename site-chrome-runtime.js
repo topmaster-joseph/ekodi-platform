@@ -4,7 +4,7 @@ import { siteChromeDefaults } from './config/site-chrome-defaults.js';
 import { tenantAdminCan, TENANT_ADMIN_CAPABILITIES } from './tenant-admin-policy.js';
 import { applyAccessToMenu, readAccessRules } from './access-matrix-core.js';
 import { minutesEnabledSites, minutesSite, withMinutesMenu } from './workspace-minutes-core.js';
-import { withLiveMenu } from './site-live-menu.js';
+import { withLiveMenu, withGrowthMenu } from './site-live-menu.js';
 import { layoutSiteAdminHub } from './site-admin-hub-layout.js';
 import { siteMemberMenu, siteMemberSubject, siteAdminHubMenu, siteAdminHubPath, siteMyPageUrl, siteRoleLabel, siteAdminHubMenuForSite, platformAdminMyMenu, siteHasMyPage, siteParticipation, siteMemberSpace, SITE_MEMBER_MENUS, SITE_MYPAGE_VERSION, praiseService, withPraiseMenu } from './site-member-menu.js';
 
@@ -267,7 +267,7 @@ async function siteAccessWithModules(env, body, who = {}) {
     body.memberMenu = applyAccessToMenu(body.memberMenu, rules, email);
   }
   // SITE-ADMIN-HUB-SPLIT-001: 권한을 모두 거른 뒤 마지막에 화면 배치(1차 기능 · 2차 세부)만 나눈다.
-  body.adminHub = layoutSiteAdminHub(body.adminHub, body.subjectKey);
+  body.adminHub = withGrowthMenu(layoutSiteAdminHub(body.adminHub, body.subjectKey), body.subjectKey);
   if (body.myPage && await canEditPraise(who, praiseService(body.subjectKey))) body.adminHub = withPraiseMenu(body.adminHub, body.subjectKey);
   return siteAccessResponse(body);
 }
@@ -323,7 +323,7 @@ export function siteAdminCatalog({tenants=[],minutesSites=new Set()}={}){
     const hubPath=siteAdminHubPath(subjectKey);
     // SITE-ADMIN-SAME-DESIGN-001: 사이트관리 탭과 같은 배치(1차 기능 · 2차 세부)로 돌려준다.
     const withModules=minutesSites.has(minutesSite(subjectKey))?withMinutesMenu(projection.adminHub,subjectKey):projection.adminHub;
-    const hub=layoutSiteAdminHub(withLiveMenu(withModules,subjectKey),subjectKey);
+    const hub=withGrowthMenu(layoutSiteAdminHub(withLiveMenu(withModules,subjectKey),subjectKey),subjectKey);
     const groups=Array.isArray(hub?.groups)?hub.groups:[];
     sites.push({subject:subjectKey,label:projection.myPage.label||label||`/${subjectKey}`,myUrl,adminRoot,hasMyPage:projection.myPage.enabled===true,
       siteEntry:siteManagementEntry(myUrl,hubPath||adminRoot),kind:tenant?'workspace':STORE_ONLY_SITES.includes(subjectKey)?'store':'service',groups,aliases:hub?.aliases||{}});

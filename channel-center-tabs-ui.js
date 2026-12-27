@@ -6,6 +6,7 @@
 export const CHANNEL_CENTER_TABS_CSS = `.channel-workbench{grid-template-columns:minmax(0,1fr)!important}.channel-workbench .channel-table-wrap{overflow-x:auto}.cct-panel>*{box-sizing:border-box;max-width:100%}.cct-panel>*+*{margin-top:14px}.cct-panel .design-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}.cct-panel .design-field{min-width:0;box-sizing:border-box}.cct-panel .design-field select{max-width:100%}.cct-panel .design-field input:not([type=checkbox]){width:100%;min-height:40px;padding:6px 10px;border:1px solid #cfd8cb;border-radius:9px;font:inherit;box-sizing:border-box}
 .cct-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;padding:0 0 10px;border-bottom:1px solid #e4e9e1}
 .cct-tabs button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 12px;border:1px solid #cfd8cb;border-radius:9px;background:#fff;color:#24412f;font-weight:750;font-size:13px;cursor:pointer;word-break:keep-all}
+.cct-tabs button[hidden]{display:none}
 .cct-tabs button[aria-selected="true"]{background:#24412f;border-color:#24412f;color:#fff}
 .cct-tabs .cct-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#eef3ea;color:#24412f;font-size:11px}
 .cct-tabs button[aria-selected="true"] .cct-count{background:rgba(255,255,255,.22);color:#fff}
@@ -122,6 +123,8 @@ export function mountChannelCenterTabs(workbench, { linkHtml = '', problems = 0,
     const button = document.createElement('button');
     button.type = 'button'; button.setAttribute('role', 'tab'); button.dataset.cctTab = id;
     button.textContent = label;
+    // CHANNEL-TABS-SPLIT-001 (2026-12-27 소유자 지시): 송출은 「방송설정」의 송출 탭 하나로. 버튼은 숨기고 다른 메뉴가 이 칸을 열 수 있게만 남긴다.
+    if (id === 'live') button.hidden = true;
     if (id === 'links') { const count = document.createElement('span'); count.className = 'cct-count' + (problems ? ' bad' : ''); count.textContent = String(problems); button.append(count); }
     nav.append(button);
   }
@@ -130,6 +133,8 @@ export function mountChannelCenterTabs(workbench, { linkHtml = '', problems = 0,
   let anchor = nav;
   for (const panel of panels.values()) { anchor.after(panel); anchor = panel; }
   for (const leftover of workbench.querySelectorAll('.channel-main-grid')) if (!leftover.querySelector('*:not(.channel-main-column)') && !leftover.textContent.trim()) leftover.remove();
+  // 별도 메뉴로 나간 칸은 「마지막에 본 탭」으로 기억하지 않는다(채널관리를 열면 채널관리가 보이게).
+  const SEPARATE = new Set(['live', 'growth']);
   const select = (id, remember) => {
     if (!panels.has(id)) id = panels.keys().next().value; // 예전 주소 #ch=connect 는 첫 탭(채널 계정)으로.
     const live = id === 'live' ? panels.get('live')?.querySelector('iframe') : null;
@@ -139,19 +144,19 @@ export function mountChannelCenterTabs(workbench, { linkHtml = '', problems = 0,
       const on = button.dataset.cctTab === id;
       button.setAttribute('aria-selected', String(on)); button.tabIndex = on ? 0 : -1;
     }
-    if (!remember) return;
+    if (!remember || SEPARATE.has(id)) return;
     try { sessionStorage.setItem('ekodi-channel-center-tab', id); } catch {}
     try { if (history.replaceState) history.replaceState(history.state, '', `${location.pathname}${location.search}#ch=${id}`); } catch {}
   };
   nav.addEventListener('click', event => { const button = event.target.closest('[data-cct-tab]'); if (button) select(button.dataset.cctTab, true); });
   nav.addEventListener('keydown', event => {
     if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
-    const buttons = [...nav.querySelectorAll('[data-cct-tab]')], index = buttons.indexOf(document.activeElement);
+    const buttons = [...nav.querySelectorAll('[data-cct-tab]:not([hidden])')], index = buttons.indexOf(document.activeElement);
     if (index < 0) return;
     const next = buttons[(index + (event.key === 'ArrowRight' ? 1 : buttons.length - 1)) % buttons.length];
     next.focus(); select(next.dataset.cctTab, true);
   });
   let initial = (location.hash.match(/^#ch=([a-z]+)/) || [])[1];
-  if (!initial) { try { initial = sessionStorage.getItem('ekodi-channel-center-tab') || ''; } catch { initial = ''; } }
+  if (!initial) { try { initial = sessionStorage.getItem('ekodi-channel-center-tab') || ''; } catch { initial = ''; } if (SEPARATE.has(initial)) initial = ''; }
   select(initial || 'overview', false);
 }
