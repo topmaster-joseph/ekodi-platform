@@ -17,7 +17,27 @@ test('source link check reports each source once, classifies failures and caches
   assert.equal(by['world-bank'].ok, true);
   const again = await checkSourceLinks({ fetchImpl, now: 2000 });
   assert.equal(again.cache, 'hit');
-  assert.equal(calls, sources.length, 'cached: no second round of upstream calls');
+  assert.equal(calls, sources.length + 2, 'one browser-header retry per failed source only; cached: no second round');
+  resetStatsLinkCache();
+});
+
+test('Korean institution blocks (520~530, timeout, 403) are restricted, not failed; broken URLs stay failed; browser retry can pass', async () => {
+  // 2026-12-27 운영: 소상공인365 HTTP 520, 지방재정365 시간초과가 「연결 실패」로 보였다.
+  resetStatsLinkCache();
+  const fetchImpl = async (url, init) => {
+    const browser = /Mozilla/.test(init.headers['user-agent']);
+    if (url.includes('bigdata.sbiz')) return new Response('', { status: 520 });
+    if (url.includes('lofin365')) throw Object.assign(new Error('t'), { name: 'TimeoutError' });
+    if (url.includes('kosis')) return new Response('', { status: 404 });
+    if (url.includes('ecos')) return new Response('', { status: browser ? 200 : 403 });
+    return new Response('', { status: 200 });
+  };
+  const by = Object.fromEntries((await checkSourceLinks({ fetchImpl, now: 5000 })).links.map(x => [x.id, x]));
+  assert.deepEqual([by.sbiz365.ok, by.sbiz365.status, by.sbiz365.restricted], [false, 520, true]);
+  assert.deepEqual([by.lofin365.ok, by.lofin365.error, by.lofin365.restricted], [false, 'timeout', true]);
+  assert.deepEqual([by.kosis.ok, by.kosis.status, by.kosis.restricted], [false, 404, undefined]);
+  assert.deepEqual([by.ecos.ok, by.ecos.status], [true, 200]);
+  assert.match(STATS_JS, /const blocked=x\.restricted\|\|\[401,403,405,429\]/);
   resetStatsLinkCache();
 });
 
