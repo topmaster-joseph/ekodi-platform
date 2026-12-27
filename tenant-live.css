@@ -213,3 +213,26 @@ body[data-tenant="ekodichurch"] .church-rehearsal-playback{
 
 /* SITE-MYPAGE-LIVE-SETTINGS-001: 사이트 마이페이지 프레임 안 방송 준비실 */
 [data-site-studio-embed="true"] .live-header,[data-site-studio-embed="true"] .mission-site-header,[data-site-studio-embed="true"] .site-header,[data-site-studio-embed="true"] footer{display:none!important}
+
+
+/* LIVE-STUDIO-MOBILE-STACK-001 (2026-12-27 소유자 지시): 휴대폰에서는 영상이 위, 설정은 모두 그 아래.
+   「데스크톱 사이트」 폭(901px 이상)으로 열어도 세로로 든 터치 기기면 같은 배치를 쓰고 글자·버튼을 키운다. */
+@media(max-width:900px),(pointer:coarse) and (orientation:portrait){
+  #studioView#studioView .compact-panel{display:flex;flex-direction:column;position:static;width:100%;max-height:none;overflow:visible}
+  #studioView#studioView .compact-panel>*{flex:none;order:3}
+  #studioView#studioView .compact-panel>.studio-title{order:0}
+  #studioView#studioView .compact-panel>.studio-status-strip{order:1}
+  #studioView#studioView .compact-panel>.compact-controls{order:2}
+  #studioView#studioView .compact-panel .studio-tab-body{overflow:visible;min-height:0}
+  #studioView#studioView .compact-controls button,#studioView#studioView .broadcast-actions button{min-height:44px;font-size:13px}
+  #studioView#studioView .studio-tab{min-height:40px;font-size:13px}
+  #studioView#studioView .studio-status-strip span,#studioView#studioView .studio-live-meta>span{font-size:11px}
+  #studioView#studioView .broadcast-actions{grid-template-columns:1fr;position:sticky;bottom:0;z-index:9;padding:8px 0;background:linear-gradient(180deg,#ffffff00,#fff 32%);box-shadow:none;border-radius:0}
+  #studioView#studioView .broadcast-actions .primary{font-size:15px}
+}
+@media(min-width:901px) and (pointer:coarse) and (orientation:portrait){
+  #studioView#studioView{grid-template-columns:minmax(0,1fr);max-width:none;gap:14px}
+  #studioView#studioView>.stage{position:relative;top:auto;width:100%;max-height:none}
+  #studioView#studioView>.stage.portrait{width:min(100%,560px);justify-self:center}
+  #studioView#studioView .compact-panel{zoom:1.7}
+}
