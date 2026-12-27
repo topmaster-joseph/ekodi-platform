@@ -88,7 +88,11 @@ test('Shared Site release verifies the canonical Live service owner contract', (
   assert.ok(slashless.headerExpect.includes('location: https://ekodi.kr/live/'));
   assert.equal(slashless.rollbackVerify, true);
   assert.ok(live);
-  for (const marker of ['EKODI Live','LIVE BROADCAST PROFESSIONAL SERVICE','라이브 서비스 사이트']) assert.ok(live.expect.includes(marker));
+  // Markers present in both the current hub and its rollback target (EKODI-BROADCAST-PLATFORM-001).
+  for (const marker of ['EKODI Live','라이브 서비스 사이트']) assert.ok(live.expect.includes(marker));
+  const wechat = releaseManifest.worker.requests.find(item => item.url === 'https://ekodi.kr/wechat/');
+  assert.ok(wechat && wechat.headerExpect.includes('x-ekodi-route: live-service-hub-zh'));
+  assert.notEqual(wechat.rollbackVerify, true, 'the rollback target has no /wechat/ page');
   assert.ok(live.headerExpect.includes('x-ekodi-route: live-service-hub'));
   assert.ok(live.headerExpect.includes('x-content-type-options: nosniff'));
   assert.equal(live.expect.includes('LIVE LOBBY'), false);

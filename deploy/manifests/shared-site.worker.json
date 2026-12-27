@@ -2026,11 +2026,26 @@
         "rollbackVerify": true,
         "expect": [
           "EKODI Live",
-          "LIVE BROADCAST PROFESSIONAL SERVICE",
           "라이브 서비스 사이트"
         ],
         "headerExpect": [
           "x-ekodi-route: live-service-hub",
+          "x-content-type-options: nosniff"
+        ]
+      },
+      {
+        "url": "https://ekodi.kr/wechat/",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "EKODI",
+          "在浏览器中打开",
+          "/api/realtime/live?tenant="
+        ],
+        "headerExpect": [
+          "x-ekodi-route: live-service-hub-zh",
           "x-content-type-options: nosniff"
         ]
       },
