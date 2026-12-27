@@ -685,7 +685,10 @@ async function routePlatform(request,env,ctx){
           return tenantMeetPage(meetTenant,meetSlug);
         }
       }
-      if(url.pathname==='/live/')return liveShell(liveServicePage());
+      if(url.pathname==='/live/')return liveShell(liveServicePage({lang:url.searchParams.get('lang')==='zh'?'zh':'ko'}));
+      // 위챗·中文 입구: the shared broadcast platform page, Chinese-first.
+      if(url.pathname==='/wechat'){const target=new URL(request.url);target.pathname='/wechat/';return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'no-store','x-ekodi-route':'wechat-canonical-slash'}})}
+      if(url.pathname==='/wechat/')return liveShell(liveServicePage({lang:'zh'}));
       if(url.pathname==='/live/admin'||url.pathname==='/live/admin/')return liveShell(liveServiceAdminPage(),'admin');
       if(url.pathname==='/tenant-live-admin.css')return tenantLiveAdminCss();
       if(url.pathname==='/tenant-live-admin.js')return tenantLiveAdminScript();
