@@ -464,12 +464,22 @@ const LINK_TTL_MS=6*3600*1000;let linkCache=null;
 export function resetStatsLinkCache(){linkCache=null}
 export async function checkSourceLinks({fetchImpl=fetch,now=Date.now()}={}){
   if(linkCache&&now-linkCache.at<LINK_TTL_MS)return {...linkCache.body,cache:'hit'};
+  // 2026-12-27 소유자 화면(소상공인365 520·지방재정365 시간초과=「연결 실패」): 국내 기관 사이트는 해외 클라우드의
+  // 자동 접속을 막는 경우가 많다. 실패하면 일반 브라우저 머리글로 한 번 더 확인하고, 그래도 자동 접속을 막는 응답
+  // (401·403·405·429, 520~530 원서버 거절, 시간초과)은 '연결 실패'가 아니라 restricted(자동확인 제한·확인필요)로 둔다.
+  // 404·410·DNS 실패처럼 주소 자체가 깨진 경우만 연결 실패다.
+  const UA=[{'user-agent':'EKODI-Stats-LinkCheck/1.0 (+https://ekodi.kr/stats)'},{'user-agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36','accept-language':'ko-KR,ko;q=0.9'}];
+  const once=async(url,h)=>{try{const r=await fetchImpl(url,{method:'GET',redirect:'follow',headers:{accept:'text/html',...h},signal:AbortSignal.timeout(8000)});try{await r.body?.cancel?.()}catch{}return {status:r.status}}
+    catch(error){return {status:0,error:error?.name==='TimeoutError'?'timeout':'unreachable'}}};
+  const okStatus=st=>st>=200&&st<400;
+  const restrictedOf=x=>[401,403,405,429].includes(x.status)||(x.status>=520&&x.status<=530)||x.error==='timeout';
   const links=await Promise.all(sources.map(async s=>{
-    try{
-      const r=await fetchImpl(s.url,{method:'GET',redirect:'follow',headers:{accept:'text/html','user-agent':'EKODI-Stats-LinkCheck/1.0 (+https://ekodi.kr/stats)'},signal:AbortSignal.timeout(8000)});
-      try{await r.body?.cancel?.()}catch{}
-      return {id:s.id,status:r.status,ok:r.status>=200&&r.status<400};
-    }catch(error){return {id:s.id,status:0,ok:false,error:error?.name==='TimeoutError'?'timeout':'unreachable'}}
+    let x=await once(s.url,UA[0]);
+    if(!okStatus(x.status)){const y=await once(s.url,UA[1]);if(okStatus(y.status)||!x.status&&y.status)x=y}
+    const out={id:s.id,status:x.status,ok:okStatus(x.status)};
+    if(x.error)out.error=x.error;
+    if(!out.ok&&restrictedOf(x))out.restricted=true;
+    return out;
   }));
   const body={checkedAt:new Date(now).toISOString(),links};linkCache={at:now,body};return {...body,cache:'miss'};
 }
@@ -540,7 +550,7 @@ function sourcesList(scope){return '<ul class="st-list">'+C.sources.filter(s=>!s
 async function loadLinks(){const marks=document.querySelectorAll('[data-link-id]');if(!marks.length)return;
  try{const r=await fetch('/stats/api/links',{headers:{accept:'application/json'}});const j=await r.json();if(!j.ok)throw new Error('links');const by=new Map(j.links.map(x=>[x.id,x]));
   const when=new Date(j.checkedAt).toLocaleString(lang==='en'?'en-US':'ko-KR');
-  marks.forEach(m=>{const x=by.get(m.dataset.linkId);if(!x)return;const blocked=[401,403,405,429].includes(x.status);
+  marks.forEach(m=>{const x=by.get(m.dataset.linkId);if(!x)return;const blocked=x.restricted||[401,403,405,429].includes(x.status);
    m.className='st-badge st-link '+(x.ok?'st-live':blocked?'st-key':'st-bad');
    m.textContent=x.ok?(lang==='en'?'link OK':'링크 정상'):blocked?(lang==='en'?'bot-restricted · check needed':'자동확인 제한 · 확인필요'):(lang==='en'?'link failed':'연결 실패');
    m.title=(x.status?'HTTP '+x.status:(x.error||''))+' · '+when})}
