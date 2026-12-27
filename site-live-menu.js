@@ -20,7 +20,7 @@ export function withLiveMenu(adminHub, subjectKey) {
   if (adminHub.groups.some((g) => (g.items || []).some((i) => LIVE_MENU_KEYS.includes(i.key)))) return adminHub;
   const studio = `${path}?mode=studio&embed=my`;
   const broadcast = { key: 'live-broadcast', label: '방송설정', href: studio, top: false };
-  // CHANNEL-CENTER-UNIFIED-001 (2026-12-24 소유자 지시): 채널 설정은 「채널관리」 한 곳(방송 송출 탭 포함)으로 모으고,
+  // CHANNEL-CENTER-UNIFIED-001 (2026-12-24 소유자 지시): 채널 설정은 「채널관리」 한 곳으로 모으고,
   // 「방송설정」은 바로 그 옆에 둔다. 채널관리가 없는 사이트만 따로 「채널설정」을 남긴다.
   const home = adminHub.groups.find((g) => (g.items || []).some((i) => CHANNEL_CENTER_KEYS.has(i.key)));
   if (home) return Object.freeze({ ...adminHub, groups: adminHub.groups.map((g) => g !== home ? g : { ...g, items: g.items.flatMap((i) => CHANNEL_CENTER_KEYS.has(i.key) ? [i, broadcast] : [i]) }) });
@@ -36,4 +36,23 @@ export function siteLiveDeliveryPaths() {
     const src = OWN_TABS.has(t.apiTenant) ? '/live/church/?mode=studio&embed=church-mypage&studioTab=delivery' : `${t.path}?mode=studio&embed=my&studioTab=delivery`;
     return [...new Set([t.id, t.apiTenant])].map((key) => [key, src]);
   }));
+}
+
+// CHANNEL-TABS-SPLIT-001 (2026-12-27 소유자 지시): 「검색·홍보」는 채널관리 안쪽 탭이 아니라 채널관리와 나란한 독립 메뉴다.
+// 같은 화면의 한 칸을 여는 표시용 메뉴이며, 채널관리가 없는 계정에는 생기지 않는다. 자체 배치표(선교회)로 이미 나눈 사이트는 그대로 둔다.
+const GROWTH_KEY = 'publishing-growth';
+export function withGrowthMenu(adminHub, subjectKey) {
+  if (!adminHub || !Array.isArray(adminHub.groups) || /^ekodi-?mall$/.test(String(subjectKey || ''))) return adminHub;
+  const items = adminHub.groups.flatMap((g) => g.items || []);
+  if (items.some((i) => i.key === GROWTH_KEY)) return adminHub;
+  const center = items.find((i) => CHANNEL_CENTER_KEYS.has(i.key) && !i.top);
+  if (!center) return adminHub;
+  const main = { ...center, view: { ...center.view, hide: [...(center.view?.hide || []), '[data-cct-tab="growth"]'], off: '.cct-tabs:has([data-cct-tab="growth"][aria-selected="true"]) [data-cct-tab="overview"]' } };
+  const growth = { ...center, key: GROWTH_KEY, label: center.readOnly ? '검색·홍보 (읽기)' : '검색·홍보', view: { click: '[data-cct-tab="growth"]', hide: ['.cct-tabs', '.channel-workbench>.empty'] } };
+  return Object.freeze({ ...adminHub, groups: adminHub.groups.map((g) => {
+    if (!(g.items || []).includes(center)) return g;
+    const out = g.items.map((i) => i === center ? main : i), at = out.indexOf(main);
+    out.splice(out[at + 1]?.key === 'live-broadcast' ? at + 2 : at + 1, 0, growth);
+    return { ...g, items: out };
+  }) });
 }
