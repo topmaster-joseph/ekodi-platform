@@ -201,7 +201,7 @@ export async function handleMissionSaturdayEvent(request,env,{sub,who,instance,a
   }
   if(sub===ROOT+'/admin')return eventAdmin(request,env,{method,who,instance,audit,date,row});
 
-  const event={...publicEvent(row),...(regular?{regular:true}:{}),shareOpen:Boolean((await readShare(env,boardId,date))?.open)},personId=who?.authenticated?who.personId:'';
+  const event={...publicEvent(row),...(regular?{regular:true}:{}),shareOpen:Boolean((await readShare(env,boardId,date,row))?.open)},personId=who?.authenticated?who.personId:'';
   const code=eventCode(request.headers.get('x-ekodi-rsvp-code'));
   const hash=code?await codeHash(date,code):'';
   const mine=await rowBy(env,boardId,date,'person_id',personId);
@@ -301,7 +301,7 @@ async function eventShare(request,env,{method,who,instance,audit,date,row}){
       .bind(JSON.stringify(sections),body.open?1:0,stampNow(),instance.board_id,date).run();
     await audit('saturday.event.share',date,{open:body.open});
   }else if(method!=='GET')return fail('method_not_allowed',405);
-  const share=await readShare(env,instance.board_id,date);
+  const share=await readShare(env,instance.board_id,date,row);
   if(!share)return fail('share_not_found',404);
   if(!share.open&&!manager)return fail('share_not_open',403);
   return reply({ok:true,event:publicEvent(row),share,manager});
