@@ -4,6 +4,7 @@ import { sandboxConfiguration, startInicisSandbox, finishInicisSandbox } from '.
 import { handlePointsControl } from './points-control.js';
 import { handleMailControl } from './mail-control.js';
 import { handleContacts, runContactsSchedule, CONTACTS_PREFIX, syncContactsAfterWrite } from './ekodi-contacts.js';
+import { handlePhotos, PHOTOS_PREFIX } from './ekodi-photos.js';
 import { handleUserCommand, USER_COMMAND_PREFIX } from './ekodi-user-command.js';
 import { handleMailDocuments, runMailDocumentsSchedule } from './mail-document-workflow.js';
 import { EKODI_SERVICE_MANIFEST } from './ekodi-service-manifest.js';
@@ -820,6 +821,16 @@ export default {
       } catch (error) {
         console.error('User command API error', error?.message || 'error');
         return new Response(JSON.stringify({ ok: false, code: 'USER_COMMAND_ERROR' }), { status: 500, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+      }
+    }
+    // EKODI-PHOTO-001: 에코디사진(공유용 사본·앨범). 공개 앨범 링크 외에는 최고관리자 전용.
+    if (url.pathname === PHOTOS_PREFIX || url.pathname.startsWith(`${PHOTOS_PREFIX}/`)) {
+      try {
+        const response = await handlePhotos(request, env);
+        if (response) return response;
+      } catch (error) {
+        console.error('Photos API error', error?.message || error);
+        return new Response(JSON.stringify({ error: '사진 처리 중 오류가 발생했습니다.', code: 'PHOTOS_ERROR' }), { status: 500, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
       }
     }
     // EKODI-CONTACTS-BOOK-001: 에코디 주소록(본인 전용) + Google 주소록 동기화.
