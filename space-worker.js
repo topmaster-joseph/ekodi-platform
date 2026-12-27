@@ -1,4 +1,4 @@
-import {mergeMissionHistory} from './mission-history-events.js';
+import {applyManagedMissionHistory,linkMissionHistory,mergeMissionHistory} from './mission-history-events.js';
 import { MISSION_ASSEMBLY_2026 } from './space/ekodimission-assembly-2026.data.js';
 import { routeMissionTripApi, routeMissionTripPage } from './mission-trip-route.js';
 import { realtimeTenant } from './realtime-tenant-registry.js';
@@ -493,11 +493,22 @@ EKODIMISSION_ASSETS.set('/ekodimission/assets/home.css','/ekodimission-home.css'
 for(const name of ['hands','neighbor','table'])EKODIMISSION_ASSETS.set('/ekodimission/assets/home-'+name+'.webp','/mission-home-'+name+'.webp');
 EKODIMISSION_ASSETS.set('/ekodimission/assets/history.js','/ekodimission-history.js');
 // MISSION-HISTORY-EVENTS-001: 활동 페이지에 등록된 행사를 연혁에 합친다. 읽지 못하면 적어 둔 연혁만 보인다.
-async function withRegisteredMissionEvents(historyHtml,request,env){
+async function managedMissionHistory(env){
+  if(!env.CHURCH_HISTORY?.fetch)return null;
+  try{
+    const response=await env.CHURCH_HISTORY.fetch(new Request('https://ekodi.kr/api/mission/history',{headers:{accept:'application/json'},signal:AbortSignal.timeout(3000)}));
+    const data=response.ok?await response.json():null;
+    return data?.ok===true?data:null;
+  }catch{return null;}
+}
+async function withRegisteredMissionEvents(source,request,env){
+  const managed=await managedMissionHistory(env),historyHtml=applyManagedMissionHistory(source,managed?.items);
   try{
     const target=new URL(request.url);target.pathname='/ekodimission-activities.page';target.search='';
-    const activities=await env.ASSETS.fetch(new Request(target.toString()));
-    return activities.ok?mergeMissionHistory(historyHtml,await activities.text()):historyHtml;
+    const response=await env.ASSETS.fetch(new Request(target.toString()));
+    if(!response.ok)return historyHtml;
+    const activities=await response.text();
+    return linkMissionHistory(mergeMissionHistory(historyHtml,activities,undefined,managed?.hidden||[]),activities);
   }catch{return historyHtml;}
 }
 async function routeEkodiMission(request,env){

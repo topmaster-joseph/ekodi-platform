@@ -8,7 +8,7 @@ import { siteAdminHubMenuForSite } from '../site-member-menu.js';
 test('선교회 사이트관리 분류: 선교회 운영 · 소통 · 홍보 · 재무 · 문서 · 운영 · 사이트 설정 (같은 이름 분류 없음)', () => {
   const hub = siteAdminHubMenuForSite('ekodimission', { platformAdmin: true });
   const labels = hub.groups.map((g) => g.label);
-  assert.deepEqual(labels, ['선교회 운영', '소통 · 홍보', '재무 · 문서', '운영', '사이트 설정']);
+  assert.deepEqual(labels, ['선교회 운영', '소통 · 홍보', '재무 · 문서', '연혁', '운영', '사이트 설정']);
   assert.equal(new Set(labels).size, labels.length);
   const comm = hub.groups.find((g) => g.label === '소통 · 홍보').items.map((i) => i.key);
   assert.deepEqual(comm, ['publishing', 'marketing', 'sosik', 'mail', 'languages']);

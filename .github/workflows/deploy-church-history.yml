@@ -15,6 +15,10 @@ on:
     paths: &history_paths
       - 'church-history-worker.js'
       - 'church-history-events.js'
+      - 'site-history-access.js'
+      - 'site-history-admin-page.js'
+      - 'migrations/202612272200_site_history_management.sql'
+      - 'test/site-history-manage-20261227.test.mjs'
       - 'church-history-staging-worker.js'
       - 'migrations/0093_church_history_archive.sql'
       - 'wrangler.church-history.toml'
@@ -55,7 +59,7 @@ jobs:
           set -euo pipefail
           node --check church-history-worker.js
           node --check church-history-staging-worker.js
-          node --test test/church-history-archive.test.mjs test/church-history-events-20261227.test.mjs
+          node --test test/church-history-archive.test.mjs test/church-history-events-20261227.test.mjs test/site-history-manage-20261227.test.mjs
           grep -Fq 'visibility TEXT NOT NULL DEFAULT '\''private'\''' migrations/0093_church_history_archive.sql
           grep -Fq '2018-03-14' migrations/0093_church_history_archive.sql
           grep -Fq '2018-08-13' migrations/0093_church_history_archive.sql
@@ -106,6 +110,7 @@ jobs:
         run: |
           set -euo pipefail
           npx --yes wrangler@${WRANGLER_VERSION} d1 execute ekodi-auth --remote --config wrangler.church-history.toml --file migrations/0093_church_history_archive.sql
+          npx --yes wrangler@${WRANGLER_VERSION} d1 execute ekodi-auth --remote --config wrangler.church-history.toml --file migrations/202612272200_site_history_management.sql
       - name: Deploy production worker
         shell: bash
         run: |
@@ -119,7 +124,10 @@ jobs:
             public_code=$(curl -L -sS -o /tmp/history-prod.html -w '%{http_code}' --connect-timeout 5 --max-time 15 'https://ekodi.kr/ekodichurch/history' || true)
             admin_code=$(curl -L -sS -o /tmp/history-prod-admin.html -w '%{http_code}' --connect-timeout 5 --max-time 15 'https://ekodi.kr/ekodichurch/admin/history' || true)
             api_code=$(curl -L -sS -o /tmp/history-prod-api.json -w '%{http_code}' --connect-timeout 5 --max-time 15 'https://ekodi.kr/api/church/admin/history' || true)
-            if [[ "$public_code" == 200 && "$admin_code" == 200 && "$api_code" == 401 ]] \
+            mission_admin_code=$(curl -sS -o /tmp/history-mission-admin.html -w '%{http_code}' --connect-timeout 5 --max-time 15 'https://ekodi.kr/ekodimission/admin/history?embed=my' || true)
+            mission_api_code=$(curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 15 'https://ekodi.kr/api/mission/admin/history' || true)
+            mission_public_code=$(curl -sS -o /tmp/history-mission.json -w '%{http_code}' --connect-timeout 5 --max-time 15 'https://ekodi.kr/api/mission/history' || true)
+            if [[ "$public_code" == 200 && "$admin_code" == 200 && "$api_code" == 401 && "$mission_admin_code" == 200 && "$mission_api_code" == 401 && "$mission_public_code" == 200 ]] \
               && grep -Fq '지나온 길' /tmp/history-prod.html \
               && grep -Fq '교회의 이름이 생긴 날보다 먼저' /tmp/history-prod.html \
               && grep -Fq '<time class="history-day">03.14</time>' /tmp/history-prod.html \
@@ -128,11 +136,14 @@ jobs:
               && grep -Fq '/ekodichurch/church-shell.js' /tmp/history-prod.html \
               && ! grep -Fq 'source_ref' /tmp/history-prod.html \
               && ! grep -Fq 'verification_notes' /tmp/history-prod.html \
-              && grep -Fq '지나온 길 기록관리' /tmp/history-prod-admin.html; then
+              && grep -Fq '지나온 길 기록관리' /tmp/history-prod-admin.html \
+              && grep -Fq '/api/mission/admin/history' /tmp/history-mission-admin.html \
+              && grep -Fq '제주 여름캠프' /tmp/history-mission.json \
+              && ! grep -Eq 'sourceRef|verificationNote|updatedBy' /tmp/history-mission.json; then
               echo 'Church history production verified.'
               exit 0
             fi
             sleep 5
           done
-          echo "Production verification failed: public=$public_code admin=$admin_code api=$api_code"
+          echo "Production verification failed: public=$public_code admin=$admin_code api=$api_code mission_admin=$mission_admin_code mission_api=$mission_api_code mission_public=$mission_public_code"
           exit 1

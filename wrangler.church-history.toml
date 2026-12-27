@@ -20,6 +20,18 @@ zone_name = "ekodi.kr"
 pattern = "ekodi.kr/api/church/admin/history*"
 zone_name = "ekodi.kr"
 
+[[routes]]
+pattern = "ekodi.kr/ekodimission/admin/history*"
+zone_name = "ekodi.kr"
+
+[[routes]]
+pattern = "ekodi.kr/api/mission/admin/history*"
+zone_name = "ekodi.kr"
+
+[[routes]]
+pattern = "ekodi.kr/api/mission/history*"
+zone_name = "ekodi.kr"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "ekodi-auth"
