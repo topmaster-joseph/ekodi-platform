@@ -88,11 +88,21 @@ test('Shared Site release verifies the canonical Live service owner contract', (
   assert.ok(slashless.headerExpect.includes('location: https://ekodi.kr/live/'));
   assert.equal(slashless.rollbackVerify, true);
   assert.ok(live);
-  for (const marker of ['EKODI Live','LIVE BROADCAST PROFESSIONAL SERVICE','라이브 서비스 사이트']) assert.ok(live.expect.includes(marker));
+  for (const marker of ['EKODI Live','라이브 서비스 사이트']) assert.ok(live.expect.includes(marker));
   assert.ok(live.headerExpect.includes('x-ekodi-route: live-service-hub'));
   assert.ok(live.headerExpect.includes('x-content-type-options: nosniff'));
   assert.equal(live.expect.includes('LIVE LOBBY'), false);
   assert.equal(live.rollbackVerify, true);
   assert.equal(live.expect.includes('EKODI Hub'), false);
   assert.equal(live.expect.includes('EKODI 서비스 허브'), false);
+});
+
+test('the /live/ release markers exist in the page that is actually served',async()=>{
+  const {liveServicePage}=await import('../live-service-page.js');
+  const {readFileSync}=await import('node:fs');
+  const manifest=readFileSync(new URL('../deploy/manifests/shared-site.worker.json',import.meta.url),'utf8');
+  const find=v=>v&&typeof v==='object'?(v.url==='https://ekodi.kr/live/'&&Array.isArray(v.expect)?v:Object.values(v).map(find).find(Boolean)):null;
+  let page=await liveServicePage(new Request('https://ekodi.kr/live/'));
+  if(page instanceof Response)page=await page.text();
+  for(const marker of find(JSON.parse(manifest)).expect)assert.ok(page.includes(marker),marker);
 });
