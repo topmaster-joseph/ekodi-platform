@@ -86,6 +86,7 @@
     kind:'meeting',meetingDate:current?.meeting?.date,attendance:button.dataset.missionRsvp
   })}));
   window.addEventListener('ekodi:mission-auth-changed',()=>{void load()});
+  window.addEventListener('ekodi:mission-rsvp-changed',()=>{void load()});
   window.addEventListener('ekodi:auth-logout',()=>{sequence++;unauthenticated()});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void load()});
   void load();

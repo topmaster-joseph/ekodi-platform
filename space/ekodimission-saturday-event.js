@@ -75,6 +75,8 @@
       $('[data-se-retention]').textContent=String(data.retentionDays||30);
       paintEvent();paintForm({fill:true});
       if(!own&&data.me?.displayName&&!form.elements.name.value)form.elements.name.value=data.me.displayName;
+      // 로그인하면 회원 정보의 이름·연락처를 빈칸에만 채운다.
+      if(!own&&token())void Promise.resolve().then(()=>window.EKODIMissionAuth?.applicationContact?.()).then(c=>{if(own||!token())return;for(const k of ['name','phone'])if(c?.[k]&&!form.elements[k].value)form.elements[k].value=c[k];}).catch(()=>{});
       if(own)say(ownText()+(event.registrationOpen?own.phone?'':' · 연락처를 추가로 입력하고 저장해 주세요.':' (신청이 마감되어 수정은 할 수 없습니다.)'));
       else if(!event.upcoming)say(event.status==='cancelled'?'이번 모임은 취소되었습니다.':'지난 모임입니다.');
       else if(!event.registrationOpen)say('온라인 신청을 마감했습니다. 문의처로 연락해 주세요.');

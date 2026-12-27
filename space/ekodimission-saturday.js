@@ -177,7 +177,7 @@
       }
       login.href='/auth/?site=mission&return_to='+encodeURIComponent(returnUrl);
     }
-    if(submit)submit.textContent='참여 신청 등록·수정';
+    if(submit)submit.textContent='공개 답글 저장';
     if(data.meeting.status!=='scheduled'){
       if(submit)submit.disabled=true;
       say('이번 주 모임은 일정이 변경되어 신청을 받지 않습니다.','error');
@@ -338,7 +338,7 @@
     if(!bearer){
       form.hidden=true;
       if(login)login.hidden=false;
-      say('참여 신청은 로그인 후 가능합니다. 로그인 후 참여하기를 선택해 주세요.','error');
+      say('공개 답글은 로그인한 뒤 남길 수 있습니다.','error');
       return;
     }
     if(!form.reportValidity()||!meetingDate)return;
@@ -350,7 +350,7 @@
       body:String(data.get('body')||'').trim(),
       publicConsent:data.get('publicConsent')==='on'
     };
-    submit.disabled=true;say('참여 신청을 저장하고 있습니다.');
+    submit.disabled=true;say('공개 답글을 저장하고 있습니다.');
     try{
       const response=await fetch(endpoint,{method:'POST',
         headers:{'content-type':'application/json',accept:'application/json',authorization:'Bearer '+bearer},
@@ -358,7 +358,7 @@
       const saved=await response.json().catch(()=>null);
       if(!response.ok||!saved?.ok)throw new Error(saved?.error==='member_registration_required'?'참여 답글은 선교회 등록회원만 남길 수 있습니다. 위의 「선교회 회원 등록 신청」을 이용해 주세요.':saved?.error==='meeting_date_changed'?'모임 날짜가 바뀌었습니다. 새 날짜를 확인해 주세요.':saved?.error==='private_information_in_public_reply'?'공개 답글에 이메일이나 전화번호를 적지 말아 주세요.':saved?.error==='public_consent_required'?'공개 동의를 확인해 주세요.':'저장이 확인되지 않았습니다. 다시 시도해 주세요.');
       render(saved);
-      say('이번 주 참여 신청이 저장되었습니다. 수정하려면 내용을 바꾸고 다시 등록해 주세요.','success');
+      say('공개 답글이 저장되었습니다. 수정하려면 내용을 바꾸고 다시 등록해 주세요.','success');
     }catch(error){
       const slow=error?.name==='TimeoutError'||error?.name==='AbortError'||/timed out|aborted/i.test(String(error?.message||''));
       say(slow?'연결이 지연되어 저장 여부를 확인하지 못했습니다. 잠시 후 새로고침해 확인해 주세요.':(error.message||'저장이 완료되지 않았습니다.'),'error');

@@ -155,6 +155,16 @@ function publicEvent(row,at=Date.now()){
 const EVENT_SQL=`SELECT e.meeting_date,e.starts_at,e.venue,e.title,e.status,d.public_json,d.private_json,d.registration_open,d.photo_at
   FROM ekodi_mission_saturday_event_details d JOIN ekodi_mission_saturday_events e ON e.board_id=d.board_id AND e.meeting_date=d.meeting_date
   WHERE d.board_id=? AND d.meeting_date=? LIMIT 1`;
+// SATURDAY-GUEST-RSVP-001 (대표 지시 2026-12-27): 평소 토요모임도 로그인 없이 이름·연락처로 신청한다.
+// 행사 상세가 없는 「이번 모임」만 같은 신청 원장으로 받는다. 명단은 운영자만 보고 공개 신청현황은 두지 않는다.
+const REGULAR_SQL=`SELECT meeting_date,starts_at,venue,title,status,'{}' AS public_json,'{}' AS private_json,1 AS registration_open,'' AS photo_at
+  FROM ekodi_mission_saturday_events WHERE board_id=? AND meeting_date=? LIMIT 1`;
+// 비로그인 참석 신청 수. 로그인한 신청자는 비공개 참석 원장에 함께 적혀 이미 세어진다.
+export async function missionSaturdayGuestJoin(env,boardId,date){
+  const row=await env.DB.prepare(`SELECT COUNT(*) AS n FROM ekodi_mission_saturday_event_rsvps
+    WHERE board_id=? AND meeting_date=? AND person_id IS NULL AND attendance='join'`).bind(boardId,date).first().catch(()=>null);
+  return Number(row?.n||0);
+}
 const ownView=row=>row?{name:row.name,phone:row.phone||'',attendance:row.attendance,companions:Number(row.companions||0),mealNote:row.meal_note||'',linked:Boolean(row.person_id),updatedAt:row.updated_at}:null;
 const rowBy=(env,boardId,date,column,value)=>value?env.DB.prepare(`SELECT * FROM ekodi_mission_saturday_event_rsvps WHERE board_id=? AND meeting_date=? AND ${column}=? LIMIT 1`).bind(boardId,date,value).first():null;
 
@@ -162,11 +172,11 @@ async function notifyOperator(env,event,summaryText){
   try{
     if(!env?.DB||!operatorPushReady(env))return;
     // 이름·연락처·식사 요청은 알림에 넣지 않는다.
-    await Promise.race([sendOperatorPush(env,{title:event.title+' 새 참석 신청',body:summaryText,targetPath:'/mission/my/?tab=site&admin=yearend'}),new Promise(resolve=>setTimeout(resolve,2500))]);
+    await Promise.race([sendOperatorPush(env,{title:event.title+' 새 참석 신청',body:summaryText,targetPath:event.regular?'/mission#saturday':'/mission/my/?tab=site&admin=yearend'}),new Promise(resolve=>setTimeout(resolve,2500))]);
   }catch{}
 }
 
-export async function handleMissionSaturdayEvent(request,env,{sub,who,instance,audit,displayName=async()=>''}){
+export async function handleMissionSaturdayEvent(request,env,{sub,who,instance,audit,regularDate='',displayName=async()=>''}){
   if(!isMissionSaturdayEventPath(sub))return null;
   if(instance?.status!=='active')return fail('board_unavailable',503);
   const url=new URL(request.url),method=request.method.toUpperCase(),boardId=instance.board_id;
@@ -175,8 +185,12 @@ export async function handleMissionSaturdayEvent(request,env,{sub,who,instance,a
   const date=url.searchParams.get('date')||MISSION_YEAREND_SATURDAY.date;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return fail('invalid_date',400);
   await ensure(env,boardId);
-  const row=await env.DB.prepare(EVENT_SQL).bind(boardId,date).first();
+  let row=await env.DB.prepare(EVENT_SQL).bind(boardId,date).first();
+  const regular=!row&&date===regularDate;
+  if(regular)row=await env.DB.prepare(REGULAR_SQL).bind(boardId,date).first();
   if(!row)return fail('event_not_found',404);
+  if(regular&&sub!==ROOT&&sub!==ROOT+'/admin')return fail('event_not_found',404);
+  if(regular&&sub===ROOT+'/admin'&&method==='PUT')return fail('regular_meeting',409);
   if(sub===ROOT+'/share')return eventShare(request,env,{method,who,instance,audit,date,row});
   if(sub===ROOT+'/photo')return eventPhoto(request,env,{method,who,instance,audit,date});
   if(sub===ROOT+'/applicants'){
@@ -187,7 +201,7 @@ export async function handleMissionSaturdayEvent(request,env,{sub,who,instance,a
   }
   if(sub===ROOT+'/admin')return eventAdmin(request,env,{method,who,instance,audit,date,row});
 
-  const event={...publicEvent(row),shareOpen:Boolean((await readShare(env,boardId,date))?.open)},personId=who?.authenticated?who.personId:'';
+  const event={...publicEvent(row),...(regular?{regular:true}:{}),shareOpen:Boolean((await readShare(env,boardId,date))?.open)},personId=who?.authenticated?who.personId:'';
   const code=eventCode(request.headers.get('x-ekodi-rsvp-code'));
   const hash=code?await codeHash(date,code):'';
   const mine=await rowBy(env,boardId,date,'person_id',personId);
@@ -196,7 +210,10 @@ export async function handleMissionSaturdayEvent(request,env,{sub,who,instance,a
   if(byCode?.person_id&&byCode.person_id!==personId)byCode=null;
   const current=mine||byCode;
 
-  if(method==='GET')return reply({ok:true,event,me:{authenticated:Boolean(personId),displayName:personId&&!current?await displayName():''},own:ownView(current),codeFound:hash?Boolean(byCode):null,retentionDays:MISSION_EVENT_RETENTION_DAYS});
+  // 로그인한 본인에게만, 지난번 본인 신청의 이름·연락처를 자동 입력용으로 돌려준다(보유기간 30일 안).
+  const last=method==='GET'&&personId&&!current?await env.DB.prepare(`SELECT name,phone FROM ekodi_mission_saturday_event_rsvps
+    WHERE board_id=? AND person_id=? AND phone<>'' ORDER BY updated_at DESC,id DESC LIMIT 1`).bind(boardId,personId).first():null;
+  if(method==='GET')return reply({ok:true,event,me:{authenticated:Boolean(personId),displayName:personId&&!current?await displayName():'',...(last?{lastContact:{name:last.name,phone:last.phone}}:{})},own:ownView(current),codeFound:hash?Boolean(byCode):null,retentionDays:MISSION_EVENT_RETENTION_DAYS});
   if(method==='DELETE'){
     if(!event.upcoming)return fail('registration_closed',409);
     if(!current)return fail('application_not_found',404);
