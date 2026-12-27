@@ -44,7 +44,6 @@ function selectTab(name){
   document.querySelectorAll('#tabs [data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===name)));
   document.querySelectorAll('[data-panel]').forEach(p=>{p.hidden=p.dataset.panel!==name});
   if(location.hash!=='#'+name)history.replaceState(null,'','#'+name);
-  if(name==='care')loadCare().catch(e=>status('notice',e.message,'err'));
   if(name==='command')commandTab().open();
   if(name==='card')cardTab().open();
 }
@@ -153,8 +152,7 @@ async function load(){
   clearTimeout(pendingTimer);
   if((state.entries||[]).some(e=>e.google?.pending)&&pendingTries<3){pendingTries++;pendingTimer=setTimeout(()=>load().catch(()=>{}),pendingTries*6000)}else if(!(state.entries||[]).some(e=>e.google?.pending))pendingTries=0;
   syncOnOpen();
-  api('/api/contacts/care?days=90').then(c=>{$('careBadge').textContent=c.due?`(${c.due})`:''}).catch(()=>{});
-}
+  }
 
 // ---------- 편집 ----------
 function eventRow(e={kind:'birthday',calendar:'solar',remindDays:3}){
@@ -270,7 +268,7 @@ $('renameApply').addEventListener('click',async()=>{
   try{const r=await renameCall(true);status('renameState',`${r.count}명을 바꿨습니다. 구글 주소록에 반영합니다…`,'ok');$('renameApply').disabled=true;$('groupFilter').value=r.to||'';await load();if(state.google.linkedAccountId)syncAll()}
   catch(e){status('renameState',e.message,'err')}
 });
-$('careGroup').addEventListener('click',async()=>{
+$('careGroup')?.addEventListener('click',async()=>{
   const g=$('renameFrom').value;if(!g)return;
   try{const r=await api('/api/contacts/care/targets',{method:'POST',body:JSON.stringify({group:g,on:true})});status('renameState',`「${g}」 ${r.changed}명을 돌봄 대상에 넣었습니다.`,'ok');await load()}
   catch(e){status('renameState',e.message,'err')}
@@ -278,8 +276,10 @@ $('careGroup').addEventListener('click',async()=>{
 // ---------- 돌봄 ----------
 const today=()=>{const d=new Date(Date.now()+9*3600e3);return d.toISOString().slice(0,10)};
 async function loadCare(){
+  // 「돌봄」 탭은 삭제됨(12-28). 목록 화면이 없으면 아무것도 하지 않는다.
+  if(!$('careList'))return;
   careState=await api(`/api/contacts/care?days=${$('careDays').value}`);
-  $('careBadge').textContent=careState.due?`(${careState.due})`:'';
+  const badge=$('careBadge');if(badge)badge.textContent=careState.due?`(${careState.due})`:'';
   const list=$('careAll').checked?careState.targets:careState.targets.filter(t=>t.daysSince===null||t.daysSince>=careState.threshold);
   $('careList').innerHTML=list.length?list.map(t=>`<li class="ct-empty"><span class="ct-dday">${t.daysSince===null?'처음':`${t.daysSince}일`}</span><strong>${esc(t.name)}</strong><small>${t.lastOn?`마지막 ${esc(t.lastKind||'')} ${esc(t.lastOn)}`:'아직 기록 없음'}${t.prayer?` · 기도: ${esc(t.prayer)}`:''}</small>
     <span class="ct-care-actions">${t.phone?`<a class="tel" href="tel:${esc(t.phone.replace(/[^0-9+]/g,''))}">전화</a><a class="tel" href="sms:${esc(t.phone.replace(/[^0-9+]/g,''))}">문자</a>`:''}<button type="button" class="ghost" data-care-done="${esc(t.entryId)}">오늘 연락함</button><button type="button" class="ghost" data-edit="${esc(t.entryId)}">기록</button></span></li>`).join('')
@@ -345,9 +345,9 @@ async function loadHistory(){
 }
 $('historyOpen').addEventListener('click',()=>{const box=$('historyBox');box.hidden=!box.hidden;if(!box.hidden)loadHistory().catch(e=>status('notice',e.message,'err'))});
 $('historyList').addEventListener('click',async ev=>{const id=ev.target?.dataset?.greet;if(!id||!confirm('이 보냄 이력을 지울까요?'))return;try{await api(`/api/contacts/greetings/${id}`,{method:'DELETE'});await loadHistory();await load()}catch(e){status('notice',e.message,'err')}});
-$('careDays').addEventListener('change',()=>loadCare().catch(e=>status('notice',e.message,'err')));
-$('careAll').addEventListener('change',()=>loadCare().catch(e=>status('notice',e.message,'err')));
-$('careList').addEventListener('click',async ev=>{
+$('careDays')?.addEventListener('change',()=>loadCare().catch(e=>status('notice',e.message,'err')));
+$('careAll')?.addEventListener('change',()=>loadCare().catch(e=>status('notice',e.message,'err')));
+$('careList')?.addEventListener('click',async ev=>{
   const a=ev.target.closest('a.tel');if(a){const li=a.closest('li');const id=li?.querySelector('[data-care-done]')?.dataset.careDone;recordTouch(id,a.getAttribute('href').startsWith('sms:')?'text':'call');setTimeout(()=>loadCare().catch(()=>{}),800);return}
   const done=ev.target?.dataset?.careDone,edit=ev.target?.dataset?.edit;
   if(edit){openEditor(state.entries.find(e=>e.id===edit));return}
@@ -429,7 +429,7 @@ async function start(){
   if(!signedIn){status('notice','에코디 주소록은 최고관리자 전용 페이지입니다. 최고관리자 계정으로 로그인해 주세요.');document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=true);return}
   const q=new URLSearchParams(location.search);
   try{await load();status('notice','');loadSetup()}catch(error){status('notice',error.message,'err');if(error.code==='SUPER_ADMIN_ONLY'){$('tabs').hidden=true;$('loginLink').href=switchUrl();$('loginLink').textContent='최고관리자 계정으로 바꾸기';$('loginLink').hidden=false;document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=true)}return}
-  const initial=['upcoming','list','care','google','card','command'].includes(location.hash.slice(1))?location.hash.slice(1):'upcoming';
+  const initial=['upcoming','list','google','card','command'].includes(location.hash.slice(1))?location.hash.slice(1):'upcoming';
   if(q.get('google')==='connected'){selectTab('google');status('notice','구글 주소록 권한이 연결되었습니다. 첫 동기화를 시작합니다.','ok');history.replaceState(null,'',location.pathname+'#google');await syncAll()}
   else if(q.get('contacts_error')){selectTab('google');status('notice',q.get('contacts_error'),'err');history.replaceState(null,'',location.pathname+'#google')}
   else selectTab(initial);
