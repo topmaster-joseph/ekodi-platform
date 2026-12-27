@@ -28,6 +28,7 @@ test('education home uses the photo hero, photo journey cards and the live learn
   assert.ok(imgs.filter((t) => t.includes('journey-photo')).every((t) => /alt="[^"]{6,}"/.test(t)), 'content photos describe themselves');
   const link = read('education/edu-learning-link.js');
   assert.match(link, /credentials: 'omit'/);
+  assert.match(link, /fetch\('https:\/\/ekodi\.kr\/api\/learning\/content'/, 'root paths are rewritten to /edu/ by the education layer');
   assert.doesNotMatch(link, /innerHTML/);
 });
 
