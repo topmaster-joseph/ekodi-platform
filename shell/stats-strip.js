@@ -17,7 +17,7 @@
 'use strict';
 if(window.__EKODI_STATS_STRIP_BOOTED)return;window.__EKODI_STATS_STRIP_BOOTED=true;
 const VERSION='5',ORIGIN='https://ekodi.kr',API=ORIGIN+'/stats/api/brief',TOPIC_API=ORIGIN+'/stats/api/topic',PAGE=ORIGIN+'/stats',ATTR='data-ekodi-stats-strip',LINK='data-ekodi-stats-link',BOX_ID='ekodi-stats-strip',ANCHOR='data-ekodi-stats-anchor';
-const PRIVATE=new Set(['admin','auth','api','my','control','work','oauth','mail','messenger','mcp','login','logout','callback','pay','checkout','sign','stats','trend']);
+const PRIVATE=new Set(['admin','auth','api','my','control','work','oauth','mail','messenger','mcp','login','logout','callback','pay','checkout','sign','stats','trend','photos']);
 const flag=()=>String(document.documentElement.dataset.ekodiStats||document.body?.dataset?.ekodiStats||'').trim().toLowerCase();
 const en=()=>String(document.documentElement.lang||'').toLowerCase().startsWith('en');
 let traffic=null;// {scope,data} from the shared footer's visit summary

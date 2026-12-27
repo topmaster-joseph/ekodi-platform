@@ -91,8 +91,8 @@ test('contacts consent reuses the EKODI Mail Google client with only the contact
   const payload = Buffer.from(JSON.stringify({ email: 'Topmaster.Joseph@gmail.com', email_verified: true })).toString('base64url');
   assert.equal(emailFromGoogleIdToken(`x.${payload}.y`), 'topmaster.joseph@gmail.com');
   const control = read('mail-control.js');
-  assert.match(control, /\['read','send','read_send','contacts'\]/);
-  assert.match(control, /if\(capability!=='contacts'\)await env\.DB\.prepare\("UPDATE mail_accounts SET connection_status='pending_oauth'/);
+  assert.match(control, /\['read','send','read_send','contacts','photos'\]/);
+  assert.match(control, /if\(capability!=='contacts'&&capability!=='photos'\)await env\.DB\.prepare\("UPDATE mail_accounts SET connection_status='pending_oauth'/);
   assert.match(control, /stateRow\.capability==='contacts'&&!hasGoogleContactsScope\(scopes\)/);
   assert.match(control, /new URL\('https:\/\/ekodi\.kr\/mail\/contacts\/'\)/); // 2026-12-23 주소록 경로 이동
   assert.match(control, /if\(back!=='contacts'\)return callbackHtml\(message,ok\)/);

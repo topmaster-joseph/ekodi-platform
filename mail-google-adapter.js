@@ -6,6 +6,8 @@ export const GMAIL_READ_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly'
 export const GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
 // EKODI-CONTACTS-BOOK-001: 에코디 주소록 ↔ Google 주소록 양방향 동기화(People API, 민감 범위).
 export const GOOGLE_CONTACTS_SCOPE = 'https://www.googleapis.com/auth/contacts';
+// EKODI-PHOTO-001: 본인이 고른 사진만 읽는 Google Photos Picker 권한(보관함 전체 조회·삭제 권한 아님).
+export const GOOGLE_PHOTOS_PICKER_SCOPE = 'https://www.googleapis.com/auth/photospicker.mediaitems.readonly';
 const BASE_SCOPES = ['openid', 'email', 'profile'];
 
 export function googleMailClientId(env) {
@@ -19,6 +21,7 @@ export function scopesForCapability(capability = 'read') {
   if (cap === 'read' || cap === 'read_send') scopes.push(GMAIL_READ_SCOPE);
   if (cap === 'send' || cap === 'read_send') scopes.push(GMAIL_SEND_SCOPE);
   if (cap === 'contacts') scopes.push(GOOGLE_CONTACTS_SCOPE);
+  if (cap === 'photos') scopes.push(GOOGLE_PHOTOS_PICKER_SCOPE);
   return scopes;
 }
 export function googleMailAuthorizeUrl(env, { state, loginHint = '', capability = 'read' }) {
@@ -166,6 +169,7 @@ export async function sendGoogleMailMessage(accessToken, { to, cc = '', bcc = ''
 export function scopeSet(value) { return new Set(String(value || '').split(/\s+/).filter(Boolean)); }
 export function hasGoogleReadScope(value) { return scopeSet(value).has(GMAIL_READ_SCOPE); }
 export function hasGoogleSendScope(value) { return scopeSet(value).has(GMAIL_SEND_SCOPE); }
+export function hasGooglePhotosScope(value) { return scopeSet(value).has(GOOGLE_PHOTOS_PICKER_SCOPE); }
 export function hasGoogleContactsScope(value) { return scopeSet(value).has(GOOGLE_CONTACTS_SCOPE); }
 // The id_token arrives directly from Google's token endpoint over TLS, so its email claim
 // identifies the consenting account without needing a Gmail scope (contacts-only consent).
