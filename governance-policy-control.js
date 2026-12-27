@@ -3,6 +3,7 @@ import registry from './governance/registry/constitution-registry.json' with { t
 import membership from './config/universal-membership.json' with { type:'json' };
 import amendmentIndex from './governance/registry/amendment-index.json' with { type:'json' };
 import ecosystem from './config/ecosystem-services.json' with { type:'json' };
+import { subscriptionGovernanceSnapshot } from './governance-subscription-proposals.js';
 import { handleAdminSessionFastPath } from './admin-session-fastpath.js';
 
 export const GOVERNANCE_POLICY_PATH='/api/control/governance-policy';
@@ -13,16 +14,23 @@ export function sharedGovernancePolicy(){
 }
 // Registry-driven service inventory. Compliance is "unverified" unless production evidence exists;
 // this projection never invents prices, subscriptions or verification results.
+function proposalFields(serviceId){
+  const hit=subscriptionGovernanceSnapshot().find(x=>x.proposal.service_id===serviceId);
+  if(!hit)return {subscriptions:null,pricing:null,centralReview:null,ownerApproval:null};
+  const p=hit.proposal;
+  return {subscriptions:p.plans.map(x=>x.name).join(' · '),pricing:p.affordable_monthly_price_proposal.map(x=>x.label).join(' / '),
+    centralReview:hit.review.verdict,ownerApproval:hit.ownerApproval};
+}
 export function governanceServiceInventory(){
   const inherited=membership.affordableServicePolicy?.inherited===true&&membership.defaultEntitlement?.scope==='all_registry_user_services';
   return (ecosystem.services||[]).map(s=>({id:s.id,name:s.name,url:s.url,status:s.status,category:s.category||null,
     public:s.status==='live'||s.status==='beta',constitutionInherited:inherited,freeTier:inherited?membership.defaultEntitlement.tier:null,
     paidPlansScope:membership.paidPlans?.scope||null,productionVerified:s.productionVerified===true,
-    subscriptions:null,pricing:null,centralReview:null,ownerApproval:null}));
+    ...proposalFields(s.id)}));
 }
 const PENDING=new Set(['draft','proposed','pending','pending_review','pending_approval','review']);
 export function governanceOverview(){
-  const services=governanceServiceInventory(),entries=amendmentIndex.entries||[];
+  const services=governanceServiceInventory(),entries=amendmentIndex.entries||[],subs=subscriptionGovernanceSnapshot();
   const latest=[...entries].filter(e=>!e.defect).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,8);
   const count=(xs,f)=>xs.filter(f).length;
   return {version:constitution.version,effectiveDate:constitution.effectiveDate,status:constitution.status,
@@ -31,11 +39,12 @@ export function governanceOverview(){
     services:{total:services.length,public:count(services,s=>s.public),inherited:count(services,s=>s.constitutionInherited),productionVerified:count(services,s=>s.productionVerified),byStatus:services.reduce((m,s)=>(m[s.status]=(m[s.status]||0)+1,m),{})},
     pendingApprovals:count(entries,e=>PENDING.has(e.status)),
     defects:entries.filter(e=>e.defect).map(e=>({file:e.file,defect:e.defect})),
-    siteAiProposals:null,centralReview:null,
+    siteAiProposals:subs.length,
+    centralReview:{reviewed:subs.length,changesRequired:subs.filter(x=>x.review.verdict==='changes_required').length,needsData:subs.filter(x=>x.review.verdict==='needs_data').length,readyForOwner:subs.filter(x=>x.review.verdict==='ready_for_owner_approval').length},
     recentChanges:latest};
 }
 export function adminGovernanceSnapshot(){
-  return {...sharedGovernancePolicy(),constitution,registry,membership,overview:governanceOverview(),services:governanceServiceInventory(),amendments:amendmentIndex,source:'approved deployed repository revision',generatedAt:new Date().toISOString(),verification:'policy snapshot only; site compliance requires production evidence'};
+  return {...sharedGovernancePolicy(),constitution,registry,membership,overview:governanceOverview(),services:governanceServiceInventory(),subscriptionProposals:subscriptionGovernanceSnapshot(),amendments:amendmentIndex,source:'approved deployed repository revision',generatedAt:new Date().toISOString(),verification:'policy snapshot only; site compliance requires production evidence'};
 }
 export async function handleGovernancePolicy(request,env){
   const url=new URL(request.url);
