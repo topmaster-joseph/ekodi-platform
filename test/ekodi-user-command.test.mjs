@@ -314,3 +314,12 @@ test('명함 tab drafts a 1:1 greeting by SMS or mail (draft only, no auto-send)
   const html = readFileSync(new URL('../my/contacts/index.html', import.meta.url), 'utf8');
   assert.match(html, /id="cardGreeting"/);
 });
+
+test('돌봄 tab is removed from the contacts page and the script tolerates its absence', () => {
+  const html = readFileSync(new URL('../my/contacts/index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(html, /data-tab="care"|data-panel="care"|id="careGroup"/);
+  const app = readFileSync(new URL('../my/contacts/app.js', import.meta.url), 'utf8');
+  assert.match(app, /if\(!\$\('careList'\)\)return;/);
+  assert.match(app, /\$\('careDays'\)\?\.addEventListener/);
+  assert.doesNotMatch(app, /'list','care'/);
+});
