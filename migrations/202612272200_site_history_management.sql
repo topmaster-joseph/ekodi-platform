@@ -71,7 +71,7 @@ VALUES
 ('ekodimission','mission-history-20260821-05','','history-20260821-05'),
 ('ekodimission','mission-history-20260901-04','','history-20260901-04'),
 ('ekodimission','mission-202511-myanmar-fellowship','',''),
-('ekodimission','mission-history-20250621-07','/mission/activities#saturday-2025-06-21','history-20250621-07'),
+('ekodimission','mission-history-20250621-07','/mission/activities?meeting=2025-06-21#saturday-2025-06-21','history-20250621-07'),
 ('ekodimission','mission-history-20251129-06','','history-20251129-06'),
 ('ekodimission','mission-history-20240106-09','/mission/activities#saturday','history-20240106-09'),
 ('ekodimission','mission-history-20240801-08','','history-20240801-08'),
@@ -81,3 +81,7 @@ VALUES
 ('ekodimission','mission-history-20220731-13','','history-20220731-13'),
 ('ekodimission','mission-history-20210420-14','','history-20210420-14'),
 ('ekodimission','mission-history-2018-15','','history-2018-15');
+
+-- 처음 등록 때 쓴 주소는 목록만 열었다. 관리 화면에서 고친 주소는 건드리지 않는다.
+UPDATE history_entry_meta SET link_url='/mission/activities?meeting=2025-06-21#saturday-2025-06-21'
+WHERE site='ekodimission' AND entry_id='mission-history-20250621-07' AND link_url='/mission/activities#saturday-2025-06-21';

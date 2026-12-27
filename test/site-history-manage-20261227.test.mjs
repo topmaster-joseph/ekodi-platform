@@ -115,6 +115,9 @@ test('선교회 연혁 페이지는 저장된 연혁을 쓰고, 읽지 못하면
   assert.deepEqual(lines(stored), lines(fallback));
   assert.match(stored, /<a href="\/volunteer\/activities\/2026-coal-delivery\/photos">제12회 사랑의 연탄 배달<\/a>/);
   assert.match(stored, /<a href="\/mission\/christmas\/2026#event-guide">성탄기념예배<\/a>/);
+  // ?meeting= 이 있어야 활동 페이지가 그날 모임까지 연다.
+  assert.ok(stored.includes('href="/mission/activities?meeting=2025-06-21#saturday-2025-06-21"'));
+  assert.ok(read('space/ekodimission-history.js').includes("'/ekodimission/activities?meeting='+meeting.date+'#saturday-'+meeting.date"));
   assert.match(stored, /<span>제주 여름캠프<\/span>/);
   db.exec("UPDATE history_entry_meta SET deleted_at='x' WHERE entry_id='mission-history-20260821-05'");
   assert.doesNotMatch(await get(binding), /제주 여름캠프/);
