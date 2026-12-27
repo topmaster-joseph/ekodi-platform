@@ -152,7 +152,7 @@ test('최고관리자는 모든 사이트 관리자 화면에서 전체 권한�
 test('사이트 관리자 화면은 중앙 EKODI 로그인을 이어받고 로그아웃한 탭에서만 멈춘다', () => {
   for (const [path, suppress] of [
     ['church-pastor-admin-page.js', 'ekodi-church-admin-sso-suppress-v1'],
-    ['church-history-worker.js', 'ekodi-church-admin-sso-suppress-v1'],
+    ['site-history-admin-page.js', 'ekodi-church-admin-sso-suppress-v1'],
     ['business/app.js', 'ekodi-business-sso-suppress-v1'],
     ['management/app.js', 'ekodi-management-sso-suppress-v1'],
   ]) {

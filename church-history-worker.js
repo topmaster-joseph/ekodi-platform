@@ -1,13 +1,12 @@
 import { mergeChurchHistory, readRegisteredChurchEvents } from './church-history-events.js';
 import { withFooterTraffic } from './footer-traffic-guarantee.js';
 import { withEdgeTrafficShield } from './edge-traffic-shield.js';
+import { HISTORY_SITES, historySession } from './site-history-access.js';
+import { renderAdminHistory } from './site-history-admin-page.js';
+export { renderAdminHistory };
 const PUBLIC_PATH = '/ekodichurch/history';
-const ADMIN_PATH = '/ekodichurch/admin/history';
-const API_PREFIX = '/api/church/admin/history';
-const CENTRAL_SUPABASE_URL = 'https://renzehysxirjilvdxacv.supabase.co';
-const CENTRAL_PUBLISHABLE_KEY = 'sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
-const CHURCH_PASTOR_API = 'https://renzehysxirjilvdxacv.supabase.co/functions/v1/church-pastor-api';
-const WRITE_ROLES = new Set(['senior_pastor', 'pastor', 'staff']);
+// 선교회 연혁 자료(공개된 기록만). 선교회 연혁 페이지가 읽는다.
+const MISSION_PUBLIC_API = '/api/mission/history';
 const VALID_VERIFICATION = new Set(['documented', 'contextual', 'oral-history', 'needs-review']);
 const VALID_VISIBILITY = new Set(['public', 'private']);
 
@@ -73,7 +72,7 @@ export function historyDayLabel(entry = {}) {
   else if (term) text = `${term[1]}학기`;
   else if (!label && /^\d{4}-\d{2}-\d{2}$/.test(start)) text = `${start.slice(5, 7)}.${start.slice(8, 10)}`;
   else if (!label && /^\d{4}-\d{2}$/.test(start)) text = `${Number(start.slice(5, 7))}월`;
-  if (text && day && /^\d{4}-\d{2}-\d{2}$/.test(end) && end > start) {
+  if (text && (day || !label) && /^\d{4}-\d{2}-\d{2}$/.test(start) && /^\d{4}-\d{2}-\d{2}$/.test(end) && end > start) {
     text += '–' + (end.slice(0, 7) === start.slice(0, 7) ? end.slice(8, 10) : `${end.slice(5, 7)}.${end.slice(8, 10)}`);
   }
   return text ? text + since : '';
@@ -102,9 +101,9 @@ export function groupHistoryByYear(entries = []) {
 
 function publicYearGroup([year, list]) {
   const items = list.map(entry => {
-    const day = historyDayLabel(entry);
+    const day = historyDayLabel(entry), link = historyLink(entry.link_url);
     const dayHtml = day ? `<time class="history-day">${escapeHtml(day)}</time>` : '<span class="history-day" aria-hidden="true"></span>';
-    return `<li${isRecurringHistory(entry) ? ' class="history-recurring"' : ''}>${dayHtml}<span>${escapeHtml(entry.title)}</span></li>`;
+    return `<li${isRecurringHistory(entry) ? ' class="history-recurring"' : ''}>${dayHtml}<span>${link ? `<a href="${escapeHtml(link)}">${escapeHtml(entry.title)}</a>` : escapeHtml(entry.title)}</span></li>`;
   }).join('');
   const anchor = /^\d{4}$/.test(year) ? ` id="history-${year}"` : '';
   return `<li class="history-year"${anchor}><div class="history-year-label"><time${/^\d{4}$/.test(year) ? ` datetime="${year}"` : ''}>${escapeHtml(year)}</time></div><ul class="history-items">${items}</ul></li>`;
@@ -126,8 +125,9 @@ export function renderPublicHistory(entries = []) {
 <link rel="stylesheet" href="/ekodichurch/church-footer.css">
 <link rel="stylesheet" href="/ekodichurch/church-homepage-layout.css">
 <link rel="stylesheet" href="/ekodichurch/church-compact-navigation.css">
+<link rel="stylesheet" href="/ekodichurch/church-account-header.css?v=20261227a">
 <style>
-:root{--ink:#15231d;--muted:#637068;--line:#dfe7e2;--paper:#f8faf8;--card:#fff;--green:#1f6a4b;--green-soft:#eaf4ee;--amber:#855b11;--amber-soft:#fff6df;--blue:#355d85;--blue-soft:#eef5fb;--radius:22px}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:linear-gradient(180deg,#f4f8f5 0,#fff 30%,#f7f8f4 100%);color:var(--ink);font-family:Pretendard,"Noto Sans KR",system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.72}.shell{width:min(980px,calc(100% - 32px));margin:0 auto}.brand{text-decoration:none;color:var(--ink);font-weight:800;letter-spacing:-.03em}.back{text-decoration:none;color:var(--muted);font-size:14px;padding:9px 13px;border:1px solid var(--line);border-radius:999px;background:#fff}.history-hero{padding:72px 0 56px}.history-eyebrow{display:inline-flex;align-items:center;gap:8px;color:var(--green);font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}.history-eyebrow:before{content:"";width:28px;height:1px;background:currentColor}.history-hero h1{font-size:clamp(42px,8vw,76px);line-height:1.03;letter-spacing:-.065em;margin:18px 0 24px}.history-hero p{font-size:clamp(17px,2.5vw,21px);max-width:720px;margin:0;color:#3e4b44;letter-spacing:-.025em}.history-principle{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:30px 0 0}.history-principle div{padding:18px 19px;border:1px solid var(--line);border-radius:18px;background:rgba(255,255,255,.78)}.history-principle strong{display:block;font-size:13px;margin-bottom:4px}.history-principle span{font-size:13px;color:var(--muted)}.history-intro{padding:34px;border-radius:var(--radius);background:#173e2e;color:#f4fbf6;margin-bottom:60px;box-shadow:0 20px 55px rgba(23,62,46,.12)}.history-intro p{margin:0;font-size:18px;letter-spacing:-.02em}.history-intro p+p{margin-top:14px;color:#d6e7dd;font-size:15px}.section-head{display:flex;align-items:end;justify-content:space-between;gap:20px;margin:0 0 28px}.section-head h2{font-size:28px;letter-spacing:-.045em;margin:0}.section-head p{margin:0;color:var(--muted);font-size:14px}.timeline{position:relative;padding-bottom:30px}.history-item{display:grid;grid-template-columns:34px 1fr;gap:18px;position:relative}.history-rail{position:relative;display:flex;justify-content:center}.history-rail:after{content:"";position:absolute;top:16px;bottom:-16px;width:1px;background:var(--line)}.history-item:last-child .history-rail:after{display:none}.history-rail span{position:relative;z-index:1;width:13px;height:13px;margin-top:25px;border-radius:50%;background:#fff;border:3px solid #8aa596;box-shadow:0 0 0 5px #f7faf8}.history-item.featured .history-rail span{border-color:var(--green);background:var(--green)}.history-card{padding:22px 24px 25px;margin:0 0 19px;border:1px solid var(--line);border-radius:20px;background:rgba(255,255,255,.92);box-shadow:0 8px 28px rgba(24,45,34,.045)}.history-item.featured .history-card{border-color:#c9ddd1}.history-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:9px}.history-meta time{font-weight:800;font-size:14px}.era,.verification{display:inline-flex;border-radius:999px;padding:4px 9px;font-size:11px;font-weight:750}.era{background:#f0f3f1;color:#5b685f}.verification.verified{background:var(--green-soft);color:var(--green)}.verification.contextual{background:var(--blue-soft);color:var(--blue)}.verification.oral{background:#f4effa;color:#68448c}.verification.review{background:var(--amber-soft);color:var(--amber)}.history-card h2{font-size:22px;line-height:1.3;letter-spacing:-.04em;margin:0 0 10px}.summary{font-size:16px;margin:0;color:#34433b}.body-copy{font-size:14px;color:var(--muted);margin:12px 0 0;padding-top:12px;border-top:1px solid #eef1ef}.detail-row{display:flex;flex-wrap:wrap;gap:8px 15px;margin-top:15px;color:#758078;font-size:12px}.detail-row span:before{content:"·";margin-right:6px}.history-years{list-style:none;margin:0 0 30px;padding:0;border-top:1px solid var(--line)}.history-year{display:grid;grid-template-columns:minmax(90px,150px) minmax(0,1fr);gap:18px;align-items:baseline;padding:20px 0;border-bottom:1px solid var(--line);scroll-margin-top:24px}.history-year-label time{font-size:clamp(20px,3vw,28px);font-weight:850;color:var(--green);letter-spacing:-.03em}.history-items{list-style:none;margin:0;padding:0;display:grid;gap:7px}.history-items li{display:grid;grid-template-columns:6.6rem minmax(0,1fr);gap:10px;align-items:baseline;line-height:1.5}.history-items .history-day{font-variant-numeric:tabular-nums;font-weight:750;color:var(--green);font-size:14px;white-space:nowrap}.history-items li.history-recurring{grid-template-columns:auto minmax(0,1fr)}.history-items li.history-recurring .history-day{min-width:6.6rem}.history-items li>span:last-child{position:relative;padding-left:14px;font-size:16px;word-break:keep-all;overflow-wrap:anywhere}.history-items li>span:last-child:before{content:"·";position:absolute;left:0;font-weight:800;color:var(--muted)}.history-empty{padding:42px;text-align:center;border:1px dashed var(--line);border-radius:20px;color:var(--muted)}.history-note{margin:60px 0 28px;padding:28px 0;border-top:1px solid var(--line);color:var(--muted);font-size:13px}.footer strong{color:var(--ink)}@media(max-width:700px){.history-year{grid-template-columns:52px minmax(0,1fr);gap:10px;padding:16px 0}.history-year-label time{font-size:20px}.history-items li{grid-template-columns:4.9rem minmax(0,1fr);gap:7px}.history-items .history-day{font-size:13px}.history-items li>span:last-child{font-size:15px}.shell{width:min(100% - 22px,980px)}.topbar{padding-top:14px}.history-hero{padding:52px 4px 40px}.history-principle{grid-template-columns:1fr}.history-intro{padding:24px;margin-bottom:46px}.history-item{grid-template-columns:23px 1fr;gap:9px}.history-card{padding:19px 18px}.section-head{display:block}.section-head p{margin-top:6px}.detail-row{display:block}.detail-row span{display:block;margin-top:3px}}.ekodi-history-tabs{display:flex;gap:4px;width:max-content;max-width:100%;margin:6px 0 18px;padding:4px;border:1px solid var(--line);border-radius:999px;background:#fff;overflow-x:auto;scrollbar-width:none}.ekodi-history-tabs a{display:inline-flex;align-items:baseline;gap:6px;padding:8px 15px;border-radius:999px;color:var(--muted);text-decoration:none;font-size:14px;font-weight:650;white-space:nowrap}.ekodi-history-tabs a small{font-size:10px;letter-spacing:.12em;opacity:.75}.ekodi-history-tabs a[aria-current="page"]{background:var(--green);color:#fff}@media(max-width:700px){.ekodi-history-tabs a{padding:7px 11px;font-size:13px}.ekodi-history-tabs a small{display:none}}.history-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.church-history-shell .history-list-section{padding-top:20px}.church-history-shell .history-years{border-top:0}
+:root{--ink:#15231d;--muted:#637068;--line:#dfe7e2;--paper:#f8faf8;--card:#fff;--green:#1f6a4b;--green-soft:#eaf4ee;--amber:#855b11;--amber-soft:#fff6df;--blue:#355d85;--blue-soft:#eef5fb;--radius:22px}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:linear-gradient(180deg,#f4f8f5 0,#fff 30%,#f7f8f4 100%);color:var(--ink);font-family:Pretendard,"Noto Sans KR",system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.72}.shell{width:min(980px,calc(100% - 32px));margin:0 auto}.brand{text-decoration:none;color:var(--ink);font-weight:800;letter-spacing:-.03em}.back{text-decoration:none;color:var(--muted);font-size:14px;padding:9px 13px;border:1px solid var(--line);border-radius:999px;background:#fff}.history-hero{padding:72px 0 56px}.history-eyebrow{display:inline-flex;align-items:center;gap:8px;color:var(--green);font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}.history-eyebrow:before{content:"";width:28px;height:1px;background:currentColor}.history-hero h1{font-size:clamp(42px,8vw,76px);line-height:1.03;letter-spacing:-.065em;margin:18px 0 24px}.history-hero p{font-size:clamp(17px,2.5vw,21px);max-width:720px;margin:0;color:#3e4b44;letter-spacing:-.025em}.history-principle{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:30px 0 0}.history-principle div{padding:18px 19px;border:1px solid var(--line);border-radius:18px;background:rgba(255,255,255,.78)}.history-principle strong{display:block;font-size:13px;margin-bottom:4px}.history-principle span{font-size:13px;color:var(--muted)}.history-intro{padding:34px;border-radius:var(--radius);background:#173e2e;color:#f4fbf6;margin-bottom:60px;box-shadow:0 20px 55px rgba(23,62,46,.12)}.history-intro p{margin:0;font-size:18px;letter-spacing:-.02em}.history-intro p+p{margin-top:14px;color:#d6e7dd;font-size:15px}.section-head{display:flex;align-items:end;justify-content:space-between;gap:20px;margin:0 0 28px}.section-head h2{font-size:28px;letter-spacing:-.045em;margin:0}.section-head p{margin:0;color:var(--muted);font-size:14px}.timeline{position:relative;padding-bottom:30px}.history-item{display:grid;grid-template-columns:34px 1fr;gap:18px;position:relative}.history-rail{position:relative;display:flex;justify-content:center}.history-rail:after{content:"";position:absolute;top:16px;bottom:-16px;width:1px;background:var(--line)}.history-item:last-child .history-rail:after{display:none}.history-rail span{position:relative;z-index:1;width:13px;height:13px;margin-top:25px;border-radius:50%;background:#fff;border:3px solid #8aa596;box-shadow:0 0 0 5px #f7faf8}.history-item.featured .history-rail span{border-color:var(--green);background:var(--green)}.history-card{padding:22px 24px 25px;margin:0 0 19px;border:1px solid var(--line);border-radius:20px;background:rgba(255,255,255,.92);box-shadow:0 8px 28px rgba(24,45,34,.045)}.history-item.featured .history-card{border-color:#c9ddd1}.history-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:9px}.history-meta time{font-weight:800;font-size:14px}.era,.verification{display:inline-flex;border-radius:999px;padding:4px 9px;font-size:11px;font-weight:750}.era{background:#f0f3f1;color:#5b685f}.verification.verified{background:var(--green-soft);color:var(--green)}.verification.contextual{background:var(--blue-soft);color:var(--blue)}.verification.oral{background:#f4effa;color:#68448c}.verification.review{background:var(--amber-soft);color:var(--amber)}.history-card h2{font-size:22px;line-height:1.3;letter-spacing:-.04em;margin:0 0 10px}.summary{font-size:16px;margin:0;color:#34433b}.body-copy{font-size:14px;color:var(--muted);margin:12px 0 0;padding-top:12px;border-top:1px solid #eef1ef}.detail-row{display:flex;flex-wrap:wrap;gap:8px 15px;margin-top:15px;color:#758078;font-size:12px}.detail-row span:before{content:"·";margin-right:6px}.history-years{list-style:none;margin:0 0 30px;padding:0;border-top:1px solid var(--line)}.history-year{display:grid;grid-template-columns:minmax(90px,150px) minmax(0,1fr);gap:18px;align-items:baseline;padding:20px 0;border-bottom:1px solid var(--line);scroll-margin-top:24px}.history-year-label time{font-size:clamp(20px,3vw,28px);font-weight:850;color:var(--green);letter-spacing:-.03em}.history-items{list-style:none;margin:0;padding:0;display:grid;gap:7px}.history-items li{display:grid;grid-template-columns:6.6rem minmax(0,1fr);gap:10px;align-items:baseline;line-height:1.5}.history-items .history-day{font-variant-numeric:tabular-nums;font-weight:750;color:var(--green);font-size:14px;white-space:nowrap}.history-items li.history-recurring{grid-template-columns:auto minmax(0,1fr)}.history-items li.history-recurring .history-day{min-width:6.6rem}.history-items li>span:last-child{position:relative;padding-left:14px;font-size:16px;word-break:keep-all;overflow-wrap:anywhere}.history-items li>span:last-child:before{content:"·";position:absolute;left:0;font-weight:800;color:var(--muted)}.history-empty{padding:42px;text-align:center;border:1px dashed var(--line);border-radius:20px;color:var(--muted)}.history-note{margin:60px 0 28px;padding:28px 0;border-top:1px solid var(--line);color:var(--muted);font-size:13px}.footer strong{color:var(--ink)}@media(max-width:700px){.history-year{grid-template-columns:52px minmax(0,1fr);gap:10px;padding:16px 0}.history-year-label time{font-size:20px}.history-items li{grid-template-columns:4.9rem minmax(0,1fr);gap:7px}.history-items .history-day{font-size:13px}.history-items li>span:last-child{font-size:15px}.shell{width:min(100% - 22px,980px)}.topbar{padding-top:14px}.history-hero{padding:52px 4px 40px}.history-principle{grid-template-columns:1fr}.history-intro{padding:24px;margin-bottom:46px}.history-item{grid-template-columns:23px 1fr;gap:9px}.history-card{padding:19px 18px}.section-head{display:block}.section-head p{margin-top:6px}.detail-row{display:block}.detail-row span{display:block;margin-top:3px}}.ekodi-history-tabs{display:flex;gap:4px;width:max-content;max-width:100%;margin:6px 0 18px;padding:4px;border:1px solid var(--line);border-radius:999px;background:#fff;overflow-x:auto;scrollbar-width:none}.ekodi-history-tabs a{display:inline-flex;align-items:baseline;gap:6px;padding:8px 15px;border-radius:999px;color:var(--muted);text-decoration:none;font-size:14px;font-weight:650;white-space:nowrap}.ekodi-history-tabs a small{font-size:10px;letter-spacing:.12em;opacity:.75}.ekodi-history-tabs a[aria-current="page"]{background:var(--green);color:#fff}@media(max-width:700px){.ekodi-history-tabs a{padding:7px 11px;font-size:13px}.ekodi-history-tabs a small{display:none}}.history-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.church-history-shell .history-list-section{padding-top:20px}.church-history-shell .history-years{border-top:0}.history-items a{color:inherit;text-decoration:underline;text-decoration-color:#8fb5a1;text-decoration-thickness:1px;text-underline-offset:4px}.history-items a:hover,.history-items a:focus-visible{color:var(--green);text-decoration-color:currentColor}
 </style>
 </head>
 <body data-ekodi-footer-mode="service" data-church-public-page="history">
@@ -174,120 +174,13 @@ export function renderPublicHistory(entries = []) {
     </div>
   </footer>
   <script src="/ekodichurch/devotion/devotion-page.js" defer></script>
-  <script src="/ekodichurch/church-shell.js?v=20261101" defer></script>
+  <script src="/ekodichurch/church-shell.js?v=20261227a" defer></script>
 </body>
 </html>`;
 }
 
-function adminClient() {
-  const SUPABASE_URL = 'https://renzehysxirjilvdxacv.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
-  const SESSION_KEY = 'ekodi-church-pastor-session';
-  const AUTH_URL = 'https://ekodi.kr/auth/';
-  const API = '/api/church/admin/history';
-  let session = null;
-  let rows = [];
-  let editingId = '';
-  const $ = id => document.getElementById(id);
-  const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-  // Reuse the central EKODI login (same-origin Supabase session) so the administrator
-  // is not asked to log in again; refreshed tokens are written back to the central session.
-  const CENTRAL_SESSION_KEY = 'sb-renzehysxirjilvdxacv-auth-token';
-  const SSO_SUPPRESS_KEY = 'ekodi-church-admin-sso-suppress-v1';
-  function centralSession() { try { if (sessionStorage.getItem(SSO_SUPPRESS_KEY) === '1') return null; } catch {} try { const raw = JSON.parse(localStorage.getItem(CENTRAL_SESSION_KEY) || 'null'); const data = raw?.currentSession || raw; if (!data?.access_token) return null; const value = normalize(data); value.source = 'central'; return value; } catch { return null; } }
-  function writeCentralSession(value) { if (value?.source !== 'central') return; try { const prev = JSON.parse(localStorage.getItem(CENTRAL_SESSION_KEY) || 'null') || {}; localStorage.setItem(CENTRAL_SESSION_KEY, JSON.stringify({ ...prev, access_token:value.accessToken, refresh_token:value.refreshToken, expires_at:value.expiresAt, token_type:'bearer', user:prev.user || value.user })); } catch {} }
-  function stored() { let own = null; try { const value = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); own = value?.accessToken ? value : null; } catch {} const central = centralSession(); if (central && (!own || own.source === 'central')) return central; return own; }
-  function save(value) { sessionStorage.setItem(SESSION_KEY, JSON.stringify(value)); writeCentralSession(value); }
-  function clear() { sessionStorage.removeItem(SESSION_KEY); }
-  function normalize(data, current = {}) { return { accessToken: data.access_token || '', refreshToken: data.refresh_token || current.refreshToken || '', expiresAt: Number(data.expires_at || 0) || Math.floor(Date.now()/1000) + Number(data.expires_in || 3600), user: { id: data.user?.id || current.user?.id || '', email: data.user?.email || current.user?.email || '' } }; }
-  async function authRequest(path, body) { const response = await fetch(SUPABASE_URL + path, { method:'POST', headers:{apikey:SUPABASE_KEY,'content-type':'application/json'}, body:JSON.stringify(body) }); const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error_description || data.msg || data.error || '인증에 실패했습니다.'); return data; }
-  async function consumeHandoff() { const params = new URLSearchParams(location.hash.slice(1)); const token = params.get('ekodi_token'); if (!token) return stored(); const data = await authRequest('/auth/v1/verify', { token_hash:token, type:params.get('ekodi_type') || 'email' }); const next = normalize(data); if (!next.accessToken) throw new Error('로그인 연결에 실패했습니다.'); save(next); try { sessionStorage.removeItem(SSO_SUPPRESS_KEY); } catch {} history.replaceState(null,'',location.pathname + location.search); return next; }
-  async function validSession() { let value = stored(); if (!value?.accessToken) return null; if (!value.expiresAt || value.expiresAt > Math.floor(Date.now()/1000) + 60) return value; if (!value.refreshToken) { clear(); return null; } try { const data = await authRequest('/auth/v1/token?grant_type=refresh_token', { refresh_token:value.refreshToken }); const source = value.source; value = normalize(data,value); if (source) value.source = source; save(value); return value; } catch { clear(); return null; } }
-  function authHref() { const url = new URL(AUTH_URL); url.searchParams.set('site','church'); url.searchParams.set('return_to',location.origin + location.pathname); return url.href; }
-  async function api(path = '', options = {}) { const response = await fetch(API + path, { ...options, headers:{authorization:'Bearer ' + session.accessToken,'content-type':'application/json',...(options.headers || {})}, cache:'no-store' }); const data = await response.json().catch(() => ({})); if (response.status === 401) { clear(); try { sessionStorage.setItem(SSO_SUPPRESS_KEY, '1'); } catch {} location.href = authHref(); throw new Error('로그인이 필요합니다.'); } if (!response.ok) throw new Error(data.error || '기록 처리에 실패했습니다.'); return data; }
-  function setState(text, type = '') { const node = $('state'); node.textContent = text; node.dataset.type = type; }
-  function badge(status) { const label = {documented:'문서 확인',contextual:'맥락 기록','oral-history':'구술 기록','needs-review':'추가 검토'}[status] || status; return '<span class="badge ' + esc(status) + '">' + esc(label) + '</span>'; }
-  function renderRows() {
-    const query = $('filter').value.trim().toLowerCase();
-    const filtered = rows.filter(row => !query || [row.dateLabel,row.era,row.organization,row.title,row.summary,row.verificationStatus].join(' ').toLowerCase().includes(query));
-    $('count').textContent = filtered.length + ' / ' + rows.length + '개';
-    $('records').innerHTML = filtered.map(row => '<article class="record" data-id="' + esc(row.id) + '"><div class="record-head"><div><span class="date">' + esc(row.dateLabel || row.startDate) + '</span> ' + badge(row.verificationStatus) + (row.visibility === 'private' ? ' <span class="badge private">비공개</span>' : '') + '</div><div class="record-actions"><button type="button" data-edit="' + esc(row.id) + '">수정</button><button type="button" class="danger" data-delete="' + esc(row.id) + '">삭제</button></div></div><h3>' + esc(row.title) + '</h3><p>' + esc(row.summary) + '</p><small>' + esc(row.era) + (row.organization ? ' · ' + esc(row.organization) : '') + '</small></article>').join('') || '<div class="history-empty">조건에 맞는 기록이 없습니다.</div>';
-    document.querySelectorAll('[data-edit]').forEach(button => button.onclick = () => edit(button.dataset.edit));
-    document.querySelectorAll('[data-delete]').forEach(button => button.onclick = () => remove(button.dataset.delete));
-  }
-  function resetForm() { editingId = ''; $('editor').reset(); $('entryId').value = ''; $('visibility').value = 'private'; $('verificationStatus').value = 'needs-review'; $('sourceType').value = 'document'; $('kind').value = 'milestone'; $('sortOrder').value = String((rows.at(-1)?.sortOrder || 0) + 10); $('featured').checked = false; $('editorTitle').textContent = '새 기록'; $('saveButton').textContent = '기록 추가'; }
-  function edit(id) { const row = rows.find(item => item.id === id); if (!row) return; editingId = id; const values = {entryId:row.id,startDate:row.startDate,endDate:row.endDate,dateLabel:row.dateLabel,era:row.era,organization:row.organization,relationType:row.relationType,kind:row.kind,title:row.title,summary:row.summary,bodyText:row.bodyText,place:row.place,peopleText:row.peopleText,sourceTitle:row.sourceTitle,sourceType:row.sourceType,sourceRef:row.sourceRef,verificationStatus:row.verificationStatus,verificationNote:row.verificationNote,visibility:row.visibility,sortOrder:row.sortOrder}; for (const [key,value] of Object.entries(values)) { const node = $(key); if (node) node.value = value ?? ''; } $('featured').checked = Boolean(row.featured); $('editorTitle').textContent = '기록 수정'; $('saveButton').textContent = '변경 저장'; $('editor').scrollIntoView({behavior:'smooth',block:'start'}); }
-  async function remove(id) { const row = rows.find(item => item.id === id); if (!row || !confirm('“' + row.title + '” 기록을 삭제할까요? 감사로그에는 삭제 사실이 남습니다.')) return; setState('삭제 중…'); try { await api('/' + encodeURIComponent(id), {method:'DELETE'}); await load(); setState('삭제했습니다.','ok'); } catch (error) { setState(error.message,'error'); } }
-  async function load() { const data = await api(); rows = data.entries || []; $('role').textContent = data.roleLabel || data.role || ''; $('writeMode').textContent = data.canWrite ? '편집 가능' : '조회 전용'; renderRows(); if (!editingId) resetForm(); }
-  async function submit(event) { event.preventDefault(); const form = new FormData(event.currentTarget); const body = Object.fromEntries(form.entries()); body.featured = $('featured').checked; body.sortOrder = Number(body.sortOrder || 0); setState(editingId ? '변경 저장 중…' : '기록 추가 중…'); try { if (editingId) await api('/' + encodeURIComponent(editingId), {method:'PUT',body:JSON.stringify(body)}); else await api('', {method:'POST',body:JSON.stringify(body)}); editingId = ''; await load(); setState('저장했습니다.','ok'); } catch (error) { setState(error.message,'error'); } }
-  async function boot() { try { session = await consumeHandoff(); session = await validSession(); if (!session) { location.href = authHref(); return; } $('editor').onsubmit = submit; $('filter').oninput = renderRows; $('newButton').onclick = () => { resetForm(); $('editor').scrollIntoView({behavior:'smooth'}); }; $('cancelButton').onclick = resetForm; $('logout').onclick = () => { clear(); location.href = '/ekodichurch'; }; await load(); setState('관리 가능','ok'); } catch (error) { setState(error.message,'error'); } }
-  boot();
-}
-
-export function renderAdminHistory() {
-  return `<!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>역사 아카이브 · 에코디교회 관리자</title>
-<style>
-:root{--ink:#17221d;--muted:#667168;--line:#dfe5e1;--bg:#f4f6f4;--card:#fff;--green:#1f6a4b;--red:#a43636}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,"Noto Sans KR",system-ui,sans-serif}.wrap{width:min(1180px,calc(100% - 28px));margin:auto}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 0}.top a{text-decoration:none;color:inherit}.top h1{font-size:20px;margin:0}.top-actions{display:flex;gap:8px}.button,button{appearance:none;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;padding:9px 12px;font:inherit;font-size:13px;cursor:pointer;text-decoration:none}.button.primary,button.primary{background:var(--green);color:#fff;border-color:var(--green)}button.danger{color:var(--red)}.hero{display:flex;justify-content:space-between;align-items:end;gap:20px;background:#173e2e;color:#fff;border-radius:22px;padding:28px;margin-bottom:18px}.hero h2{font-size:30px;letter-spacing:-.04em;margin:0 0 7px}.hero p{margin:0;color:#d8e5dd}.hero-meta{display:flex;gap:8px;flex-wrap:wrap}.hero-meta span{font-size:12px;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:6px 9px}.toolbar{display:flex;gap:10px;align-items:center;margin:16px 0}.toolbar input{flex:1;min-width:0;padding:11px 13px;border:1px solid var(--line);border-radius:11px;background:#fff}.toolbar small{color:var(--muted)}.layout{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:18px;align-items:start}.panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px}.records{display:grid;gap:10px}.record{border:1px solid var(--line);border-radius:15px;padding:15px}.record-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.record-actions{display:flex;gap:6px}.record h3{font-size:17px;margin:8px 0 5px;letter-spacing:-.025em}.record p{margin:0;color:#465149;font-size:13px;line-height:1.55}.record small{display:block;margin-top:8px;color:var(--muted)}.date{font-weight:800;font-size:12px}.badge{display:inline-block;border-radius:999px;background:#edf4ef;color:#356348;padding:3px 7px;font-size:10px;font-weight:750}.badge.contextual{background:#edf3f8;color:#456987}.badge.needs-review{background:#fff3d5;color:#805a0e}.badge.oral-history{background:#f3edf8;color:#6a4984}.badge.private{background:#f1f1f1;color:#666}.editor{position:sticky;top:12px}.editor h2{font-size:18px;margin:0 0 14px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.field{display:grid;gap:5px;margin-bottom:10px}.field.full{grid-column:1/-1}.field span{font-size:11px;color:var(--muted);font-weight:700}.field input,.field select,.field textarea{width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 10px;background:#fff;font:inherit;font-size:13px}.field textarea{resize:vertical;min-height:72px}.check{display:flex;align-items:center;gap:7px;font-size:12px;margin:6px 0 14px}.form-actions{display:flex;gap:8px}.state{min-height:22px;margin:13px 0;color:var(--muted);font-size:12px}.state[data-type=ok]{color:var(--green)}.state[data-type=error]{color:var(--red)}.empty{padding:35px;text-align:center;color:var(--muted)}.note{margin-top:14px;padding:12px;border-radius:12px;background:#f7f8f7;color:var(--muted);font-size:11px;line-height:1.5}@media(max-width:900px){.layout{grid-template-columns:1fr}.editor{position:static}.hero{display:block}.hero-meta{margin-top:16px}}@media(max-width:600px){.wrap{width:min(100% - 18px,1180px)}.grid{grid-template-columns:1fr}.record-head{align-items:flex-start}.record-actions{flex-direction:column}.top{align-items:flex-start}.top-actions{flex-wrap:wrap;justify-content:flex-end}}
-</style></head><body>
-<div class="wrap">
-<header class="top"><a href="/ekodichurch/admin/overview"><h1>에코디교회 관리자 · 역사 아카이브</h1></a><div class="top-actions"><a class="button" href="/ekodichurch/history" target="_blank" rel="noopener">공개 화면</a><a class="button" href="/ekodichurch/admin/overview">관리자 홈</a><button id="logout" type="button">로그아웃</button></div></header>
-<section class="history-hero"><div><h2>지나온 길 기록관리</h2><p>사실·맥락·구술·검토 필요 기록을 구분하고, 공개 여부를 기록 단위로 관리합니다.</p></div><div class="hero-meta"><span id="role">권한 확인 중</span><span id="writeMode">확인 중</span></div></section>
-<div class="toolbar"><input id="filter" type="search" placeholder="연도·조직·제목·검증상태 검색"><small id="count">0개</small><button id="newButton" class="primary" type="button">새 기록</button></div>
-<div class="layout"><section class="panel"><div id="records" class="records"><div class="history-empty">기록을 불러오는 중입니다.</div></div></section>
-<aside class="panel editor"><h2 id="editorTitle">새 기록</h2><form id="editor">
-<input id="entryId" name="entryId" type="hidden">
-<div class="grid">
-<label class="field"><span>시작일</span><input id="startDate" name="startDate" type="date"></label><label class="field"><span>종료일</span><input id="endDate" name="endDate" type="date"></label>
-<label class="field full"><span>화면 날짜표시</span><input id="dateLabel" name="dateLabel" placeholder="예: 2018년 3월 14일 · 매주 반복은 2024년 1월부터 현재"></label>
-<label class="field"><span>시대·장</span><input id="era" name="era" placeholder="예: 대학·지역 협력선교"></label><label class="field"><span>조직·주체</span><input id="organization" name="organization"></label>
-<label class="field"><span>관계유형</span><input id="relationType" name="relationType" placeholder="예: organizational-predecessor"></label><label class="field"><span>기록유형</span><input id="kind" name="kind" value="milestone"></label>
-<label class="field full"><span>제목</span><input id="title" name="title" required></label>
-<label class="field full"><span>요약</span><textarea id="summary" name="summary" required></textarea></label>
-<label class="field full"><span>상세 기록</span><textarea id="bodyText" name="bodyText"></textarea></label>
-<label class="field"><span>장소</span><input id="place" name="place"></label><label class="field"><span>관련 인물·그룹</span><input id="peopleText" name="peopleText"></label>
-<label class="field full"><span>근거자료 제목</span><input id="sourceTitle" name="sourceTitle"></label>
-<label class="field"><span>근거자료 유형</span><input id="sourceType" name="sourceType" value="document"></label><label class="field"><span>내부 자료참조</span><input id="sourceRef" name="sourceRef" placeholder="공개 화면에는 표시되지 않음"></label>
-<label class="field"><span>검증상태</span><select id="verificationStatus" name="verificationStatus"><option value="documented">문서 확인</option><option value="contextual">맥락 기록</option><option value="oral-history">구술 기록</option><option value="needs-review" selected>추가 검토</option></select></label>
-<label class="field"><span>공개상태</span><select id="visibility" name="visibility"><option value="private" selected>비공개</option><option value="public">공개</option></select></label>
-<label class="field full"><span>검증 메모</span><textarea id="verificationNote" name="verificationNote"></textarea></label>
-<label class="field"><span>정렬순서</span><input id="sortOrder" name="sortOrder" type="number" step="1" value="0"></label>
-</div>
-<label class="check"><input id="featured" name="featured" type="checkbox"> 주요 이정표로 강조</label>
-<div class="form-actions"><button id="saveButton" class="primary" type="submit">기록 추가</button><button id="cancelButton" type="button">초기화</button></div>
-<div id="state" class="state">인증 확인 중…</div><div class="note">새 기록은 기본 비공개입니다. 공개로 변경한 기록만 「지나온 길」에 노출됩니다. 내부 자료참조와 검증 메모는 공개 페이지에 표시하지 않습니다.</div>
-</form></aside></div></div>
-<script>/* 배포 번들러가 함수에 붙이는 __name 도우미(없으면 화면이 멈춘다) */var __name=function(f){return f};(${adminClient.toString()})()</script>
-</body></html>`;
-}
-
-function bearer(request) {
-  const value = String(request.headers.get('authorization') || '');
-  return value.toLowerCase().startsWith('bearer ') ? value.slice(7).trim() : '';
-}
-
-async function session(request) {
-  const token = bearer(request);
-  if (!token || token.length > 8192) return { response: responseJson({ error: '목회자 인증이 필요합니다.' }, 401, request.method) };
-  const identityResponse = await fetch(`${CENTRAL_SUPABASE_URL}/auth/v1/user`, {
-    headers: { apikey: CENTRAL_PUBLISHABLE_KEY, authorization: `Bearer ${token}` }, cache: 'no-store'
-  });
-  const identity = identityResponse.ok ? await identityResponse.json().catch(() => null) : null;
-  if (!identity?.id || !identity?.email || !identity?.email_confirmed_at) return { response: responseJson({ error: '목회자 인증을 확인할 수 없습니다.' }, 401, request.method) };
-  const staffUrl = new URL(CHURCH_PASTOR_API);
-  staffUrl.searchParams.set('table', 'church_staff');
-  staffUrl.searchParams.set('user_id', `eq.${identity.id}`);
-  staffUrl.searchParams.set('limit', '1');
-  const staffResponse = await fetch(staffUrl.toString(), { headers: { authorization: `Bearer ${token}`, accept: 'application/json' }, cache: 'no-store' });
-  const rows = staffResponse.ok ? await staffResponse.json().catch(() => []) : [];
-  const staff = rows?.[0] || null;
-  if (!staff) return { response: responseJson({ error: '에코디교회 목회자 운영권한이 필요합니다.' }, staffResponse.status === 401 ? 401 : 403, request.method) };
-  return { data: { userId: String(identity.id), email: String(identity.email).toLowerCase(), role: clean(staff.role, 80), displayName: clean(staff.display_name, 160) } };
-}
-
 function roleLabel(role) {
-  return ({ senior_pastor:'담임목회자', pastor:'목회자', care_staff:'돌봄 담당', church_media:'미디어 담당', church_education:'교육 담당', church_mission:'선교·봉사 담당', staff:'운영 담당', viewer:'조회 담당' })[role] || role || '교회 담당자';
+  return ({ super_admin:'최고관리자', owner:'대표', tenant_admin:'사이트관리자', workspace_admin:'사이트관리자', client_admin:'사이트관리자', admin:'사이트관리자', senior_pastor:'담임목회자', pastor:'목회자', care_staff:'돌봄 담당', church_media:'미디어 담당', church_education:'교육 담당', church_mission:'선교·봉사 담당', staff:'운영 담당', viewer:'조회 담당' })[role] || '담당자';
 }
 
 function rowToEntry(row, includePrivate = false) {
@@ -311,6 +204,7 @@ function rowToEntry(row, includePrivate = false) {
     sortOrder: Number(row.sort_order || 0),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    linkUrl: row.link_url || '',
   };
   if (includePrivate) {
     entry.sourceTitle = row.source_title;
@@ -321,6 +215,21 @@ function rowToEntry(row, includePrivate = false) {
   }
   return entry;
 }
+
+// 연결 주소는 우리 사이트 경로 또는 https 주소만 받는다. ekodi.kr 주소는 경로로 줄여 적는다. 잘못된 주소는 null.
+export function historyLink(value) {
+  const text = clean(value, 500);
+  if (!text) return '';
+  try {
+    const url = new URL(text, 'https://ekodi.kr');
+    if (url.protocol !== 'https:' || url.username || url.password || (!text.startsWith('/') && !/^https:\/\//i.test(text))) return null;
+    return url.origin === 'https://ekodi.kr' ? url.pathname + url.search + url.hash : url.href;
+  } catch { return null; }
+}
+const entryError = entry => !entry.title ? '제목을 적어 주세요.'
+  : entry.linkUrl === null ? '연결할 페이지 주소는 https:// 로 시작하는 주소로 적어 주세요.'
+  : entry.startDate && !/^\d{4}-\d{2}-\d{2}$/.test(entry.startDate) ? '시작일을 확인해 주세요.'
+  : entry.endDate && entry.endDate < entry.startDate ? '종료일이 시작일보다 빠릅니다.' : '';
 
 function normalizeEntry(body = {}, existing = {}) {
   const verificationStatus = VALID_VERIFICATION.has(body.verificationStatus) ? body.verificationStatus : (existing.verificationStatus || 'needs-review');
@@ -334,7 +243,8 @@ function normalizeEntry(body = {}, existing = {}) {
     relationType: clean(body.relationType ?? existing.relationType, 100),
     kind: clean(body.kind ?? existing.kind, 100) || 'milestone',
     title: clean(body.title ?? existing.title, 300),
-    summary: clean(body.summary ?? existing.summary, 4000),
+    summary: clean(body.summary ?? existing.summary, 4000) || clean(body.title ?? existing.title, 300),
+    linkUrl: historyLink(body.linkUrl ?? existing.linkUrl),
     bodyText: clean(body.bodyText ?? existing.bodyText, 20000),
     place: clean(body.place ?? existing.place, 500),
     peopleText: clean(body.peopleText ?? existing.peopleText, 1000),
@@ -349,24 +259,33 @@ function normalizeEntry(body = {}, existing = {}) {
   };
 }
 
-async function audit(env, sessionData, entryId, action, detail = '') {
+async function audit(env, site, sessionData, entryId, action, detail = '') {
   await env.DB.prepare('INSERT INTO church_history_audit_logs (entry_id, actor_email, actor_user_id, action, detail, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-    .bind(clean(entryId, 160), clean(sessionData.email, 320), clean(sessionData.userId, 160), action, clean(detail, 2000), new Date().toISOString()).run();
+    .bind(clean(entryId, 160), clean(sessionData.email, 320), clean(sessionData.userId, 160), `${site.audit}.${action}`, clean(detail, 2000), new Date().toISOString()).run();
 }
 
-async function listPublic(env) {
-  const result = await env.DB.prepare("SELECT * FROM church_history_entries WHERE visibility='public' ORDER BY sort_order ASC, start_date ASC, created_at ASC").all();
+// 연결 주소·활동 짝·삭제 표시는 history_entry_meta에 둔다. 처음 등록분은 배포 때마다 다시 확인되므로,
+// 지운 기록은 행을 없애지 않고 삭제 표시를 남겨야 되살아나지 않는다(필요하면 복구도 할 수 있다).
+const SELECT = site => `SELECT e.*, COALESCE(m.link_url,'') AS link_url, COALESCE(m.activity_keys,'') AS activity_keys
+  FROM ${site.table} e LEFT JOIN history_entry_meta m ON m.site='${site.key}' AND m.entry_id=e.id WHERE COALESCE(m.deleted_at,'')=''`;
+const ORDER = ' ORDER BY e.sort_order ASC, e.start_date ASC, e.created_at ASC';
+const saveMeta = (env, site, id, field, value) => env.DB.prepare(`INSERT INTO history_entry_meta (site,entry_id,${field}) VALUES (?,?,?)
+  ON CONFLICT(site,entry_id) DO UPDATE SET ${field}=excluded.${field}`).bind(site.key, id, value);
+
+async function listPublic(env, site) {
+  const result = await env.DB.prepare(`${SELECT(site)} AND e.visibility='public'${ORDER}`).all();
   return result.results || [];
 }
 
-async function getEntry(env, id) {
-  const row = await env.DB.prepare('SELECT * FROM church_history_entries WHERE id=?').bind(id).first();
+async function getEntry(env, site, id) {
+  const row = await env.DB.prepare(`${SELECT(site)} AND e.id=?`).bind(id).first();
   return row ? rowToEntry(row, true) : null;
 }
 
-async function apiList(request, env, sessionData) {
-  const result = await env.DB.prepare('SELECT * FROM church_history_entries ORDER BY sort_order ASC, start_date ASC, created_at ASC').all();
-  return responseJson({ entries:(result.results || []).map(row => rowToEntry(row, true)), role:sessionData.role, roleLabel:roleLabel(sessionData.role), canWrite:WRITE_ROLES.has(sessionData.role) }, 200, request.method);
+async function apiList(request, env, site, sessionData) {
+  const result = await env.DB.prepare(SELECT(site) + ORDER).all();
+  const entries = (result.results || []).map(row => rowToEntry(row, true)).sort((a, b) => String(b.startDate).localeCompare(String(a.startDate)));
+  return responseJson({ entries, role:sessionData.role, roleLabel:roleLabel(sessionData.role), canWrite:sessionData.canWrite }, 200, request.method);
 }
 
 function createId(entry) {
@@ -375,65 +294,81 @@ function createId(entry) {
   return `${slug}-${crypto.randomUUID().slice(0, 8)}`;
 }
 
-async function apiCreate(request, env, sessionData) {
-  if (!WRITE_ROLES.has(sessionData.role)) return responseJson({ error:'기록을 편집할 권한이 없습니다.' }, 403, request.method);
+const COLUMNS = Object.freeze({ start_date:'startDate', end_date:'endDate', date_label:'dateLabel', era:'era', organization:'organization', relation_type:'relationType', kind:'kind',
+  title:'title', summary:'summary', body_text:'bodyText', place:'place', people_text:'peopleText', source_title:'sourceTitle', source_type:'sourceType', source_ref:'sourceRef',
+  verification_status:'verificationStatus', verification_note:'verificationNote', visibility:'visibility', featured:'featured', sort_order:'sortOrder' });
+const NAMES = Object.keys(COLUMNS);
+const values = entry => NAMES.map(name => name === 'featured' ? (entry.featured ? 1 : 0) : entry[COLUMNS[name]]);
+
+async function apiCreate(request, env, site, sessionData) {
   const body = await request.json().catch(() => null);
   if (!body) return responseJson({ error:'기록 내용을 확인해 주세요.' }, 400, request.method);
-  const entry = normalizeEntry(body);
-  if (!entry.title || !entry.summary) return responseJson({ error:'제목과 요약은 필수입니다.' }, 400, request.method);
-  const id = clean(body.entryId, 120) || createId(entry);
-  const now = new Date().toISOString();
-  await env.DB.prepare(`INSERT INTO church_history_entries
-    (id,start_date,end_date,date_label,era,organization,relation_type,kind,title,summary,body_text,place,people_text,source_title,source_type,source_ref,verification_status,verification_note,visibility,featured,sort_order,created_at,updated_at,updated_by)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-    .bind(id,entry.startDate,entry.endDate,entry.dateLabel,entry.era,entry.organization,entry.relationType,entry.kind,entry.title,entry.summary,entry.bodyText,entry.place,entry.peopleText,entry.sourceTitle,entry.sourceType,entry.sourceRef,entry.verificationStatus,entry.verificationNote,entry.visibility,entry.featured?1:0,entry.sortOrder,now,now,sessionData.userId).run();
-  await audit(env, sessionData, id, 'church.history.create', JSON.stringify({ visibility:entry.visibility, verificationStatus:entry.verificationStatus }));
-  return responseJson({ ok:true, entry:await getEntry(env,id) }, 201, request.method);
+  const entry = normalizeEntry(body), problem = entryError(entry);
+  if (problem) return responseJson({ error:problem }, 400, request.method);
+  const id = createId(entry), now = new Date().toISOString();
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO ${site.table} (id,${NAMES.join(',')},created_at,updated_at,updated_by) VALUES (${Array(NAMES.length + 4).fill('?').join(',')})`)
+      .bind(id, ...values(entry), now, now, sessionData.email),
+    saveMeta(env, site, id, 'link_url', entry.linkUrl),
+  ]);
+  await audit(env, site, sessionData, id, 'create', JSON.stringify({ visibility:entry.visibility, verificationStatus:entry.verificationStatus }));
+  return responseJson({ ok:true, entry:await getEntry(env, site, id) }, 201, request.method);
 }
 
-async function apiUpdate(request, env, sessionData, id) {
-  if (!WRITE_ROLES.has(sessionData.role)) return responseJson({ error:'기록을 편집할 권한이 없습니다.' }, 403, request.method);
-  const current = await getEntry(env, id);
-  if (!current) return responseJson({ error:'역사 기록을 찾을 수 없습니다.' }, 404, request.method);
+async function apiUpdate(request, env, site, sessionData, id) {
+  const current = await getEntry(env, site, id);
+  if (!current) return responseJson({ error:'연혁 기록을 찾을 수 없습니다.' }, 404, request.method);
   const body = await request.json().catch(() => null);
   if (!body) return responseJson({ error:'기록 내용을 확인해 주세요.' }, 400, request.method);
-  const entry = normalizeEntry(body, current);
-  if (!entry.title || !entry.summary) return responseJson({ error:'제목과 요약은 필수입니다.' }, 400, request.method);
-  const now = new Date().toISOString();
-  await env.DB.prepare(`UPDATE church_history_entries SET start_date=?,end_date=?,date_label=?,era=?,organization=?,relation_type=?,kind=?,title=?,summary=?,body_text=?,place=?,people_text=?,source_title=?,source_type=?,source_ref=?,verification_status=?,verification_note=?,visibility=?,featured=?,sort_order=?,updated_at=?,updated_by=? WHERE id=?`)
-    .bind(entry.startDate,entry.endDate,entry.dateLabel,entry.era,entry.organization,entry.relationType,entry.kind,entry.title,entry.summary,entry.bodyText,entry.place,entry.peopleText,entry.sourceTitle,entry.sourceType,entry.sourceRef,entry.verificationStatus,entry.verificationNote,entry.visibility,entry.featured?1:0,entry.sortOrder,now,sessionData.userId,id).run();
-  await audit(env, sessionData, id, 'church.history.update', JSON.stringify({ visibility:entry.visibility, verificationStatus:entry.verificationStatus }));
-  return responseJson({ ok:true, entry:await getEntry(env,id) }, 200, request.method);
+  const entry = normalizeEntry(body, current), problem = entryError(entry);
+  if (problem) return responseJson({ error:problem }, 400, request.method);
+  await env.DB.batch([
+    env.DB.prepare(`UPDATE ${site.table} SET ${NAMES.map(name => name + '=?').join(',')},updated_at=?,updated_by=? WHERE id=?`)
+      .bind(...values(entry), new Date().toISOString(), sessionData.email, id),
+    saveMeta(env, site, id, 'link_url', entry.linkUrl),
+  ]);
+  await audit(env, site, sessionData, id, 'update', JSON.stringify({ visibility:entry.visibility, verificationStatus:entry.verificationStatus }));
+  return responseJson({ ok:true, entry:await getEntry(env, site, id) }, 200, request.method);
 }
 
-async function apiDelete(request, env, sessionData, id) {
-  if (!WRITE_ROLES.has(sessionData.role)) return responseJson({ error:'기록을 삭제할 권한이 없습니다.' }, 403, request.method);
-  const current = await getEntry(env, id);
-  if (!current) return responseJson({ error:'역사 기록을 찾을 수 없습니다.' }, 404, request.method);
-  await env.DB.prepare('DELETE FROM church_history_entries WHERE id=?').bind(id).run();
-  await audit(env, sessionData, id, 'church.history.delete', JSON.stringify({ title:current.title, visibility:current.visibility }));
+async function apiDelete(request, env, site, sessionData, id) {
+  const current = await getEntry(env, site, id);
+  if (!current) return responseJson({ error:'연혁 기록을 찾을 수 없습니다.' }, 404, request.method);
+  await saveMeta(env, site, id, 'deleted_at', new Date().toISOString()).run();
+  await audit(env, site, sessionData, id, 'delete', JSON.stringify({ title:current.title, visibility:current.visibility }));
   return responseJson({ ok:true }, 200, request.method);
 }
 
-async function handleApi(request, env, url) {
+async function handleApi(request, env, url, site) {
   if (request.method === 'OPTIONS') return new Response(null, { status:204, headers:{'access-control-allow-methods':'GET,POST,PUT,DELETE,OPTIONS','access-control-allow-headers':'authorization,content-type','cache-control':'no-store'} });
-  const auth = await session(request);
-  if (auth.response) return auth.response;
-  const suffix = url.pathname.slice(API_PREFIX.length).replace(/^\/+/, '');
+  const auth = await historySession(request, env, site);
+  if (auth.error) return responseJson({ error:auth.error }, auth.status, request.method);
+  const reading = request.method === 'GET' || request.method === 'HEAD';
+  if (!reading && !auth.data.canWrite) return responseJson({ error:'기록을 편집할 권한이 없습니다.' }, 403, request.method);
+  const suffix = url.pathname.slice(site.api.length).replace(/^\/+/, '');
   if (!suffix) {
-    if (request.method === 'GET' || request.method === 'HEAD') return apiList(request, env, auth.data);
-    if (request.method === 'POST') return apiCreate(request, env, auth.data);
+    if (reading) return apiList(request, env, site, auth.data);
+    if (request.method === 'POST') return apiCreate(request, env, site, auth.data);
     return responseJson({ error:'허용되지 않은 요청입니다.' }, 405, request.method);
   }
-  const id = decodeURIComponent(suffix.split('/')[0]);
+  let id = '';
+  try { id = decodeURIComponent(suffix.split('/')[0]); } catch {}
   if (!id) return responseJson({ error:'기록 ID가 필요합니다.' }, 400, request.method);
-  if (request.method === 'PUT') return apiUpdate(request, env, auth.data, id);
-  if (request.method === 'DELETE') return apiDelete(request, env, auth.data, id);
-  if (request.method === 'GET' || request.method === 'HEAD') {
-    const entry = await getEntry(env,id);
-    return entry ? responseJson({ entry, role:auth.data.role }, 200, request.method) : responseJson({ error:'역사 기록을 찾을 수 없습니다.' }, 404, request.method);
+  if (request.method === 'PUT') return apiUpdate(request, env, site, auth.data, id);
+  if (request.method === 'DELETE') return apiDelete(request, env, site, auth.data, id);
+  if (reading) {
+    const entry = await getEntry(env, site, id);
+    return entry ? responseJson({ entry, role:auth.data.role }, 200, request.method) : responseJson({ error:'연혁 기록을 찾을 수 없습니다.' }, 404, request.method);
   }
   return responseJson({ error:'허용되지 않은 요청입니다.' }, 405, request.method);
+}
+
+// 선교회 연혁 페이지에 필요한 값만 내보낸다(내부 자료참조·검증 메모·편집자는 넣지 않는다).
+export function missionHistoryItems(rows = []) {
+  return groupHistoryByYear(rows).flatMap(([year, list]) => /^\d{4}$/.test(year) ? list.map(row => ({
+    year, date:clean(row.start_date, 10), day:historyDayLabel(row), title:clean(row.title, 300), recurring:isRecurringHistory(row),
+    link:historyLink(row.link_url) || '', keys:clean(row.activity_keys, 400).split(/\s+/).filter(Boolean),
+  })) : []);
 }
 
 function pathMatches(pathname, base) {
@@ -445,14 +380,29 @@ const ekodiWorkerEntry={
   async fetch(request, env) {
     const url = new URL(request.url);
     try {
-      if (url.pathname === API_PREFIX || url.pathname.startsWith(`${API_PREFIX}/`)) return await handleApi(request, env, url);
-      if (pathMatches(url.pathname, ADMIN_PATH)) {
+      for (const site of Object.values(HISTORY_SITES)) {
+        if (url.pathname === site.api || url.pathname.startsWith(`${site.api}/`)) return await handleApi(request, env, url, site);
+        if (!pathMatches(url.pathname, site.adminPath)) continue;
         if (!['GET','HEAD'].includes(request.method)) return responseJson({ error:'허용되지 않은 요청입니다.' }, 405, request.method);
-        return responseHtml(renderAdminHistory(), 200, request.method);
+        const page = responseHtml(renderAdminHistory({ site, embed:url.searchParams.get('embed') === 'my' }), 200, request.method);
+        // 「사이트관리」가 같은 출처 프레임으로 연다.
+        page.headers.set('x-frame-options', 'SAMEORIGIN');
+        page.headers.set('content-security-policy', "frame-ancestors 'self'");
+        page.headers.set('x-robots-tag', 'noindex, nofollow, noarchive');
+        return page;
+      }
+      if (pathMatches(url.pathname, MISSION_PUBLIC_API)) {
+        if (!['GET','HEAD'].includes(request.method)) return responseJson({ error:'허용되지 않은 요청입니다.' }, 405, request.method);
+        const mission = HISTORY_SITES.ekodimission;
+        // 지웠거나 비공개로 둔 기록과 짝인 행사는 활동 페이지에서 저절로 다시 들어오지 않게 알려 준다.
+        const hidden = await env.DB.prepare(`SELECT m.activity_keys FROM history_entry_meta m LEFT JOIN mission_history_entries e ON e.id=m.entry_id
+          WHERE m.site='ekodimission' AND m.activity_keys<>'' AND (m.deleted_at<>'' OR e.visibility='private')`).all();
+        return responseJson({ ok:true, items:missionHistoryItems(await listPublic(env, mission)),
+          hidden:(hidden.results || []).flatMap(row => clean(row.activity_keys, 400).split(/\s+/)).filter(Boolean) }, 200, request.method);
       }
       if (pathMatches(url.pathname, PUBLIC_PATH)) {
         if (!['GET','HEAD'].includes(request.method)) return responseJson({ error:'허용되지 않은 요청입니다.' }, 405, request.method);
-        const entries = await listPublic(env);
+        const entries = await listPublic(env, HISTORY_SITES.ekodichurch);
         const events = await readRegisteredChurchEvents(env);
         return responseHtml(renderPublicHistory(mergeChurchHistory(entries, events)), 200, request.method);
       }

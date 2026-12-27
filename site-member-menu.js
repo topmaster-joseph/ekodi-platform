@@ -115,7 +115,9 @@ const ledgerHubItems = (home, rosterLabel, rosterAlso = '') => [hubItem('ledger'
 const CHURCH_HUB_DUPLICATES = new Set(['worship', 'care']);
 const churchHubGroups = [...CHURCH_ADMIN_MENU.filter((g) => g.scope === 'dedicated')
   .map((g) => group(g.id, g.label, g.tabs.filter((t) => !CHURCH_HUB_DUPLICATES.has(t.key)).map((t) => hubItem(t.key, t.label, t.capability, CHURCH_ADMIN_BASE, t.href)))).filter((g) => g.items.length),
-  group('ledgers', '원장', [...ledgerHubItems('/ekodichurch', '교인명부', 'care'), hubItem('statistics', '교세통계', 'memberRoster', '', '/ekodichurch/roster/statistics?embed=my')]), newsletterHubGroup('ekodi-church')];
+  group('ledgers', '원장', [...ledgerHubItems('/ekodichurch', '교인명부', 'care'), hubItem('statistics', '교세통계', 'memberRoster', '', '/ekodichurch/roster/statistics?embed=my')]),
+  // SITE-HISTORY-MANAGE-001 (2026-12-27 소유자 지시): 연혁관리는 각 사이트 마이페이지 옆 「사이트관리」 안에 둔다.
+  group('history', '연혁', [hubItem('history', '연혁관리', 'history', CHURCH_ADMIN_BASE)]), newsletterHubGroup('ekodi-church')];
 const missionHubGroups = [
   // SITE-ADMIN-HUB-FLAT-002 (2026-12-20 소유자 지시): 「운영 홈」처럼 누르면 다시 세부 메뉴(업무·운영 지표·빠른 실행)가 나오는
   // 메뉴는 두지 않고, 그 세부 메뉴를 같은 줄 버튼으로 바로 둔다. 「토요모임」은 바로 아래 프레임에 토요모임 준비 내용만 연다.
@@ -132,6 +134,7 @@ const missionHubGroups = [
   group('channels', '소통 · 홍보', [hubItem('publishing', '채널 관리', 'marketing', MISSION_ADMIN_BASE), hubItem('marketing', '마케팅 AI', 'marketing', MISSION_ADMIN_BASE)]),
   newsletterHubGroup('ekodimission', '소통 · 홍보'),
   group('ledgers', '재무 · 문서', [...ledgerHubItems('/ekodimission', '회원명부'), hubItem('member-requests', '회원 등록 신청', 'memberRoster', '', '/ekodimission/members/requests?embed=my')]),
+  group('history', '연혁', [hubItem('history', '연혁관리', 'history', MISSION_ADMIN_BASE)]),
 ];
 export const SITE_ADMIN_HUB_MENUS = Object.freeze({
   'ekodi-church': Object.freeze({ label: '에코디교회', commonHref: CHURCH_ADMIN_BASE + '/services', groups: Object.freeze(churchHubGroups) }),
