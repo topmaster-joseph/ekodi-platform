@@ -1,0 +1,20 @@
+{
+  "startedAt": "2026-12-27T12:12:58.180Z",
+  "base": "HEAD",
+  "head": "HEAD",
+  "changedFiles": [],
+  "liveProbesEnabled": true,
+  "checks": [
+    {
+      "name": "incremental-diff",
+      "ok": true,
+      "detail": "No source/config changes since the previous successful audit."
+    }
+  ],
+  "tests": [],
+  "warnings": [],
+  "errors": [],
+  "probes": [],
+  "finishedAt": "2026-12-27T12:12:58.301Z",
+  "status": "no_changes"
+}

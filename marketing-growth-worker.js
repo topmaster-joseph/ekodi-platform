@@ -316,7 +316,10 @@ async function startThreads(request, env, identity, subject) {
   const registry=await oauthRegistryRow(env,subject,THREADS_PROVIDER,body.registryConnectionId);
   const state = await createOAuthState(env,THREADS_PROVIDER,'publish',identity,subject,body.returnUrl,registry?.id||'');
   const appId = String(env.THREADS_APP_ID).trim();
-  const url = new URL('https://threads.net/oauth/authorize');
+  // THREADS-MOBILE-CONNECT-001: Meta 안내대로 승인 화면은 Threads 앱이 아니라 브라우저에서 열려야 한다.
+  // 최종 주소(www.threads.com, 끝 슬래시)와 #weblink로 앱이 승인 주소를 가로채지 않게 한다(서버로 보내는 값은 같다).
+  const url = new URL('https://www.threads.com/oauth/authorize/');
+  url.hash = 'weblink';
   url.searchParams.set('client_id',String(appId));
   url.searchParams.set('redirect_uri',callbackUrl(env,THREADS_PROVIDER));
   url.searchParams.set('state',state);
@@ -372,6 +375,12 @@ async function upsertPublishChannel(env, subject, {provider,channelType,displayN
   const stored=safeParse(current?.config_json,{}),kept=stored.removedAt?{}:stored; // 삭제했던 채널을 다시 연결하면 새 채널로 시작한다.
   // CHANNEL-EXPECTED-001: 이 사이트의 채널이 아닌 채널이 연결되면 잘못 올라가지 않게 자동게시를 끈 채로 둔다(관리자가 직접 정한 값은 존중).
   const held=provider==='youtube'&&!kept.autoPublishSource&&unexpectedYoutubeChannel(subject,externalId)?{autoPublishEnabled:false,autoPublishSource:'manual'}:{};
+  // CHANNEL-SHARED-HOLD-001 (2026-12-27 소유자 지시): 다른 사이트가 이미 쓰는 Facebook·Instagram·Threads 계정이 새로 연결되면
+  // 글이 엉뚱한 채널에 올라가지 않게 자동게시를 끈 채로 둔다. 관리자가 직접 켜면 그대로 따른다.
+  if(['facebook','instagram','threads'].includes(provider)&&!Object.keys(kept).length&&defaults.autoPublishEnabled){
+    const shared=await env.DB.prepare(`SELECT id FROM marketing_publish_channels WHERE provider=? AND external_account_id=? AND NOT (subject_type=? AND subject_key=?) AND config_json NOT LIKE '%"removedAt"%' LIMIT 1`).bind(provider,externalId,subject.type,subject.key).first();
+    if(shared)Object.assign(held,{autoPublishEnabled:false,autoPublishSource:'manual'});
+  }
   const config={...defaults,...kept,...held,credentialMode:'oauth-vault',oauthConnectionId:connectionId};
   const auto=config.autoPublishEnabled!==false;
   const status=auto?'active':'paused';

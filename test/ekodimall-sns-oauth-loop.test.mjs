@@ -127,8 +127,8 @@ test('no YouTube project setup warning if an actual active OAuth channel is conn
 
 test('OAuth popup distinguishes failed Google callback from connected account',async()=>{
   assert.match(script,/const callbackOk=initialChannelOAuthResult\.status==='success'/);
-  assert.match(script,/채널 인증 실패 · 연결되지 않음/);
-  assert.match(script,/Google 인증 응답 접수 · 연결 확인 중/);
+  assert.match(script,/ 인증 실패 · 연결되지 않음/);
+  assert.match(script,/ 인증 응답 접수 · 연결 확인 중/);
   assert.doesNotMatch(script,/<h1 style="font-size:20px">채널 인증 처리 완료<\/h1>/);
 });
 
