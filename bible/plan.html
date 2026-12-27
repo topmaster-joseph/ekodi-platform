@@ -59,7 +59,8 @@
     <section class="plan-progress" aria-labelledby="progressHeading">
       <div class="plan-section-head">
         <h2 id="progressHeading">나의 읽기 기록</h2>
-        <p class="plan-muted">이 기기에만 저장됩니다 · 에코디ID 동기화 준비 중</p>
+        <p class="plan-muted" id="syncStatus" aria-live="polite">이 기기에 저장됩니다</p>
+        <button type="button" id="syncLogin" class="plan-ghost" hidden>로그인하고 에코디ID에 저장</button>
       </div>
       <div class="plan-meter" role="img" id="progressMeter" aria-label="올해 읽기 기록"><span id="progressBar"></span></div>
       <p id="progressText"></p>
@@ -91,6 +92,7 @@
       <p><a href="/bible/">말씀대화</a> · <a href="/bible/devotion">에코디 매일묵상</a> · <a href="https://ekodi.kr/church">에코디교회</a> · <a href="https://ekodi.kr/mission">에코디선교회</a></p>
     </section>
   </main>
+  <script src="/bible/config.js"></script>
   <script type="module" src="/bible/plan.js"></script>
 </body>
 </html>
