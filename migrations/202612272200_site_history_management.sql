@@ -1,4 +1,5 @@
 -- SITE-HISTORY-MANAGE-001 (2026-12-27): 선교회 연혁도 「사이트관리 › 연혁관리」에서 고칠 수 있게 저장한다.
+-- 이 파일만 바뀌어도 연혁 배포가 실행된다(config/worker-deploy-lanes.json watch_files).
 -- 배포 때마다 다시 실행해도 안전하다: 표는 없을 때만 만들고, 처음 등록분은 이미 있으면 건드리지 않는다.
 CREATE TABLE IF NOT EXISTS mission_history_entries (
   id TEXT PRIMARY KEY,

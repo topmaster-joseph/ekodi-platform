@@ -137,3 +137,7 @@ test('연혁관리는 두 사이트 「사이트관리」 안에 있고 같은 �
   const keys = (role) => (siteAdminHubMenu('ekodi-church', { role })?.groups || []).flatMap((g) => g.items).map((i) => i.key);
   assert.ok(keys('pastor').includes('history')); assert.ok(!keys('care_staff').includes('history') && !keys('church_media').includes('history'));
 });
+
+test('연혁 저장 파일만 바뀌어도 연혁 배포가 실행된다', () => {
+  assert.deepEqual(JSON.parse(read('config/worker-deploy-lanes.json')).workers['wrangler.church-history.toml'].watch_files, SEEDS);
+});
