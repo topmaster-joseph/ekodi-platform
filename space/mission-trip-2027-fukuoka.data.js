@@ -2,7 +2,7 @@
 // 모든 값은 "기획안·의견수렴" 단계의 제안이며 확정 정보가 아니다.
 // 운영 데이터의 정본은 Supabase activities.metadata.plan 이고, 이 파일은 (1) 마이그레이션 초기값,
 // (2) 스키마 반영 전·DB 장애 시 공개 열람용 대체값으로만 쓴다. 개인정보·회계 원장은 넣지 않는다.
-// 확인일: 2026-12-13 (KST). 확인되지 않은 정보는 "확인필요"로 표시한다.
+// 확인일: 2026-12-13, 여객선·온천은 2026-12-28 (KST). 확인되지 않은 정보는 "확인필요"로 표시한다.
 
 const T=(ko,en,ja)=>({ko,en:en||ko,ja:ja||en||ko});
 
@@ -36,39 +36,43 @@ export const MISSION_TRIP_2027_FUKUOKA=Object.freeze({
     audience:T('에코디선교회·에코디교회 성도와 동역자, 선교에 관심 있는 청년·유학생(목표 10명)','Members and partners of EKODI Mission and Church, interested young adults and students (target 10)','エコディ宣教会・教会の信徒と同労者、関心のある青年・留学生（目標10名）'),
     effects:[T('일본 선교 현장에 대한 이해와 기도 제목 확보','Understanding of mission in Japan and concrete prayer needs'),T('현지 교회·기관과의 첫 협력 관계','First partnerships with local churches and organizations'),T('청계면 이주민·유학생 사역에 적용할 실천 과제','Practical ideas for ministry with migrants and students at home')],
     vision:T('1차 방문(2027) → 상호 방문·온라인 교류(2027~2028) → 유학생·청년 교환 프로그램과 공동 사역(2028 이후)을 단계적으로 검토합니다.','Visit (2027) → mutual visits and online exchange (2027–28) → student/youth exchange and joint ministry (2028+), step by step.','初回訪問(2027)→相互訪問・オンライン交流(2027〜28)→留学生・青年交流と共同の働き(2028〜)を段階的に検討します。'),
-    history:[{date:'2026-12-13',note:T('초기 제안서 공개(기획안·의견수렴 단계)','Initial proposal published (draft, feedback stage)','初期提案書を公開（企画案・意見募集）')}]
+    history:[{date:'2026-12-13',note:T('초기 제안서 공개(기획안·의견수렴 단계)','Initial proposal published (draft, feedback stage)','初期提案書を公開（企画案・意見募集）')},{date:'2026-12-28',note:T('부산 출발 배편과 온천체험을 넣어 일정을 간단히 정리','Simplified plan with the Busan ferry and a hot spring','釜山発フェリーと温泉体験を加えて日程を整理')}]
   },
   schedule:{
-    note:T('시간·장소는 협의 전 제안입니다. 이동시간·거리는 지도 서비스 기준 추정값입니다.','Times and places are proposals before coordination. Travel times and distances are estimates.','時間・場所は協議前の提案です。移動時間・距離は推定値です。'),
+    note:T('모두 제안입니다. 의견을 받아 고칩니다. 배 시각은 선사 공식 시간표(2026-12-28 확인), 육로 이동시간은 추정값입니다.','Everything here is a proposal and will change with your feedback. Ship times follow the operator timetable (checked 28 Dec 2026); road times are estimates.','すべて提案です。ご意見をいただいて直します。船の時刻は運航会社の時刻表(2026-12-28確認)、陸路の時間は推定です。'),
+    route:[T('청계면','Cheonggye','清渓面'),T('부산항','Busan Port','釜山港'),T('배에서 1박','Night on board','船中泊'),T('후쿠오카 2박','2 nights in Fukuoka','福岡2泊'),T('부산항','Busan Port','釜山港'),T('청계면','Cheonggye','清渓面')],
     days:[
-      {day:1,date:'2027-01-18',title:T('경계를 넘어','Crossing boundaries','境界を越えて'),items:[
-        {id:'d1-depart',time:'05:00',title:T('청계면 출발','Depart Cheonggye','清渓面 出発'),place:T('에코디교회(청계면)','EKODI Church, Cheonggye'),lat:34.9196,lng:126.4410,status:'tbd',transit:T('출발 공항·항구 결정 후 확정(아래 교통 탭)','Depends on chosen airport/port (see Transport)'),prep:T('여권·보험 확인','Passport and insurance check')},
-        {id:'d1-arrive',time:'11:00',title:T('후쿠오카 입국','Arrive in Fukuoka','福岡 入国'),place:T('후쿠오카공항 국제선','Fukuoka Airport (international)','福岡空港 国際線'),lat:33.5859,lng:130.4510,status:'tbd',url:'https://www.fukuoka-airport.jp/',transit:T('국제선→하카타역 버스 약 15~20분(추정)','Int’l terminal → Hakata Stn by bus ~15–20 min (est.)')},
-        {id:'d1-hakata',time:'14:00',title:T('하카타 역사·문화탐방','Hakata history & culture walk','博多 歴史・文化散策'),place:T('구시다신사 일대(외부 관람)·하카타 구시가지','Around Kushida Shrine (outside) & old Hakata'),lat:33.5930,lng:130.4106,status:'tbd',cost:0,prep:T('종교 시설은 외부 관람·문화 이해 목적으로만 방문','Religious sites viewed from outside, for cultural understanding only')},
-        {id:'d1-worship',time:'17:30',title:T('개회예배·선교 오리엔테이션','Opening worship & orientation','開会礼拝・オリエンテーション'),place:T('숙소 회의실 또는 협력교회(협의 필요)','Lodging meeting room or partner church (TBD)'),status:'tbd'},
-        {id:'d1-fellowship',time:'19:30',title:T('공동체 교제','Community fellowship','交わりの時'),place:T('하카타역 주변','Near Hakata Station'),lat:33.5902,lng:130.4207,status:'tbd'}
+      {day:1,date:'2027-01-18',title:T('배로 바다를 건너다','Crossing the sea by ship','船で海を渡る'),
+        highlights:[T('12:30 청계면 출발','12:30 leave Cheonggye','12:30 清渓面 出発'),T('22:30 부산항 출항','22:30 sail from Busan','22:30 釜山港 出港')],stay:T('배 안','On board','船中'),items:[
+        {id:'d1-depart',time:'12:30',title:T('파송기도 후 청계면 출발','Sending prayer, leave Cheonggye','派遣の祈り・清渓面 出発'),place:T('에코디교회(청계면)','EKODI Church, Cheonggye'),lat:34.9196,lng:126.4410,status:'tbd',transit:T('부산항까지 차량 약 3시간 30분(추정)','About 3.5 h by car to Busan Port (est.)','釜山港まで車で約3時間半(推定)'),prep:T('여권·보험 확인','Passport and insurance check')},
+        {id:'d1-checkin',time:'17:00',title:T('부산항 승선 수속','Check-in at Busan Port','釜山港 乗船手続き'),place:T('부산항 국제여객터미널','Busan Port International Passenger Terminal','釜山港国際旅客ターミナル'),lat:35.1174,lng:129.0490,status:'tbd',url:'https://koreaferry.kr/schedule/',prep:T('수속 16:30~19:00, 늦으면 탑승 불가','Check-in 16:30–19:00; late arrivals cannot board','手続き16:30〜19:00、遅れると乗船不可')},
+        {id:'d1-worship',time:'20:30',title:T('선상 개회예배·오리엔테이션','Opening worship on board','船上 開会礼拝・オリエンテーション'),place:T('뉴카멜리아호 선내(모임 공간 확인필요)','On board New Camellia (meeting space to be checked)','ニューかめりあ船内(集会場所は要確認)'),status:'tbd'},
+        {id:'d1-sail',time:'22:30',title:T('부산항 출항','Sail from Busan','釜山港 出港'),place:T('선내 1박','Night on board','船中泊'),status:'tbd'}
       ]},
-      {day:2,date:'2027-01-19',title:T('교회와 공동체','Church and community','教会と共同体'),items:[
-        {id:'d2-devotion',time:'07:30',title:T('아침 묵상','Morning devotion','朝の黙想'),status:'tbd'},
-        {id:'d2-korean-church',time:'10:00',title:T('현지 한인교회 방문','Visit a local Korean church','現地韓国人教会 訪問'),place:T('후보: 후쿠오카비전처치 / 재일대한기독교회 후쿠오카교회','Candidates: Fukuoka Vision Church / KCCJ Fukuoka Church'),lat:33.5915,lng:130.4150,status:'negotiating',partner:'fukuoka-vision-church',prep:T('방문 승낙 전까지 확정 아님','Not final until the church agrees')},
-        {id:'d2-pastors',time:'11:30',title:T('목회자·선교사 간담회','Pastors & missionaries roundtable','牧会者・宣教師との懇談会'),status:'tbd'},
-        {id:'d2-japanese-church',time:'14:30',title:T('일본 현지 교회 방문','Visit a Japanese church','日本の教会 訪問'),place:T('후보: 후쿠오카성서교회(사와라구)','Candidate: Fukuoka Bible Church (Sawara-ku)'),lat:33.5495,lng:130.3640,status:'tbd',partner:'fukuoka-bible-church',prep:T('주소 근사 좌표 — 확인필요','Approximate coordinates — needs verification')},
-        {id:'d2-ohori',time:'16:30',title:T('오호리공원 기도산책','Prayer walk at Ohori Park','大濠公園 祈りの散歩'),place:T('오호리공원','Ohori Park','大濠公園'),lat:33.5860,lng:130.3765,status:'tbd',cost:0,transit:T('지하철 공항선 오호리코엔역 하차(추정)','Subway Kuko Line, Ohorikoen Stn (est.)')},
-        {id:'d2-seminar',time:'19:30',title:T('일본 선교 전략세미나','Japan mission strategy seminar','日本宣教 戦略セミナー'),status:'tbd'}
+      {day:2,date:'2027-01-19',title:T('교회와 공동체','Church and community','教会と共同体'),
+        highlights:[T('07:30 하카타항 도착','07:30 arrive in Hakata','07:30 博多港 到着'),T('한인교회·일본교회 방문','Visit Korean & Japanese churches','韓国人教会・日本の教会 訪問')],stay:T('후쿠오카','Fukuoka','福岡'),items:[
+        {id:'d2-arrive',time:'07:30',title:T('하카타항 입국','Arrive at Hakata Port','博多港 入国'),place:T('하카타항 국제터미널','Hakata Port International Terminal','博多港国際ターミナル'),lat:33.6082,lng:130.4000,status:'tbd'},
+        {id:'d2-devotion',time:'09:00',title:T('아침 식사·묵상, 짐 맡기기','Breakfast, devotion, drop bags','朝食・黙想・荷物預け'),place:T('하카타역 주변','Near Hakata Station','博多駅周辺'),lat:33.5902,lng:130.4207,status:'tbd'},
+        {id:'d2-korean-church',time:'10:30',title:T('현지 한인교회 방문·목회자 간담회','Visit a Korean church, meet pastors','現地韓国人教会 訪問・牧会者懇談'),place:T('후보: 후쿠오카비전처치 / 재일대한기독교회 후쿠오카교회','Candidates: Fukuoka Vision Church / KCCJ Fukuoka Church'),lat:33.5915,lng:130.4150,status:'tbd',partner:'fukuoka-vision-church',prep:T('방문 승낙 전까지 확정 아님','Not final until the church agrees')},
+        {id:'d2-japanese-church',time:'14:30',title:T('일본 현지 교회 방문','Visit a Japanese church','日本の教会 訪問'),place:T('후보: 후쿠오카성서교회(사와라구)','Candidate: Fukuoka Bible Church (Sawara-ku)'),lat:33.5495,lng:130.3640,status:'tbd',partner:'fukuoka-bible-church',prep:T('방문 승낙·위치 확인필요','Consent and location need verification')},
+        {id:'d2-ohori',time:'16:30',title:T('오호리공원 기도산책','Prayer walk at Ohori Park','大濠公園 祈りの散歩'),place:T('오호리공원','Ohori Park','大濠公園'),lat:33.5860,lng:130.3765,status:'tbd',cost:0},
+        {id:'d2-table',time:'19:00',title:T('저녁 식탁과 일본 선교 이야기','Dinner and stories of mission in Japan','夕食と日本宣教の分かち合い'),status:'tbd'}
       ]},
-      {day:3,date:'2027-01-20',title:T('디아스포라와 희년','Diaspora and Jubilee','ディアスポラとヨベル'),items:[
-        {id:'d3-devotion',time:'07:30',title:T('아침 묵상','Morning devotion','朝の黙想'),status:'tbd'},
-        {id:'d3-intl',time:'10:00',title:T('국제교류기관·유학생 지원기관 탐방','International exchange & student support visit','国際交流・留学生支援機関 訪問'),place:T('후보: 후쿠오카현 국제교류센터(아크로스 후쿠오카)','Candidate: Fukuoka International Exchange Foundation (ACROS)'),lat:33.5918,lng:130.4027,status:'tbd',partner:'fief-student-support',prep:T('공공기관 방문은 사전 신청·승낙 필수','Public offices require prior request and consent')},
+      {day:3,date:'2027-01-20',title:T('디아스포라와 희년, 온천 쉼','Diaspora, Jubilee and hot-spring rest','ディアスポラとヨベル、温泉の休み'),
+        highlights:[T('유학생 지원기관·다자이후','Student support centre, Dazaifu','留学生支援機関・太宰府'),T('16:00 온천체험','16:00 hot spring','16:00 温泉体験')],stay:T('후쿠오카','Fukuoka','福岡'),items:[
+        {id:'d3-devotion',time:'08:00',title:T('아침 묵상','Morning devotion','朝の黙想'),status:'tbd'},
+        {id:'d3-intl',time:'10:00',title:T('유학생 지원기관 탐방','Visit a student support centre','留学生支援機関 訪問'),place:T('후보: 후쿠오카현 국제교류센터(아크로스 후쿠오카)','Candidate: Fukuoka International Exchange Foundation (ACROS)'),lat:33.5918,lng:130.4027,status:'tbd',partner:'fief-student-support',prep:T('사전 신청·승낙 필수','Prior request and consent required')},
         {id:'d3-dazaifu',time:'13:30',title:T('다자이후 역사·문화탐방','Dazaifu history & culture','太宰府 歴史・文化散策'),place:T('다자이후·규슈국립박물관','Dazaifu & Kyushu National Museum'),lat:33.5185,lng:130.5381,status:'tbd',url:'https://www.kyuhaku.jp/',transit:T('니시테쓰 덴진역→다자이후역 약 30~40분(추정)','Nishitetsu Tenjin → Dazaifu ~30–40 min (est.)')},
-        {id:'d3-business',time:'16:30',title:T('지역상권·비즈니스 선교 탐방','Local business & marketplace mission','地域商店街・ビジネス宣教 訪問'),status:'tbd'},
-        {id:'d3-vision',time:'19:30',title:T('에코디 일본 선교 비전회의','EKODI Japan mission vision meeting','エコディ日本宣教ビジョン会議'),status:'tbd'}
+        {id:'d3-onsen',time:'16:00',title:T('후쓰카이치 온천체험','Futsukaichi hot spring','二日市温泉 体験'),place:T('하카타유(지쿠시노시, 다자이후 인근)','Hakatayu bathhouse, Chikushino (near Dazaifu)','博多湯(筑紫野市・太宰府近く)'),lat:33.4914,lng:130.5149,status:'tbd',url:'https://www.crossroadfukuoka.jp/kr/spot/10233',transit:T('다자이후에서 이동, JR 후쓰카이치역 도보 약 10분','From Dazaifu; about 10 min on foot from JR Futsukaichi Station','太宰府から移動、JR二日市駅から徒歩約10分'),prep:T('어른 350엔(현금)·10:00~21:30·수건 지참. 문신이 있으면 입욕 불가. 참여는 자유이며, 맞은편 고젠유는 이날(셋째 수요일) 휴관','Adults ¥350 (cash), 10:00–21:30, bring a towel. No tattoos allowed. Optional. Gozenyu across the street is closed that day (third Wednesday)','大人350円(現金)・10:00〜21:30・タオル持参。タトゥーは入浴不可。参加は自由。向かいの御前湯はこの日(第3水曜)休館')},
+        {id:'d3-vision',time:'19:30',title:T('에코디 일본 선교 비전 나눔','EKODI Japan mission vision sharing','エコディ日本宣教ビジョンの分かち合い'),status:'tbd'}
       ]},
-      {day:4,date:'2027-01-21',title:T('다시 삶의 자리로','Back to our places','再び生活の場へ'),items:[
-        {id:'d4-devotion',time:'07:30',title:T('아침 묵상','Morning devotion','朝の黙想'),status:'tbd'},
-        {id:'d4-momochi',time:'09:30',title:T('모모치 해변 탐방','Momochi Seaside','シーサイドももち'),place:T('모모치 해변공원','Momochi Seaside Park','シーサイドももち海浜公園'),lat:33.5952,lng:130.3518,status:'tbd',cost:0},
-        {id:'d4-review',time:'11:00',title:T('선교여행 평가','Trip review','振り返り'),status:'tbd'},
-        {id:'d4-sending',time:'12:00',title:T('파송예배','Sending worship','派遣礼拝'),status:'tbd'},
-        {id:'d4-return',time:'15:00',title:T('귀국 및 청계면 복귀','Return to Korea & Cheonggye','帰国・清渓面へ'),place:T('후쿠오카공항 국제선','Fukuoka Airport (international)'),lat:33.5859,lng:130.4510,status:'tbd'}
+      {day:4,date:'2027-01-21',title:T('다시 삶의 자리로','Back to our places','再び生活の場へ'),
+        highlights:[T('12:30 하카타항 출항','12:30 sail from Hakata','12:30 博多港 出港'),T('18:30 부산항 도착','18:30 arrive in Busan','18:30 釜山港 到着')],items:[
+        {id:'d4-sending',time:'08:00',title:T('아침 묵상·파송예배','Devotion & sending worship','朝の黙想・派遣礼拝'),status:'tbd'},
+        {id:'d4-checkin',time:'10:30',title:T('하카타항 승선 수속','Check-in at Hakata Port','博多港 乗船手続き'),place:T('하카타항 국제터미널','Hakata Port International Terminal','博多港国際ターミナル'),lat:33.6082,lng:130.4000,status:'tbd',url:'https://koreaferry.kr/schedule/',prep:T('수속 10:30~11:30','Check-in 10:30–11:30','手続き10:30〜11:30')},
+        {id:'d4-sail',time:'12:30',title:T('출항, 선상 평가·감사 나눔','Sail; review and thanksgiving on board','出港・船上で振り返りと感謝'),status:'tbd'},
+        {id:'d4-busan',time:'18:30',title:T('부산항 도착','Arrive in Busan','釜山港 到着'),place:T('부산항 국제여객터미널','Busan Port International Passenger Terminal','釜山港国際旅客ターミナル'),status:'tbd'},
+        {id:'d4-return',time:'23:30',title:T('청계면 도착(추정)','Back in Cheonggye (est.)','清渓面 到着(推定)'),transit:T('입국 수속·저녁 식사 후 차량 약 3시간 30분','After immigration and dinner, about 3.5 h by car','入国手続き・夕食後、車で約3時間半'),status:'tbd'}
       ]}
     ]
   },
@@ -76,6 +80,10 @@ export const MISSION_TRIP_2027_FUKUOKA=Object.freeze({
     checkedAt:'2026-12-13',
     note:T('추정 정보와 실시간 견적은 구분해 표시합니다. 실시간 견적은 아직 받지 않았습니다.','Estimates and live quotes are shown separately. No live quotes yet.','推定情報と見積もりは区別して表示します。見積もりは未取得です。'),
     options:[
+      {key:'ferry',mode:'sea',title:T('부산항~하카타항 여객선 · 현재안','Busan–Hakata ferry · current plan','釜山〜博多 フェリー・現在の案'),status:'estimate',
+        fact:T('뉴카멜리아호: 부산 22:30 출항→다음 날 07:30 도착, 하카타 12:30 출항→18:30 도착. 2027년 1월은 휴항일이 없습니다(선사 공식 시간표, 2026-12-28 확인). 단체 요금과 잔여 좌석은 확인필요.','New Camellia: Busan 22:30 → 07:30 next day; Hakata 12:30 → 18:30. No cancelled days in January 2027 (operator timetable, checked 28 Dec 2026). Group fare and seats need verification.','ニューかめりあ：釜山22:30発→翌07:30着、博多12:30発→18:30着。2027年1月は運休日なし（運航会社時刻表、2026-12-28確認）。団体料金と空席は要確認。'),
+        domestic:T('청계면→부산항 차량 약 3시간 30분(추정)','Cheonggye → Busan Port ~3.5 h by car (est.)'),
+        sources:[{title:'고려훼리 운항 스케줄',url:'https://koreaferry.kr/schedule/'}]},
       {key:'muan',mode:'air',title:T('무안공항 출발 항공','Flight from Muan','務安空港発 航空便'),status:'unavailable',
         fact:T('무안국제공항은 2024년 12월 29일 제주항공 참사 이후 폐쇄되어 있으며, 2026년 하계 정기 운항계획에 무안 노선이 없습니다. 2027년 1월 운항은 확인필요(재개항 시에만 검토).','Muan International Airport has been closed since the 29 Dec 2024 accident; no Muan routes in the 2026 summer schedule. January 2027 service needs verification.'),
         sources:[{title:'광주일보(다음뉴스) 2026-05-20',url:'https://v.daum.net/v/20260520211557457'}]},
@@ -89,16 +97,13 @@ export const MISSION_TRIP_2027_FUKUOKA=Object.freeze({
       {key:'daegu',mode:'air',title:T('대구공항 출발 항공(참고)','Flight from Daegu (reference)'),status:'estimate',
         fact:T('대구시 공식 운항정보(2026.7 기준) 대구–후쿠오카 주 28편(티웨이항공).','Daegu city official data (Jul 2026): Daegu–Fukuoka 28 flights/week (T’way).'),
         sources:[{title:'대구광역시 운항 정보',url:'https://www.daegu.go.kr/tra/index.do?menu_id=00932894'}]},
-      {key:'ferry',mode:'sea',title:T('부산항~하카타항 여객선','Busan–Hakata ferry','釜山〜博多 フェリー'),status:'estimate',
-        fact:T('쾌속선 퀸비틀은 2024년 운항 중단 후 매각되어 현재 뉴카멜리아(야간 운항, 부산 22:30 출발→하카타 07:30 도착, 2026년 기사 기준)만 남아 있습니다. 1월 운항일·요금은 운항사 공식 확인필요.','Queen Beetle stopped in 2024 and was sold; only the overnight New Camellia remains (Busan 22:30 → Hakata 07:30 per 2026 reports). Verify January sailings with the operator.'),
-        sources:[{title:'Loop 매거진(2026-06-21)',url:'https://loop.day/magazine/busan-fukuoka-new-camellia-ferry-complete-guide-2026'}]},
       {key:'local',mode:'local',title:T('일본 현지 대중교통·단체 차량','Local transit & group vehicle','現地公共交通・団体車両'),status:'estimate',
         fact:T('후쿠오카 시내는 지하철·니시테쓰 전철·버스로 이동 가능. 10명 단체 차량(전세버스) 견적은 확인필요.','Subway, Nishitetsu trains and buses cover the city. Group charter quotes need verification.')}
     ],
     durationAlternatives:[
       {key:'2n3d',label:T('2박 3일','3 days / 2 nights','2泊3日'),note:T('비용 절감, 기관 방문 축소','Cheaper, fewer visits')},
-      {key:'3n4d',label:T('3박 4일(현재안)','4 days / 3 nights (current)','3泊4日（現案）'),note:T('균형안','Balanced')},
-      {key:'4n5d',label:T('4박 5일','5 days / 4 nights','4泊5日'),note:T('여객선 왕복·여유 일정 가능','Allows ferry and slack time')}
+      {key:'3n4d',label:T('3박 4일(현재안)','4 days / 3 nights (current)','3泊4日（現案）'),note:T('배에서 1박 + 후쿠오카 2박','One night on board + two in Fukuoka','船中1泊＋福岡2泊')},
+      {key:'4n5d',label:T('4박 5일','5 days / 4 nights','4泊5日'),note:T('후쿠오카 3박, 방문·쉼에 여유','Three nights in Fukuoka, more slack','福岡3泊、ゆとりある日程')}
     ]
   },
   lodging:{
@@ -125,21 +130,23 @@ export const MISSION_TRIP_2027_FUKUOKA=Object.freeze({
     currency:'KRW',people:10,subsidyPerPerson:150000,subsidyStatus:'proposed',feeStatus:'proposed',
     fx:{krwPer100Jpy:820,source:T('언론 보도 원/엔 재정환율(100엔당 약 817~829원, 2026년 12월 초) 기준 계획용 가정값','Planning assumption from reported KRW/JPY cross rate (~817–829 per 100 JPY, early Dec 2026)'),checkedAt:'2026-12-13',url:'https://www.koreancenter.or.kr/news/articleView.html?idxno=1450612'},
     items:[
-      {key:'air',label:T('왕복 항공료','Round-trip airfare','往復航空券'),kind:'per_person',amount:250000,note:T('출발 공항 결정 후 실견적','Live quote after airport is chosen')},
-      {key:'lodging',label:T('숙박비(3박, 2인 1실)','Lodging (3 nights, twin)','宿泊費（3泊・2名1室）'),kind:'room',amount:100000,roomCapacity:2,nights:3},
+      {key:'ferry',label:T('왕복 배편(2등실, 유류할증료·세금 포함)','Round-trip ferry (2nd class, surcharges & taxes)','往復フェリー（2等・燃油と税込）'),kind:'per_person',amount:300000,note:T('여행 정보 사이트의 정가를 참고한 어림값, 단체 견적 확인필요','Rough figure from published list fares; group quote needed')},
+      {key:'lodging',label:T('숙박비(후쿠오카 2박, 2인 1실)','Lodging (2 nights in Fukuoka, twin)','宿泊費（福岡2泊・2名1室）'),kind:'room',amount:100000,roomCapacity:2,nights:2},
       {key:'meals',label:T('식비','Meals','食費'),kind:'per_person',amount:100000},
       {key:'domestic',label:T('국내 이동비','Domestic travel (Korea)','国内移動費'),kind:'per_person',amount:60000},
       {key:'local',label:T('일본 현지 교통비','Local transport (Japan)','現地交通費'),kind:'per_person',amount:45000},
       {key:'insurance',label:T('여행자보험','Travel insurance','旅行保険'),kind:'per_person',amount:10000},
       {key:'fellowship',label:T('선교후원 및 교제비','Mission gifts & fellowship','宣教献金・交わり費'),kind:'per_person',amount:35000},
-      {key:'reserve',label:T('입장료 및 예비비','Admissions & reserve','入場料・予備費'),kind:'per_person',amount:50000}
+      {key:'onsen',label:T('온천체험(입욕료·이동)','Hot spring (entry & transfer)','温泉体験（入浴料・移動）'),kind:'per_person',amount:10000},
+      {key:'reserve',label:T('입장료 및 예비비','Admissions & reserve','入場料・予備費'),kind:'per_person',amount:40000}
     ],
     publicSummary:{income:null,expense:null,note:T('입금·지출은 회계 담당자 확인 후 총액만 공개합니다.','Only verified totals are published.')}
   },
   polls:[
-    {key:'duration',title:T('여행기간 선호','Preferred length','希望日数'),options:[{key:'2n3d',label:T('2박 3일','3 days')},{key:'3n4d',label:T('3박 4일','4 days')},{key:'4n5d',label:T('4박 5일','5 days')}]},
+    {key:'course',quick:true,title:T('전체 일정','Overall plan','全体の日程'),options:[{key:'good',label:T('좋아요','Good','良い')},{key:'more_visits',label:T('방문을 더','More visits','訪問を増やす')},{key:'more_rest',label:T('여유를 더','More rest','ゆとりを増やす')}]},
+    {key:'ferry',quick:true,title:T('부산에서 배로 이동','By ship from Busan','釜山から船で移動'),options:[{key:'good',label:T('좋아요','Good','良い')},{key:'flight',label:T('비행기가 좋아요','Prefer flying','飛行機が良い')},{key:'any',label:T('상관없어요','Either is fine','どちらでも')}]},
+    {key:'onsen',quick:true,title:T('온천체험','Hot spring','温泉体験'),options:[{key:'join',label:T('참여할게요','I’ll join','参加する')},{key:'rest',label:T('쉬고 있을게요','I’ll rest','休んで待つ')},{key:'other',label:T('다른 활동이 좋아요','Something else','別の活動が良い')}]},
     {key:'dates',title:T('출발일 선호','Preferred dates','希望出発日'),options:[{key:'0111',label:T('1월 11일(월) 주간','Week of 11 Jan')},{key:'0118',label:T('1월 18일(월) 주간(현재안)','Week of 18 Jan (current)')},{key:'0125',label:T('1월 25일(월) 주간','Week of 25 Jan')}]},
-    {key:'transport',title:T('항공·여객선 선호','Preferred transport','希望交通手段'),options:[{key:'gimhae',label:T('김해공항 항공','Gimhae flight')},{key:'incheon',label:T('인천공항 항공','Incheon flight')},{key:'ferry',label:T('부산~하카타 여객선','Busan–Hakata ferry')},{key:'daegu',label:T('대구공항 항공','Daegu flight')}]},
     {key:'fee',title:T('참가비 55만원(제안) 적정성','Is the proposed KRW 550,000 fee fair?','参加費55万ウォン（案）は適正？'),options:[{key:'ok',label:T('적정하다','Fair')},{key:'high',label:T('조금 부담된다','A bit high')},{key:'too_high',label:T('지원 확대가 필요하다','Needs more support')}]},
     {key:'partners',title:T('방문 희망기관(복수 선택)','Which visits matter most? (multi)','訪問希望先（複数）'),multi:true,options:[{key:'korean_church',label:T('재일한인교회','Korean-Japanese church')},{key:'japanese_church',label:T('일본 현지 교회','Japanese church')},{key:'intl_church',label:T('국제교회','International church')},{key:'student_support',label:T('유학생 지원기관','Student support')},{key:'community',label:T('지역사회·사회적경제','Community & social economy')}]},
     {key:'activities',title:T('희망 선교활동(복수 선택)','Preferred activities (multi)','希望する活動（複数）'),multi:true,options:[{key:'worship',label:T('연합예배·찬양','Joint worship')},{key:'prayer_walk',label:T('기도산책','Prayer walk')},{key:'table',label:T('유학생과 한 식탁','Meal with students')},{key:'seminar',label:T('선교 세미나','Mission seminar')},{key:'service',label:T('지역 봉사','Local service')}]}
