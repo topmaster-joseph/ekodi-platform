@@ -4,9 +4,10 @@ import { createTerminalBridge } from './store-terminal-bridge.js';
 import { channelTargetOptions } from './channel-publishing-catalog.js';
 import { createStoreOrderModel } from './store-order-model.js';
 import { tenantAdminMetricsTabsMarkup, tenantAdminMetricsTabsCss, mountTenantAdminMetricsTabs } from './tenant-admin-metrics-tabs.js';
+import { createStaffPayroll, mountStaffPanel, STORE_STAFF_CSS } from './store-staff-admin.js';
 import { TENANT_AUTOMATION_CSS, tenantAutomationOverviewModel, tenantAutomationOverviewHtml, bindTenantAutomationOverview } from './tenant-automation-overview-ui.js';
 
-const STORE_SECTION_CAPABILITY=Object.freeze({overview:TENANT_ADMIN_CAPABILITIES.dashboard,site:TENANT_ADMIN_CAPABILITIES.site,chrome:TENANT_ADMIN_CAPABILITIES.site,delivery:TENANT_ADMIN_CAPABILITIES.orders,pos:TENANT_ADMIN_CAPABILITIES.orders,mobile:TENANT_ADMIN_CAPABILITIES.orders,menu:TENANT_ADMIN_CAPABILITIES.catalog,orders:TENANT_ADMIN_CAPABILITIES.orders,customers:TENANT_ADMIN_CAPABILITIES.customers,reviews:TENANT_ADMIN_CAPABILITIES.reviews,sales:TENANT_ADMIN_CAPABILITIES.sales,inventory:TENANT_ADMIN_CAPABILITIES.inventory,marketing:TENANT_ADMIN_CAPABILITIES.marketing,publishing:TENANT_ADMIN_CAPABILITIES.marketing,work:TENANT_ADMIN_CAPABILITIES.operations,finance:TENANT_ADMIN_CAPABILITIES.finance,connections:TENANT_ADMIN_CAPABILITIES.connections,members:TENANT_ADMIN_CAPABILITIES.access});
+const STORE_SECTION_CAPABILITY=Object.freeze({staff:TENANT_ADMIN_CAPABILITIES.access,overview:TENANT_ADMIN_CAPABILITIES.dashboard,site:TENANT_ADMIN_CAPABILITIES.site,chrome:TENANT_ADMIN_CAPABILITIES.site,delivery:TENANT_ADMIN_CAPABILITIES.orders,pos:TENANT_ADMIN_CAPABILITIES.orders,mobile:TENANT_ADMIN_CAPABILITIES.orders,menu:TENANT_ADMIN_CAPABILITIES.catalog,orders:TENANT_ADMIN_CAPABILITIES.orders,customers:TENANT_ADMIN_CAPABILITIES.customers,reviews:TENANT_ADMIN_CAPABILITIES.reviews,sales:TENANT_ADMIN_CAPABILITIES.sales,inventory:TENANT_ADMIN_CAPABILITIES.inventory,marketing:TENANT_ADMIN_CAPABILITIES.marketing,publishing:TENANT_ADMIN_CAPABILITIES.marketing,work:TENANT_ADMIN_CAPABILITIES.operations,finance:TENANT_ADMIN_CAPABILITIES.finance,connections:TENANT_ADMIN_CAPABILITIES.connections,members:TENANT_ADMIN_CAPABILITIES.access});
 export function storeAdminCanAccess(role,section){const policy=tenantAdminPolicySnapshot();const allowed=policy.roleCapabilities[String(role||'').trim().toLowerCase()]||[];const capability=STORE_SECTION_CAPABILITY[String(section||'overview').toLowerCase()];return Boolean(capability&&(allowed.includes('*')||allowed.includes(capability)));}
 export function storeAdminSectionsForRole(role){return Object.keys(STORE_SECTION_CAPABILITY).filter(section=>storeAdminCanAccess(role,section));}
 
@@ -92,7 +93,7 @@ main{width:100%;max-width:1320px;padding:22px 24px 42px;background:#f5f7f4!impor
 
 `;
 
-function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,OVERVIEW_HTML,OVERVIEW_BIND){
+function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,OVERVIEW_HTML,OVERVIEW_BIND,STAFF_PAYROLL,STAFF_PANEL){
   let STORE_ID='';
   const PATH_PARTS=location.pathname.split('/').filter(Boolean);
   const IS_PORTFOLIO=PATH_PARTS[0]==='cmpmyi'&&PATH_PARTS[1]==='admin';
@@ -148,7 +149,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     {id:'takeout',label:'포장주문',detail:'포장 · 전화주문',webSection:'orders',webLabel:'웹 주문관리'},
     {id:'reservation',label:'예약',detail:'예약 현황',webSection:'orders',webLabel:'웹 예약·주문'}
   ]);
-  const DEFAULT_GROUPS=[{id:'home',label:'홈',items:[['overview','운영 홈']]},{id:'sales',label:'주문 · 배달',items:[['pos','POS 통합화면'],['mobile','모바일 주문'],['delivery','배달플랫폼'],['orders','주문 · 채널'],['sales','매출']]},{id:'catalog',label:'메뉴 · 재고',items:[['menu','메뉴 · 가격'],['inventory','재고']]},{id:'customers',label:'고객 · 리뷰',items:[['customers','고객'],['reviews','리뷰']]},{id:'growth',label:'홍보 · 채널',items:[['marketing','마케팅 AI'],['publishing','채널관리']]},{id:'operations',label:'매장 관리',items:[['work','매장업무'],['site','사용자 사이트'],['connections','연결관리'],['finance','비용 · 정산'],['members','사용자 · 권한'],['chrome','헤더 · 푸터']]}];
+  const DEFAULT_GROUPS=[{id:'home',label:'홈',items:[['overview','운영 홈']]},{id:'sales',label:'주문 · 배달',items:[['pos','POS 통합화면'],['mobile','모바일 주문'],['delivery','배달플랫폼'],['orders','주문 · 채널'],['sales','매출']]},{id:'catalog',label:'메뉴 · 재고',items:[['menu','메뉴 · 가격'],['inventory','재고']]},{id:'customers',label:'고객 · 리뷰',items:[['customers','고객'],['reviews','리뷰']]},{id:'growth',label:'홍보 · 채널',items:[['marketing','마케팅 AI'],['publishing','채널관리']]},{id:'operations',label:'매장 관리',items:[['work','매장업무'],['site','사용자 사이트'],['connections','연결관리'],['finance','비용 · 정산'],...(SLUG==='bbqcg'?[['staff','직원 · 급여']]:[]),['members','사용자 · 권한'],['chrome','헤더 · 푸터']]}];
   const FIRST_STORE_SLUGS=new Set(['jadam','pizzamaru','yogurt']);
   const FIRST_STORE_DELEGATED_GROUPS=[
     {id:'home',label:'매장 홈',items:[['overview','오늘 운영']]},
@@ -196,6 +197,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     marketing:['마케팅 AI','이 점포 전용 Marketing AI 운영공간으로 연결합니다.'],
     publishing:['채널관리','이 점포의 SNS 게시계정을 등록하고 계정별 OAuth 인증·예약게시·자동게시 상태를 관리합니다.'],
     work:['매장업무','점포 운영업무와 승인 필요 행동을 관리합니다.'],
+    staff:['직원 · 급여','근무시간·시급·월 급여·인건비율을 관리합니다. 매장 관리자만 볼 수 있습니다.'],
     finance:['비용 · 정산','비용·광고비·마진 집계 연결 상태를 확인합니다.'],
     connections:['연결관리','POS·배달플랫폼·EKODI Orders 연결 상태를 관리합니다.']
   };
@@ -227,7 +229,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
   const section=(IS_PORTFOLIO?PATH_PARTS[3]:PATH_PARTS[2])||'overview';
   const page=META[section]||META.overview;
   const state={mobileTab:(()=>{try{const t=new URLSearchParams(location.search).get('tab');return['new','active','done','promo','pay'].includes(t)?t:''}catch{return''}})(),session:null,snapshot:null,menu:null,connector:null,site:null,delivery:null,commerce:null,smsOrders:null,localAgent:null,localAgentError:'',localAgentProbed:false,posLive:null,posLiveLoading:false,posLiveTimer:null,role:''};
-  const SECTION_CAPABILITY={overview:POLICY.capabilities.dashboard,site:POLICY.capabilities.site,chrome:POLICY.capabilities.site,delivery:POLICY.capabilities.orders,pos:POLICY.capabilities.orders,mobile:POLICY.capabilities.orders,menu:POLICY.capabilities.catalog,orders:POLICY.capabilities.orders,customers:POLICY.capabilities.customers,reviews:POLICY.capabilities.reviews,sales:POLICY.capabilities.sales,inventory:POLICY.capabilities.inventory,marketing:POLICY.capabilities.marketing,publishing:POLICY.capabilities.marketing,work:POLICY.capabilities.operations,finance:POLICY.capabilities.finance,connections:POLICY.capabilities.connections,members:POLICY.capabilities.access};
+  const SECTION_CAPABILITY={staff:POLICY.capabilities.access,overview:POLICY.capabilities.dashboard,site:POLICY.capabilities.site,chrome:POLICY.capabilities.site,delivery:POLICY.capabilities.orders,pos:POLICY.capabilities.orders,mobile:POLICY.capabilities.orders,menu:POLICY.capabilities.catalog,orders:POLICY.capabilities.orders,customers:POLICY.capabilities.customers,reviews:POLICY.capabilities.reviews,sales:POLICY.capabilities.sales,inventory:POLICY.capabilities.inventory,marketing:POLICY.capabilities.marketing,publishing:POLICY.capabilities.marketing,work:POLICY.capabilities.operations,finance:POLICY.capabilities.finance,connections:POLICY.capabilities.connections,members:POLICY.capabilities.access};
 
   function card(label,value,small=''){return `<article class="card"><small>${esc(label)}</small><strong>${esc(value)}</strong><span>${esc(small)}</span></article>`}
   function setState(text,kind=''){const el=$('pageState');el.textContent=text;el.className=`state ${kind}`.trim()}
@@ -1165,6 +1167,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     document.documentElement.dataset.storeId=STORE_ID;const storeNameEl=$('storeName'),scopeStoreNameEl=$('scopeStoreName');if(storeNameEl)storeNameEl.textContent=STORE_NAME;if(scopeStoreNameEl)scopeStoreNameEl.textContent=STORE_NAME;document.title=page[0]+' \u00B7 '+STORE_NAME;publishTenantContext(role);
     state.menu=menu;if(!canSection(section,role))return permissionPanel();
     if(section==='members')return memberAccessPanel();
+    if(section==='staff'){$('summaryCards').hidden=true;return STAFF_PANEL({root:$('mainPanel'),rpc,esc,setState,slug:SLUG,storeName:STORE_NAME,pay:STAFF_PAYROLL})}
     if(section==='site'){setState('\uC0AC\uC6A9\uC790 \uC0AC\uC774\uD2B8 \uD655\uC778 \uC911');state.site=await rpc('store_user_site_admin_snapshot_v3',{p_slug:workspaceSlug});return render()}
     if(section==='publishing')return publishingPanel();
     if(section==='mobile'&&!state.terminalReturnHandled){state.terminalReturnHandled=true;handleTerminalReturn().catch(()=>{})}
@@ -1227,7 +1230,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
   boot();
 }
 
-const STORE_SECTIONS='overview|pos|site|members|chrome|delivery|menu|orders|customers|reviews|sales|inventory|marketing|publishing|work|finance|connections|mobile';
+const STORE_SECTIONS='overview|pos|site|members|chrome|delivery|menu|orders|customers|reviews|sales|inventory|marketing|publishing|work|finance|staff|connections|mobile';
 
 const BOOTSTRAP_STORE_PROFILES=Object.freeze({jadam:{slug:'jadam',name:'자담치킨 목포대점',id:'4b1e5933-b9ae-4cb9-9d31-dcbb0a5b25aa',mark:'JD',brand:'JADAM CHICKEN'},pizzamaru:{slug:'pizzamaru',name:'피자마루 목포대점',id:'6b1b6ae0-8641-4ee1-8e6a-7cb6019fab27',mark:'PM',brand:'PIZZAMARU'},yogurt:{slug:'yogurt',name:'요거트퍼플 목포대점',id:'43ef7c9c-5932-46b9-b31e-4ab4ee6a60ce',mark:'YP',brand:'YOGURT PURPLE'}});
 const ROUTE_CACHE=new Map();
@@ -1284,12 +1287,12 @@ const BBQCG_PRINT_CSS=`
 @media print{@page{margin:12mm}body.bbqcg-print-mode *{visibility:hidden!important}body.bbqcg-print-mode #bbqcgHandbook,body.bbqcg-print-mode #bbqcgHandbook .bbqcg-paper-card,body.bbqcg-print-mode #bbqcgHandbook .bbqcg-paper-card *{visibility:visible!important}body.bbqcg-print-mode #bbqcgHandbook{position:absolute!important;left:0!important;top:0!important;width:100%!important;margin:0!important;padding:0!important}body.bbqcg-print-mode #bbqcgHandbook>h2,body.bbqcg-print-mode #bbqcgHandbook>.panel-lead,body.bbqcg-print-mode #bbqcgHandbook .bbqcg-handbook-tabs,body.bbqcg-print-mode #bbqcgHandbook .bbqcg-print-controls,body.bbqcg-print-mode #bbqcgHandbook .bbqcg-card-actions{display:none!important}body.bbqcg-print-mode #bbqcgHandbook .bbqcg-paper-card{display:none!important;border-radius:0;break-after:page;box-shadow:none!important}body.bbqcg-print-mode #bbqcgHandbook[data-print-target="all"] .bbqcg-paper-card{display:block!important}body.bbqcg-print-mode #bbqcgHandbook[data-print-target="recipe"] .bbqcg-paper-card[data-bbq-card="recipe"],body.bbqcg-print-mode #bbqcgHandbook[data-print-target="hygiene"] .bbqcg-paper-card[data-bbq-card="hygiene"],body.bbqcg-print-mode #bbqcgHandbook[data-print-target="law"] .bbqcg-paper-card[data-bbq-card="law"],body.bbqcg-print-mode #bbqcgHandbook[data-print-target="daily"] .bbqcg-paper-card[data-bbq-card="daily"],body.bbqcg-print-mode #bbqcgHandbook[data-print-target="print"] .bbqcg-paper-card[data-bbq-card="print"]{display:block!important}}
 @media print{body.bbqcg-print-mode #bbqcgHandbook[data-print-target="menuRecipe"] .bbqcg-paper-card[data-bbq-card="menuRecipe"],body.bbqcg-print-mode #bbqcgHandbook[data-print-target="portion"] .bbqcg-paper-card[data-bbq-card="portion"]{display:block!important}body.bbqcg-print-mode #bbqcgHandbook .bbqcg-card-warning{display:none!important}}
 `;
-export function storeAdminCss(){return new Response(CSS+tenantAdminMetricsTabsCss+TENANT_AUTOMATION_CSS+BBQCG_PRINT_CSS+BBQCG_COMPACT_ADMIN_CSS,{headers:{'content-type':'text/css; charset=utf-8','cache-control':'public, max-age=300','x-content-type-options':'nosniff'}})}
+export function storeAdminCss(){return new Response(CSS+tenantAdminMetricsTabsCss+TENANT_AUTOMATION_CSS+BBQCG_PRINT_CSS+BBQCG_COMPACT_ADMIN_CSS+STORE_STAFF_CSS,{headers:{'content-type':'text/css; charset=utf-8','cache-control':'public, max-age=300','x-content-type-options':'nosniff'}})}
 // Wrangler bundles with esbuild keepNames, which inserts __name(fn,"name") calls into
 // nested functions. They survive Function.prototype.toString(), so the serialised
 // browser script carries a private helper in its own IIFE (repo convention).
 export const STORE_ADMIN_NAME_PRELUDE='(()=>{const __name=(target,value)=>Object.defineProperty(target,"name",{value,configurable:true});\n';
-export function storeAdminScript(){const payload=tenantAdminPolicySnapshot();return new Response(`${STORE_ADMIN_NAME_PRELUDE}${ADMIN_PAGE_DESCRIPTION_PRELUDE}(${mountTenantAdminMetricsTabs.toString()})();\n(${clientMain.toString()})(${JSON.stringify(payload)},${JSON.stringify(channelTargetOptions())},(${createStoreOrderModel.toString()})(),(${createTerminalBridge.toString()})(),(${tenantAutomationOverviewModel.toString()}),(${tenantAutomationOverviewHtml.toString()}),(${bindTenantAutomationOverview.toString()}));})();`,{headers:{'content-type':'text/javascript; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}})}
+export function storeAdminScript(){const payload=tenantAdminPolicySnapshot();return new Response(`${STORE_ADMIN_NAME_PRELUDE}${ADMIN_PAGE_DESCRIPTION_PRELUDE}(${mountTenantAdminMetricsTabs.toString()})();\n(${clientMain.toString()})(${JSON.stringify(payload)},${JSON.stringify(channelTargetOptions())},(${createStoreOrderModel.toString()})(),(${createTerminalBridge.toString()})(),(${tenantAutomationOverviewModel.toString()}),(${tenantAutomationOverviewHtml.toString()}),(${bindTenantAutomationOverview.toString()}),(${createStaffPayroll.toString()})(),(${mountStaffPanel.toString()}));})();`,{headers:{'content-type':'text/javascript; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}})}
 export function storeAdminPage(profile){const p=profile||{slug:'store',name:'점포 운영공간',mark:'ST',brand:'STORE OPERATIONS'};const e=v=>String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const slug=e(p.slug),name=e(p.name),mark=e(p.mark||'ST'),brand=e(p.brand||'STORE OPERATIONS'),adminBase=e(p.adminBase||`/${p.slug}/admin`),userBase=p.portfolio?'/cmpmyi':`/${slug}`,embedded=p.embed===true;const requestParts=String(p.pathname||'').split('/').filter(Boolean);const requestedSection=(p.portfolio?requestParts[3]:requestParts[2])?.toLowerCase()||'overview';const initialMetaMap={
   overview:['운영 홈','오늘 매장의 주문·매출·고객 상태와 다음 행동을 한눈에 봅니다.'],
   mobile:['모바일 주문','휴대폰·태블릿으로 매장 어디서나 오늘 주문을 확인합니다. 결제는 휴대용 카드단말기로 받습니다.'],
@@ -1304,6 +1307,7 @@ export function storeAdminPage(profile){const p=profile||{slug:'store',name:'점
   marketing:['마케팅 AI','이 점포 전용 Marketing AI 운영공간으로 연결합니다.'],
   publishing:['채널관리','이 점포의 SNS 게시계정을 등록하고 계정별 OAuth 인증·예약게시·자동게시 상태를 관리합니다.'],
   work:['매장업무','점포 운영업무와 승인 필요 행동을 관리합니다.'],
+  staff:['직원 · 급여','근무시간·시급·월 급여·인건비율을 관리합니다. 매장 관리자만 볼 수 있습니다.'],
   finance:['비용 · 정산','비용·광고비·마진 집계 연결 상태를 확인합니다.'],
   connections:['연결관리','POS·배달플랫폼·EKODI Orders 연결 상태를 관리합니다.'],
   site:['사용자 사이트','이 점포의 사용자 사이트 생성 상태·주소·표현·별칭을 관리합니다.'],
