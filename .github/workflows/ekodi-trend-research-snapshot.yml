@@ -44,11 +44,15 @@ jobs:
           prev=$(date -u -d '28 days ago' +%F)
           npx --yes wrangler@${WRANGLER_VERSION} r2 object get "ekodi-storage/trend/history/${prev}.json" --remote --file=trend-brief-prev.json \
             || echo "No brief for ${prev} yet; forecast check waits." >> "$GITHUB_STEP_SUMMARY"
-      - name: Collect GDELT, arXiv and OpenAlex for the EKODI watchlist
+      - name: Collect GDELT, arXiv, OpenAlex and Naver search trend for the EKODI watchlist
         env:
           TREND_SNAPSHOT_TOPICS: ${{ inputs.topics || '' }}
           OPENALEX_API_KEY: ${{ secrets.OPENALEX_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
+          NAVER_API_HUB_CLIENT_ID: ${{ secrets.NAVER_API_HUB_CLIENT_ID }}
+          NAVER_API_HUB_CLIENT_SECRET: ${{ secrets.NAVER_API_HUB_CLIENT_SECRET }}
+          NAVER_DATALAB_CLIENT_ID: ${{ secrets.NAVER_DATALAB_CLIENT_ID }}
+          NAVER_DATALAB_CLIENT_SECRET: ${{ secrets.NAVER_DATALAB_CLIENT_SECRET }}
         run: node scripts/trend-research-snapshot.mjs trend-research-snapshot.json trend-brief-history.json trend-brief-prev.json
       - name: Publish snapshot to R2
         env:
