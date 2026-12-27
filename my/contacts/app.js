@@ -1,6 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { findDuplicates, mergeEntries, normPhone, normEmail, DUP_CRITERIA } from '/my/contacts/dupes.js?v=20261213-contacts-mobile-18';
-import { mountCommand } from '/my/contacts/command.js?v=20261215-contacts-compact-1';
+import { mountCommand } from '/my/contacts/command.js?v=20261228-contacts-card-1';
+import { mountCard } from '/my/contacts/card.js?v=20261228-contacts-card-1';
 import { blessingDraft, smsHref, addressee, SIGNATURE_SUGGESTIONS, FOOTER_SUGGESTIONS } from '/my/contacts/blessing.js?v=20261213-contacts-mobile-18';
 
 // EKODI-CONTACTS-BOOK-001 · 에코디 주소록 화면. 읽기·쓰기는 본인 로그인 세션으로 /api/contacts 만 호출한다.
@@ -45,8 +46,10 @@ function selectTab(name){
   if(location.hash!=='#'+name)history.replaceState(null,'','#'+name);
   if(name==='care')loadCare().catch(e=>status('notice',e.message,'err'));
   if(name==='command')commandTab().open();
+  if(name==='card')cardTab().open();
 }
 // EKODI-CMD-AUTH-12485: 「에코디 명령」 탭 — 등록 규칙과 명령 등록(/api/ekodi/*)
+let cardTabObj=null;function cardTab(){return cardTabObj||(cardTabObj=mountCard({sb,entries:()=>state.entries||[],toCommand:v=>{selectTab('command');commandTab().prefill(v)}}))}
 let cmdTab=null;function commandTab(){return cmdTab||(cmdTab=mountCommand({sb,onSaved:()=>load().catch(()=>{})}))}
 const dday=n=>n===0?'오늘':n<0?`D+${-n}`:`D-${n}`;
 const fmtDate=iso=>{const [y,m,d]=iso.split('-').map(Number);return `${m}월 ${d}일`+(new Date(Date.UTC(y,m-1,d)).getUTCDay()===0?'(일)':'')};
@@ -426,7 +429,7 @@ async function start(){
   if(!signedIn){status('notice','에코디 주소록은 최고관리자 전용 페이지입니다. 최고관리자 계정으로 로그인해 주세요.');document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=true);return}
   const q=new URLSearchParams(location.search);
   try{await load();status('notice','');loadSetup()}catch(error){status('notice',error.message,'err');if(error.code==='SUPER_ADMIN_ONLY'){$('tabs').hidden=true;$('loginLink').href=switchUrl();$('loginLink').textContent='최고관리자 계정으로 바꾸기';$('loginLink').hidden=false;document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=true)}return}
-  const initial=['upcoming','list','care','google','command'].includes(location.hash.slice(1))?location.hash.slice(1):'upcoming';
+  const initial=['upcoming','list','care','google','card','command'].includes(location.hash.slice(1))?location.hash.slice(1):'upcoming';
   if(q.get('google')==='connected'){selectTab('google');status('notice','구글 주소록 권한이 연결되었습니다. 첫 동기화를 시작합니다.','ok');history.replaceState(null,'',location.pathname+'#google');await syncAll()}
   else if(q.get('contacts_error')){selectTab('google');status('notice',q.get('contacts_error'),'err');history.replaceState(null,'',location.pathname+'#google')}
   else selectTab(initial);
