@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import constitution from '../governance/constitution/constitution.json' with {type:'json'};
 import {sharedGovernancePolicy,adminGovernanceSnapshot,handleGovernancePolicy,GOVERNANCE_POLICY_PATH,governanceOverview,governanceServiceInventory} from '../governance-policy-control.js';
 import ecosystem from '../config/ecosystem-services.json' with {type:'json'};
+import {subscriptionGovernanceSnapshot} from '../governance-subscription-proposals.js';
 import {buildAmendmentIndex} from '../scripts/build-governance-amendment-index.mjs';
 import amendmentIndex from '../governance/registry/amendment-index.json' with {type:'json'};
 import {adminMenuOrder,adminMenuTabs,getAdminMenuItem} from '../admin-menu-registry.js';
@@ -41,8 +42,10 @@ test('overview is computed from canonical data and never invents verification, p
  assert.equal(o.version,constitution.version);
  assert.equal(o.services.total,ecosystem.services.length);
  assert.equal(o.services.productionVerified,ecosystem.services.filter(s=>s.productionVerified===true).length);
- for(const s of services){assert.equal(s.pricing,null);assert.equal(s.subscriptions,null);assert.equal(s.ownerApproval,null);}
- assert.equal(o.siteAiProposals,null);assert.equal(o.centralReview,null);
+ const proposed=new Set(subscriptionGovernanceSnapshot().map(x=>x.proposal.service_id));
+ for(const s of services.filter(s=>!proposed.has(s.id))){assert.equal(s.pricing,null);assert.equal(s.subscriptions,null);assert.equal(s.ownerApproval,null);}
+ for(const s of services.filter(s=>proposed.has(s.id)))assert.equal(s.ownerApproval,'pending');
+ assert.equal(o.siteAiProposals,proposed.size);assert.equal(o.centralReview.reviewed,proposed.size);
  assert.ok(adminGovernanceSnapshot().amendments.entries.length>0);
  for(const key of ['services','amendments','overview'])assert.equal(Object.hasOwn(sharedGovernancePolicy(),key),false);
 });
