@@ -132,7 +132,7 @@ jobs:
           grep -Fq 'scope=worship-access' church/church-worship-admin.js
           grep -Fq 'data-church-weekly' church/index.html
           # Approved PR #114 public presentation only; preserve auth, giving, and worship.
-          grep -Fq '<link rel="stylesheet" href="church-homepage-layout.css">' church/index.html
+          grep -Eq '<link rel="stylesheet" href="church-homepage-layout\.css(\?v=[0-9a-z]+)?">' church/index.html
           # Keep the worship proof strict while recognizing the reviewed six-menu layout.
           # The verifier accepts only the original legacy header or the exact new
           # first-level menu with all contextual worship/Together routes preserved.
