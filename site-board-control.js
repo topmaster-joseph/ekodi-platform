@@ -603,6 +603,8 @@ async function missionSaturdayHistory(request,env,instance,method){
   if(year!=='all'&&(!/^\d{4}$/.test(year)||Number(year)<2024||Number(year)>currentYear))return boardJson(instance,{error:'invalid_year'},400);
   if(month!=='all'&&!/^(0[1-9]|1[012])$/.test(month))return boardJson(instance,{error:'invalid_month'},400);
   if(cursor&&(!/^\d{4}-\d{2}-\d{2}$/.test(cursor)||cursor<MISSION_SATURDAY_STARTED||cursor>next))return boardJson(instance,{error:'invalid_cursor'},400);
+  // special=1: 정기 모임이 아닌 특별 모임만(선교회 연혁이 읽는다).
+  const special=params.get('special')==='1';
   const requested=Number(params.get('limit')||12);
   const limit=Number.isFinite(requested)?Math.max(1,Math.min(24,Math.trunc(requested))):12;
   const rows=await env.DB.prepare(`SELECT meeting_date,starts_at,venue,title,status
@@ -611,13 +613,14 @@ async function missionSaturdayHistory(request,env,instance,method){
       AND (?='all' OR substr(meeting_date,1,4)=?)
       AND (?='all' OR substr(meeting_date,6,2)=?)
       AND meeting_date<?
+      AND (?=0 OR title<>'토요 성경토론과 함께하는 식사')
     ORDER BY meeting_date DESC LIMIT ?`)
-    .bind(instance.board_id,MISSION_SATURDAY_STARTED,next,year,year,month,month,cursor||next,limit+1).all();
+    .bind(instance.board_id,MISSION_SATURDAY_STARTED,next,year,year,month,month,cursor||next,special?1:0,limit+1).all();
   const results=rows.results||[],hasMore=results.length>limit,visible=results.slice(0,limit);
   const years=Array.from({length:currentYear-2024+1},(_,i)=>String(currentYear-i));
   return boardJson(instance,{
     ok:true,startedOn:MISSION_SATURDAY_STARTED,nextMeetingDate:next,
-    lastPastDate:missionSaturdayLastPast(next),years,year,month,
+    lastPastDate:missionSaturdayLastPast(next),years,year,month,...(special?{special:true}:{}),
     items:visible.map(row=>({date:row.meeting_date,time:row.starts_at,venue:row.venue,title:row.title,status:row.status})),
     nextCursor:hasMore?visible.at(-1)?.meeting_date:null,
   });

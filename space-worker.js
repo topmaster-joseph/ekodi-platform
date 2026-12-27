@@ -1,3 +1,4 @@
+import {mergeMissionHistory} from './mission-history-events.js';
 import { MISSION_ASSEMBLY_2026 } from './space/ekodimission-assembly-2026.data.js';
 import { routeMissionTripApi, routeMissionTripPage } from './mission-trip-route.js';
 import { realtimeTenant } from './realtime-tenant-registry.js';
@@ -488,6 +489,15 @@ MISSION_NOINDEX_PATHS.add(MISSION_MEMBER_REQUESTS_PATH);
 // MISSION-HOME-PHOTO-002: 첫 화면 전용 스타일과 실제 활동사진(얼굴이 드러나지 않게 자른 판).
 EKODIMISSION_ASSETS.set('/ekodimission/assets/home.css','/ekodimission-home.css');
 for(const name of ['hands','neighbor','table'])EKODIMISSION_ASSETS.set('/ekodimission/assets/home-'+name+'.webp','/mission-home-'+name+'.webp');
+EKODIMISSION_ASSETS.set('/ekodimission/assets/history.js','/ekodimission-history.js');
+// MISSION-HISTORY-EVENTS-001: 활동 페이지에 등록된 행사를 연혁에 합친다. 읽지 못하면 적어 둔 연혁만 보인다.
+async function withRegisteredMissionEvents(historyHtml,request,env){
+  try{
+    const target=new URL(request.url);target.pathname='/ekodimission-activities.page';target.search='';
+    const activities=await env.ASSETS.fetch(new Request(target.toString()));
+    return activities.ok?mergeMissionHistory(historyHtml,await activities.text()):historyHtml;
+  }catch{return historyHtml;}
+}
 async function routeEkodiMission(request,env){
   const url=new URL(request.url);
   const invitation=invitationImageResponse(request);if(invitation)return invitation;
@@ -527,7 +537,7 @@ if(MISSION_EVENT_LEGACY_PATHS.has(pathname)){const target=new URL(MISSION_EVENT_
   if(!assetPath)return brandSiteResponse(withHeaders(env,new Response('Not Found',{status:404,headers:{'content-type':'text/plain; charset=utf-8'}}),'ekodimission-not-found'));
   const target=new URL(request.url);target.pathname=assetPath;target.search='';const asset=await env.ASSETS.fetch(new Request(target.toString(),request));
   const isPage=EKODIMISSION_PAGES.has(pathname);let served=asset;
-  if(isPage){const headers=new Headers(asset.headers);headers.set('content-type','text/html; charset=utf-8');headers.delete('content-length');const page=await asset.text();const opening=pathname==='/ekodimission/my'&&['site','admin'].includes(new URL(request.url).searchParams.get('tab')||'');const html=missionPublicReferences(publishMissionHtml(opening?page.replace('<html ','<html data-my-opening="site" '):page));const rendered=pathname==='/ekodimission/presence'?html.replace('content="index,follow"','content="noindex,nofollow,noarchive"'):html;served=new Response(request.method==='HEAD'?null:rendered,{status:asset.status,statusText:asset.statusText,headers});}
+  if(isPage){const headers=new Headers(asset.headers);headers.set('content-type','text/html; charset=utf-8');headers.delete('content-length');const source=await asset.text();const page=pathname==='/ekodimission/history'?await withRegisteredMissionEvents(source,request,env):source;const opening=pathname==='/ekodimission/my'&&['site','admin'].includes(new URL(request.url).searchParams.get('tab')||'');const html=missionPublicReferences(publishMissionHtml(opening?page.replace('<html ','<html data-my-opening="site" '):page));const rendered=pathname==='/ekodimission/presence'?html.replace('content="index,follow"','content="noindex,nofollow,noarchive"'):html;served=new Response(request.method==='HEAD'?null:rendered,{status:asset.status,statusText:asset.statusText,headers});}
   else if(/\.(?:js|css|svg)$/.test(pathname)){const headers=new Headers(asset.headers);headers.delete('content-length');headers.delete('content-encoding');served=new Response(request.method==='HEAD'?null:missionPublicReferences(await asset.text()),{status:asset.status,statusText:asset.statusText,headers});}
   const branded=brandSiteResponse(withHeaders(env,served,EKODIMISSION_ASSETS.has(pathname)?'ekodimission-asset':EKODIMISSION_PUBLIC_ROUTE));
   if(pathname===MISSION_SATURDAY_EVENT_MANAGE_PATH||pathname===MISSION_MEMBER_REQUESTS_PATH){
