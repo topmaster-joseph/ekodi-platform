@@ -155,3 +155,12 @@ test('owner 2026-12-12: 주보 leaves the header and 주보·PPT splits into 주
   assert.equal(verifyChurchHeaderNavigation(home,split,options).contract,'six-item-qtin-selected-content');
   assert.throws(()=>verifyChurchHeaderNavigation(home,base+"\n['주보','#bulletin']",options),/주보·PPT/);
 });
+
+test('owner 2026-12-27: 연혁 leads the header and points only to the church history',()=>{
+  const swap=html=>html.replace(/(<nav id="main-nav"[^>]*>)([\s\S]*?)(<a href="\/ekodichurch\/notices\/"[^>]*>공지사항<\/a>)/,'$1<a href="/ekodichurch/history">연혁</a>$3$2')
+    .replace('<a href="/ekodichurch/my/">마이페이지</a>','');
+  const home=swap(modernHome()),options={requireQtinPrimary:true};
+  assert.equal(verifyChurchHeaderNavigation(home,nested(),options).contract,'six-item-history-selected-content');
+  for(const page of ['devotion','notices','schedule'])assert.equal(verifyChurchPublicSubpageNavigation(swap(pageHtml(page)),page,options).contract,'six-item-history-subpage');
+  assert.throws(()=>verifyChurchHeaderNavigation(home.replace('/ekodichurch/history','/history'),nested(),options),/unapproved primary navigation/);
+});
