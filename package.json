@@ -6,7 +6,8 @@
   "scripts": {
     "constitution:check": "node scripts/constitution-check.mjs",
     "normalize:display-names": "node scripts/normalize-platform-ai-names.mjs",
-    "generate:user-services": "node scripts/generate-user-service-registry.mjs",
+    "generate:user-services": "node scripts/generate-user-service-registry.mjs && node scripts/build-governance-amendment-index.mjs",
+    "generate:governance-index": "node scripts/build-governance-amendment-index.mjs",
     "prebuild": "npm run normalize:display-names && npm run generate:user-services",
     "precheck": "npm run generate:user-services && node scripts/validate-canonical-api-execution.mjs",
     "build": "node scripts/build.mjs && node scripts/ccm-mr-postbuild.mjs && node scripts/optimize-books-admin.mjs && node scripts/admin-thin-postbuild.mjs && node scripts/admin-external-handoff-postbuild.mjs && node scripts/admin-health-capacity-postbuild.mjs && node scripts/admin-system-map-postbuild.mjs && node scripts/admin-readable-command-postbuild.mjs && node scripts/admin-performance-postbuild.mjs && node scripts/link-preview-postbuild.mjs && node scripts/footer-traffic-postbuild.mjs",
