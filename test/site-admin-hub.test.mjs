@@ -57,7 +57,7 @@ test('mission hub uses mission admin pages and the prep room', () => {
   assert.ok(!keys(m).includes('overview') && ['christmas', 'edocs', 'work'].every((k) => keys(m).includes(k)));
   assert.equal(m.groups[0].items.find((i) => i.key === 'yearend').href, '/ekodimission/saturday/2026-12-26/manage?embed=my');
   assert.equal(m.groups[0].items.find((i) => i.key === 'christmas').href, '/ekodimission/admin/activities?activity=261225-christmas-open-table&embed=my');
-  assert.ok(m.groups.flatMap((g) => g.items).filter((i) => !i.top && !['sosik', 'saturday', 'christmas', 'yearend'].includes(i.key)).every((i) => /^\/ekodimission\/(?:admin\/[a-z-]+|ledger|roster)\?embed=my$/.test(i.href)));
+  assert.ok(m.groups.flatMap((g) => g.items).filter((i) => !i.top && !['sosik', 'saturday', 'christmas', 'yearend'].includes(i.key)).every((i) => /^\/ekodimission\/(?:admin\/[a-z-]+|ledger|roster|members\/requests)\?embed=my$/.test(i.href)));
   assert.equal(m.groups.find((g) => g.id === 'newsletter').items[0].href, '/sosik/ekodimission/admin?embed=my');
   assert.deepEqual(Object.keys(SITE_ADMIN_HUB_MENUS).sort(), ['ekodi-church', 'ekodimission']);
 });

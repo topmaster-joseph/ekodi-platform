@@ -481,6 +481,13 @@ MISSION_NOINDEX_PATHS.add(MISSION_SATURDAY_EVENT_MANAGE_PATH);
 // Sharing guide of the same Saturday: scripture, meditation, questions, activity and prayer.
 EKODIMISSION_PAGES.set(MISSION_SATURDAY_EVENT_PATH+'/share','/ekodimission-saturday-event-share.page');
 EKODIMISSION_ASSETS.set('/ekodimission/assets/saturday-event-share.js','/ekodimission-saturday-event-share.js');
+// MISSION-MEMBER-REQUESTS-001 (2026-12-27): 회원 등록 신청 승인은 첫 화면이 아니라 마이페이지 「사이트관리」 프레임에서 연다.
+const MISSION_MEMBER_REQUESTS_PATH='/ekodimission/members/requests';
+EKODIMISSION_PAGES.set(MISSION_MEMBER_REQUESTS_PATH,'/ekodimission-member-requests.page');
+MISSION_NOINDEX_PATHS.add(MISSION_MEMBER_REQUESTS_PATH);
+// MISSION-HOME-PHOTO-002: 첫 화면 전용 스타일과 실제 활동사진(얼굴이 드러나지 않게 자른 판).
+EKODIMISSION_ASSETS.set('/ekodimission/assets/home.css','/ekodimission-home.css');
+for(const name of ['hands','neighbor','table'])EKODIMISSION_ASSETS.set('/ekodimission/assets/home-'+name+'.webp','/mission-home-'+name+'.webp');
 async function routeEkodiMission(request,env){
   const url=new URL(request.url);
   const invitation=invitationImageResponse(request);if(invitation)return invitation;
@@ -523,7 +530,7 @@ if(MISSION_EVENT_LEGACY_PATHS.has(pathname)){const target=new URL(MISSION_EVENT_
   if(isPage){const headers=new Headers(asset.headers);headers.set('content-type','text/html; charset=utf-8');headers.delete('content-length');const page=await asset.text();const opening=pathname==='/ekodimission/my'&&['site','admin'].includes(new URL(request.url).searchParams.get('tab')||'');const html=missionPublicReferences(publishMissionHtml(opening?page.replace('<html ','<html data-my-opening="site" '):page));const rendered=pathname==='/ekodimission/presence'?html.replace('content="index,follow"','content="noindex,nofollow,noarchive"'):html;served=new Response(request.method==='HEAD'?null:rendered,{status:asset.status,statusText:asset.statusText,headers});}
   else if(/\.(?:js|css|svg)$/.test(pathname)){const headers=new Headers(asset.headers);headers.delete('content-length');headers.delete('content-encoding');served=new Response(request.method==='HEAD'?null:missionPublicReferences(await asset.text()),{status:asset.status,statusText:asset.statusText,headers});}
   const branded=brandSiteResponse(withHeaders(env,served,EKODIMISSION_ASSETS.has(pathname)?'ekodimission-asset':EKODIMISSION_PUBLIC_ROUTE));
-  if(pathname===MISSION_SATURDAY_EVENT_MANAGE_PATH){
+  if(pathname===MISSION_SATURDAY_EVENT_MANAGE_PATH||pathname===MISSION_MEMBER_REQUESTS_PATH){
     // 「사이트관리」 opens this screen in a same-origin frame.
     branded.headers.set('x-frame-options','SAMEORIGIN');
     branded.headers.set('content-security-policy',String(branded.headers.get('content-security-policy')||'').replace("frame-ancestors 'none'","frame-ancestors 'self'"));

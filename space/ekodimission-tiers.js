@@ -4,10 +4,13 @@
   //   guest   -> login prompt (board, schedule and names need an EKODI login)
   //   account -> reads everything; may apply to become a registered member
   //   member  -> may write (Saturday replies, participation, posts, comments)
-  //   manager -> also reviews member applications
+  //   manager -> reviews member applications, only on the management screen
+  // 2026-12-27 소유자 지시: 회원 등록 신청 관리는 첫 화면이 아니라 마이페이지 「사이트관리 › 회원 · 권한 › 등록 신청」에서만 연다.
   // The server enforces every rule; this panel only explains and offers the next step.
   const panel=document.querySelector('[data-mission-member-tier]');
   if(!panel)return;
+  const manageScreen=panel.dataset.missionMemberTier==='manage';
+  if(manageScreen&&new URLSearchParams(location.search).get('embed')==='my')document.documentElement.classList.add('mission-tier-embed');
   const api='/ekodimission/board/api';
   const html=document.documentElement;
   const token=()=>window.EKODIMissionAuth?.getToken?.()||'';
@@ -92,7 +95,6 @@
   }
   async function renderManager(current){
     panel.replaceChildren();
-    panel.append(badge('manager'),heading('회원 등록 신청 관리','승인하면 그 계정이 선교회 등록회원이 되어 글쓰기를 할 수 있습니다. 신청 내용은 운영진에게만 보입니다.'));
     const list=make('ul','mission-tier-applications');
     const status=make('p','mission-tier-status','신청 목록을 불러오고 있습니다.');status.setAttribute('role','status');
     panel.append(status,list);
@@ -125,6 +127,14 @@
       }
     }catch{if(current===generation)status.textContent='신청 목록을 불러오지 못했습니다.';}
   }
+  function renderUnavailable(){
+    const retry=make('button','button secondary','다시 불러오기');retry.type='button';retry.addEventListener('click',()=>{void refresh()});
+    panel.replaceChildren(make('p','mission-tier-status','권한을 확인하지 못했습니다.'),retry);
+  }
+  function renderManageDenied(tier){
+    panel.replaceChildren(make('p','mission-tier-status',tier==='guest'?'로그인한 운영진만 볼 수 있습니다.':'이 화면을 볼 권한이 없습니다.'));
+    if(tier==='guest'){const login=make('a','button mission-tier-login','로그인');login.href=loginUrl();panel.append(login);}
+  }
   async function refresh(){
     const current=++generation;
     let me=null;
@@ -132,10 +142,11 @@
     if(current!==generation)return;
     const tier=['guest','account','member','manager'].includes(me?.tier)?me.tier:(token()?'account':'guest');
     setTier(tier);
+    if(manageScreen){if(tier==='manager')await renderManager(current);else if(me)renderManageDenied(tier);else renderUnavailable();return;}
     if(tier==='guest')renderGuest();
     else if(tier==='account')renderAccount(me||{});
     else if(tier==='member')renderMember();
-    else await renderManager(current);
+    else panel.replaceChildren();
   }
   window.addEventListener('ekodi:mission-auth-changed',()=>{void refresh()});
   window.addEventListener('ekodi:auth-logout',()=>{void refresh()});

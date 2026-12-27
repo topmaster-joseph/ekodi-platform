@@ -113,6 +113,10 @@ export const SITE_ADMIN_HUB_LAYOUTS = Object.freeze({
         pane('roster', 'roster', '명부', ledger(LEDGER_LIST)),
         pane('roster', 'roster-new', '회원 등록', ledger(LEDGER_NEW)),
       ]),
+      // 2026-12-27 소유자 지시: 첫 화면에 있던 회원 등록 신청 승인을 이곳으로 옮겼다.
+      ...set('member-requests', '등록 신청', [
+        pane('member-requests', 'member-requests', '회원 등록 신청', { hide: ['.mission-tier-note'] }),
+      ]),
       ...set('members', '사용자 권한', [
         pane('members', 'members', '사용자 목록', members({ hide: ['#memberAccessForm'] })),
         pane('members', 'members-new', '사용자 등록', members({ hide: ['.access-filter-tabs', '#memberFilterEmpty', '#mainPanel>.table-wrap'], form: true })),
