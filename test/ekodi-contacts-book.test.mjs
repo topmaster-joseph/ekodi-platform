@@ -182,7 +182,7 @@ test('contacts stays in the same light workspace as mail even when the phone is 
   const css = read('my/contacts/styles.css');
   assert.match(html, /<meta name="color-scheme" content="only light">/);
   assert.match(html, /data-ekodi-feature="contacts-book"/);
-  assert.match(html, /contacts\/styles\.css\?v=20261228-contacts-greet-1/);
+  assert.match(html, /contacts\/styles\.css\?v=20261228-contacts-nocare-1/);
   // 2026-12-23 소유자 지시(업무함 화면 설정 동일하게): 주소록만 어두워지지 않게 하고, 브라우저의 강제 어둡게도 막는다.
   assert.doesNotMatch(css, /prefers-color-scheme:dark/);
   assert.match(css, /html\[data-mhub-frame\]\[lang\]\{color-scheme:only light!important\}/);
@@ -311,7 +311,7 @@ test('care notes: targets by group, days since last contact, prayer kept separat
   assert.match(care[0].title, /이번 주 연락할 분 1명/);
   assert.match(care[0].body, /교회\.이성도\(134일\)/);
   const html = read('my/contacts/index.html');
-  assert.match(html, /data-tab="care"/);
+  assert.doesNotMatch(html, /data-tab="care"/); // 12-28 소유자 요청으로 돌봄 탭 삭제(서버 기능은 유지)
   assert.match(html, /id="renamePreview"/);
   assert.match(read('my/contacts/app.js'), /\/api\/contacts\/groups\/rename/);
 });
