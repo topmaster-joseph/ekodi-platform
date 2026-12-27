@@ -58,11 +58,12 @@ test('sheet paste: wrong weekday or non-numeric hours is never imported silently
   assert.deepEqual(P.parseSheet('아무 글'), []);
 });
 
-test('menu appears only for BBQ managers; the page route and serialised script are valid', async () => {
+test('menu appears only for BBQ and Pizzamaru managers; the page route and serialised script are valid', async () => {
   const keys = (subject, role) => (siteAdminHubMenuForSite(subject, { role, canManage: true, adminRoot: '/' + subject + '/admin' })?.groups || []).flatMap((g) => g.items.map((i) => i.key));
   assert.ok(keys('bbqcg', 'tenant_admin').includes('staff'));
   assert.ok(!keys('bbqcg', 'store_staff').includes('staff'));
-  assert.ok(!keys('pizzamaru', 'tenant_admin').includes('staff'));
+  assert.ok(keys('pizzamaru', 'tenant_admin').includes('staff'));
+  assert.ok(!keys('yogurt', 'tenant_admin').includes('staff'));
   assert.equal(storeAdminSlug('/bbqcg/admin/staff'), 'bbqcg');
   for (const role of ['store_staff', 'accountant', 'viewer', 'member']) assert.equal(storeAdminCanAccess(role, 'staff'), false, role);
   const script = await storeAdminScript().text(); new Function(script);

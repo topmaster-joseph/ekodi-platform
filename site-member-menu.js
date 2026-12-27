@@ -314,7 +314,7 @@ const STORE_MY_ITEMS = Object.freeze([
   ws('members', '사용자 · 권한', 'access'),
   ws('chrome', '헤더 · 푸터', 'site')
 ]);
-// STORE-STAFF-PAYROLL-001: 비비큐 무안청계점 「직원 · 급여」. 비용 · 정산 바로 다음에 둔다.
+// STORE-STAFF-PAYROLL-001: 비비큐 무안청계점·피자마루 목포대점 공동 「직원 · 급여」. 비용 · 정산 바로 다음에 둔다.
 const STORE_STAFF_MY_ITEMS = Object.freeze(STORE_MY_ITEMS.flatMap((i) => (i.key === 'finance' ? [i, ws('staff', '직원 · 급여', 'access')] : [i])));
 function completeRegisteredHub(hub) {
   const seen = new Set(hub.groups.flatMap(g => g.items.map(item => item.key)));
@@ -355,7 +355,7 @@ export function siteAdminHubMenuForSite(subject, { role = '', platformAdmin = fa
   const mall = ['mall', 'ekodimall'].includes(key) && base === '/ekodimall/admin';
   const store = ['bbqcg', 'pizzamaru', 'yogurt'].includes(key) && base === '/' + key + '/admin';
   if (mall || store) {
-    const items = (mall ? MALL_MY_ITEMS : key === 'bbqcg' ? STORE_STAFF_MY_ITEMS : STORE_MY_ITEMS).filter(i => capable(effectiveRole, i.capability))
+    const items = (mall ? MALL_MY_ITEMS : ['bbqcg', 'pizzamaru'].includes(key) ? STORE_STAFF_MY_ITEMS : STORE_MY_ITEMS).filter(i => capable(effectiveRole, i.capability))
       .map(i => ({ key: i.key, label: i.label, href: base + '/' + i.key + '?embed=my', top: false }));
     if (items.length) return Object.freeze({ version: SITE_MYPAGE_VERSION, subject: key, label, role: effectiveRole,
       commonHref: null, groups: [{ id: mall ? 'mall' : 'store', label: mall ? '몰 관리' : '매장관리', items }, ...newsletterGroups(subject, effectiveRole, platformAdmin)] });
