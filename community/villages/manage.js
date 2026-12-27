@@ -1,6 +1,7 @@
 // 마을 마이페이지: 「내 활동」과 권한이 확인된 사람에게만 열리는 「사이트관리」. 화면은 표시일 뿐이고 권한은 서버가 매번 확인한다.
-import {el,day,won,article,financeView,loadNotices,noticeList,applyTheme,pageSlug,passOf,setPass} from './live.js?v=20261227';
+import {account,el,day,won,article,financeView,loadNotices,noticeList,applyTheme,pageSlug,passOf,setPass} from './live.js?v=20261227b';
 const SLUG=pageSlug(location.pathname),API='/api/village/'+SLUG,$=id=>document.getElementById(id);
+account(SLUG);
 const {token,loginUrl,consumeHandoff}=await import('/checkin/common.js');
 const ROLE={site_admin:'사이트관리자',committee:'운영위원',resident:'주민',visitor:'주민 확인 전'};
 const GRANT={member:'주민',staff:'운영위원',admin:'사이트관리자'};
@@ -28,7 +29,7 @@ function home(d){const box=$('vm-home-body'),v=d.village;me=d.me;applyTheme(v);
  const form=el('form',{class:'vm-form',onsubmit:e=>{e.preventDefault();run(async()=>{const r=await call('/proposals','POST',{area:area.value,title:title.value,body:body.value,publicOk:pub.checked,agreed:ok.checked});await loadHome();say(r.message)})}},field('분야',area),field('제목',title),field('내용',body),el('label',{class:'admin-check'},pub,'제목·처리 상태·답변을 마을 홈페이지에 공개해도 좋습니다. (선택, 내용은 공개하지 않음)'),el('label',{class:'admin-check'},ok,'접수 안내를 읽고 동의합니다. 사이트관리자가 내용을 보고 답변하며, 답변·처리·철회 뒤 '+v.retentionDays+'일이 지나면 지웁니다. 이름과 이메일은 제안에 저장하지 않습니다.'),el('button',{type:'submit',class:'action primary'},'제안 보내기'));
  box.replaceChildren(el('section',{},el('h2',{},'내 제안'),d.proposals.length?d.proposals.map(p=>el('div',{class:'coop-item'},el('strong',{},p.title),el('p',{class:'muted'},[p.area,d.states[p.state],day(p.createdAt)].join(' · ')),p.body&&el('p',{class:'my-pre'},p.body),p.reply&&el('p',{class:'notice my-pre'},'답변: '+p.reply),p.state!=='withdrawn'&&btn('철회하고 내용 지우기',()=>{if(confirm('제안을 철회할까요? 적은 내용이 지워집니다.'))run(async()=>{await call('/proposals/'+p.id+'/withdraw','POST',{});await loadHome();say('철회했습니다.')})}))):el('p',{class:'muted'},'보낸 제안이 없습니다.')),
   el('section',{},el('h2',{},'제안하기'),v.proposalsEnabled?[el('p',{class:'muted'},'행정 민원은 면사무소나 국민신문고로 접수해 주세요.'),form]:el('p',{},'온라인 접수는 아직 열지 않았습니다. 「초안 작성」에서 제안 내용을 준비할 수 있습니다.')),
-  me.pass&&el('p',{},el('strong',{},me.name+'님, 반갑습니다. '),btn('로그아웃',()=>run(async()=>{await call('/resident-logout','POST',{}).catch(()=>{});setPass(SLUG,null);location.reload()}))),
+  me.pass&&el('p',{},el('strong',{},me.name+'님, 반갑습니다.')),
   el('p',{class:'muted'},me.pass?'이름과 휴대폰 번호로 들어온 주민입니다. 함께 쓰는 휴대폰이면 로그아웃해 주세요.':me.resident?'이 마을 주민으로 확인된 계정입니다.':'주민 확인 전 계정입니다. 확인 전에도 제안에 참여할 수 있습니다.'))}
 async function loadHome(){home(await call('/me'))}
 function residentLogin(){const box=$('vm-resident'),make=apply=>{const name=el('input',{name:'name',required:true,maxlength:30,autocomplete:'name'}),phone=el('input',{name:'tel',type:'tel',inputmode:'numeric',required:true,maxlength:16,autocomplete:'tel',placeholder:'010-0000-0000'}),ok=el('input',{type:'checkbox',required:true});
@@ -96,7 +97,7 @@ document.addEventListener('village:draft',e=>{if(!data||!leave())return;const x=
 addEventListener('beforeunload',e=>{if(dirty)e.preventDefault()});
 async function start(){await consumeHandoff().catch(()=>{});const login=$('vm-login');login.href=loginUrl();
  if(!await token()&&!passOf(SLUG)){$('vm-home-body').replaceChildren(el('p',{class:'muted'},'로그인하면 내 제안과 처리 현황을 볼 수 있습니다. 마을 소식은 로그인 없이 볼 수 있습니다.'));residentLogin();login.hidden=false;return top()}
- try{await loadHome()}catch(e){login.hidden=e.status!==401;if(e.status===401){setPass(SLUG,null);residentLogin()}$('vm-home-body').replaceChildren(el('p',{},e.status===404?'마을 서버를 준비하고 있습니다. 「초안 작성」은 지금도 쓸 수 있습니다.':e.message));return top()}
+ try{await loadHome()}catch(e){login.hidden=e.status!==401;if(e.status===401){setPass(SLUG,null);account(SLUG);residentLogin()}$('vm-home-body').replaceChildren(el('p',{},e.status===404?'마을 서버를 준비하고 있습니다. 「초안 작성」은 지금도 쓸 수 있습니다.':e.message));return top()}
  if(me.canEdit){try{data=await call('/manage');$('vm-manage-tab').hidden=false;document.documentElement.dataset.villageManage='1';document.dispatchEvent(new CustomEvent('village:manage-ready'))}catch(e){say(e.message,true)}$('vm-platform').hidden=!me.platform}
  top()}
 await start();

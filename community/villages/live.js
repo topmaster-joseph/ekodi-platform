@@ -32,8 +32,19 @@ function matchNotices(items,village,today=new Date(Date.now()+9*3600e3).toISOStr
 async function loadNotices(village){const r=await fetch('/support/api/opportunities',{credentials:'omit'});if(!r.ok)throw Error('support');const d=await r.json();return {at:d.fetchedAt||'',total:(d.items||[]).length,items:matchNotices(d.items,village)}}
 function noticeList(n,use){return n.items.length?el('ul',{class:'village-notices'},n.items.map(i=>el('li',{},el('a',{href:i.url,rel:'noopener'},i.title),el('small',{},[i.agency,i.applicationPeriod||'접수기간 원문 확인',i.sourceName].filter(Boolean).join(' · ')),use&&el('button',{type:'button',class:'action',onclick:()=>use(i)},'글로 가져오기')))):el('p',{class:'muted'},'지금 살펴본 공고 '+n.total+'건 가운데 마을 활동과 맞는 공고가 없습니다.')}
 function applyTheme(v){if(['blue','amber','plum'].includes(v?.theme))document.querySelector('.village-main')?.setAttribute('data-theme',v.theme)}
+// 머리글에는 「주민 로그인」 하나, 들어온 뒤에는 이름과 「로그아웃」만 둔다(소유자 요청 2026-12-27).
+// 이메일 등 다른 방법으로 로그인했으면 공용 머리글이 이름과 로그아웃을 보이므로 여기서는 더하지 않는다.
+async function account(slug){
+ const entry=document.querySelector('.village-my-entry');if(!entry)return;
+ document.querySelector('.village-pass-logout')?.remove();const pass=passOf(slug);
+ if(!pass){entry.textContent='주민 로그인';return}
+ if(await import('/checkin/common.js').then(m=>m.token()).catch(()=>null))return;
+ entry.textContent=pass.name+'님';
+ const out=el('button',{type:'button',class:'village-pass-logout',onclick:async()=>{out.disabled=true;await fetch('/api/village/'+slug+'/resident-logout',{method:'POST',headers:{'content-type':'application/json','x-ekodi-village-request':'1','x-ekodi-village-resident':pass.token},body:'{}'}).catch(()=>{});setPass(slug,null);location.reload()}},'로그아웃');
+ entry.after(out);
+}
 async function resident(slug){
- const pass=passOf(slug),entry=document.querySelector('.village-my-entry');if(pass&&entry)entry.textContent=pass.name+'님';
+ account(slug);
  const r=await fetch('/api/village/'+slug+'/public',{credentials:'omit'});if(!r.ok)return;const d=await r.json(),v=d.village;applyTheme(v);
  if(v.tagline){const p=document.querySelector('[data-live-tagline]');if(p){p.textContent=v.tagline;p.hidden=false}}
  const put=(id,nodes,first=true)=>{const panel=document.getElementById(id);if(!panel||!nodes.length)return;panel.querySelectorAll('[data-live-empty]').forEach(x=>x.hidden=true);const box=el('div',{class:'village-live-box'},nodes);const h=panel.querySelector('h3');if(first&&h)h.after(box);else panel.append(box)};
@@ -50,4 +61,4 @@ async function resident(slug){
 }
 async function directory(){const r=await fetch('/api/village',{credentials:'omit'});if(!r.ok)return;const d=await r.json();document.dispatchEvent(new CustomEvent('ekodi:villages',{detail:d.villages||[]}))}
 if(typeof document!=='undefined'){const slug=pageSlug(location.pathname);if(document.querySelector('.village-resident')&&slug)resident(slug).catch(()=>{});else if(document.querySelector('.village-directory'))directory().catch(()=>{})}
-export {el,day,won,article,minutes,roster,passOf,setPass,financeView,matchNotices,loadNotices,noticeList,applyTheme,pageSlug,STATES};
+export {account,el,day,won,article,minutes,roster,passOf,setPass,financeView,matchNotices,loadNotices,noticeList,applyTheme,pageSlug,STATES};
