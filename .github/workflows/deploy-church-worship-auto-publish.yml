@@ -7,6 +7,7 @@ on:
     paths:
       - 'supabase/migrations/20261226110000_church_worship_auto_publish.sql'
       - 'supabase/migrations/20261226150000_mission_saturday_auto_publish.sql'
+      - 'supabase/migrations/20261227150000_meeting_publish_after.sql'
       - '.github/workflows/deploy-church-worship-auto-publish.yml'
       - 'test/church-worship-auto-publish.test.mjs'
   push:
@@ -14,6 +15,7 @@ on:
     paths:
       - 'supabase/migrations/20261226110000_church_worship_auto_publish.sql'
       - 'supabase/migrations/20261226150000_mission_saturday_auto_publish.sql'
+      - 'supabase/migrations/20261227150000_meeting_publish_after.sql'
       - '.github/workflows/deploy-church-worship-auto-publish.yml'
   workflow_dispatch:
     inputs:
@@ -36,7 +38,7 @@ concurrency:
 env:
   PRODUCTION_PROJECT_REF: renzehysxirjilvdxacv
   STAGING_PROJECT_REF: lxcxwbdwwojjkgybbqii
-  MIGRATION: supabase/migrations/20261226150000_mission_saturday_auto_publish.sql
+  MIGRATION: supabase/migrations/20261227150000_meeting_publish_after.sql
 
 jobs:
   validate:
@@ -123,6 +125,7 @@ jobs:
             if exists(select 1 from pg_extension where extname='pg_cron') then
               if (select count(*) from cron.job where jobname='church-worship-auto-publish' and active)<>1 then raise exception 'schedule missing'; end if;
               if (select count(*) from cron.job where jobname='mission-saturday-auto-publish-early' and active)<>1 then raise exception 'early schedule missing'; end if;
+              if (select count(*) from cron.job where jobname='meeting-publish-after' and active)<>1 then raise exception 'after schedule missing'; end if;
             end if;
           end $proof$;
           SQL
