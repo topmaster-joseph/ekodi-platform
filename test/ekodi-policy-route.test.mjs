@@ -167,7 +167,7 @@ test('scheduled R2 snapshot is served when it covers the current rounds, with it
  const r=await loadContentsCached(raw,{snapshot:SNAP(),cache:memCache(),loadItem:async()=>{loads++;return DETAIL}});
  assert.equal(r.cache,'snapshot');assert.equal(loads,0);assert.equal(r.status,'source_loaded');
  const h=policyHtml('contents',{status:'unavailable',items:[]},{contents:r});
- assert.match(h,/정기 수집 2026-12-14 20:47 UTC/);assert.match(h,/>현행법령<\/a> <small>시행 2026-06-01<\/small>/);
+ assert.match(h,/정기 수집 2026-12-14 20:47 UTC/);assert.match(h,/>현행법령<\/a> <small title=\"[^\"]*개정안 시행일 아님[^\"]*\">현행 시행 2026-06-01<\/small>/);
  const newer={items:[{kind:'briefing',id:'148978000'},{kind:'briefing',id:'148977478'}]};
  const live=await loadContentsCached(newer,{snapshot:SNAP(),cache:memCache(),loadItem:async()=>DETAIL});assert.equal(live.cache,'miss');
  const slow=await loadContentsCached(newer,{snapshot:SNAP(),cache:memCache(),budgetMs:20,loadItem:async()=>new Promise(()=>{})});
