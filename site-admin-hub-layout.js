@@ -136,6 +136,8 @@ export const SITE_ADMIN_HUB_LAYOUTS = Object.freeze({
         pane('minutes', 'minutes-settings', '회의록 설정', minutes('settings')),
       ]),
     ]),
+    // SITE-HISTORY-MANAGE-001 (2026-12-27 소유자 지시): 연혁관리는 사이트관리 안에 고정한다.
+    main('history', '연혁관리', [...set('history', '연혁', [pane('history', 'history', '연혁관리')])]),
     main('settings', '설정', [
       ...set('services', '서비스', [
         pane('services', 'services', '서비스 사용', services(['.tenant-o2o', '.tenant-notification-metrics'])),

@@ -13,6 +13,13 @@ export const churchHistoryTitle=value=>String(value??'').replace(/\s+/g,' ').tri
   .replace(/^\d{4}년?\s+/,'').replace(/^에코디교회\s+/,'').replace(/\s*\(주일예배 후\)$/,'');
 const same=value=>churchHistoryTitle(value).replace(/[^\p{L}\p{N}]/gu,'');
 
+// 행사 내용을 볼 수 있는 공개 페이지. 로그인해야 열리는 게시글은 연결하지 않는다.
+const EVENT_PAGES=Object.freeze([
+  Object.freeze({date:'2026-12-27',match:/공동의회/,url:'/ekodichurch/assembly/2026/'}),
+  Object.freeze({date:'2026-12-25',match:/성탄/,url:'/church/christmas/2026#event-guide'}),
+]);
+const eventPage=(date,title)=>EVENT_PAGES.find(page=>page.date===date&&page.match.test(title))?.url||'';
+
 export function churchEventsFrom({posts=[],keyEvents=CHURCH_KEY_EVENTS,christmas=null,photos=null}={},today=churchHistoryToday()){
   const found=[
     ...posts.map(row=>parseEkodiPublicSchedule(row,'0000-00-00')).filter(Boolean),
@@ -23,7 +30,7 @@ export function churchEventsFrom({posts=[],keyEvents=CHURCH_KEY_EVENTS,christmas
   const events=new Map();
   for(const item of found){
     const date=String(item.date||''),title=churchHistoryTitle(item.title);
-    if(DATE.test(date)&&date<=today&&title)events.set(date+'|'+same(title),{start_date:date,title,visibility:'public',registered:true});
+    if(DATE.test(date)&&date<=today&&title)events.set(date+'|'+same(title),{start_date:date,title,visibility:'public',registered:true,link_url:eventPage(date,title)});
   }
   return [...events.values()];
 }

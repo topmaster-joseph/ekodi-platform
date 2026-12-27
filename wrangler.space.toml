@@ -31,6 +31,11 @@ database_id = "4a3dff22-39b7-4e9f-8c08-c95e8ec5162a"
 binding = "STORAGE"
 service = "ekodi-storage-control"
 
+# 선교회 연혁(공개된 기록만)을 읽는다.
+[[services]]
+binding = "CHURCH_HISTORY"
+service = "ekodi-church-history"
+
 [ai]
 binding = "AI"
 

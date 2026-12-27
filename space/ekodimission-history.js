@@ -20,7 +20,9 @@
     // 활동 페이지에도 등록된 같은 날 같은 행사는 한 번만 보인다.
     if(rows.some(row=>day(row)===meeting.date&&meeting.title.includes(row.lastElementChild.textContent)))return;
     const row=make('li'),time=make('time','history-day',meeting.date.slice(5).replace('-','.'));
-    time.dateTime=meeting.date;row.append(time,make('span','',meeting.title));
+    const title=make('span'),link=make('a','',meeting.title);
+    // 활동 페이지의 토요모임 탭에서 그날 모임을 바로 연다.
+    link.href='/ekodimission/activities#saturday-'+meeting.date;title.append(link);time.dateTime=meeting.date;row.append(time,title);
     items.insertBefore(row,rows.find(node=>!node.classList.contains('history-recurring')&&day(node)<meeting.date)||null);
   }
   (async()=>{
