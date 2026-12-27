@@ -158,10 +158,14 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
       // A callback is not proof of an active tenant-scoped OAuth connection.
       // An error callback must never be shown as a completed authorization.
       const callbackOk=initialChannelOAuthResult.status==='success';
-      const callbackTitle=callbackOk?'Google 인증 응답 접수 · 연결 확인 중':'채널 인증 실패 · 연결되지 않음';
-      const callbackMessage=callbackOk?'Google 응답이 접수됐습니다. 실제 채널 연결은 관리자 화면의 활성 OAuth 원장으로 확인하세요.':'Google 계정 또는 YouTube 채널 인증이 완료되지 않았습니다. 관리자 화면의 최근 연결 실패와 연결 상태를 확인하세요.';
-      document.body.innerHTML='<main style="font-family:system-ui,sans-serif;max-width:440px;margin:48px auto;padding:24px;text-align:center"><h1 style="font-size:20px">'+callbackTitle+'</h1><p style="color:#667085">'+callbackMessage+'</p><button type="button" onclick="window.close()" style="padding:10px 16px">창 닫기</button></main>';
-      setTimeout(()=>window.close(),120);
+      const callbackLabel=({youtube:'YouTube',meta:'Facebook · Instagram',threads:'Threads'})[initialChannelOAuthResult.provider]||'채널';
+      const callbackTitle=callbackLabel+(callbackOk?' 인증 응답 접수 · 연결 확인 중':' 인증 실패 · 연결되지 않음');
+      const callbackMessage=callbackOk?'실제 채널 연결은 관리자 화면의 활성 OAuth 원장으로 확인하세요.':(channelConnectReason(initialChannelOAuthResult.reason)||'승인이 완료되지 않았습니다. 관리자 화면에서 「연결」을 다시 눌러 주세요.');
+      document.body.innerHTML='<main style="font-family:system-ui,sans-serif;max-width:440px;margin:48px auto;padding:24px;text-align:center"><h1 style="font-size:20px">'+callbackTitle+'</h1><p style="color:#667085" data-oauth-callback-message></p><button type="button" style="padding:10px 16px">창 닫기</button></main>';
+      document.querySelector('[data-oauth-callback-message]').textContent=callbackMessage;
+      document.querySelector('main button').onclick=()=>window.close();
+      // 실패하면 사유를 읽을 수 있게 창을 그대로 둔다. 성공했을 때만 자동으로 닫는다.
+      if(callbackOk)setTimeout(()=>window.close(),120);
       return;
     }
     channelOAuthNotice=initialChannelOAuthResult;
@@ -1448,6 +1452,16 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
     const s=x.settings||{};const val=(v,d='')=>ae(v??d);const checked=v=>Number(v)===1?'checked':'';const selected=(a,b)=>String(a||'')===String(b)?'selected':'';
     return `<form class="channel-settings" data-channel-settings-form="${x.id}"><div class="design-grid"><div class="design-field"><strong>연결 채널</strong><input value="${val(x.display_name,'YouTube')}" disabled><small>${val(x.external_id)}</small></div><div class="design-field"><strong>역할</strong><select name="role"><option value="mall" ${selected(s.role||'mall','mall')}>에코디몰</option><option value="representative" ${selected(s.role,'representative')}>대표채널</option><option value="service" ${selected(s.role,'service')}>기타 서비스</option></select></div><div class="design-field"><strong>기본 게시채널</strong><label><input name="isDefault" type="checkbox" ${checked(s.is_default??1)}> 이 서비스의 기본 채널</label></div><div class="design-field"><strong>기본 공개범위</strong><select name="publishPrivacy"><option value="private" ${selected(s.publish_privacy||'private','private')}>비공개</option><option value="unlisted" ${selected(s.publish_privacy,'unlisted')}>일부공개</option><option value="public" ${selected(s.publish_privacy,'public')}>공개</option></select></div><div class="design-field"><strong>동영상 카테고리 ID</strong><input name="categoryId" value="${val(s.category_id,'22')}" maxlength="8"></div><div class="design-field"><strong>국가 / 기본언어</strong><input name="country" value="${val(s.country,'KR')}" maxlength="2"><input name="defaultLanguage" value="${val(s.default_language,'ko')}" maxlength="16"></div></div><div class="design-field"><strong>채널 설명</strong><textarea name="description" rows="5" maxlength="1000">${val(s.description)}</textarea></div><div class="design-field"><strong>검색 키워드</strong><textarea name="keywords" rows="2" maxlength="500">${val(s.keywords)}</textarea></div><div class="design-field"><strong>비구독자 대표영상 ID</strong><input name="unsubscribedTrailer" value="${val(s.unsubscribed_trailer)}" maxlength="32"></div><div class="actions"><button class="button primary" type="button" data-channel-save="local">설정 저장</button><button class="button" type="button" data-channel-save="youtube">저장 + YouTube 반영</button><a class="button" target="_blank" rel="noopener" href="https://studio.youtube.com/channel/${encodeURIComponent(x.external_id)}/editing/profile">이름·핸들·이미지 설정</a></div><p class="empty">이름·@핸들·프로필·배너 이미지는 YouTube 정책상 API에서 직접 변경하지 않습니다. 설명·키워드·국가·언어·대표영상은 재승인된 YouTube 관리 권한으로 동기화할 수 있습니다.</p><p class="empty">동기화 상태: ${val(s.sync_status,'local')}${s.last_sync_error?' · '+val(s.last_sync_error):''}</p></form>`;
   }
+  // 그래도 Threads 앱이 열리면 돌아와서 쓸 수 있는 방법. 주소창에 붙여 넣은 주소는 앱으로 넘어가지 않는다.
+  function showChannelConnectFallback(authorizationUrl){
+    document.getElementById('channel-connect-fallback')?.remove();
+    const box=document.createElement('div');box.id='channel-connect-fallback';box.className='trade-scope-box';box.setAttribute('role','status');
+    const text=document.createElement('p');text.textContent='승인 화면 대신 Threads 앱이 열렸다면, 이 화면으로 돌아와 「승인 주소 복사」를 누르고 인터넷 앱(Chrome 등)의 주소창에 붙여 넣어 주세요. 주소는 10분 동안만 쓸 수 있습니다.';
+    const copy=document.createElement('button');copy.type='button';copy.className='button primary';copy.textContent='승인 주소 복사';
+    copy.onclick=async()=>{try{await navigator.clipboard.writeText(authorizationUrl);copy.textContent='복사했습니다 · 주소창에 붙여 넣으세요'}catch{window.prompt('아래 주소를 복사해 주세요.',authorizationUrl)}};
+    box.append(text,copy);
+    const row=document.querySelector('[data-ccg="threads"]');if(row)row.after(box);else $('mainPanel')?.prepend(box);
+  }
   async function startChannelConnect(provider,account={},existingPopup=null){
     const target=CHANNEL_TARGETS.get(provider);
     if(!target)throw new Error('지원하지 않는 채널입니다.');
@@ -1456,8 +1470,10 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
     const accountHint=String(account.loginHint||account.providerAccountId||'').trim(),registryConnectionId=String(account.id||'').trim();
     const youtubeBrandAccountMode=provider==='youtube'&&account.youtubeBrandAccountMode===true;
     let popup=existingPopup||null;
+    // THREADS-MOBILE-CONNECT-001: 휴대폰에서는 새 창을 열면 Threads 앱이 주소를 가로채 창이 사라진다. 지금 화면에서 그대로 승인한다.
+    const sameTab=provider==='threads'&&/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     try{
-      if(!popup)popup=window.open('about:blank',CHANNEL_OAUTH_POPUP_NAME,'popup,width=560,height=760,resizable=yes,scrollbars=yes');
+      if(!popup&&!sameTab)popup=window.open('about:blank',CHANNEL_OAUTH_POPUP_NAME,'popup,width=560,height=760,resizable=yes,scrollbars=yes');
       if(popup){try{popup.document.title='EKODI 채널 인증';popup.document.body.innerHTML='<p style="font-family:system-ui,sans-serif;padding:24px">인증을 준비하고 있습니다.</p>';popup.opener=null}catch{}}
       // Mark the pre-opened same-origin popup before leaving for Google OAuth.
       // A same-tab fallback deliberately has no marker and must stay open on return.
@@ -1468,6 +1484,7 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
       if($('pageCopy'))$('pageCopy').textContent='이 승인은 최초 연결 또는 연결 복구 시에만 필요합니다. 완료 후에는 관리자 로그인만으로 계속 사용할 수 있습니다.';
       if(popup&&!popup.closed){popup.location.replace(d.authorizationUrl);try{popup.focus()}catch{};return}
       // 사이트관리 프레임 안에서는 Google·Meta 화면을 열 수 없으므로 바깥 창에서 연다.
+      if(sameTab)showChannelConnectFallback(d.authorizationUrl);
       let outer=window;try{if(window.top!==window.self&&window.top.location.origin===location.origin)outer=window.top}catch{}
       outer.location.assign(d.authorizationUrl);
     }catch(error){

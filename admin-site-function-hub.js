@@ -58,6 +58,7 @@ html body .sidebar .admin-global-details[data-admin-site-classes="true"] .admin-
 .ekodi-sf-table th,.ekodi-sf-table td{padding:6px 8px;border-bottom:1px solid var(--admin-border,#e5e7eb);text-align:left;white-space:nowrap}
 .ekodi-sf-table td button{font:inherit;font-size:13px;min-width:30px;padding:2px 8px;border-radius:7px;border:1px solid #0f766e;background:#fff;color:#0f766e;cursor:pointer}
 .ekodi-sf-table td.zero{color:#c0c7d0}.ekodi-sf-wrap{overflow-x:auto}
+.ekodi-sf-frame{display:block;width:100%;height:calc(100dvh - 150px);min-height:560px;border:0;background:var(--ekodi-ui-surface,#fff)}
 @media(max-width:760px){.ekodi-sf-head h2{font-size:18px}}
 `;
   document.head.append(style);
@@ -140,6 +141,51 @@ html body .sidebar .admin-global-details[data-admin-site-classes="true"] .admin-
     return hubReady;
   }
 
+  // ADMIN-SITE-REAL-SCREEN-001 (2026-12-27 소유자 지시): 서버 메뉴 목록을 다시 그리면 사이트가 자기 화면에서 묶거나 더한 메뉴
+  // (교회의 예배·출결·교인 묶음, 진행화면 등)가 빠져 실제와 달라진다. 그래서 그 사이트의 실제 「사이트관리」 화면을 그대로 연다.
+  // 자체 사이트관리 화면이 없거나 열리지 않으면 false 를 돌려주고, 부르는 쪽이 예전 방식(메뉴 목록)으로 보인다.
+  function realScreenUrl(site, item) {
+    try {
+      const u = new URL(site.siteEntry, location.origin);
+      if (u.origin !== location.origin || u.searchParams.get('tab') !== 'site') return '';
+      if (item) u.searchParams.set('admin', item);
+      u.searchParams.set('embed', 'admin');
+      return u.pathname + u.search;
+    } catch { return ''; }
+  }
+  function openRealScreen(host, src) {
+    return new Promise((resolve) => {
+      const frame = el('iframe', 'ekodi-sf-frame'); frame.title = '사이트관리 화면';
+      frame.setAttribute('allow', 'clipboard-write; fullscreen; autoplay');
+      let done = false; let sheetDoc = null; let last = '';
+      const finish = (ok) => { if (done) return; done = true; clearTimeout(timer); if (!ok) frame.remove(); else frame.style.visibility = ''; resolve(ok); };
+      const timer = setTimeout(() => finish(false), 20000);
+      // 사이트 머리글·바닥글·마이페이지 탭은 숨기고 「사이트관리」 부분만 남긴다.
+      const isolate = () => {
+        let d; try { d = frame.contentDocument; } catch { return; }
+        const hub = d?.querySelector('[data-ekodi-site-admin-hub]');
+        if (!hub?.querySelector('.ekodi-admin-hub__groups button') || hub.closest('[hidden]')) return;
+        if (sheetDoc !== d) { const sheet = new frame.contentWindow.CSSStyleSheet(); sheet.replaceSync('[data-ekodi-admin-frame-hide]{display:none!important}body{padding-top:0!important}'); d.adoptedStyleSheets = [...d.adoptedStyleSheets, sheet]; sheetDoc = d; }
+        for (let n = hub.closest('[role="tabpanel"]') || hub; n && n !== d.body; n = n.parentElement) {
+          for (const s of n.parentElement?.children || []) if (s !== n && !/^(SCRIPT|STYLE|LINK|DIALOG|TEMPLATE)$/.test(s.tagName) && !s.hasAttribute('data-ekodi-admin-frame-hide')) { s.setAttribute('data-ekodi-admin-frame-hide', ''); s.style.setProperty('display', 'none', 'important'); }
+        }
+        const key = new URL(frame.contentWindow.location.href).searchParams.get('admin') || '';
+        if (key && key !== last) { last = key; selected({ key }); }
+        finish(true);
+      };
+      frame.addEventListener('load', () => {
+        try {
+          const d = frame.contentDocument; if (!d?.body) return finish(false);
+          let queued = false;
+          new frame.contentWindow.MutationObserver(() => { if (queued) return; queued = true; setTimeout(() => { queued = false; isolate(); }, 60); })
+            .observe(d.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'aria-selected'] });
+          isolate();
+        } catch { finish(false); }
+      });
+      frame.style.visibility = 'hidden'; frame.src = src; host.replaceChildren(frame);
+    });
+  }
+
   function goCommon(sectionId) { if (sectionId) window.EKODIAdminPanels?.activate?.(sectionId); }
 
   function renderRecent() {
@@ -159,7 +205,7 @@ html body .sidebar .admin-global-details[data-admin-site-classes="true"] .admin-
       .filter((r) => !q || r.label.toLowerCase().includes(q) || r.subject.includes(q));
     select.replaceChildren();
     for (const r of rows) {
-      const o = el('option', '', r.available ? `${r.label} · ${r.count}개` : `${r.label} (해당 기능 없음)`);
+      const o = el('option', '', r.available ? r.label : `${r.label} (해당 기능 없음)`);
       o.value = r.subject; o.disabled = !r.available; select.append(o);
     }
     if (!rows.some((r) => r.subject === currentSite && r.available)) currentSite = rows.find((r) => r.available)?.subject || '';
@@ -194,7 +240,15 @@ html body .sidebar .admin-global-details[data-admin-site-classes="true"] .admin-
     banner.hidden = false;
     const host = el('section'); hubBox.replaceChildren(host); hubBox.hidden = !items.length;
     if (!items.length) { commonBox.hidden = true; statusBox.textContent = `「${site.label}」에는 이 기능의 사이트관리 메뉴가 없습니다.`; currentItem = ''; writeUrl(); return; }
-    statusBox.textContent = '';
+    const real = realScreenUrl(site, wantedItem || (fnId() ? (items.find((i) => ['services', 'chrome', 'design'].includes(i.key)) || items.find((i) => !['overview', 'home'].includes(i.key)))?.key || '' : ''));
+    if (real) {
+      statusBox.textContent = `「${site.label}」의 실제 사이트관리 화면을 여는 중입니다…`;
+      const opened = await openRealScreen(host, real);
+      if (!host.isConnected) return;
+      if (opened) { statusBox.textContent = ''; return; }
+      host.replaceChildren();
+    }
+    statusBox.textContent = real ? '실제 화면을 열지 못해 메뉴 목록으로 표시합니다. 위 「사이트에서 열기」로도 볼 수 있습니다.' : '';
     try {
       const hub = await loadHub();
       if (!host.isConnected) return;
@@ -235,7 +289,7 @@ html body .sidebar .admin-global-details[data-admin-site-classes="true"] .admin-
     const compare = target === SITE_FUNCTION_COMPARE_SECTION;
     titleBox.textContent = compare ? '사이트×기능 비교표' : fn ? fn.title : '사이트별 전체 기능';
     descBox.textContent = compare ? '사이트마다 어떤 기능의 사이트관리 메뉴가 몇 개 있는지 한눈에 봅니다.'
-      : fn ? `${fn.description} · 사이트를 고르면 그 사이트 마이페이지 「사이트관리」의 같은 화면이 아래에 열립니다.`
+      : fn ? `${fn.description} · 사이트를 고르면 그 사이트의 실제 「사이트관리」 화면이 이 기능부터 열립니다.`
         : '사이트를 고르면 그 사이트 마이페이지 「사이트관리」의 모든 메뉴가 그대로 보입니다.';
     picker.hidden = compare; hubBox.hidden = true; banner.hidden = true; commonBox.hidden = true; matrixBox.hidden = !compare;
     statusBox.textContent = '사이트관리 메뉴를 불러오는 중입니다…';

@@ -168,6 +168,18 @@ export function isFirstPartySiteStudioFrame(url,request,headers){
     && String(request.headers.get('sec-fetch-site')||'').toLowerCase()==='same-origin'
     && /^text\/html(?:;|$)/i.test(String(headers.get('Content-Type')||''));
 }
+// ADMIN-SITE-REAL-SCREEN-001 (2026-12-27 소유자 지시): 최고관리자 「사이트별 기능」이 각 사이트 마이페이지의 실제 「사이트관리」 화면
+// (/{사이트}/my/?tab=site&embed=admin 또는 /{사이트}/?view=my&tab=site&embed=admin)을 같은 출처 프레임으로 연다. 다른 주소·다른 출처는 계속 DENY.
+export function isFirstPartySiteMyFrame(url,request,headers){
+  const q=url.searchParams,site='^/(?!(?:admin|auth|api|workspace-api|shell|my|checkin)(?:/|$))[a-z0-9][a-z0-9-]{0,60}(?:/trade)?';
+  return url.hostname.toLowerCase()==='ekodi.kr'
+    && ['GET','HEAD'].includes(String(request.method||'GET').toUpperCase())
+    && q.get('tab')==='site'&&q.get('embed')==='admin'
+    && (new RegExp(site+'/my/?$','i').test(url.pathname)||(q.get('view')==='my'&&new RegExp(site+'/?$','i').test(url.pathname)))
+    && String(request.headers.get('sec-fetch-dest')||'').toLowerCase()==='iframe'
+    && String(request.headers.get('sec-fetch-site')||'').toLowerCase()==='same-origin'
+    && /^text\/html(?:;|$)/i.test(String(headers.get('Content-Type')||''));
+}
 export function sameOriginFrameCsp(csp=''){
   const value=String(csp||'').trim();
   if(!value)return "frame-ancestors 'self'";
@@ -216,7 +228,7 @@ export function applyPlatformSecurityHeaders(response,request){
   // registered site's own admin page in a same-origin frame. Only those admin roots,
   // only GET/HEAD HTML documents, and only when the browser itself reports a
   // same-origin iframe navigation. frame-ancestors becomes 'self', never wider.
-  const firstPartySiteAdminFrame=isFirstPartySiteAdminFrame(url,request,headers)||isFirstPartyChurchStudioFrame(url,request,headers)||isFirstPartySiteStudioFrame(url,request,headers);
+  const firstPartySiteAdminFrame=isFirstPartySiteAdminFrame(url,request,headers)||isFirstPartyChurchStudioFrame(url,request,headers)||isFirstPartySiteStudioFrame(url,request,headers)||isFirstPartySiteMyFrame(url,request,headers);
   if(firstPartySiteAdminFrame){
     headers.set('X-Frame-Options','SAMEORIGIN');
     headers.set('Content-Security-Policy',sameOriginFrameCsp(responseCsp));
