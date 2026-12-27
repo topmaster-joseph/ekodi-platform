@@ -1,4 +1,4 @@
-// Owner-supplied preparation photos for the 2026 Christmas outreach (2026-12-10, 12-11, 12-12 meeting, 12-15 shop display, 12-22 pressed-flower cards).
+// Owner-supplied preparation photos for the 2026 Christmas outreach (2026-12-10, 12-11, 12-12 meeting, 12-15 shop display, 12-22 pressed-flower cards) and of the Dec 25 celebration and meal (12-27).
 // Files live in space/ and are served through EKODIMISSION_ASSETS (resized, metadata stripped).
 // Shown as step tabs: each step button reveals only its own photos and one short line.
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -29,7 +29,17 @@ export const PREP_PHOTOS=[
  ['christmas-2026-prep-22.jpg',1400,1050,'말린 꽃과 리본, 글루건으로 성탄 꽃 카드를 만드는 손길','Making a Christmas card with dried flowers, ribbon and a glue gun'],
  ['christmas-2026-prep-23.jpg',1050,1400,'완성한 꽃다발 성탄 카드 두 장을 들어 보이는 모습','Holding up two finished bouquet cards'],
  ['christmas-2026-prep-24.jpg',1050,1400,'가게에서 성탄 꽃 카드 두 장을 들고 눈웃음 짓는 모습','Smiling eyes behind two flower cards in a shop'],
- ['christmas-2026-prep-25.jpg',1050,1400,'성탄 초대장을 나누어 주러 가는 사람의 뒷모습','On the way to hand out Christmas invitations']
+ ['christmas-2026-prep-25.jpg',1050,1400,'성탄 초대장을 나누어 주러 가는 사람의 뒷모습','On the way to hand out Christmas invitations'],
+ ['christmas-2026-prep-26.jpg',1400,788,'성탄 축하모임을 마치고 어린이와 어른이 함께 찍은 단체사진','Everyone together at the Christmas celebration'],
+ ['christmas-2026-prep-27.jpg',1400,788,'촛불 끄기 게임을 응원하며 지켜보는 사람들','Cheering on the candle-blowing game'],
+ ['christmas-2026-prep-28.jpg',1400,788,'빨대로 마시멜로를 옮기는 두 팀의 게임','Two teams moving marshmallows with straws'],
+ ['christmas-2026-prep-29.jpg',1400,788,'산타 모자를 쓰고 몸짓으로 설명하는 게임','A gesture game in a Santa hat'],
+ ['christmas-2026-prep-30.jpg',787,1400,'「동방박사」 낱말 카드를 들고 게임을 이끄는 진행자','The host leading a word-card game'],
+ ['christmas-2026-prep-31.jpg',1400,788,'나란히 서서 미소 짓는 네 사람','Four friends smiling side by side'],
+ ['christmas-2026-prep-32.jpg',1400,1400,'어깨동무하고 함께 웃는 세 사람','Three together, arms around each other'],
+ ['christmas-2026-prep-33.jpg',1400,788,'아이들과 함께 자리에 앉은 참석자들','Guests seated with little ones'],
+ ['christmas-2026-prep-34.jpg',1400,1049,'테이블마다 둘러앉아 식사하는 모습','Sharing the meal around the tables'],
+ ['christmas-2026-prep-35.jpg',1400,788,'음식을 나누며 즐거워하는 아이들과 어른','Children and adults enjoying the food']
 ];
 // Step video: [step key,file,poster,width,height,label ko,label en]
 export const PREP_VIDEOS=[
@@ -37,6 +47,8 @@ export const PREP_VIDEOS=[
 ];
 // [key,step ko,step en,line ko,line en,photo indexes]
 export const PREP_STEPS=[
+ ['celebration','성탄 축하모임','Celebration','12월 25일, 아이부터 어른까지 한자리에 모여 게임과 웃음으로 성탄을 축하했어요.','On Dec 25, young and old gathered to celebrate Christmas with games and laughter.',[25,26,27,28,29,30,31,32]],
+ ['meal','기념식사','The meal','한 식탁에 둘러앉아 따뜻한 음식과 이야기를 나눴어요.','Around the tables we shared warm food and stories.',[33,34]],
  ['cut','재단','Cut','종이를 펼치고, 재고, 자르며 시작했어요.','We began by unrolling, measuring and cutting.',[0,1,2]],
  ['mount','붙이기','Mount','한 구절씩 인쇄한 말씀을 색지 위에 붙였어요.','Each printed verse was mounted on colored card.',[3]],
  ['decorate','꾸미기','Decorate','펜과 리본, 작은 장식으로 저마다의 마음을 더했어요.','Pens, ribbons and little gems added each heart.',[4]],
@@ -54,6 +66,6 @@ export function renderPrepPhotos(english=false){
  const panels=PREP_STEPS.map(([k,,,lko,len,idx],i)=>'<div role="tabpanel" id="photo-panel-'+k+'" aria-labelledby="photo-step-'+k+'" data-photo-panel="'+k+'"'+(i===0?'':' data-photo-later')+'><p class="xmas-step-line">'+esc(t(lko,len))+'</p><ul class="xmas-step-photos'+(idx.length>1?' multi':'')+(idx.length>3?' many':'')+'">'+
   PREP_VIDEOS.filter(v=>v[0]===k).map(([,vf,vp,vw,vh,vko,ven])=>'<li class="xmas-step-video"><video controls playsinline preload="none" width="'+vw+'" height="'+vh+'" poster="'+PREP_PHOTO_BASE+vp+'" aria-label="'+esc(t(vko,ven))+'" data-photo-video><source src="'+PREP_PHOTO_BASE+vf+'" type="video/mp4"></video></li>').join('')+
   idx.map(n=>{const [f,w,h,ako,aen]=PREP_PHOTOS[n];return '<li'+(h>w?' class="tall"':'')+'><a href="'+PREP_PHOTO_BASE+f+'" target="_blank" rel="noopener"><img src="'+PREP_PHOTO_BASE+f+'" width="'+w+'" height="'+h+'" loading="lazy" decoding="async" alt="'+esc(t(ako,aen))+'"></a></li>';}).join('')+'</ul></div>').join('');
- return '<section class="services christmas-photos" id="photos" data-christmas-panel data-christmas-photos><div class="xmas-photo-head"><p class="xmas-photo-kicker">✝ '+t('준비하는 사람들','Behind the invitations')+'</p><h2>'+t('관련사진','Photos')+'</h2></div>'+
+ return '<section class="services christmas-photos" id="photos" data-christmas-panel data-christmas-photos><div class="xmas-photo-head"><p class="xmas-photo-kicker">✝ '+t('준비부터 성탄절까지','From preparation to Christmas Day')+'</p><h2>'+t('관련사진','Photos')+'</h2></div>'+
   '<div class="xmas-photo-steps" data-christmas-photo-steps><div class="xmas-step-tabs" role="tablist" aria-label="'+t('준비 단계','Preparation steps')+'">'+tabs+'</div>'+panels+'</div></section>';
 }
