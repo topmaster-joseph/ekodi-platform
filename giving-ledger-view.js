@@ -8,7 +8,7 @@ const panels=document.getElementById('givingPanels');
 const status=document.getElementById('givingStatus');
 const synced=document.getElementById('givingSynced');
 const yearSelect=document.getElementById('accountingYear');
-const moreButtons=[...root.querySelectorAll('[data-giving-more]')];
+const tabs=[...root.querySelectorAll('[data-giving-tab]')];
 if(!panels||!status||!synced)return;
 const won=n=>n==null?'미정':Number(n).toLocaleString('ko-KR')+'원';
 const signed=n=>(n<0?'−':'')+Math.abs(n).toLocaleString('ko-KR')+'원';
@@ -38,7 +38,7 @@ function table(head,rows,numeric=[]){
   }
   return el('div',{class:'gl-block'},el('div',{class:'accounting-table-wrap gl-table'},t),list);
 }
-let data=null,more='',serial=0;
+let data=null,active='summary',serial=0;
 function render(){
   if(!data)return;
   const s=data.summary;
@@ -86,10 +86,8 @@ function render(){
       return out;
     },
   };
-  const parts=[el('div',{class:'giving-summary'},...views.summary())];
-  if(more&&views[more])parts.push(el('div',{class:'giving-more-panel'},...views[more]()));
-  panels.replaceChildren(...parts);
-  moreButtons.forEach(b=>b.setAttribute('aria-expanded',String(b.dataset.givingMore===more)));
+  panels.replaceChildren(el('div',{role:'tabpanel',class:'giving-panel'},...(views[active]||views.summary)()));
+  tabs.forEach(b=>b.setAttribute('aria-selected',String(b.dataset.givingTab===active)));
 }
 async function load(year){
   const id=++serial;
@@ -131,7 +129,7 @@ function dedupeLogin(){
 }
 dedupeLogin();
 {const mo=new MutationObserver(dedupeLogin);mo.observe(document.body,{childList:true,subtree:true});setTimeout(()=>mo.disconnect(),8000);}
-moreButtons.forEach(b=>b.addEventListener('click',()=>{more=more===b.dataset.givingMore?'':b.dataset.givingMore;render();if(more)panels.querySelector('.giving-more-panel')?.scrollIntoView({behavior:'smooth',block:'start'})}));
+tabs.forEach(b=>b.addEventListener('click',()=>{active=b.dataset.givingTab;render()}));
 if(yearSelect)yearSelect.addEventListener('change',()=>load(yearSelect.value));
 load('');
 })();
