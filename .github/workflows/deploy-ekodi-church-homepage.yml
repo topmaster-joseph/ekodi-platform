@@ -1,6 +1,6 @@
 name: Deploy EKODI Church Homepage
 # Release reconciliation marker: church-operating-space-20260924
-# Reconcile Church public Pages to source commit d89731c2d50b362ee3f01fb9237d17874c557104 (입례·회개·결단찬송 자동 등록, #344)
+# Reconcile Church public Pages to source commit {"message":"Pull Request has merge conflicts","documentation_url":"https://docs.github.com/rest/pulls/pulls#merge-a-pull-request","status":"405"} (모바일 진행화면 배치, #347)
 
 on:
   workflow_dispatch:
