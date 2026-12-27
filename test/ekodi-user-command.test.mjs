@@ -304,3 +304,13 @@ test('명함 tab reuses EKODI digital card: share link, received contacts, prefi
   const cmd = readFileSync(new URL('../my/contacts/command.js', import.meta.url), 'utf8');
   assert.match(cmd, /return \{prefill,async open\(\)/);
 });
+
+test('명함 tab drafts a 1:1 greeting by SMS or mail (draft only, no auto-send)', async () => {
+  const { greetingText, mailtoHref, DEFAULT_GREETING } = await import('../my/contacts/card.js');
+  assert.equal(greetingText(DEFAULT_GREETING, { name: '갑' }, 'https://ekodi.kr/x'), '갑님, 반갑습니다. 명함 교환 감사드립니다. 제 명함입니다: https://ekodi.kr/x');
+  assert.equal(greetingText(DEFAULT_GREETING, { name: '갑' }, ''), '갑님, 반갑습니다. 명함 교환 감사드립니다.');
+  assert.match(mailtoHref('a@example.test', '명함 교환 인사', 'hi'), /^mailto:a@example\.test\?subject=/);
+  assert.equal(mailtoHref('bad', 's', 'b'), '');
+  const html = readFileSync(new URL('../my/contacts/index.html', import.meta.url), 'utf8');
+  assert.match(html, /id="cardGreeting"/);
+});

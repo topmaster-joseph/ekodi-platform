@@ -1,7 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { findDuplicates, mergeEntries, normPhone, normEmail, DUP_CRITERIA } from '/my/contacts/dupes.js?v=20261213-contacts-mobile-18';
 import { mountCommand } from '/my/contacts/command.js?v=20261228-contacts-card-1';
-import { mountCard } from '/my/contacts/card.js?v=20261228-contacts-card-1';
+import { mountCard } from '/my/contacts/card.js?v=20261228-contacts-greet-1';
 import { blessingDraft, smsHref, addressee, SIGNATURE_SUGGESTIONS, FOOTER_SUGGESTIONS } from '/my/contacts/blessing.js?v=20261213-contacts-mobile-18';
 
 // EKODI-CONTACTS-BOOK-001 · 에코디 주소록 화면. 읽기·쓰기는 본인 로그인 세션으로 /api/contacts 만 호출한다.
