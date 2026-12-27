@@ -151,4 +151,5 @@ test('photo screens paint their own light surface over the dark workspace shell'
   assert.match(css, /html:has\(body\.my-subpage:is\(\[data-ekodi-feature=photo-platform\],\[data-ekodi-feature=photo-album\]\)\)\{background:#f7f8f3!important;color-scheme:light\}/);
   assert.match(css, /body\.my-subpage\[data-ekodi-ui=USER\]:is\([^)]+\)\{background:#f7f8f3!important;color:#172033!important\}/);
   assert.match(css, /\.ph-grid \.ph-open img\{width:100%!important;height:100%!important/);
+  assert.match(css, /\.ph-grid \.ph-open\{position:absolute!important;inset:0/);
 });

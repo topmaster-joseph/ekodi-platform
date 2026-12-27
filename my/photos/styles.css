@@ -44,3 +44,4 @@ body.my-subpage .ph-main .ghost.danger{color:#b42318}
 body.my-subpage .ph-main :is(li,dd) a:not(.primary,.ghost){color:#1f3c88}
 body.my-subpage .ph-main .ph-albums li{background:#fff}
 body.my-subpage .ph-grid .ph-open img{width:100%!important;height:100%!important;max-width:none;object-fit:cover}
+body.my-subpage .ph-grid .ph-open{position:absolute!important;inset:0;width:100%!important;height:100%!important;max-height:none!important;padding:0!important}
