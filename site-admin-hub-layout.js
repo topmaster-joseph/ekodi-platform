@@ -37,7 +37,18 @@ const services = (hide) => ({ hide: ['.tenant-service-overview', '.tenant-servic
 const PLAIN = { hide: ['#mainPanel>h2', '#mainPanel>h2+.empty:has(+form)', '#mainPanel>h2+.empty:has(+.service-list)', '.service-list+.empty'] };
 const members = (view) => ({ ...view, hide: ['#mainPanel>.panel-head', '.table-wrap~.empty', ...view.hide] });
 
+// SITE-ADMIN-INSURANCE-MY-001 (2026-12-28 소유자 지시): 에코디보험 관리자 화면(/insurance/admin)을 에코디보험 마이페이지 「사이트관리」 안으로.
+// 1차 = 관리 대메뉴, 2차 = 그 소메뉴. 화면은 한 번만 불러오고, 관리자 화면이 프레임 안에서 만든 보기 버튼([data-ins-view])을 눌러 바꾼다.
+const ins = (main, sub, label) => pane('home', `${main}-${sub}`, label, { click: `[data-ins-view="${main}.${sub}"]`, active: `[data-ins-view="${main}.${sub}"][aria-selected="true"]` });
 export const SITE_ADMIN_HUB_LAYOUTS = Object.freeze({
+  insurance: [
+    main('duty', '의무보험', [ins('duty', 'due', '기한 · 체크리스트'), ins('duty', 'conn', '보험사 연결상태')]),
+    main('consult', '상담관리', [ins('consult', 'new', '신규'), ins('consult', 'working', '확인중'), ins('consult', 'contacted', '연락완료'), ins('consult', 'closed', '종료'), ins('consult', 'all', '전체')]),
+    main('practice', '보험업무', [ins('practice', 'rel', '보험사 · GA 관계'), ins('practice', 'conn', '업무 연결')]),
+    main('advisor', '설계사 사이트', [ins('advisor', 'site', '내 설계사 사이트'), ins('advisor', 'wonder', '본사 원더 업무')]),
+    main('network', '제휴 · 상품', [ins('network', 'partner', '제휴사'), ins('network', 'catalog', '상품자료')]),
+    main('support', '고객지원', [ins('support', 'links', '업무별 공식 링크'), ins('support', 'share', '안내문 공유'), ins('support', 'notices', '공지사항'), ins('support', 'i18n', '다국어 현황'), ins('support', 'checks', '지원센터 점검')]),
+  ],
   ekodimission: [
     main('events', '모임 · 행사', [
       ...set('saturday', '토요모임', [

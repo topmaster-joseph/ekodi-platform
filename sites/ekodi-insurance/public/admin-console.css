@@ -42,3 +42,12 @@ body.ins-admin-body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Not
 .ins-tabbed .insurance-practice-actions details>summary{display:none}
 .ins-tabbed .wonder-work-hub{margin-top:0;padding-top:0;border-top:0}
 @media(max-width:760px){.ins-admin-maintabs{gap:0;padding:2px 2px 0;justify-content:space-between}.ins-admin-maintabs button{flex:1 1 auto;padding:0 6px;font-size:14px;letter-spacing:-.02em}.ins-admin-subtabs button{min-height:36px;padding:0 12px;font-size:13.5px}.ins-admin-tabs{border-radius:12px}}
+/* 2026-12-28: [hidden] must win over display rules (the logged-out gate showed an empty menu column under it). */
+.ins-admin-body [hidden]{display:none!important}
+/* SITE-ADMIN-INSURANCE-MY-001: inside the 에코디보험 마이페이지 「사이트관리」 frame only the content shows; the hub draws the menus. */
+html[data-ins-embed="my"] body.ins-admin-body{background:transparent}
+html[data-ins-embed="my"] .ins-admin-top,html[data-ins-embed="my"] .ins-admin-tabs,html[data-ins-embed="my"] .ins-admin-app .sidebar,html[data-ins-embed="my"] .ins-admin-title{display:none!important}
+html[data-ins-embed="my"] .ins-admin-app{display:block;min-height:0}
+html[data-ins-embed="my"] .ins-admin-app .content{max-width:none;padding:4px 0 16px}
+html[data-ins-embed="my"] .ins-admin-gate{margin:8px 0;padding:16px;max-width:none}
+html[data-ins-embed="my"] .ins-admin-gate h1{font-size:18px}
