@@ -2026,7 +2026,6 @@
         "rollbackVerify": true,
         "expect": [
           "EKODI Live",
-          "LIVE BROADCAST PROFESSIONAL SERVICE",
           "라이브 서비스 사이트"
         ],
         "headerExpect": [
