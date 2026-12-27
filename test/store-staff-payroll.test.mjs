@@ -75,6 +75,7 @@ test('menu appears only for BBQ managers; the page route and serialised script a
 test('schema stays closed and holds no personal account data', () => {
   const sql = read('supabase/migrations/20261228010000_store_staff_payroll.sql');
   assert.equal((sql.match(/enable row level security/g) || []).length, 6);
+  assert.match(sql, /from public, anon, authenticated, service_role;/);
   assert.doesNotMatch(sql, /grant\s+(select|insert|update|all)/i);
   assert.doesNotMatch(sql, /to anon|@gmail\.com/i);
   for (const fn of ['store_staff_year_snapshot', 'store_staff_save', 'store_staff_shifts_save', 'store_staff_month_save', 'store_labor_sales_save'])
