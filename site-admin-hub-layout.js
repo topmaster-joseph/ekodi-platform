@@ -55,6 +55,8 @@ export const SITE_ADMIN_HUB_LAYOUTS = Object.freeze({
       ...set('christmas', '성탄행사', [
         pane('christmas', 'christmas', '신청자', activity({ hide: [...ACTIVITY_SETTINGS, '.activity-add'] })),
         pane('christmas', 'christmas-settings', '행사 설정', activity({ hide: [...ACTIVITY_LIST, '.activity-add'] })),
+        // 2026-12-27 소유자 지시: 행사별 진행화면 링크(진행자용 원고·넘기기·방송 화면). 같은 창에서 연다.
+        pane('christmas', 'christmas-presenter', '진행화면', { link: '/ekodichurch/christmas/261225/presenter/' }),
       ]),
       ...set('activities', '그 밖의 행사', [
         pane('activities', 'activities', '신청자 명단', activity({ hide: [...ACTIVITY_SETTINGS, '.activity-add'] })),
@@ -164,7 +166,10 @@ export function layoutSiteAdminHub(adminHub, subject = '') {
       placed.add(p.from);
       // 읽기만 허용된 계정(접근권한 표)에는 등록 양식을 보이지 않고, 이름에 (읽기)를 그대로 붙인다.
       if (item.readOnly && p.view.form) continue;
-      items.push({ key: p.key, label: item.readOnly ? `${p.label} (읽기)` : p.label, href: item.href, top: item.top === true, view: p.view, ...(p.set ? { set: p.set } : {}), ...(item.readOnly ? { readOnly: true } : {}) });
+      // view.link: 그 행사 메뉴를 볼 수 있는 계정에만 보이는 바로가기(진행화면 등) — 같은 사이트 경로만.
+      const link = typeof p.view.link === 'string' && p.view.link.startsWith('/') && !p.view.link.startsWith('//') ? p.view.link : '';
+      if (p.view.link && (!link || item.readOnly)) continue;
+      items.push({ key: p.key, label: item.readOnly ? `${p.label} (읽기)` : p.label, href: link || item.href, top: link ? true : item.top === true, view: p.view, ...(p.set ? { set: p.set } : {}), ...(item.readOnly ? { readOnly: true } : {}) });
     }
     if (items.length) groups.push({ id: m.id, label: m.label, items });
   }
