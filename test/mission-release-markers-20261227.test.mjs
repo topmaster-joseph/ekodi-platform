@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import worker from '../space-worker.js';
 
 const read = (path) => readFile(new URL('../' + path, import.meta.url));
-const pages = ['', '/activities', '/history', '/stories', '/partners', '/participate'].map((path) => 'https://ekodi.kr/ekodimission' + path);
+const pages = ['', '/activities', '/history', '/stories', '/partners', '/participate', '/contact'].map((path) => 'https://ekodi.kr/ekodimission' + path);
 
 test('선교회 공개 화면은 배포 점검표가 요구하는 문구를 모두 담는다', async () => {
   const manifest = JSON.parse(await read('deploy/manifests/space.worker.json'));

@@ -12,8 +12,8 @@
     <button type="button" role="tab" id="join" aria-controls="mission-activity-join" aria-selected="false" tabindex="-1" data-mission-tab="join">함께하기</button>
     <button type="button" role="tab" id="partners" aria-controls="mission-activity-partners" aria-selected="false" tabindex="-1" data-mission-tab="partners">협력</button>
     <button type="button" role="tab" id="news" aria-controls="mission-activity-news" aria-selected="false" tabindex="-1" data-mission-tab="news">소식</button>
-    <button type="button" role="tab" id="qtin" aria-controls="mission-activity-qtin" aria-selected="false" tabindex="-1" data-mission-tab="qtin">큐티인 신청</button>
-    <button type="button" role="tab" id="trip" aria-controls="mission-activity-trip" aria-selected="false" tabindex="-1" data-mission-tab="trip">선교여행</button>
+    <a class="mission-tab-link" href="/qtin/mission" data-mission-tab-link="qtin">큐티인 신청</a>
+    <a class="mission-tab-link" href="/ekodimission/mission-trip" data-mission-tab-link="trip">선교여행</a>
   </div>
   <section role="tabpanel" id="mission-activity-events" aria-labelledby="events" data-mission-tab-panel="events">
   <div class="mission-activity-index-head">
@@ -21,11 +21,11 @@
       <select data-activity-year aria-label="활동 연도"><option value="all">전체 연도</option></select>
       <select data-activity-month aria-label="활동 월"><option value="all">전체 월</option></select>
     </div>
-    <a class="mission-activity-detail-button" href="/volunteer">에코디 봉사활동 →</a>
+    <a class="mission-activity-detail-button" href="/volunteer">봉사활동 →</a>
   </div>
   <div class="mission-activity-list" data-activity-list data-trip-content>
-    <article class="mission-activity-row" data-activity-item data-year="2026" data-month="12" data-activity-key="261225-christmas-2026"><time datetime="2026-12-25"><strong>12.25</strong><span>2026</span></time><div class="mission-activity-row-copy"><div class="mission-activity-row-meta"><span>예배 · 식탁나눔 · 거리홍보</span></div><h3>2026 성탄행사</h3><p>거리홍보 12월 18~24일 · 성탄기념예배 25일 오전 11시 · 식탁나눔 25일 오후 3시</p></div><div class="mission-activity-row-actions"><a class="mission-activity-detail-button" href="/ekodimission/christmas/2026">자세히 보기 <span aria-hidden="true">→</span></a></div></article>
-    <article class="mission-activity-row" data-activity-item data-year="2026" data-month="12" data-activity-key="261205-coal-delivery"><time datetime="2026-12-05"><strong>12.05</strong><span>2026</span></time><div class="mission-activity-row-copy"><div class="mission-activity-row-meta"><span>봉사</span></div><h3>제12회 사랑의 연탄 배달</h3><p>학생·청년·학부모·목회자가 함께 목포 유달동 이웃집에 연탄을 전했습니다.</p></div><div class="mission-activity-row-actions"><a class="mission-activity-detail-button" href="/volunteer/activities/2026-coal-delivery/photos">현장 사진 <span aria-hidden="true">→</span></a><a class="mission-activity-detail-button" href="/volunteer/activities/2026-coal-delivery">활동 안내 <span aria-hidden="true">→</span></a></div></article>
+    <article class="mission-activity-row has-photo" data-activity-item data-year="2026" data-month="12" data-activity-key="261225-christmas-2026"><img class="mission-activity-photo" src="/ekodimission/assets/christmas-2026-prep-20.jpg" alt="손으로 만든 빨강·초록 성탄 카드가 놓인 탁자" width="1400" height="1050" decoding="async"><time datetime="2026-12-25"><strong>12.25</strong><span>2026</span></time><div class="mission-activity-row-copy"><div class="mission-activity-row-meta"><span>예배 · 식탁나눔 · 거리홍보</span></div><h3>2026 성탄행사</h3><p>거리홍보 12월 18~24일 · 성탄기념예배 25일 오전 11시 · 식탁나눔 25일 오후 3시</p></div><div class="mission-activity-row-actions"><a class="mission-activity-detail-button" href="/ekodimission/christmas/2026">자세히 보기 <span aria-hidden="true">→</span></a></div></article>
+    <article class="mission-activity-row has-photo" data-activity-item data-year="2026" data-month="12" data-activity-key="261205-coal-delivery"><img class="mission-activity-photo" src="/volunteer/assets/coal-2026/10.jpg" alt="기와지붕 골목에서 연탄을 나르는 봉사자들" width="1024" height="577" decoding="async"><time datetime="2026-12-05"><strong>12.05</strong><span>2026</span></time><div class="mission-activity-row-copy"><div class="mission-activity-row-meta"><span>봉사</span></div><h3>제12회 사랑의 연탄 배달</h3><p>학생·청년·학부모·목회자가 함께 목포 유달동 이웃집에 연탄을 전했습니다.</p></div><div class="mission-activity-row-actions"><a class="mission-activity-detail-button" href="/volunteer/activities/2026-coal-delivery/photos">현장 사진 <span aria-hidden="true">→</span></a><a class="mission-activity-detail-button" href="/volunteer/activities/2026-coal-delivery">활동 안내 <span aria-hidden="true">→</span></a></div></article>
     <article class="mission-activity-row" data-activity-item data-year="2026" data-month="10" data-activity-key="261010-naju-yeongsan"><time datetime="2026-10-10"><strong>10.10</strong><span>2026</span></time><div class="mission-activity-row-copy"><div class="mission-activity-row-meta"><span>문화교제</span></div><h3>토요모임 후 나주 영산강축제</h3><p>나주 영산강정원 산책과 문화교제</p></div><div class="mission-activity-row-actions"><a class="mission-activity-detail-button" href="/ekodimission/activities/261010-naju-yeongsan">자세히 보기 <span aria-hidden="true">→</span></a></div></article>
     <article class="mission-activity-row" data-activity-item data-year="2026" data-month="10" data-activity-key="261003-autumn-community-trip"><time datetime="2026-10-03"><strong>10.03</strong><span>2026</span></time><div class="mission-activity-row-copy"><div class="mission-activity-row-meta"><span>공동체 여행</span><span>10월 3–4일</span></div><h3 data-trip-title>2026 가을 공동체 여행</h3><p>고창 핑크뮬리 · 영광 가마미해수욕장 · 독채 1박</p></div><div class="mission-activity-row-actions"><a class="mission-activity-detail-button" href="/ekodimission/apply/261003-autumn-trip">자세히 보기 <span aria-hidden="true">→</span></a></div></article>
     <article class="mission-activity-row" data-activity-item data-year="2026" data-month="09" data-activity-key="260926-chuseok-open-table"><time datetime="2026-09-26"><strong>09.26</strong><span>2026</span></time><div class="mission-activity-row-copy"><div class="mission-activity-row-meta"><span>열린식탁</span></div><h3>2026 에코디 추석 열린식탁</h3><p>16:00–18:00 · 자담치킨 목포대점</p></div><div class="mission-activity-row-actions"><a class="mission-activity-detail-button" href="/ekodimission/activities/260926-chuseok-open-table/archive">사진·영상 <span aria-hidden="true">→</span></a><a class="mission-activity-detail-button" href="/ekodimission/apply/260926-open-table">자세히 보기 <span aria-hidden="true">→</span></a></div></article>
@@ -52,20 +52,8 @@
   <p class="mission-saturday-history-status" data-saturday-history-status role="status" aria-live="polite"></p>
   <button type="button" class="mission-activity-detail-button" data-saturday-history-more hidden>이전 모임 더 보기</button>
   </section>
-  <section role="tabpanel" id="mission-activity-join" aria-labelledby="join" data-mission-tab-panel="join" hidden>
-    <div class="mission-tab-detail"><p>토요모임·봉사·식탁교제에 함께해 주세요.</p><div class="mission-tab-detail-links"><a href="/ekodimission/participate">참여 방법</a></div></div>
-  </section>
-  <section role="tabpanel" id="mission-activity-partners" aria-labelledby="partners" data-mission-tab-panel="partners" hidden>
-    <div class="mission-tab-detail"><p>지역 교회·단체·이웃과 함께합니다.</p><div class="mission-tab-detail-links"><a href="/ekodimission/partners">협력 사역</a><a href="/ekodimission/contact">협력 제안</a></div></div>
-  </section>
-  <section role="tabpanel" id="mission-activity-news" aria-labelledby="news" data-mission-tab-panel="news" hidden>
-    <div class="mission-tab-detail"><p>선교편지와 사역 소식입니다.</p><div class="mission-tab-detail-links"><a href="/ekodimission/stories">소식 보기</a></div></div>
-  </section>
-  <section role="tabpanel" id="mission-activity-qtin" aria-labelledby="qtin" data-mission-tab-panel="qtin" hidden>
-    <div class="mission-tab-detail"><p>매일 말씀묵상을 위한 월간 큐티인을 신청합니다.</p><div class="mission-tab-detail-links"><a href="/qtin/mission">큐티인 신청</a></div></div>
-  </section>
-  <section role="tabpanel" id="mission-activity-trip" aria-labelledby="trip" data-mission-tab-panel="trip" hidden>
-    <div class="mission-tab-detail"><p>국내외 선교여행 일정·신청·기록입니다.</p><div class="mission-tab-detail-links"><a href="/ekodimission/mission-trip">선교여행 보기</a></div></div>
-  </section>
+  <section role="tabpanel" id="mission-activity-join" class="mission-compact" aria-labelledby="join" data-mission-tab-panel="join" data-mission-tab-source="/ekodimission/participate" hidden><a class="mission-activity-detail-button" href="/ekodimission/participate">함께하기 열기</a></section>
+  <section role="tabpanel" id="mission-activity-partners" class="mission-compact" aria-labelledby="partners" data-mission-tab-panel="partners" data-mission-tab-source="/ekodimission/partners" hidden><a class="mission-activity-detail-button" href="/ekodimission/partners">협력 열기</a></section>
+  <section role="tabpanel" id="mission-activity-news" class="mission-compact" aria-labelledby="news" data-mission-tab-panel="news" data-mission-tab-source="/ekodimission/stories" hidden><a class="mission-activity-detail-button" href="/ekodimission/stories">소식 열기</a></section>
 </section></main>
 <footer class="site-footer"><div><strong>에코디선교회</strong><p>말씀대로 살아내고, 곁을 내어주며, 사람과 공동체를 살려내는 선교.</p></div><p class="footnote">EKODI MISSION · ekodi.kr/ekodimission</p></footer></body></html>
