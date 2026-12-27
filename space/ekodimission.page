@@ -1,5 +1,5 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow,noarchive"><title>에코디선교회 · EKODI MISSION</title>
-<meta name="description" content="곁을 내어주는 선교, 함께 먹는 복음. 에코디선교회는 식탁과 환대, 돌봄과 연결을 통해 이웃과 함께합니다."><meta property="og:title" content="에코디선교회 · EKODI MISSION"><meta property="og:description" content="곁을 내어주는 선교, 함께 먹는 복음."><meta property="og:url" content="https://ekodi.kr/ekodimission"><link rel="canonical" href="https://ekodi.kr/ekodimission"><link rel="stylesheet" href="/ekodimission/assets/site.css"><link rel="stylesheet" href="/ekodimission/assets/shell.css"><script src="/ekodimission/assets/shell.js" defer></script><script src="/ekodimission/assets/site.js" defer></script><script src="/ekodimission/assets/home-photo.js" defer></script><script src="/ekodimission/assets/saturday.js" defer></script><link rel="stylesheet" href="/ekodimission/assets/participation.css"><link rel="stylesheet" href="/ekodimission/assets/tiers.css"><link rel="stylesheet" href="/ekodimission/assets/home.css"><link rel="preload" as="image" href="/ekodimission/assets/home-hands.webp"><script src="/ekodimission/assets/participation.js" defer></script><script src="/ekodimission/assets/tiers.js" defer></script></head><body>
+<meta name="description" content="곁을 내어주는 선교, 함께 먹는 복음. 에코디선교회는 식탁과 환대, 돌봄과 연결을 통해 이웃과 함께합니다."><meta property="og:title" content="에코디선교회 · EKODI MISSION"><meta property="og:description" content="곁을 내어주는 선교, 함께 먹는 복음."><meta property="og:url" content="https://ekodi.kr/ekodimission"><link rel="canonical" href="https://ekodi.kr/ekodimission"><link rel="stylesheet" href="/ekodimission/assets/site.css"><link rel="stylesheet" href="/ekodimission/assets/shell.css"><script src="/ekodimission/assets/shell.js" defer></script><script src="/ekodimission/assets/site.js" defer></script><script src="/ekodimission/assets/home-photo.js" defer></script><script src="/ekodimission/assets/saturday.js" defer></script><link rel="stylesheet" href="/ekodimission/assets/participation.css"><link rel="stylesheet" href="/ekodimission/assets/tiers.css"><link rel="stylesheet" href="/ekodimission/assets/home.css"><link rel="preload" as="image" href="/ekodimission/assets/home-hands.webp"><script src="/ekodimission/assets/participation.js" defer></script><script src="/ekodimission/assets/saturday-rsvp.js" defer></script><script src="/ekodimission/assets/tiers.js" defer></script></head><body>
 <div class="review-banner"><strong>PREVIEW</strong><span>관리자 검수 중인 신규 사이트입니다. 검색엔진과 공개 내비게이션에는 노출하지 않습니다.</span></div>
 <header class="mission-site-header"><a class="mission-brand" href="/ekodimission"><span class="mission-brand-mark" data-mission-ci="open-table" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" focusable="false"><path d="M10 25 H54 M20 25 V46 M44 25 V46 M13 48 Q32 57 51 48" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span><strong>에코디선교회</strong><small>EKODI MISSION</small></span></a><nav aria-label="주요 메뉴" data-mission-nav></nav></header>
 <main class="mission-home"><section class="hero hero-split" id="mission"><div class="hero-copy"><p class="eyebrow">EKODI MISSION · OPEN TABLE · KOINONIA</p><h1>곁을 내어주는 선교,<br><span>함께 먹는 복음.</span></h1><p class="lead">에코디선교회는 누군가를 대상으로 삼기보다, 한 식탁에 함께 앉는 것에서 선교를 시작합니다. 낯선 이를 이웃으로, 빈자리를 환대로 바꾸는 작은 실천을 이어갑니다.</p><p class="mission-hero-saturday"><strong>토요모임</strong><span data-mission-hero-saturday>매주 토요일 오전 11:00 · 에코디교회</span></p><div class="actions"><a class="button primary" href="/ekodimission#saturday">토요모임 참여</a><a class="button secondary" href="/ekodimission/participate">함께하기</a><a class="button secondary" href="/ekodimission/activities">활동 보기</a><a class="button secondary" href="/qtin/mission">큐티인 신청</a></div></div><figure class="hero-visual mission-home-photo" data-mission-public-photo>
@@ -30,21 +30,34 @@
       <button type="button" role="tab" id="mission-sub-list-tab" aria-controls="mission-sub-list" aria-selected="false" tabindex="-1" data-mission-subtab="list">참여 명단</button>
     </div>
     <div id="mission-sub-attend" role="tabpanel" aria-labelledby="mission-sub-attend-tab" data-mission-subtab-panel="attend">
+    <div class="mission-rsvp" data-mission-rsvp-box role="group" aria-labelledby="mission-rsvp-title">
+      <h5 id="mission-rsvp-title">이번 주 참석 신청</h5>
+      <p class="mission-rsvp-state" data-mission-rsvp-state role="status" aria-live="polite" tabindex="-1">신청 정보를 확인하고 있습니다.</p>
+      <a class="text-link mission-saturday-login-cta" data-mission-saturday-login hidden href="/auth/?site=mission&amp;return_to=https%3A%2F%2Fekodi.kr%2Fekodimission%23saturday">로그인하고 자동 입력</a>
+      <div class="mission-rsvp-own" data-mission-rsvp-own hidden><button type="button" data-mission-rsvp-edit>수정</button><button type="button" data-mission-rsvp-cancel>신청 취소</button></div>
+      <form class="mission-rsvp-form" data-mission-rsvp-form novalidate hidden>
+        <div class="mission-rsvp-fields"><label><span>이름 <b>필수</b></span><input name="name" autocomplete="name" maxlength="30" required></label>
+        <label><span>연락처 <b>필수</b></span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="24" placeholder="010-0000-0000" required></label></div>
+        <fieldset class="mission-rsvp-choice"><legend>이번 주 참석 여부</legend>
+          <label><input type="radio" name="attendance" value="join" checked><span>참석</span></label>
+          <label><input type="radio" name="attendance" value="maybe"><span>미정</span></label>
+          <label><input type="radio" name="attendance" value="cancel"><span>불참</span></label></fieldset>
+        <label class="mission-rsvp-consent"><input type="checkbox" name="privacyConsent" required><span>개인정보 수집·이용에 동의합니다. <small>목적: 토요모임 준비와 연락 · 항목: 이름, 연락처, 참석 여부 · 보유: 모임 뒤 30일</small></span></label>
+        <label class="mission-rsvp-trap" aria-hidden="true">웹사이트<input name="website" tabindex="-1" autocomplete="off"></label>
+        <p class="mission-rsvp-error" data-mission-rsvp-error role="alert"></p>
+        <button type="submit" class="button primary">참석 신청하기</button>
+        <p class="mission-private-privacy">이번 주 참석 의사는 공개되지 않습니다. 이름과 연락처는 운영자만 봅니다.</p>
+      </form>
+    </div>
     <div class="mission-private-rsvp" data-mission-participation role="group" aria-labelledby="mission-private-rsvp-title">
-      <div class="mission-private-rsvp-title"><h5 id="mission-private-rsvp-title">정기참여 · 이번 주 참석</h5></div>
+      <div class="mission-private-rsvp-title"><h5 id="mission-private-rsvp-title">매주 정기참여</h5></div>
       <div data-mission-participation-controls hidden>
-        <label class="mission-private-recurring"><input type="checkbox" data-mission-recurring> <span>매주 토요모임 정기참여에 동의합니다. <small>불참할 때만 아래에서 바꾸세요.</small></span></label>
-        <div class="mission-private-options" role="group" aria-label="이번 주 참석 의사">
-          <button type="button" data-mission-rsvp="join">참석</button>
-          <button type="button" data-mission-rsvp="cancel">불참</button>
-          <button type="button" data-mission-rsvp="maybe">미정</button>
-          <button type="button" data-mission-rsvp="default">정기 설정대로</button>
-        </div>
-        <p class="mission-private-privacy">이번 주 참석 의사는 공개되지 않습니다.</p>
+        <label class="mission-private-recurring"><input type="checkbox" data-mission-recurring> <span>매주 토요모임 정기참여에 동의합니다. <small>못 오시는 주에만 위에서 불참으로 신청하세요.</small></span></label>
       </div>
       <div class="mission-private-manager" data-mission-private-manager hidden>
         <span>운영자 전용 · 이번 주 참석 예정 <strong data-mission-planned-count>0</strong>명</span>
         <a href="/ekodimission/presence">현장 출석 관리</a>
+        <details class="mission-rsvp-roster" data-mission-rsvp-roster><summary>신청자 명단</summary><ul data-mission-rsvp-roster-list></ul></details>
         <small>예정 인원은 실제 출석이나 활동포인트와 별개입니다.</small>
       </div>
       <a href="/auth/?site=mission&amp;return_to=https%3A%2F%2Fekodi.kr%2Fekodimission%23saturday" class="text-link" data-mission-participation-login hidden>로그인하고 정기참여 설정</a>
@@ -56,10 +69,9 @@
       <label>참여 의사<select name="attendance"><option value="join">참여하겠습니다</option><option value="question">문의합니다</option><option value="cancel">참여를 취소합니다</option></select></label></div>
       <label>답글 (선택)<textarea name="body" maxlength="500" rows="2" placeholder="답글에 전화번호 등 개인정보를 적지 마세요."></textarea></label>
       <label class="mission-saturday-consent"><input name="publicConsent" type="checkbox" required> 표시 이름·참여 의사 및 입력한 답글(있는 경우)이 이 모임 페이지에 공개되는 것에 동의합니다.</label>
-      <div class="mission-saturday-form-actions"><button type="submit" class="button primary">참여 신청 등록·수정</button></div>
+      <div class="mission-saturday-form-actions"><button type="submit" class="button primary">공개 답글 저장</button></div>
       <p class="mission-saturday-status" data-mission-saturday-status role="status" aria-live="polite"></p>
     </form></details>
-    <a class="button primary mission-saturday-login-cta" data-mission-saturday-login href="/auth/?site=mission&amp;return_to=https%3A%2F%2Fekodi.kr%2Fekodimission%23saturday">로그인 후 참여하기</a>
     </div>
     <div id="mission-sub-list" role="tabpanel" aria-labelledby="mission-sub-list-tab" data-mission-subtab-panel="list" hidden>
     <div class="mission-attendance" data-mission-attendance aria-label="공개 참석자 명단">

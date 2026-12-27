@@ -57,7 +57,7 @@ test('guests have one login CTA outside form; members use existing session and l
   ]);
   assert.equal((home.match(/data-mission-saturday-login/g)||[]).length,1);
   assert.match(home,/<form class="mission-saturday-form" data-mission-saturday-form hidden>/);
-  assert.match(home,/<a\b[^>]*data-mission-saturday-login[^>]*>로그인 후 참여하기<\/a>/);
+  assert.match(home,/<a\b[^>]*data-mission-saturday-login[^>]*>로그인하고 자동 입력<\/a>/);
   const form=home.match(/<form class="mission-saturday-form"[\s\S]*?<\/form>/)?.[0]||'';
   assert.doesNotMatch(form,/data-mission-saturday-login|에코디 로그인/);
   assert.match(saturday,/form\.hidden=!authenticated/);

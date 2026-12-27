@@ -208,9 +208,17 @@ test('catalog badge follows the last daily run: GDELT all-429 shows upstream_lim
   resetTrendSnapshotForTest();
   const snap={schema:'ekodi-trend-research-snapshot/1',generatedAt:new Date(NOW-3600e3).toISOString(),topics:{a:{newsError:'http_429',research:{2025:1}},b:{newsError:'http_429',research:{2025:2}}}};
   const c=await (await routeTrend(req('/trend/api/catalog'),{TREND_SNAPSHOTS:{get:async()=>({json:async()=>snap})}},null,{now:()=>NOW})).json();
-  const g=c.sources.find(s=>s.id==='gdelt-doc');assert.equal(g.mode,'upstream_limited');assert.match(g.note,/원출처가 응답하지 않음/);
+  const g=c.sources.find(s=>s.id==='gdelt-doc');assert.equal(g.mode,'upstream_limited');assert.match(g.note,/원출처가 대부분 응답하지 않음.*0\/2개 주제 성공/);
   const o=c.sources.find(s=>s.id==='openalex');assert.equal(o.mode,'live_adapter');assert.match(o.note,/2\/2개 주제 성공/);
   assert.match(TREND_JS,/upstream_limited/);
+});
+
+test('catalog never shows a source as live when it answered for fewer than half the topics (GDELT 1/3)',async()=>{
+  resetTrendSnapshotForTest();
+  const snap={schema:'ekodi-trend-research-snapshot/1',generatedAt:new Date(NOW-3600e3).toISOString(),topics:{a:{news:[{date:'2026-12-01',value:1}],research:{2025:1}},b:{newsError:'http_429',research:{2025:1}},c:{newsError:'fetch failed',research:{2025:1}}}};
+  const c=await (await routeTrend(req('/trend/api/catalog'),{TREND_SNAPSHOTS:{get:async()=>({json:async()=>snap})}},null,{now:()=>NOW})).json();
+  const g=c.sources.find(s=>s.id==='gdelt-doc');assert.equal(g.mode,'upstream_limited');assert.match(g.note,/1\/3개 주제 성공/);
+  assert.equal(c.sources.find(s=>s.id==='openalex').mode,'live_adapter');
 });
 
 test('우리 지역: KOSIS·SGIS·ECOS appear as EKODI-statistics links only when their keys exist; client reads /stats APIs',async()=>{

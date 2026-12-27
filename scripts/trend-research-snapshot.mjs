@@ -5,7 +5,7 @@
 // writes observed values only; a failed source is recorded as an error, never as zeros.
 import { writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { TREND_WATCHLIST } from '../trend-foundry/sources.mjs';
-import { gdeltRequest, normalizeGdelt, arxivYearRequest, parseArxivTotal, openalexRequest, normalizeOpenalex, wikiResolveRequest, normalizeWikiResolve, pageviewsRequest, normalizePageviews, githubYearRequest, normalizeGithubTotal } from '../trend-foundry/adapters.mjs';
+import { naverCredentials, naverHeaders, naverSearchRequest, normalizeNaverSearch, gdeltRequest, normalizeGdelt, arxivYearRequest, parseArxivTotal, openalexRequest, normalizeOpenalex, wikiResolveRequest, normalizeWikiResolve, pageviewsRequest, normalizePageviews, githubYearRequest, normalizeGithubTotal } from '../trend-foundry/adapters.mjs';
 import { computeEti } from '../trend-foundry/eti-engine.mjs';
 import { briefFromEti, evaluateForecasts, BRIEF_SCHEMA } from '../trend-foundry/brief.mjs';
 
@@ -15,10 +15,10 @@ const out=process.argv[2]||'trend-research-snapshot.json';
 const historyOut=process.argv[3]||'trend-brief-history.json';
 const prevPath=process.argv[4]||'';
 const only=process.env.TREND_SNAPSHOT_TOPICS?new Set(process.env.TREND_SNAPSHOT_TOPICS.split(',')):null;
-async function get(url,{text=false,accept='application/json',tries=2,backoff=10000,headers={}}={}){
+async function get(url,{text=false,accept='application/json',tries=2,backoff=10000,headers={},method='GET',body}={}){
   for(let i=0;i<tries;i++){
     try{
-      const res=await fetch(url,{headers:{'user-agent':UA,accept,...headers},signal:AbortSignal.timeout(30000)});
+      const res=await fetch(url,{method,body,headers:{'user-agent':UA,accept,...headers},signal:AbortSignal.timeout(30000)});
       if(res.status===429||res.status>=500){if(i+1<tries){await sleep(backoff);continue}throw new Error('http_'+res.status)}
       if(!res.ok)throw new Error('http_'+res.status);
       return text?await res.text():await res.json();
@@ -43,11 +43,14 @@ for(const topic of TREND_WATCHLIST){
   }catch(e){row.attentionError=String(e.message).slice(0,80)}
   let repos=null;
   try{const y={};for(const yr of [year-2,year-1]){const r=githubYearRequest(topic.en,yr);y[yr]=normalizeGithubTotal(await get(r.url,{accept:'application/vnd.github+json',headers:process.env.GITHUB_TOKEN?{authorization:'Bearer '+process.env.GITHUB_TOKEN}:{}})).total;await sleep(2500)}repos=y}catch(e){row.reposError=String(e.message).slice(0,80)}
-  const eti=computeEti({attention,news:row.news||null,research:row.research||null,preprints:row.preprints||null,repos},{now});
-  const used=[attention.ko&&'wikipedia-ko',attention.en&&'wikipedia-en',row.news&&'gdelt',row.research&&'openalex',row.preprints&&'arxiv',repos&&'github'].filter(Boolean);
+  // Korean search interest (Naver DataLab) so the daily ranking uses the same inputs as the live detail view.
+  let search=null;const nc=naverCredentials(process.env);
+  if(nc&&topic.ko){try{const nr=naverSearchRequest(topic.ko,{now,mode:nc.mode});const d=normalizeNaverSearch(await get(nr.url,{method:'POST',body:nr.body,headers:{...naverHeaders(nc),'content-type':'application/json'}}),nr);if(d.some(p=>p.value>0))search={naver:d}}catch(e){row.searchError=String(e.message).slice(0,80)}}
+  const eti=computeEti({attention,search,news:row.news||null,research:row.research||null,preprints:row.preprints||null,repos},{now});
+  const used=[attention.ko&&'wikipedia-ko',attention.en&&'wikipedia-en',search&&'naver-datalab',row.news&&'gdelt',row.research&&'openalex',row.preprints&&'arxiv',repos&&'github'].filter(Boolean);
   briefs[topic.id]=briefFromEti(eti,{articles,sources:used});
   snapshot.topics[topic.id]=row;
-  console.log(topic.id,{eti:briefs[topic.id].eti,news:row.news?.length??row.newsError,preprints:row.preprints??row.preprintsError,research:row.research?Object.keys(row.research).length:row.researchError});
+  console.log(topic.id,{eti:briefs[topic.id].eti,news:row.news?.length??row.newsError,preprints:row.preprints??row.preprintsError,research:row.research?Object.keys(row.research).length:row.researchError,naver:search?'ok':(row.searchError||(nc?'none':'no_key'))});
 }
 const ok=Object.values(snapshot.topics).filter(t=>t.news||t.preprints||t.research).length;
 snapshot.summary={topics:Object.keys(snapshot.topics).length,withData:ok,withEti:Object.values(briefs).filter(b=>b.eti!=null).length};

@@ -638,6 +638,9 @@ async function routePlatform(request,env,ctx){
     if(host===PUBLIC_HOST&&isChurchesPath(url.pathname)){const churches=await routeChurches(request);return injectEkodiShell(churches,'ekodi','public');}
     // 에코디통계(공개 통계는 비로그인, 업로드 분석은 저장하지 않음): 공통 헤더·푸터(방문통계 포함)를 입힌다.
     if(host===PUBLIC_HOST&&isStatsPath(url.pathname)){const stats=await routeStats(request,env,ctx);return injectEkodiShell(stats,'ekodi','public');}
+    // EKODI-PHOTO-001: 에코디사진 관리 화면과 공유 앨범. 화면·자산은 My EKODI 워커(/my/photos)를 그대로 쓴다(새 워커·하위도메인 없음).
+    if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&/^\/photos(?:\/|\/a\/[0-9a-f]{48}\/?)?$/.test(url.pathname)){if(!env?.MY?.fetch)return new Response('My EKODI unavailable',{status:503,headers:{'cache-control':'no-store'}});const inner=new URL(request.url);inner.pathname=url.pathname.startsWith('/photos/a/')?'/my/photos/album':'/my/photos/';const page=await env.MY.fetch(new Request(inner.toString(),request));const headers=new Headers(page.headers);headers.set('cache-control','no-store');headers.set('referrer-policy','no-referrer');headers.set('x-robots-tag','noindex, nofollow, noarchive');headers.set('x-ekodi-route','photo');return new Response(page.body,{status:page.status,statusText:page.statusText,headers})}
+    if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&['/my/photos','/my/photos/'].includes(url.pathname))return new Response(null,{status:308,headers:{location:'https://ekodi.kr/photos'+url.search,'cache-control':'no-store','x-ekodi-route':'photo-canonical'}});
     // 에코디 트렌드(공개 트렌드는 비로그인, 관측·해석·예측 분리, 미연동 출처는 미연동 표시): 공통 헤더·푸터(방문통계 포함)를 입힌다.
     if(host===PUBLIC_HOST&&isTrendPath(url.pathname)){const trend=await routeTrend(request,env,ctx);return injectEkodiShell(trend,'ekodi','public');}
     if(host===PUBLIC_HOST&&url.pathname.startsWith(MALL_API_APEX_PREFIX)){const mallApi=await routeMallApiApex(request,env);if(mallApi)return mallApi;}
