@@ -30,8 +30,11 @@ export function renderChristmasLink(english,{site='mission'}={}){
 }
 /** Sites whose homepage shows only the entry link (full campaign lives on /{site}/christmas/2026). */
 export const CHRISTMAS_LINK_ONLY_SITES=new Set(['mission']);
+/** 2026-12-27 소유자 지시: 행사 날짜가 지나면 지난 행사이므로 첫 화면에서 저절로 내린다(행사 페이지와 기록은 그대로 남는다). */
+export const CHRISTMAS_HOMEPAGE_ENDS_AT=Date.parse('2026-12-26T00:00:00+09:00');
 /** Exact root pages only; preserve original site header, content, footer and source ownership. */
-export async function projectChristmasHomepage(response,request,site){
+export async function projectChristmasHomepage(response,request,site,now=Date.now()){
+ if(now>=CHRISTMAS_HOMEPAGE_ENDS_AT)return response;
  if(request.method!=='GET'||response.status!==200||!String(response.headers.get('content-type')||'').includes('text/html'))return response;
  const path=new URL(request.url).pathname.replace(/\/$/,'');
  if(path!=='/'+siteName(site))return response;

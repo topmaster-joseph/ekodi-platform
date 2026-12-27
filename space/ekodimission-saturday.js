@@ -100,10 +100,8 @@
     // Display the one-off meeting time from the canonical event API, not the weekly default.
     const [hour,minute]=String(data.meeting.time||'11:00').split(':').map(Number);
     const meetingTime=(hour>=12?'오후 ':'오전 ')+(hour%12||12)+':'+String(minute||0).padStart(2,'0');
-    if(String(data.meeting.time||'11:00')!=='11:00'){
-      const heroTime=document.querySelector('.mission-home-photo-fallback p');
-      if(heroTime)heroTime.textContent='이번 주 토요일 '+meetingTime+' · 성경토론과 식사';
-    }
+    const heroSaturday=document.querySelector('[data-mission-hero-saturday]');
+    if(heroSaturday)heroSaturday.textContent=dateText.textContent+(data.meeting.status==='cancelled'?' · 이번 모임은 쉽니다':' '+meetingTime+' · '+String(data.meeting.venue||'에코디교회'));
     const timeLabel=root.querySelector('.mission-saturday-date span:last-child');
     if(timeLabel)timeLabel.textContent=meetingTime;
     const timeFact=root.querySelector('.facts dd');
@@ -136,8 +134,6 @@
         }
         lead?.after(actions);
       }
-      const hero=document.querySelector('.mission-home-photo-fallback p');
-      if(hero&&special)hero.textContent='이번 주 토요일 '+meetingTime+' · '+(title||special.tag);
     }
     renderEvent(special?.event?special:null,{title,venue,meetingTime});
     const detailText=DETAIL_SATURDAYS[meetingDate]||'';

@@ -131,7 +131,7 @@ const missionHubGroups = [
   // 공통 분류(소통 · 홍보, 재무 · 문서)와 같은 이름으로 묶어 completeRegisteredHub 가 한 분류로 합친다.
   group('channels', '소통 · 홍보', [hubItem('publishing', '채널 관리', 'marketing', MISSION_ADMIN_BASE), hubItem('marketing', '마케팅 AI', 'marketing', MISSION_ADMIN_BASE)]),
   newsletterHubGroup('ekodimission', '소통 · 홍보'),
-  group('ledgers', '재무 · 문서', ledgerHubItems('/ekodimission', '회원명부')),
+  group('ledgers', '재무 · 문서', [...ledgerHubItems('/ekodimission', '회원명부'), hubItem('member-requests', '회원 등록 신청', 'memberRoster', '', '/ekodimission/members/requests?embed=my')]),
 ];
 export const SITE_ADMIN_HUB_MENUS = Object.freeze({
   'ekodi-church': Object.freeze({ label: '에코디교회', commonHref: CHURCH_ADMIN_BASE + '/services', groups: Object.freeze(churchHubGroups) }),

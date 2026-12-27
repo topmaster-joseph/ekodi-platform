@@ -1,4 +1,24 @@
 (()=>{
+  // 2026-12-27 소유자 지시: 날짜가 지난 행사는 신청 안내가 아니라 「지난 행사」로 보인다(한국 날짜 기준).
+  function markPastEvents(today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())){
+    document.querySelectorAll('[data-event-item]').forEach(item=>{
+      const time=item.querySelector('[data-event-date]'),last=time?.dataset.eventEnd||time?.dataset.eventDate||'';
+      if(!last||last>=today)return;
+      item.classList.remove('featured');
+      const status=item.querySelector('.mission-status');
+      if(status){status.className='mission-status completed';status.textContent='지난 행사';}
+      item.querySelectorAll('.mission-activity-detail-button').forEach(link=>{
+        if(!/신청/.test(link.textContent))return;
+        const arrow=document.createElement('span');arrow.setAttribute('aria-hidden','true');arrow.textContent='→';
+        link.replaceChildren('자세히 보기 ',arrow);link.href=link.getAttribute('href').split('#')[0];
+      });
+    });
+    document.querySelectorAll('[data-past-after]').forEach(link=>{
+      const title=link.querySelector('strong');
+      if(title&&link.dataset.pastAfter<today)title.textContent=link.dataset.pastLabel;
+    });
+  }
+  markPastEvents();
 
   // Public, keyboard-operable content tabs. URLs retain the selected view on reload.
   function mountMissionContentTabs(){

@@ -1,0 +1,75 @@
+/* MISSION-HOME-PHOTO-002 (2026-12-27 소유자 지시: 첫 화면을 실사 사진 중심으로).
+   선교회 첫 화면에서만 불러온다. 사진은 모두 이미 공개된 실제 활동사진이며, 얼굴이 드러나지 않게 잘랐다. */
+.mission-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.mission-home .hero-split{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr)!important;align-items:center;min-height:clamp(440px,42vw,540px)!important;margin:1rem 0 0;padding:clamp(1.6rem,4vw,3.4rem)!important;border-radius:20px;overflow:hidden;background:#14201a;color:#fff;box-shadow:0 10px 28px rgba(23,32,25,.12)}
+.mission-home .hero-copy{position:relative;z-index:2;max-width:29rem;min-width:0}
+.mission-home .hero-copy>.eyebrow{margin:0 0 1rem;color:#e6d2a3;font-size:.72rem;letter-spacing:.16em}
+.mission-home .hero h1{margin:0 0 1.1rem!important;color:#fff;font-weight:600;letter-spacing:-.035em}
+.mission-home .hero h1 span{color:#e6d2a3}
+.mission-home .hero .lead{margin:0;color:rgba(255,255,255,.86);line-height:1.75}
+.mission-hero-saturday{display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem .8rem;margin:1.3rem 0 0;padding-top:1.1rem;border-top:1px solid rgba(255,255,255,.22);color:#fff;font-size:1rem}
+.mission-hero-saturday strong{color:#e6d2a3}
+.mission-home .hero .actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1.3rem}
+.mission-home .hero .actions .button{min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:.6rem 1.1rem;border-radius:999px;font-size:.88rem}
+.mission-home .hero .actions .primary{background:#e6d2a3;border-color:#e6d2a3;color:#17231c}
+.mission-home .hero .actions .secondary{background:rgba(20,32,26,.35);border:1px solid rgba(255,255,255,.42);color:#fff}
+.mission-home .hero .actions .primary:hover{background:#f2e2bb}
+.mission-home .hero .actions .secondary:hover{background:rgba(255,255,255,.16)}
+.mission-home .hero .actions .button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.mission-home .hero-split .mission-home-photo{position:absolute;inset:0 0 0 auto;z-index:1;width:74%;height:100%;min-height:0!important;margin:0;border:0;border-radius:0;aspect-ratio:auto;background:#14201a;box-shadow:none}
+.mission-home .mission-home-photo::after{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,#14201a 0,rgba(20,32,26,.82) 20%,rgba(20,32,26,.12) 52%,rgba(20,32,26,0) 70%),linear-gradient(0deg,rgba(20,32,26,.9),rgba(20,32,26,0) 30%),linear-gradient(215deg,rgba(20,32,26,.92),rgba(20,32,26,0) 28%)}
+.mission-home .mission-home-photo-fallback{height:100%;min-height:0;padding:0;background:#14201a url('/ekodimission/assets/home-hands.webp') 60% 30%/cover no-repeat}
+.mission-home .mission-home-photo-fallback a{position:absolute;right:1.2rem;bottom:.7rem;z-index:2;display:inline-flex;align-items:center;min-height:44px;color:#fff;font-size:.8rem;font-weight:700;text-decoration:none}
+.mission-home .mission-home-photo-fallback a:hover,.mission-home .mission-home-photo-fallback a:focus-visible{text-decoration:underline;text-underline-offset:4px}
+.mission-home .mission-home-photo [data-mission-public-photo-caption]{text-align:right;background:none}
+
+.mission-home .mission-purpose-statement{max-width:44rem;margin:clamp(2.4rem,5vw,3.8rem) auto;padding:0 .5rem;border:0;border-radius:0;background:none;text-align:center}
+.mission-home .mission-purpose-statement span{margin-bottom:.9rem;color:var(--accent);opacity:1;font-size:.78rem}
+.mission-home .mission-purpose-statement p{font-family:Georgia,serif;font-size:clamp(1.15rem,2.1vw,1.6rem);line-height:1.7;letter-spacing:-.02em;text-wrap:balance}
+
+.mission-home-stories{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin-bottom:clamp(1.8rem,4vw,3rem)}
+.mission-story{position:relative;isolation:isolate;display:flex;align-items:flex-end;min-width:0;min-height:320px;border-radius:16px;overflow:hidden;background:#14201a;color:#fff;text-decoration:none}
+.mission-story img{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;transition:transform .5s ease}
+.mission-story::before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,rgba(15,24,18,.9) 0,rgba(15,24,18,.62) 32%,rgba(15,24,18,0) 68%)}
+.mission-story:hover img{transform:scale(1.03)}
+.mission-story:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.mission-story-copy{display:grid;gap:.25rem;padding:1.3rem}
+.mission-story-copy small{color:#e6d2a3;font-size:.78rem;font-weight:700}
+.mission-story-copy strong{font-family:Georgia,serif;font-size:1.35rem;font-weight:600;line-height:1.35;letter-spacing:-.025em}
+.mission-story-copy>span{color:rgba(255,255,255,.86);font-size:.88rem;line-height:1.55}
+.mission-home .mission-home-devotion{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:1.4rem;min-width:0;margin:0;padding:1.4rem;border:0;border-radius:16px;background:#24483a;color:#fff}
+.mission-home .mission-home-devotion strong{color:#fff;font-family:Georgia,serif;font-size:1.35rem;font-weight:600;line-height:1.35;letter-spacing:-.025em}
+.mission-home .mission-home-devotion p{margin:.6rem 0 0;color:rgba(255,255,255,.86);font-size:.92rem;line-height:1.7}
+.mission-home .mission-home-devotion a{display:inline-flex;align-items:center;min-height:44px;padding:0 1.1rem;border:1px solid rgba(230,210,163,.7);border-radius:999px;color:#e6d2a3;font-size:.86rem;text-decoration:none}
+.mission-home .mission-home-devotion a:hover,.mission-home .mission-home-devotion a:focus-visible{background:#e6d2a3;color:#17231c}
+
+.mission-home .mission-home-switcher{padding-top:1.4rem}
+.mission-home .mission-member-tier{margin-bottom:0}
+/* 회원 안내 칸: 첫 화면 폭에 맞추고 로그인 버튼 글자색을 본문색으로 */
+.mission-home .mission-member-tier{max-width:none;margin-left:0;margin-right:0}
+.mission-home .mission-tier-login{color:var(--ink)}
+
+@media(max-width:900px){
+  .mission-home .hero-copy{max-width:23rem}
+  .mission-home .mission-home-photo::after{background:linear-gradient(90deg,#14201a 0,rgba(20,32,26,.86) 34%,rgba(20,32,26,.2) 68%,rgba(20,32,26,0) 84%),linear-gradient(0deg,rgba(20,32,26,.9),rgba(20,32,26,0) 30%)}
+  .mission-home-stories{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mission-home .mission-home-devotion{grid-column:1/-1}
+}
+@media(max-width:700px){
+  .mission-home .hero-split{align-items:end;min-height:0!important;margin-top:.6rem;padding:0 1.1rem 1.3rem!important;border-radius:16px}
+  .mission-home .hero-split .mission-home-photo{position:relative;inset:auto;grid-row:1;width:calc(100% + 2.2rem);max-width:none;height:270px;margin:0 -1.1rem}
+  .mission-home .mission-home-photo::after{background:linear-gradient(0deg,#14201a 0,rgba(20,32,26,0) 52%)}
+  .mission-home .mission-home-photo-fallback{background-position:42% 30%}
+  .mission-home .mission-home-photo-fallback a{top:.3rem;right:.9rem;bottom:auto;text-shadow:0 1px 6px rgba(0,0,0,.8)}
+  .mission-home .hero-copy{grid-row:2;max-width:none;margin-top:-1.2rem}
+  .mission-home .hero-copy>.eyebrow{margin-bottom:.6rem;font-size:.66rem;letter-spacing:.1em}
+  .mission-home .hero .lead{font-size:.92rem!important;line-height:1.65}
+  .mission-home .hero .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:1.1rem}
+  .mission-home .mission-purpose-statement{margin:1.8rem auto}
+  .mission-home-stories{gap:.7rem}
+}
+@media(max-width:520px){
+  .mission-home-stories{grid-template-columns:minmax(0,1fr)}
+  .mission-story{min-height:230px}
+}
+@media(prefers-reduced-motion:reduce){.mission-story img{transition:none}.mission-story:hover img{transform:none}}

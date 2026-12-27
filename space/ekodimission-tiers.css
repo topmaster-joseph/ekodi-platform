@@ -26,3 +26,11 @@
 .mission-tier-links{display:flex;gap:.5rem;flex-wrap:wrap}
 @media(max-width:520px){.mission-member-tier{margin:1rem 16px;padding:.9rem}.mission-tier-application{align-items:flex-start}}
 [data-mission-member-tier] [hidden]{display:none!important}
+
+/* 「사이트관리 › 회원 · 권한 › 등록 신청」 화면(마이페이지 프레임에서는 본문만). */
+.mission-member-requests h1{font-size:1.4rem;margin:1rem 0 .3rem}
+.mission-tier-note{margin:0 0 .8rem;color:var(--muted,#5c665e);font-size:.92rem}
+.mission-member-requests .mission-member-tier{margin:0}
+.mission-tier-embed .mission-site-header,.mission-tier-embed .site-footer,.mission-tier-embed .ekodi-user-footer,.mission-tier-embed .mission-member-requests h1{display:none!important}
+.mission-tier-embed,.mission-tier-embed body{background:transparent}
+.mission-tier-embed main{padding:.4rem .2rem 1.5rem}
