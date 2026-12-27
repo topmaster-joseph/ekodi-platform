@@ -219,7 +219,33 @@ function drawGuideOverlay(ctx,overlay,w,h){const g=state.guide;if(!g)return;cons
   if(overlay.type==='order'){const size=Math.max(14,Math.min(26,Math.round(oh/16)));ctx.fillStyle='#cfe3d6';ctx.font=`700 ${Math.round(size*.8)}px sans-serif`;ctx.fillText(g.kicker||'',x+pad,y+pad+size*.8);let line=y+pad+size*2.2;(g.steps||[]).forEach((row,i)=>{if(line>y+oh-pad)return;const on=i===g.current;ctx.fillStyle=on?'#ffe08a':'#ffffff';ctx.font=`${on?800:600} ${size}px sans-serif`;let t=String(i+1).padStart(2,'0')+'  '+row[0];while(ctx.measureText(t).width>ow-pad*2&&t.length>4)t=t.slice(0,-2);ctx.fillText(t,x+pad,line);line+=size*1.25;if(row[1]){ctx.fillStyle='#b9d1c1';ctx.font=`500 ${Math.round(size*.72)}px sans-serif`;let d=row[1];while(ctx.measureText(d).width>ow-pad*2-size*1.6&&d.length>4)d=d.slice(0,-2);ctx.fillText(d,x+pad+size*1.6,line);line+=size*1.05}line+=size*.35});ctx.restore();return}
   const title=Math.max(18,Math.min(54,Math.round(oh/5.2))),body=Math.round(title*.62);ctx.fillStyle='#cfe3d6';ctx.font=`700 ${Math.round(body*.8)}px sans-serif`;ctx.fillText(g.kicker||'',x+pad,y+pad+body*.8);ctx.fillStyle='#ffffff';ctx.font=`800 ${title}px sans-serif`;let line=y+pad+body*.8+title*1.15;for(const t of wrapText(ctx,g.title||'',ow-pad*2).slice(0,2)){ctx.fillText(t,x+pad,line);line+=title*1.15}ctx.font=`500 ${body}px sans-serif`;ctx.fillStyle='#eef5f0';for(const row of g.lines||[]){for(const t of wrapText(ctx,row,ow-pad*2)){if(line>y+oh-pad)break;ctx.fillText(t,x+pad,line);line+=body*1.35}}ctx.restore()}
 function drawOverlays(ctx,w,h){for(const overlay of state.overlays.values()){if(!overlay.visible)continue;if(overlay.type==='chat'){drawChatOverlay(ctx,overlay,w,h);continue}if(overlay.type==='slides'||overlay.type==='order'){drawGuideOverlay(ctx,overlay,w,h);continue}if(!overlay.video?.videoWidth)continue;const x=Math.round(overlay.x*w),y=Math.round(overlay.y*h),ow=Math.round(overlay.w*w),oh=Math.round(overlay.h*h);ctx.fillStyle='#f6f1e8';ctx.fillRect(x-3,y-3,ow+6,oh+6);drawCovered(ctx,overlay.video,x,y,ow,oh)}}
-function drawProgram(){if(!state.ctx||!state.canvas)return;const ctx=state.ctx,w=state.canvas.width,h=state.canvas.height,camera=$('cameraSource'),screen=$('screenSource');ctx.fillStyle='#090b0a';ctx.fillRect(0,0,w,h);if(state.screen&&screen?.videoWidth){drawContained(ctx,screen,0,0,w,h);const presenter=ensureOverlay('presenter',{type:'video',label:'발표자',stream:state.local});presenter.visible=!state.presenterHidden}else{(state.cameraFit==='cover'?drawCovered:drawContained)(ctx,camera,0,0,w,h);const presenter=state.overlays.get('presenter');if(presenter)presenter.visible=false}drawOverlays(ctx,w,h);syncOverlayHandles();scheduleDraw()}
+// LIVE-WORSHIP-LAYOUT-001 (2026-12-28 소유자 지시): 예배 배치 — 왼쪽 3분의 2에는 지금 순서 제목과 말씀(또는 악보 이미지),
+// 오른쪽 위에는 방송 제목, 오른쪽 가운데~아래에는 인도자·기도자 카메라와 지금 순서 이름을 자동으로 놓는다.
+// 진행자가 「다음」을 누르면 순서지·PPT가 넘어가고 이 배치가 그대로 따라간다. 「예배 배치」 버튼으로 켜고 끈다.
+const WORSHIP_IMAGES=new Map();
+function worshipImage(src){if(typeof src!=='string'||!/^\/[^/]/.test(src))return null;let img=WORSHIP_IMAGES.get(src);if(!img){img=new Image();img.decoding='async';img.onload=()=>scheduleDraw();img.src=src;WORSHIP_IMAGES.set(src,img)}return img.complete&&img.naturalWidth?img:null}
+function drawWorshipLayout(ctx,w,h,camera){
+  const g=state.guide||{},gap=Math.round(w*.012),leftW=Math.round(w*2/3)-Math.round(gap*1.5),rightX=gap+leftW+gap,rightW=w-rightX-gap;
+  ctx.fillStyle='#0d1a15';ctx.fillRect(0,0,w,h);
+  const lx=gap,ly=gap,lh=h-gap*2,pad=Math.round(leftW*.045),title=Math.round(h*.064),body=Math.round(h*.04);
+  ctx.fillStyle='#f7f2e8';ctx.fillRect(lx,ly,leftW,lh);
+  ctx.fillStyle='#7a5c2e';ctx.font=`700 ${Math.round(body*.78)}px sans-serif`;ctx.fillText(g.kicker||'',lx+pad,ly+pad+body*.8);
+  ctx.fillStyle='#1c3a2e';ctx.font=`800 ${title}px sans-serif`;let line=ly+pad+body*.8+title*1.25;
+  for(const t of wrapText(ctx,g.title||'',leftW-pad*2).slice(0,2)){ctx.fillText(t,lx+pad,line);line+=title*1.15}
+  const img=worshipImage(g.image);
+  if(img){const top=line-title*.4,avail=ly+lh-pad-top,aw=leftW-pad*2,sc=Math.min(aw/img.naturalWidth,avail/img.naturalHeight),dw=img.naturalWidth*sc,dh=img.naturalHeight*sc;ctx.drawImage(img,lx+pad+(aw-dw)/2,top,dw,dh)}
+  else{ctx.font=`500 ${body}px sans-serif`;ctx.fillStyle='#1d2a24';line+=body*.3;for(const row of g.lines||[]){for(const t of wrapText(ctx,row,leftW-pad*2)){if(line>ly+lh-pad)break;ctx.fillText(t,lx+pad,line);line+=body*1.45}}}
+  const th=Math.round(h*.27),tp=Math.round(rightW*.08),ts=Math.round(h*.046);
+  ctx.fillStyle='#1c3a2e';ctx.fillRect(rightX,gap,rightW,th);
+  ctx.fillStyle='#cfe3d6';ctx.font=`600 ${Math.round(ts*.6)}px sans-serif`;ctx.fillText(String($('churchGuideDate')?.textContent||'').slice(0,40),rightX+tp,gap+tp+ts*.6);
+  ctx.fillStyle='#ffffff';ctx.font=`800 ${ts}px sans-serif`;let tl=gap+tp+ts*.6+ts*1.35;
+  for(const t of wrapText(ctx,String($('roomTitle')?.textContent||document.body.dataset.defaultTitle||''),rightW-tp*2).slice(0,3)){ctx.fillText(t,rightX+tp,tl);tl+=ts*1.2}
+  const cy=gap*2+th,ch=h-cy-gap;ctx.fillStyle='#f6f1e8';ctx.fillRect(rightX-3,cy-3,rightW+6,ch+6);drawCovered(ctx,camera,rightX,cy,rightW,ch);
+  const step=(g.steps||[])[g.current],label=step?[step[0],step[1]].map(v=>String(v||'').trim()).filter(Boolean).join(' · ').slice(0,60):'';
+  if(label){const ls=Math.round(h*.034);ctx.font=`700 ${ls}px sans-serif`;let t=label;while(ctx.measureText(t).width>rightW-ls*1.2&&t.length>2)t=t.slice(0,-1);const lw=ctx.measureText(t).width+ls*1.2;ctx.fillStyle='rgba(13,33,27,.85)';ctx.fillRect(rightX,cy+ch-ls*1.8,lw,ls*1.8);ctx.fillStyle='#ffffff';ctx.fillText(t,rightX+ls*.6,cy+ch-ls*.58)}
+}
+function renderWorshipLayoutButton(){const b=$('worshipLayoutSource');if(!b)return;b.setAttribute('aria-pressed',String(Boolean(state.worshipLayout)));b.classList.toggle('active',Boolean(state.worshipLayout));const span=b.querySelector('span');if(span)span.textContent=state.worshipLayout?'켜짐 · 끄기':'켜기'}
+function drawProgram(){if(!state.ctx||!state.canvas)return;const ctx=state.ctx,w=state.canvas.width,h=state.canvas.height,camera=$('cameraSource'),screen=$('screenSource');if(state.worshipLayout&&!(state.screen&&screen?.videoWidth)){for(const o of state.overlays.values())if(o.id==='presenter')o.visible=false;drawWorshipLayout(ctx,w,h,camera);syncOverlayHandles();scheduleDraw();return}ctx.fillStyle='#090b0a';ctx.fillRect(0,0,w,h);if(state.screen&&screen?.videoWidth){drawContained(ctx,screen,0,0,w,h);const presenter=ensureOverlay('presenter',{type:'video',label:'발표자',stream:state.local});presenter.visible=!state.presenterHidden}else{(state.cameraFit==='cover'?drawCovered:drawContained)(ctx,camera,0,0,w,h);const presenter=state.overlays.get('presenter');if(presenter)presenter.visible=false}drawOverlays(ctx,w,h);syncOverlayHandles();scheduleDraw()}
 // requestAnimationFrame stops while the studio tab is hidden, which froze the
 // published program for every viewer; fall back to a timer when hidden.
 function scheduleDraw(){cancelAnimationFrame(state.animationFrame);clearTimeout(state.drawTimer);if(document.hidden)state.drawTimer=setTimeout(drawProgram,100);else state.animationFrame=requestAnimationFrame(drawProgram)}
@@ -498,6 +524,8 @@ $('chatOverlaySource')?.addEventListener('click',()=>state.overlays.get('chat')?
 // LIVE-GUIDE-MISSION-001: PPT·순서지 겹치기 소스(교회·선교회 라이브). 안내 패널의 현재 장을 받아 그린다.
 for(const [id,el,label] of [['slides','slidesOverlaySource','PPT'],['order','orderOverlaySource','순서지']]){const card=$(el);if(!card)continue;card.addEventListener('dragstart',event=>event.dataTransfer?.setData('text/ekodi-overlay',id));card.addEventListener('click',()=>{if(state.overlays.get(id)?.visible)return removeOverlay(id);if(!state.guide)return note('공개된 순서지·PPT를 불러온 뒤 방송 화면에 추가할 수 있습니다.');ensureOverlay(id,{type:id,label});addOverlay(id)})}
 addEventListener('ekodi:live:guide',event=>{state.guide=event.detail||null});
+// LIVE-WORSHIP-LAYOUT-001: 교회·선교회 방송은 예배 배치를 기본으로 켠다(화면공유 중에는 화면공유가 우선).
+if($('worshipLayoutSource')){state.worshipLayout=true;renderWorshipLayoutButton();$('worshipLayoutSource').addEventListener('click',()=>{state.worshipLayout=!state.worshipLayout;renderWorshipLayoutButton();if(state.canvas)scheduleDraw()})}
 $('connectExtraCameraButton')?.addEventListener('click',connectExtraCamera);
 $('landscapeButton')?.addEventListener('click',()=>setProgramOrientation('landscape'));
 $('portraitButton')?.addEventListener('click',()=>setProgramOrientation('portrait'));
@@ -726,7 +754,7 @@ function missionGuidePacket(row){
       li.append(number,info);list.append(li);
     });
     // 방송 화면 겹치기(PPT·순서지 소스)가 같은 장을 그리도록 현재 안내를 알린다.
-    try{dispatchEvent(new CustomEvent('ekodi:live:guide',{detail:{kicker:String(slide?.kicker||KICKER),title,lines:(Array.isArray(slide?.lines)?slide.lines:[]).map(String).slice(0,8),steps:steps.map(r=>[String(r[0]),String(r[1]||'')]),current}}))}catch{}
+    try{dispatchEvent(new CustomEvent('ekodi:live:guide',{detail:{kicker:String(slide?.kicker||KICKER),title,image:typeof slide?.image==='string'?slide.image:'',lines:(Array.isArray(slide?.lines)?slide.lines:[]).map(String).slice(0,8),steps:steps.map(r=>[String(r[0]),String(r[1]||'')]),current}}))}catch{}
   }
   async function load(){
     if(MISSION)return loadMission();
