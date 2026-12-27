@@ -607,7 +607,7 @@
         ],
         "redirect": "manual",
         "expect": [
-          "PARTICIPATE",
+          "history-title\">함께하기",
           "class=\"mission-site-header\"",
           "data-mission-nav",
           "/mission/assets/shell.css",
@@ -629,7 +629,7 @@
         ],
         "redirect": "manual",
         "expect": [
-          "PARTNERSHIP",
+          "history-title\">협력",
           "class=\"mission-site-header\"",
           "data-mission-nav",
           "/mission/assets/shell.css",
@@ -677,13 +677,11 @@
         ],
         "redirect": "manual",
         "expect": [
-          "STORIES & NEWS",
+          "history-title\">소식",
           "class=\"mission-site-header\"",
           "data-mission-nav",
           "/mission/assets/shell.css",
           "/mission/assets/shell.js",
-          "OUR JOURNEY",
-          "연혁 전체 보기",
           "2026년 9–10월 선교편지"
         ],
         "headerExpect": [
@@ -903,7 +901,7 @@
         ],
         "redirect": "manual",
         "expect": [
-          "CONTACT",
+          "data-mission-contact",
           "class=\"mission-site-header\"",
           "data-mission-nav",
           "/mission/assets/shell.css",

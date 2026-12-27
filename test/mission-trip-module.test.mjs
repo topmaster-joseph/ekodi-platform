@@ -170,7 +170,7 @@ test('wiring: space worker routes, assets, header menu, private data guard, rele
   assert.match(worker,/request\.method==='POST'&&\/\^\\\/ekodimission\\\/api\\\/mission-trip\\\/\[a-z0-9-\]\{3,48\}\$\/\.test\(missionWritePath\)/);
   // 2026-12-20 소유자 지시: 선교여행은 헤더에서 빼고 「활동」 메뉴 안(선교여행 탭)으로 옮긴다.
   assert.ok(!shell.includes("href:'/ekodimission/mission-trip',label:'선교여행'"));
-  assert.match(await read('space/ekodimission-activities.page'),/data-mission-tab="trip">선교여행<[\s\S]*href="\/ekodimission\/mission-trip"/);
+  assert.match(await read('space/ekodimission-activities.page'),/href="\/ekodimission\/mission-trip" data-mission-tab-link="trip">선교여행</);
   assert.match(ignore,/mission-trip-2027-fukuoka\.data\.js/);
   assert.doesNotMatch(client,/innerHTML|insertAdjacentHTML|document\.write|eval\(/,'client never injects HTML');
   assert.match(client,/function go\(k\)\{if\(!data\)return;/,'tab navigation waits for trip data (trip list page has none)');

@@ -17,8 +17,8 @@ const applicationApi='/ekodimission/api/activities/260926-chuseok-open-table/app
 const standaloneApplyPath=eventPath;
 const pageCases=[
   ['/ekodimission','에코디선교회'],['/ekodimission/activities','history-title">활동'],['/ekodimission/history','history-title">연혁'],
-  [eventPath,'한가위 열린식탁 & 나눔마켓'],['/ekodimission/participate','PARTICIPATE'],
-  ['/ekodimission/partners','PARTNERSHIP'],['/ekodimission/stories','STORIES & NEWS'],['/ekodimission/give','GIVE & SHARE'],
+  [eventPath,'한가위 열린식탁 & 나눔마켓'],['/ekodimission/participate','history-title">함께하기'],
+  ['/ekodimission/partners','history-title">협력'],['/ekodimission/stories','history-title">소식'],['/ekodimission/give','GIVE & SHARE'],
 ];
 test('EKODI Mission pages are routed as branded published public surfaces',async()=>{
   for(const [path,marker] of pageCases){
@@ -433,7 +433,7 @@ test('mission remains the owner of its public UI while retaining shared admin sh
   for(const route of ['/ekodimission','/ekodimission/activities','/ekodimission/apply/260926-open-table','/ekodimission/apply/261003-autumn-trip']){
     const response=await spaceWorker.fetch(new Request('https://ekodi.kr'+route),env);
     assert.equal(response.status,200,route);
-    assert.match(await response.text(),/<html data-ekodi-user-ai-entry="off" lang="ko">/,route);
+    assert.match(await response.text(),/<html data-ekodi-header-standard="off" data-ekodi-user-ai-entry="off" lang="ko">/,route);
   }
   // A route requiring mission public admin capabilities must preserve that delegation.
   const response=await spaceWorker.fetch(new Request('https://ekodi.kr/ekodimission/activities'),env);
@@ -446,7 +446,7 @@ test('EKODI Mission links to shared QTIN group-order from activity details and h
   const home = await rf(new URL('../space/ekodimission.page', import.meta.url), 'utf8');
   const activities = await rf(new URL('../space/ekodimission-activities.page', import.meta.url), 'utf8');
   assert.ok(shell.includes("href:'/ekodimission/activities',label:'활동'"));
-  assert.ok(activities.includes('data-mission-tab="qtin"'));
+  assert.ok(activities.includes('data-mission-tab-link="qtin"'));
   assert.ok(activities.includes('href="/qtin/mission"'));
   assert.ok(home.includes('href="/qtin/mission"'));
 });

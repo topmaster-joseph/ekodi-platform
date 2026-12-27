@@ -20,6 +20,53 @@
   }
   markPastEvents();
 
+  // 2026-12-27 소유자 지시: 탭을 누르면 「보기」를 한 번 더 누르지 않고 내용이 바로 보인다.
+  // 내용의 원본은 해당 페이지 하나이며, 못 읽으면 그 페이지로 가는 링크가 그대로 남는다.
+  async function loadTabSource(panel){
+    const source=panel?.dataset.missionTabSource;
+    if(!source||panel.dataset.missionTabLoaded)return;
+    panel.dataset.missionTabLoaded='loading';
+    try{
+      const response=await fetch(source,{headers:{accept:'text/html'},signal:AbortSignal.timeout(10000)});
+      const main=response.ok?new DOMParser().parseFromString(await response.text(),'text/html').querySelector('main.mission-compact'):null;
+      if(!main)throw new Error('tab_source_unavailable');
+      main.querySelector('h1')?.remove();
+      panel.replaceChildren(...[...main.children].map(node=>document.importNode(node,true)));
+      panel.dataset.missionTabLoaded='done';
+    }catch{delete panel.dataset.missionTabLoaded;}
+  }
+
+  // 문의는 중간 안내 화면 없이 이 자리에서 바로 접수한다(공통 문의 API 재사용).
+  function mountContactForm(){
+    const form=document.querySelector('[data-mission-contact]');
+    if(!form)return;
+    const status=form.querySelector('[data-mission-contact-status]'),button=form.querySelector('button[type="submit"]'),fields=form.elements;
+    const topic=new URLSearchParams(location.search).get('topic');
+    if([...fields.topic.options].some(option=>option.value===topic))fields.topic.value=topic;
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();
+      if(button.disabled)return;
+      if(!fields.email.value.trim()||!fields.email.checkValidity()){status.textContent='답변받을 이메일 주소를 확인해 주세요.';fields.email.focus();return;}
+      if(!fields.message.value.trim()){status.textContent='문의 내용을 입력해 주세요.';fields.message.focus();return;}
+      button.disabled=true;status.textContent='보내는 중입니다.';
+      try{
+        const response=await fetch('/api/mail/contact',{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(20000),body:JSON.stringify({
+          name:fields.name.value,email:fields.email.value,subject:'에코디선교회 · '+fields.topic.selectedOptions[0].textContent,message:fields.message.value,
+          website:fields.website.value,site:'ekodimission',source:'ekodimission-contact',sourceUrl:'https://ekodi.kr/mission/contact'
+        })});
+        const data=await response.json().catch(()=>({}));
+        if(!response.ok||data.ok!==true)throw new Error(data.error||'');
+        const done=document.createElement('p');done.className='mission-contact-done';done.setAttribute('role','status');done.tabIndex=-1;
+        done.textContent='문의가 정상 접수되었습니다. 적어 주신 이메일로 답변드리겠습니다.';
+        form.replaceWith(done);done.focus();
+      }catch(error){
+        status.textContent=/[가-힣]/.test(error?.message||'')?error.message:'문의를 보내지 못했습니다. 잠시 후 다시 시도해 주세요.';
+        button.disabled=false;
+      }
+    });
+  }
+  mountContactForm();
+
   // Public, keyboard-operable content tabs. URLs retain the selected view on reload.
   function mountMissionContentTabs(){
     document.querySelectorAll('[data-mission-tabs]').forEach(group=>{
@@ -44,6 +91,7 @@
           button.tabIndex=isActive?0:-1;
         }
         for(const panel of panels)panel.hidden=panel.dataset.missionTabPanel!==selected;
+        void loadTabSource(panels.find(panel=>!panel.hidden));
       };
       buttons.forEach((button,index)=>{
         button.addEventListener('click',()=>{
@@ -61,7 +109,11 @@
           buttons[next].click();
         });
       });
-      const sync=()=>show(activeFromUrl());
+      const sync=()=>{
+        const link=[...group.querySelectorAll('[data-mission-tab-link]')].find(item=>item.dataset.missionTabLink===location.hash.slice(1));
+        if(link){location.replace(link.href);return;}
+        show(activeFromUrl());
+      };
       window.addEventListener('hashchange',sync);
       window.addEventListener('popstate',sync);
       sync();

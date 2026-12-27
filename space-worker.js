@@ -75,6 +75,8 @@ function publishMissionHtml(html){
   // the platform AI-entry overlay, whose inline style is blocked by strict CSP.
   return String(html||'')
     .replace(/<html\b(?![^>]*\bdata-ekodi-user-ai-entry\b)/i,'<html data-ekodi-user-ai-entry="off"')
+    // The mission header is already one shared two-row layout; the platform header grammar would split it on injected pages only.
+    .replace(/<html\b(?![^>]*\bdata-ekodi-header-standard\b)/i,'<html data-ekodi-header-standard="off"')
     .replace(/<meta name="robots" content="noindex,nofollow,noarchive">/gi,'<meta name="robots" content="index,follow">')
     .replace(/<div class="review-banner">[\s\S]*?<\/div>/i,'');
 }

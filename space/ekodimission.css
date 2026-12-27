@@ -403,20 +403,6 @@ body:has(.hero-split) .mission-site-header nav a{font-size:clamp(.81rem,.9vw,.89
 }
 .mission-activity-hub{padding:.55rem 0 2rem}
 .mission-activity-hub [data-mission-tab-panel]{min-width:0}
-.mission-tab-detail{
-  margin:.85rem 0;padding:clamp(1rem,2vw,1.4rem);
-  background:var(--card);border:1px solid var(--line);border-radius:1rem
-}
-.mission-tab-detail p{margin:0 0 1rem;color:var(--muted);font-size:.94rem}
-.mission-tab-detail-links{display:flex;flex-wrap:wrap;gap:.55rem}
-.mission-tab-detail-links a{
-  display:inline-flex;align-items:center;min-height:42px;padding:.5rem .82rem;
-  border:1px solid var(--accent);border-radius:.7rem;
-  color:var(--accent);text-decoration:none;font-size:.84rem;font-weight:800
-}
-.mission-tab-detail-links a:hover,.mission-tab-detail-links a:focus-visible{
-  background:var(--accent);color:white
-}
 @media(max-width:900px){
   .mission-home .hero-split{grid-template-columns:minmax(0,1fr)!important;gap:.8rem}
   .mission-home .hero h1{font-size:clamp(1.8rem,4.8vw,2.7rem)!important}
@@ -609,3 +595,58 @@ a.mission-event-fact{color:var(--accent)}
 /* 연혁: 소개 없이 연도별 기록이 바로 보인다. 제목은 화면낭독기용. */
 .history-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .mission-history-page .mission-history-timeline{margin-top:.4rem;border-top:0}
+
+/* MISSION-COMPACT-PHOTO-001 (2026-12-27 소유자 지시): 중복 링크 없이, 줄간격은 최소로, 실제 현장 사진으로 */
+main.subpage>.back{display:none}
+main.subpage{padding-bottom:.6rem}
+main.subpage .sub-hero{padding:.5rem 0 .7rem}
+main.subpage .sub-hero h1{font-size:clamp(1.45rem,3vw,2.1rem);line-height:1.25;margin:.1rem 0 .3rem}
+main.subpage .sub-hero>p:last-child{font-size:.92rem;line-height:1.5;margin:0}
+.mission-activity-hub{padding:0 0 .4rem}
+.mission-tab-link{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-height:42px;border:1px solid var(--line);border-radius:.72rem;padding:.52rem .9rem;background:#fffdf8;color:var(--ink);font:800 .9rem/1.35 system-ui,-apple-system,"Noto Sans KR",sans-serif;text-decoration:none;white-space:nowrap}
+.mission-tab-link:hover,.mission-tab-link:focus-visible{border-color:var(--accent);color:var(--accent)}
+.mission-photo{position:relative;margin:.5rem 0;border-radius:.9rem;overflow:hidden;background:#d9d4c7}
+.mission-photo img{display:block;width:100%;height:clamp(180px,30vw,340px);object-fit:cover}
+.mission-photo figcaption{position:absolute;inset:auto 0 0;padding:1.6rem .8rem .5rem;background:linear-gradient(transparent,rgba(12,20,15,.66));color:#fff;font-size:.78rem;font-weight:700;line-height:1.35}
+.mission-compact h2{margin:.5rem 0 .1rem;font-size:1.05rem;line-height:1.35}
+.mission-compact-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1.6rem;margin:0;padding:0;list-style:none}
+.mission-compact-list li{display:grid;gap:.05rem;padding:.5rem 0;border-bottom:1px solid var(--line);line-height:1.45}
+.mission-compact-list strong{font-size:.95rem}
+.mission-compact-list span,.mission-compact-note{color:var(--muted);font-size:.86rem;line-height:1.45}
+.mission-compact-note{margin:.5rem 0 0}
+.mission-compact-actions{display:flex;flex-wrap:wrap;gap:.4rem;margin:.6rem 0 .2rem}
+.mission-compact-actions a,.mission-contact-form button{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:.45rem 1rem;border:1px solid var(--accent);border-radius:.7rem;background:transparent;color:var(--accent);font:800 .88rem/1.3 system-ui,-apple-system,"Noto Sans KR",sans-serif;text-decoration:none;cursor:pointer}
+.mission-compact-actions a:first-child,.mission-contact-form button,.mission-compact-actions a:hover,.mission-compact-actions a:focus-visible{background:var(--accent);color:#fff}
+.mission-contact-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem .7rem;margin:.6rem 0;max-width:820px}
+.mission-contact-form label{display:grid;gap:.15rem;font-size:.82rem;font-weight:800;line-height:1.4}
+.mission-contact-form .wide,.mission-contact-status{grid-column:1/-1;margin:0}
+.mission-contact-form :is(input,select,textarea){width:100%;min-width:0;min-height:42px;padding:.5rem .65rem;border:1px solid var(--line);border-radius:.65rem;background:var(--card);color:var(--ink);font:500 1rem/1.45 system-ui,-apple-system,"Noto Sans KR",sans-serif}
+.mission-contact-form textarea{resize:vertical}
+.mission-contact-form button:disabled{opacity:.6;cursor:default}
+.mission-contact-status{font-size:.86rem;font-weight:700}.mission-contact-status:empty{display:none}
+.mission-contact-done{margin:.8rem 0;padding:.9rem 1rem;border-left:4px solid var(--accent);background:var(--card);font-weight:700}
+.mission-contact-trap{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.mission-activity-row{padding:.55rem 0}
+.mission-activity-row-copy h3{margin:.05rem 0 .1rem;font-size:1.05rem;line-height:1.35}
+.mission-activity-row-copy p{line-height:1.45}
+.mission-activity-index-head{padding:.4rem 0 .1rem}
+.mission-activity-photo{display:block;object-fit:cover;background:#d9d4c7}
+.mission-activity-row.has-photo{grid-template-columns:220px 84px minmax(0,1fr) auto}
+.mission-activity-row.has-photo .mission-activity-photo{width:220px;height:132px;border-radius:.8rem}
+@media(max-width:700px){
+  .mission-activity-row{column-gap:.6rem;row-gap:.35rem}
+  .mission-activity-row.has-photo{grid-template-columns:62px minmax(0,1fr)}
+  .mission-activity-row.has-photo .mission-activity-photo{grid-column:1/-1;width:100%;height:auto;aspect-ratio:16/8}
+  .mission-compact-list{grid-template-columns:minmax(0,1fr)}
+  .mission-compact-list li{padding:.4rem 0}
+  .mission-contact-form{grid-template-columns:minmax(0,1fr)}
+  .mission-photo img{height:auto;aspect-ratio:16/8}
+}
+@media(max-width:700px){
+  main.subpage{padding-top:0}
+  .mission-activity-row-actions{gap:.3rem}
+  .mission-activity-row :is(.mission-activity-detail-button,.mission-share-button){min-height:34px!important;padding:.25rem .65rem!important;font-size:.76rem;line-height:1.2}
+  .mission-activity-row:not(:has(a.mission-activity-detail-button)){grid-template-columns:62px minmax(0,1fr) auto}
+  .mission-activity-row:not(:has(a.mission-activity-detail-button)) .mission-activity-row-actions{grid-column:3}
+}
+@media(max-width:520px){.mission-tab-link{flex:1 1 29%;padding:.5rem .55rem;font-size:.82rem}}
