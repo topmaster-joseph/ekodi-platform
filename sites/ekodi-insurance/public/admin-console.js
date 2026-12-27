@@ -11,6 +11,19 @@
   const $ = (id) => document.getElementById(id);
   // Captured before the admin modules rewrite location.hash to '#insurance'.
   const initialHash = location.hash.replace(/^#/, '');
+  /* SITE-ADMIN-INSURANCE-MY-001 (2026-12-28 owner): this screen lives in the 에코디보험 My page 「사이트관리」 tab.
+   * Opened on its own, it keeps the central-admin handoff (same tab sessionStorage, which the same-origin
+   * frame shares) and moves to /insurance/?view=my&tab=site. Inside that frame it shows only the content.
+   * ?full=1 keeps the standalone screen. */
+  const embedded = (() => { try { return window.self !== window.top && window.top.location.origin === location.origin; } catch { return false; } })();
+  const SUBS = { duty: ['due', 'conn'], consult: ['new', 'working', 'contacted', 'closed', 'all'], practice: ['rel', 'conn'], advisor: ['site', 'wonder'], network: ['partner', 'catalog'], support: ['links', 'share', 'notices', 'i18n', 'checks'] };
+  function myPageTarget() {
+    const m = /(?:^|&)t=([a-z]+)(?:\.([a-z0-9]+))?/.exec(initialHash);
+    const subs = m && SUBS[m[1]];
+    const key = subs ? `${m[1]}-${m[2] && subs.includes(m[2]) ? m[2] : subs[0]}` : '';
+    return `/insurance/?view=my&tab=site${key ? `&admin=${key}` : ''}`;
+  }
+  if (embedded) document.documentElement.dataset.insEmbed = 'my';
   function takeHandoff() {
     const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
     const value = hash.get('ekodi_admin_token');
@@ -22,6 +35,7 @@
     $('insAdminGate').hidden = false; $('insAdminApp').hidden = true;
     $('insAdminGateText').textContent = text;
     $('insAdminLogin').hidden = !showLogin;
+    if (embedded) $('insAdminLogin').target = '_top';
   }
   async function session() {
     const token = store.get();
@@ -87,6 +101,7 @@
       node.classList.toggle('ins-tab-off', Boolean(off));
     }
     for (const b of nav.querySelectorAll('[data-ins-main-tab]')) b.setAttribute('aria-selected', String(b.dataset.insMainTab === main.id));
+    for (const b of nav.querySelectorAll('[data-ins-view]')) b.setAttribute('aria-selected', String(b.dataset.insView === `${main.id}.${sub}`));
     const subBar = nav.querySelector('.ins-admin-subtabs');
     subBar.replaceChildren(...main.subs.map(([id, label]) => {
       const b = document.createElement('button');
@@ -124,7 +139,16 @@
     }
     const subBar = document.createElement('div');
     subBar.className = 'ins-admin-subtabs'; subBar.setAttribute('role', 'tablist'); subBar.setAttribute('aria-label', '소메뉴');
-    nav.append(mainBar, subBar);
+    // Hidden one-click views (대메뉴.소메뉴) for the My page 「사이트관리」 hub, which presses them inside this frame.
+    const views = document.createElement('div');
+    views.className = 'ins-admin-views'; views.hidden = true;
+    for (const item of MENU) for (const [id, label] of item.subs) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.dataset.insView = `${item.id}.${id}`; b.textContent = `${item.label} · ${label}`;
+      b.addEventListener('click', () => { view.main = item.id; view.sub[item.id] = id; go(section, nav); });
+      views.append(b);
+    }
+    nav.append(mainBar, subBar, views);
     section.before(nav);
     const heading = section.querySelector('.insurance-admin-head h2'); if (heading) heading.textContent = '상담요청';
     document.getElementById('insAdminApp').classList.add('ins-tabbed');
@@ -154,6 +178,7 @@
   }
   async function boot() {
     takeHandoff();
+    if (!embedded && !new URLSearchParams(location.search).has('full')) { location.replace(myPageTarget()); return; }
     $('insAdminLogout').addEventListener('click', async () => {
       const token = store.get();
       try { if (token) await fetch('/api/logout', { method: 'POST', headers: { authorization: `Bearer ${token}` } }); } catch {}
