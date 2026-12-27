@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {DatabaseSync} from 'node:sqlite';
 import {handleSiteBoardRequest} from '../site-board-control.js';
 import {eventCode,eventName,eventPhone,eventSummary} from '../mission-saturday-event.js';
-import {MISSION_SHARE_SEEDS,REPLACED_SHARE_SECTIONS} from '../mission-saturday-event-share.js';
+import {MISSION_SHARE_SEEDS,REPLACED_SHARE_SECTIONS,shareAutoOpen} from '../mission-saturday-event-share.js';
 import {siteAdminHubMenu} from '../site-member-menu.js';
 
 const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
@@ -300,4 +300,17 @@ test('the scripture follows the common scripture of the day; only untouched seed
   data=await share();
   assert.equal(data.event.scripture,'시편 23편');assert.equal(data.share.open,true);
   assert.equal(data.share.sections[3].body,seed[3].body);assert.equal(data.share.sections[4].body,'관리자가 쓴 묵상');
+});
+
+test('2026-12-27: 순서지는 시작 1시간 전 자동 공개되고 지난 모임도 열리며, 취소와 이후의 비공개 결정은 지킨다',async t=>{
+  const row={meeting_date:'2026-12-26',starts_at:'17:00',status:'completed'},ms=v=>Date.parse(v);
+  assert.equal(shareAutoOpen(row,'2026-12-26T07:10:00Z',ms('2026-12-26T06:59:00Z')),false);
+  assert.equal(shareAutoOpen(row,'2026-12-26T07:10:00Z',ms('2026-12-27T15:30:00Z')),true);
+  assert.equal(shareAutoOpen(row,'2026-12-28T00:00:00Z',ms('2026-12-28T01:00:00Z')),false);
+  assert.equal(shareAutoOpen({...row,status:'cancelled'},'2026-12-23T00:00:00Z',ms('2026-12-28T01:00:00Z')),false);
+  const {call}=setup(t);
+  assert.equal((await call('GET',{path:'/share'})).status,403);
+  t.mock.timers.setTime(ms('2026-12-28T00:00:00Z'));
+  assert.equal((await call('GET',{path:'/share'})).status,200);
+  assert.equal((await call()).data.event.shareOpen,true);
 });

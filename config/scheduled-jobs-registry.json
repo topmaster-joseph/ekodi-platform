@@ -895,6 +895,17 @@
       "purpose": "토요일 이른 아침 모임의 1시간 전 자동 공개(한국시간 토요일 0~9시)",
       "reason": "최고관리자 승인(2026-12-26): 토요모임도 당일 1시간 전 자동 공개. 한국시간 토요일 0~9시는 UTC 금요일이라 토·일 예약이 돌지 않는 시간만 보충(데이터베이스 안에서만 실행)",
       "decided": "2026-12-26"
+    },
+    {
+      "id": "pg:meeting-publish-after:7 * * * *",
+      "platform": "Supabase pg_cron",
+      "source": "supabase/migrations/20261227150000_meeting_publish_after.sql",
+      "name": "meeting-publish-after",
+      "cron": "7 * * * *",
+      "timezone": "UTC",
+      "purpose": "지난 지 1시간이 넘은 에코디교회·에코디선교회 모임 자료 가운데 아직 비공개인 것을 공개",
+      "reason": "최고관리자 지시(2026-12-27): 모든 모임·행사는 지난 지 1시간 뒤 모두 검토 완료로 공개. 토·일이 아닌 날의 모임과 늦게 올린 자료를 위해 한 시간에 한 번(데이터베이스 안에서만 실행, Cloudflare 요청 없음)",
+      "decided": "2026-12-27"
     }
   ]
 }
