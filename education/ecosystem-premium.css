@@ -1,0 +1,46 @@
+/* 에코디교육 프리미엄 비주얼 (2026-12-28) — 네이비·블루 BI, 실사 이미지(AI 생성, 에코디 자체 보관). */
+body[data-area="home"] .visual-layout .hero.hero--photo{background:#071a30}
+.hero--photo .hero-photo{position:absolute;inset:0;margin:0;z-index:-2}
+.hero--photo .hero-photo-img{width:100%;height:100%;object-fit:cover;object-position:62% 40%;display:block;filter:saturate(.92) contrast(1.04)}
+.hero--photo::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(90deg,rgba(5,20,40,.95) 0%,rgba(6,24,46,.86) 38%,rgba(8,30,56,.38) 70%,rgba(8,30,56,.12) 100%),
+             linear-gradient(0deg,rgba(5,18,36,.55),rgba(5,18,36,0) 45%)}
+.hero--photo .hero-photo::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);border-radius:inherit}
+body[data-area="home"] .hero--photo .hero-actions{display:flex;flex-wrap:wrap;margin-top:18px}
+body[data-area="home"] .hero--photo .hero-actions a{padding:11px 18px;font-size:.9rem;font-weight:700;letter-spacing:-.01em;backdrop-filter:blur(6px)}
+body[data-area="home"] .hero--photo .hero-actions a.primary{background:linear-gradient(135deg,#1f6fe0,#0c4fb3);border-color:transparent;box-shadow:0 10px 26px rgba(12,79,179,.38)}
+.hero-quick{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:16px;padding-top:14px;border-top:1px solid rgba(214,233,252,.22)}
+.hero-quick a{color:#cfe2f7;font-size:.8rem;text-decoration:none;border-bottom:1px solid transparent}
+.hero-quick a:hover,.hero-quick a:focus-visible{color:#fff;border-bottom-color:#60c6fb}
+
+.journey-grid--photo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.journey-grid--photo .journey-card{display:flex;flex-direction:column;padding:0;overflow:hidden;border-radius:18px;border:1px solid #dbe5f0;background:#fff;
+  box-shadow:0 1px 2px rgba(16,42,67,.05),0 14px 34px -18px rgba(16,42,67,.28);transition:transform .25s ease,box-shadow .25s ease}
+.journey-grid--photo .journey-card:hover,.journey-grid--photo .journey-card:focus-visible{transform:translateY(-3px);box-shadow:0 2px 4px rgba(16,42,67,.06),0 22px 44px -20px rgba(16,42,67,.38)}
+.journey-photo{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#dfe8f2;transition:transform .6s ease}
+.journey-grid--photo .journey-card:hover .journey-photo{transform:scale(1.03)}
+.journey-body{padding:18px 20px 20px;display:flex;flex-direction:column;gap:6px;flex:1}
+.journey-grid--photo .journey-card small{color:#1663c4;font-weight:700;letter-spacing:.02em}
+.journey-grid--photo .journey-card h3{margin:2px 0;font-size:1.22rem;color:#0f2742;letter-spacing:-.03em}
+.journey-grid--photo .journey-card p{margin:0;color:#56708c;font-size:.9rem;line-height:1.62}
+.journey-grid--photo .journey-card strong{margin-top:auto;padding-top:8px;color:#0c4fb3;font-size:.9rem}
+.journey-sub{font-weight:600;color:#26466b}
+
+.learning-link{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:16px;padding:16px 20px;border-radius:16px;
+  background:linear-gradient(120deg,#0d2a4c 0%,#11406f 55%,#166a7a 100%);color:#e9f3ff}
+.learning-link>div{flex:1 1 260px}
+.learning-link small{display:block;color:#9fd8ec;font-weight:700;letter-spacing:.04em;font-size:.74rem}
+.learning-link p{margin:2px 0 0;font-size:.92rem;line-height:1.5}
+.learning-link a{color:#fff;text-decoration:none;font-weight:700;font-size:.86rem;padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.35);white-space:nowrap}
+.learning-link a:hover,.learning-link a:focus-visible{background:rgba(255,255,255,.12)}
+
+@media (max-width:720px){
+  .journey-grid--photo{grid-template-columns:1fr}
+  .hero--photo .hero-photo-img{object-position:70% 30%}
+  .hero--photo::before{background:linear-gradient(180deg,rgba(5,20,40,.55) 0%,rgba(5,20,40,.88) 48%,rgba(5,20,40,.96) 100%)}
+  body[data-area="home"] .hero--photo .hero-actions a{flex:1 1 100%;text-align:center}
+}
+@media (prefers-reduced-motion:reduce){.journey-grid--photo .journey-card,.journey-photo{transition:none}.journey-grid--photo .journey-card:hover{transform:none}}
+body[data-area="home"] .hero--photo .ekodi-mission-statement{background:rgba(255,255,255,.1)!important;border:1px solid rgba(255,255,255,.24)!important;border-radius:14px;backdrop-filter:blur(8px)}
+body[data-area="home"] .hero--photo .ekodi-mission-label{color:#9fd8ec!important}
+body[data-area="home"] .hero--photo .ekodi-mission-statement p{color:#eef5ff!important}
