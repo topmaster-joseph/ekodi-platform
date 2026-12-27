@@ -89,8 +89,8 @@ function fakeDb({member=false}={}){
             const items=[...events.values()].filter(x=>x.meeting_date>=a[1]&&x.meeting_date<a[2]&&
               (a[3]==='all'||x.meeting_date.slice(0,4)===a[4])&&
               (a[5]==='all'||x.meeting_date.slice(5,7)===a[6])&&
-              x.meeting_date<a[7]).sort((left,right)=>right.meeting_date.localeCompare(left.meeting_date));
-            return {results:items.slice(0,a[8])};
+              x.meeting_date<a[7]&&(a[8]===0||x.title!=='토요 성경토론과 함께하는 식사')).sort((left,right)=>right.meeting_date.localeCompare(left.meeting_date));
+            return {results:items.slice(0,a[9])};
           }
           if(sql.includes('FROM ekodi_mission_saturday_replies')){
             return {results:[...replies.values()].filter(item=>item.meeting_date===this.args[1]).sort((a,b)=>a.id-b.id)};
@@ -259,6 +259,9 @@ test('registration history includes the first 2024-02-03 Saturday and remains pa
   assert.equal(all.length,48,'Saturdays 2024-02-03 through 2024-12-28 inclusive');
   assert.equal(all.at(-1).time,'11:00');
   assert.equal(all.at(-1).venue,'에코디교회');
+  const special=await (await handleSiteBoardRequest(new Request(api+'?special=1&limit=24'),e)).json();
+  assert.equal(special.special,true);
+  assert.ok(special.items.every(item=>item.title!=='토요 성경토론과 함께하는 식사'));
   const october=await (await handleSiteBoardRequest(new Request(api+'?year=2024&month=02'),e)).json();
   assert.equal(october.items.length,4,'February 2024 contains four Saturdays, starting 2024-02-03');
   assert.equal(october.items.at(-1).date,'2024-02-03');
