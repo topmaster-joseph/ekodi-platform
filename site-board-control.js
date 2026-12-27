@@ -1,7 +1,7 @@
 import { principalFromSupabaseRequest } from './ekodi-principal.js';
 import { isChristmasMessagePath, handleChristmasMessages } from './christmas-2026-message-board.js';
 import { syncApprovedChurchWeeklyNotices } from './church-monthly-official-news.js';
-import { MISSION_YEAREND_SATURDAY, handleMissionSaturdayEvent, isMissionSaturdayEventPath, purgeMissionEventRsvps } from './mission-saturday-event.js';
+import { MISSION_YEAREND_SATURDAY, handleMissionSaturdayEvent, isMissionSaturdayEventPath, missionSaturdayGuestJoin, purgeMissionEventRsvps } from './mission-saturday-event.js';
 
 const CENTRAL_SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const CENTRAL_PUBLISHABLE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
@@ -701,7 +701,7 @@ async function missionSaturdayParticipation(request,env,instance,who,method){
       ON override.board_id=? AND override.meeting_date=? AND override.person_id=people.person_id
     WHERE COALESCE(override.attendance,'join')='join'`)
       .bind(instance.board_id,instance.board_id,date,instance.board_id,date).first();
-    response.managerSummary={privatePlannedJoin:Number(count?.n||0),verifiedAttendanceNotIncluded:true};
+    response.managerSummary={privatePlannedJoin:Number(count?.n||0)+await missionSaturdayGuestJoin(env,instance.board_id,date),verifiedAttendanceNotIncluded:true};
   }
   return boardJson(instance,response);
 }
@@ -904,7 +904,7 @@ export async function missionSaturdayPublicSummary(env,boardId,date){
   const comments=await env.DB.prepare(`SELECT COUNT(*) AS n FROM ekodi_mission_saturday_replies
     WHERE board_id=? AND meeting_date=? AND status='published' AND length(trim(COALESCE(body,'')))>0`)
     .bind(boardId,date).first();
-  return {plannedJoin:Number(planned?.n||0),comments:Number(comments?.n||0)};
+  return {plannedJoin:Number(planned?.n||0)+await missionSaturdayGuestJoin(env,boardId,date),comments:Number(comments?.n||0)};
 }
 async function missionSaturdayBoard(request,env,instance,who,method){
   const today=missionKstToday(),date=missionSaturdayFor(today);
@@ -1119,7 +1119,7 @@ export async function handleSiteBoardRequest(request,env){
     // Public application form: the module itself decides what a guest, an account and a manager may do.
     const today=missionKstToday();
     await missionEnsureWeeklyDates(env,instance.board_id,today,missionSaturdayFor(today));
-    return handleMissionSaturdayEvent(request,env,{sub,who,instance,
+    return handleMissionSaturdayEvent(request,env,{sub,who,instance,regularDate:missionSaturdayFor(today),
       audit:(action,target,detail)=>audit(env,instance,who,action,'saturday',target,detail),
       displayName:()=>displayNameOf(env,instance,who.personId)});
   }

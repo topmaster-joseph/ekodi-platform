@@ -407,13 +407,16 @@
       if(!response.ok)throw new Error('회원정보를 불러오지 못했습니다. 직접 입력해 주세요.');
       return response.json();
     };
-    const [profile,contact]=await Promise.all([
-      getSelf('get_my_public_profile'),getSelf('get_my_identity_share_config')
+    // 본인이 적어 둔 공통 회원정보(/my/profile)를 먼저, 없으면 명함 정보를 쓴다. 하나가 실패해도 나머지로 채운다.
+    const settled=await Promise.allSettled([
+      getSelf('get_my_public_profile'),getSelf('get_my_identity_share_config'),getSelf('ekodi_profile_me')
     ]);
+    if(settled.every(item=>item.status==='rejected'))throw settled[0].reason;
+    const [profile,contact,shared]=settled.map(item=>item.status==='fulfilled'?item.value:null);
     if(!verifiedToken||verifiedToken!==accessToken)throw new Error('로그인 상태가 변경되었습니다. 다시 확인해 주세요.');
     return Object.freeze({
-      name:String(profile?.display_name||'').trim().slice(0,80),
-      phone:String(contact?.phone||'').trim().slice(0,40),
+      name:String(shared?.profile?.name||profile?.display_name||'').trim().slice(0,80),
+      phone:String(shared?.profile?.phone||contact?.phone||'').trim().slice(0,40),
       email:String(contact?.email||'').trim().slice(0,254)
     });
   }
