@@ -76,7 +76,7 @@ alter table public.store_labor_months enable row level security;
 alter table public.store_staff_events enable row level security;
 revoke all on public.store_staff, public.store_staff_wages, public.store_staff_shifts,
   public.store_staff_months, public.store_labor_months, public.store_staff_events
-  from public, anon, authenticated;
+  from public, anon, authenticated, service_role;
 
 -- 매장 관리자 확인. 아니면 예외. 내부 함수라 누구에게도 실행 권한을 주지 않는다.
 create or replace function public.store_staff_require_store(p_slug text)
