@@ -12,13 +12,15 @@ test('Mission archive preserves past activities while homepage adds current noti
     read('ekodimission-stories.page'),read('ekodimission-history.page'),read('ekodimission-partners.page'),
     read('ekodimission-vision.page')
   ]);
-  for(const year of ['2018','2021','2022','2023','2024','2025','2026'])assert.match(activities,new RegExp('data-year="'+year+'"'));
+  for(const year of ['2021','2022','2023','2024','2025','2026'])assert.match(activities,new RegExp('data-year="'+year+'"'));
   for(const anchor of ['2018','2023','2025','2026'])assert.ok(history.includes('id="history-'+anchor+'"'));
-  assert.ok((activities.match(/data-activity-item/g)||[]).length>=14);
+  assert.ok((activities.match(/data-activity-item/g)||[]).length>=13);
   assert.ok(activities.includes("2026 제주 여름캠프"));
   assert.ok(activities.includes("2022 서울 공동체 여행"));
   assert.ok(!activities.includes('datetime="2018-08-13"'),"Conflicting founding day must not be asserted");
-  assert.match(activities,/data-year="2018" data-month=""[\s\S]*?<time datetime="2018">/,"Unknown founding month must not be indexed as August");
+  // 2026-12-27 소유자 지시(중복 제거): 설립·명칭 채택은 연혁에만 둔다.
+  assert.doesNotMatch(activities,/무안지부 설립|명칭 채택/);
+  assert.match(history,/무안지부 설립/);assert.match(history,/명칭 채택/);
   assert.ok(!home.includes('RECENT ACTIVITY · 2026'));
   assert.ok(home.includes('이번 주 토요모임'));
   assert.ok(home.includes('data-mission-saturday'));
@@ -40,10 +42,9 @@ test('Mission archive preserves past activities while homepage adds current noti
 test('Mission activity archive remains newest-first and filterable by calendar year',async()=>{
  const html=await read('ekodimission-activities.page');
  const dates=[...html.matchAll(/<time datetime="(\d{4}(?:-\d{2}(?:-\d{2})?)?)"/g)].map(m=>m[1]);
- assert.ok(dates.length>=14);
+ assert.ok(dates.length>=13);
  assert.deepEqual(dates,[...dates].sort().reverse());
  assert.ok(html.includes('<time datetime="2023-10"><strong>10월</strong>'),'Unknown exact day must not be invented');
- assert.ok(html.includes('<time datetime="2018"><strong>2018</strong>'),'Contradictory founding month/day must not be invented');
  assert.ok(html.includes('<time datetime="2023-11"><strong>11월</strong>'),'Unknown exact day must not be invented');
  for(const section of html.split('<article class="mission-activity-row').slice(1)){
   assert.ok(section.includes('data-activity-item'));

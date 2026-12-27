@@ -106,7 +106,7 @@ test('public Mission site routes editorial GET and POST with no token disclosure
 test('every static public activity row has a stable key; edits require tenant operator and audit',async()=>{
   const page=await read('space/ekodimission-activities.page');
   const articles=[...page.matchAll(/<article\b[^>]*\bdata-activity-item\b[^>]*>/g)];
-  assert.ok(articles.length>=15);
+  assert.ok(articles.length>=13);
   for(const item of articles)assert.match(item[0],/data-activity-key="[a-z0-9-]+"/);
   const migration=await read('supabase/migrations/20261103090000_mission_activity_inline_editor.sql');
   for(const guard of ['public.activity_is_workspace_operator(v_tenant_id)','auth.uid() is null','enable row level security',

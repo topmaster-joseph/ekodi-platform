@@ -373,7 +373,7 @@ test('Sunday headline, live rollover, history browser and first-party asset rema
  assert.match(client,/refreshAfterDayChange/);
  assert.match(history,/data-saturday-history-more/);
  assert.match(activities,/data-mission-saturday-history/);
- assert.match(activities,/2024년 2월 3일부터/);
+ assert.doesNotMatch(activities+history,/2024년 2월 3일부터|지난 모임 일정'|일정 기록/,'행마다 같은 문구를 반복하지 않는다');
  assert.match(worker,/\/ekodimission\/assets\/saturday-history.js/);
 });
 
