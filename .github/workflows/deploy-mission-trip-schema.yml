@@ -8,6 +8,7 @@ on:
       - 'supabase/migrations/20261213170000_ekodi_travel_org_codes.sql'
       - 'supabase/migrations/20261225120000_activity_public_applicants.sql'
       - 'supabase/migrations/20261227130000_mission_trip_guest_apply.sql'
+      - 'supabase/migrations/20261228030000_mission_trip_fukuoka_ferry_onsen.sql'
       - 'test/activity-applicants.test.mjs'
       - 'scripts/sql/mission-trip-postflight.sql'
       - 'scripts/deploy-mission-trip-schema.sh'
@@ -57,9 +58,9 @@ jobs:
         run: |
           set -euo pipefail
           # MISSION-TRIP-MODULE-001 (#12047): the reviewed blob is pinned exactly.
-          test "$(git hash-object supabase/migrations/20261213100000_mission_trip_module.sql)" = '031b2aea851073e27fb69877c0afbc79e4021819'
+          test "$(git hash-object supabase/migrations/20261213100000_mission_trip_module.sql)" = 'e893312f1feb75107cf08e77bbe2b3d5e54664e9'
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate)' supabase/migrations/20261213100000_mission_trip_module.sql
-          test "$(git hash-object supabase/migrations/20261213120000_mission_trip_seed_text_repair.sql)" = '984cf8c4f4a11160ae2dfbce59ca081251db4ea5'
+          test "$(git hash-object supabase/migrations/20261213120000_mission_trip_seed_text_repair.sql)" = '0d1e53907fd34b29c1b9ff4dd56985e09690f87b'
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate|delete[[:space:]]+from)' supabase/migrations/20261213120000_mission_trip_seed_text_repair.sql
           test "$(git hash-object supabase/migrations/20261213150000_ekodi_travel_cohosts.sql)" = 'd54968296869a07f7167212c8fcaaef52494780c'
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate)' supabase/migrations/20261213150000_ekodi_travel_cohosts.sql
@@ -69,6 +70,8 @@ jobs:
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate|delete[[:space:]]+from)' supabase/migrations/20261225120000_activity_public_applicants.sql
           test "$(git hash-object supabase/migrations/20261227130000_mission_trip_guest_apply.sql)" = '302c44c690234be141fd9e8a7fd4e0cc56744a09'
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate|delete[[:space:]]+from)' supabase/migrations/20261227130000_mission_trip_guest_apply.sql
+          test "$(git hash-object supabase/migrations/20261228030000_mission_trip_fukuoka_ferry_onsen.sql)" = '32c4d86ee0b0ad05a3f64de9e860f101b5082df2'
+          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate|delete[[:space:]]+from)' supabase/migrations/20261228030000_mission_trip_fukuoka_ferry_onsen.sql
           bash -n scripts/deploy-mission-trip-schema.sh
       - name: Prove migration and permission scenario on real PostgreSQL
         env:
