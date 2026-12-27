@@ -1,0 +1,23 @@
+/* EKODI-PHOTO-001 · EKODI-MOBILE-COMPACT-001 */
+body.my-subpage main.ph-main{width:var(--my-content-width,min(1120px,calc(100vw - 16px)));max-width:none;padding-inline:0;margin-inline:auto;display:grid;gap:10px;min-width:0;padding-block:10px 24px}
+.ph-main h1{margin:0;font-size:1.35rem}.ph-main h2,.ph-dialog h2{margin:6px 0 0;font-size:1.05rem}.ph-main p,.ph-dialog p{margin:0;line-height:1.5;word-break:keep-all;overflow-wrap:break-word}
+.ph-status.ok{color:#18794e}.ph-status.err{color:#c62a2f}.ph-muted{color:#5b6472;font-size:.9rem}
+.ph-main [hidden]{display:none!important}
+.ph-main .primary,.ph-main .ghost,.ph-dialog .primary,.ph-dialog .ghost{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid #1f3c88;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;box-sizing:border-box}
+.ph-main .primary,.ph-dialog .primary{background:#1f3c88;color:#fff}.ph-main .ghost,.ph-dialog .ghost{background:#fff;color:#1f3c88}.ph-main .danger{color:#c62a2f;border-color:#c62a2f}
+.ph-main button:disabled,.ph-dialog button:disabled{opacity:.5;cursor:default}.ph-login{justify-self:start}
+.ph-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.ph-tabs button{min-height:44px;border:1px solid #b8c0cc;background:#fff;color:inherit;border-radius:10px;padding:6px 4px;font:inherit;font-weight:600;cursor:pointer}.ph-tabs button[aria-selected=true]{background:#1f3c88;border-color:#1f3c88;color:#fff}
+.ph-panel{display:grid;gap:10px;min-width:0}.ph-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}.ph-row input{flex:1 1 180px;min-width:0}
+.ph-main input,.ph-main select{min-height:44px;font:inherit;max-width:100%;box-sizing:border-box}
+.ph-guide{margin:0;display:grid;gap:8px}.ph-guide dt{font-weight:700}.ph-guide dd{margin:0;line-height:1.5;word-break:keep-all}
+.ph-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:4px}
+.ph-grid li{position:relative;aspect-ratio:1;background:#e8ebf0;border-radius:6px;overflow:hidden}.ph-open{display:block;width:100%;height:100%;padding:0;border:0;background:none;cursor:pointer}.ph-open img{display:block;width:100%;height:100%;object-fit:cover}
+.ph-pick{position:absolute;top:0;right:0;width:44px;height:44px;display:grid;place-items:center;cursor:pointer}.ph-grid .ph-pick input{width:22px;height:22px;min-height:0;margin:0;accent-color:#1f3c88}.ph-grid li:has(input:checked){outline:3px solid #1f3c88;outline-offset:-3px}
+.ph-open:focus-visible{outline:3px solid #1f3c88;outline-offset:-3px}
+.ph-select{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid #b8c0cc;border-radius:10px;padding:8px;background:#fff}
+.ph-albums{list-style:none;margin:0;padding:0;display:grid;gap:8px}.ph-albums li{border:1px solid #d3d9e2;border-radius:10px;padding:10px;display:grid;gap:8px;min-width:0}.ph-albums strong{overflow-wrap:anywhere}
+.ph-check{display:flex;gap:8px;align-items:flex-start;line-height:1.5;margin-block:8px}.ph-check input{width:22px;height:22px;min-height:0;flex:none;margin:0}
+.ph-dialog{width:min(960px,calc(100vw - 16px));max-width:none;max-height:calc(100dvh - 16px);box-sizing:border-box;border:1px solid #b8c0cc;border-radius:12px;padding:10px}.ph-dialog>img{display:block;max-width:100%;max-height:calc(100dvh - 110px);margin:0 auto 8px}#shareDialog{max-width:480px}
+@media(max-width:480px){.ph-tabs{grid-template-columns:repeat(2,1fr)}}
+/* 머리글이 제목을 가리지 않게 문서 흐름 안에 둔다 */
+body[data-ekodi-ui=USER][data-ekodi-feature=photo-platform] .topbar.my-comfort-header{position:static!important}
