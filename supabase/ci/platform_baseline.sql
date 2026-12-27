@@ -114,6 +114,39 @@ create table if not exists public.site_access_registry (
   unique (email, site_key, tenant_id, role)
 );
 
+-- Mirrors the existing production table (created before the migration cutover);
+-- 20261215160000_operator_online_application_alerts.sql reads it.
+create table if not exists public.site_access_requests (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  email text not null,
+  site_key text not null,
+  tenant_id uuid references public.tenants(id) on delete cascade,
+  requested_role public.app_role not null default 'member',
+  status text not null default 'pending'
+    check (status in ('pending','approved','rejected','withdrawn')),
+  applicant_note text,
+  admin_note text,
+  reviewed_by uuid references auth.users(id),
+  requested_at timestamptz not null default now(),
+  reviewed_at timestamptz,
+  requested_plan text not null default 'standard',
+  business_name text,
+  contact_phone text,
+  business_number text
+);
+
+-- CGMA tables read by the same alert function (production-only, created outside
+-- the repository migrations). Only the columns that function reads are mirrored.
+create table if not exists public.cgma_assembly_2026 (id integer primary key, attendance jsonb not null default '{}'::jsonb);
+create table if not exists public.cgma_ai_edu_2026_applications (id uuid primary key default gen_random_uuid(), created_at timestamptz not null default now());
+create table if not exists public.cgma_festival_2026_booth (receipt uuid primary key default gen_random_uuid(), created_at timestamptz not null default now());
+create table if not exists public.cgma_festival_2026_coupon_merchant (receipt uuid primary key default gen_random_uuid(), created_at timestamptz not null default now(), intake_source text);
+alter table public.cgma_assembly_2026 enable row level security;
+alter table public.cgma_ai_edu_2026_applications enable row level security;
+alter table public.cgma_festival_2026_booth enable row level security;
+alter table public.cgma_festival_2026_coupon_merchant enable row level security;
+
 create table if not exists public.identity_challenges (
   nonce_hash text primary key,
   expires_at timestamptz not null,
@@ -199,4 +232,5 @@ alter table public.stores enable row level security;
 alter table public.store_members enable row level security;
 alter table public.orders enable row level security;
 alter table public.site_access_registry enable row level security;
+alter table public.site_access_requests enable row level security;
 alter table public.identity_challenges enable row level security;

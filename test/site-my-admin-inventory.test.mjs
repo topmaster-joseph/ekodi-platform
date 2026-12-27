@@ -28,8 +28,8 @@ test('store controls match the store engine and never cross sites',()=>{
   for(const key of ['bbqcg','pizzamaru','yogurt']){
     const base='/'+key+'/admin';
     const list=items(key,base,'store_owner').filter(i=>i.key!=='sosik');
-    // STORE-STAFF-PAYROLL-001: 「직원 · 급여」는 비비큐 무안청계점에만 있다.
-    assert.deepEqual(list.map(i=>i.key).sort(),key==='bbqcg'?sections:sections.filter(k=>k!=='staff'));
+    // STORE-STAFF-PAYROLL-001: 「직원 · 급여」는 비비큐·피자마루 공동 근무표다.
+    assert.deepEqual(list.map(i=>i.key).sort(),key!=='yogurt'?sections:sections.filter(k=>k!=='staff'));
     for(const i of list)assert.equal(i.href,base+'/'+i.key+'?embed=my');
   }
 });

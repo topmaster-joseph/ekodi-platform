@@ -62,6 +62,13 @@ export const EDOC_PROFILES=Object.freeze({
     roles:Object.freeze(['서기','감사','이사장']),
     required:Object.freeze([['총회 의사록','창립총회·정기총회 의사록'],['이사회 의사록','이사회 의사록'],['조합원 가입·출자','조합원 가입·출자 확인']]),
   }),
+  // STORE-STAFF-CONTRACT-001: 비비큐 무안청계점·피자마루 목포대점 공동 근무표의 근로계약서.
+  bbqcg:Object.freeze({
+    label:'비비큐 무안청계점',
+    categories:Object.freeze(['근로계약서','계약·협약','위생·안전','회계·정산','기타']),
+    roles:Object.freeze(['근로자','사업주']),
+    required:Object.freeze([['근로계약서','직원 근로계약서']]),
+  }),
   mnubiz:Object.freeze({
     label:'국립목포대학교 경영동문회',
     categories:Object.freeze(['회의록','회비·결산','행사 계획·결과','공문','기타']),
