@@ -97,3 +97,9 @@ test('minutes and officers are published once, by date, and hold no private numb
   assert.equal(m.eventOn, '2026-12-26'); assert.match(m.body, /166평/); assert.match(p.body, /개발위원장: 박석한/); assert.match(p.body, /이장: 확인 후 등록/);
   assert.doesNotMatch(sql, /\b01\d-?\d{3,4}-?\d{4}\b|계좌/);
 });
+
+test('village headers show one resident login, and name plus logout once signed in', () => {
+  for (const p of ['dorim3/index.html', 'space/index.html', 'dorim3/my/index.html']) { const head = read('community/villages/' + p).match(/<header[\s\S]*?<\/header>/)[0]; assert.equal((head.match(/로그인/g) || []).length, 1, p); assert.match(head, /class="village-my-entry" data-ekodi-page-login/); }
+  assert.match(read('shell/unified-user-auth.js'), /\[data-ekodi-page-login\]/);
+  const live = read('community/villages/live.js'); assert.match(live, /village-pass-logout/); assert.match(live, /resident-logout/);
+});
