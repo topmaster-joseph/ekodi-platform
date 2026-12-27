@@ -651,3 +651,55 @@ main.subpage .sub-hero>p:last-child{font-size:.92rem;line-height:1.5;margin:0}
   .mission-activity-row:not(:has(a.mission-activity-detail-button)) .mission-activity-row-actions{grid-column:3}
 }
 @media(max-width:520px){.mission-tab-link{flex:1 1 29%;padding:.5rem .55rem;font-size:.82rem}}
+
+/* MISSION-STICKY-TABS-001 (2026-12-27 소유자 지시): 탭은 한 줄 밑줄형, 스크롤해도 머리글 바로 아래 고정.
+   공통 모바일 규칙이 [role=tablist]에 !important로 상자 단추를 입히므로 :not(#_)로만 우선순위를 올려 되돌린다. */
+.mission-content-tabs:not(#_){position:sticky;top:var(--mission-sticky-top,0px);z-index:40;display:flex!important;flex-wrap:nowrap!important;gap:0!important;margin:0 0 .5rem;padding:0!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:none;border:0;background:rgba(247,243,234,.97);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 1px 0 var(--line),0 8px 14px -12px rgba(23,32,25,.4)}
+.mission-content-tabs:not(#_) :is(button,a){position:relative;flex:1 1 auto!important;display:inline-flex;align-items:center;justify-content:center;min-height:46px!important;margin:0;padding:0 .7rem!important;border:0!important;border-radius:0!important;background:none!important;color:var(--muted);font:700 .95rem/1.2 system-ui,-apple-system,"Noto Sans KR",sans-serif!important;letter-spacing:-.02em;white-space:nowrap!important;text-decoration:none;cursor:pointer}
+.mission-content-tabs:not(#_) :is(button,a):hover{color:var(--accent)}
+.mission-content-tabs:not(#_) button[aria-selected="true"]{color:var(--accent);font-weight:850!important}
+.mission-content-tabs:not(#_) button[aria-selected="true"]::after{content:"";position:absolute;left:16%;right:16%;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--accent)}
+.mission-content-tabs:not(#_) :is(button,a):focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+.mission-home-switcher:not(#_),.mission-activity-hub:not(#_){padding-top:0!important}
+.mission-subtabs:not(#_){display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px!important;margin:.55rem 0;padding:3px!important;border-radius:.8rem;background:rgba(49,92,70,.09)}
+.mission-subtabs:not(#_) button{min-height:36px!important;padding:0 .4rem!important;border:0!important;border-radius:.62rem!important;background:none;color:var(--muted);font:750 .86rem/1.2 system-ui,-apple-system,"Noto Sans KR",sans-serif!important;cursor:pointer}
+.mission-subtabs:not(#_) button[aria-selected="true"]{background:#fffdf8;color:var(--accent);box-shadow:0 1px 4px rgba(23,32,25,.16)}
+.mission-subtabs:not(#_) button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#mission-tabs,#saturday{scroll-margin-top:var(--mission-sticky-top,0px)}
+[data-mission-subtab-panel][hidden]{display:none!important}
+.mission-saturday-card.is-event [data-mission-subtab-panel="guide"][hidden]{display:block!important}
+.mission-home-current .section-heading .eyebrow{display:none}
+.mission-home .mission-home-current{padding:.2rem 0 .8rem}
+.mission-home-current .section-heading{margin:0 0 .4rem}
+.mission-home .mission-home-current .section-heading h2{margin:0;font-size:1.1rem}
+.mission-home-current .mission-saturday-card .mission-saturday-date{min-height:0;padding:.55rem .95rem!important;background:linear-gradient(120deg,#22463a,#315c46 60%,#4a7a5f)}
+.mission-home-current .activity-copy{padding:.8rem .95rem 1rem!important}
+.mission-home-current .activity-copy>.tag{margin:0;font-size:.74rem}
+.mission-home-current .activity-copy>p:not(.tag):not(:has(+ .mission-saturday-actions)){display:none}
+.mission-saturday-feedback{margin-top:.5rem;padding-top:.5rem}
+.mission-saturday-feedback-head{flex-wrap:nowrap}
+.mission-saturday-feedback-head h4{font-size:.92rem}
+.mission-saturday-feedback-head h4{margin-right:auto}
+.mission-saturday-feedback-head .mission-share-button{min-height:34px;padding:.25rem .8rem}
+.mission-private-rsvp{margin:0!important;padding:.7rem .8rem!important}
+.mission-private-rsvp-title h5{margin:0!important}
+.mission-private-recurring{margin:.35rem 0!important;padding:0!important;min-height:0!important;line-height:1.4}
+.mission-private-recurring small{display:block;color:var(--muted);font-weight:500;font-size:.78rem}
+.mission-private-options{display:grid!important;grid-template-columns:1fr 1fr 1fr 1.5fr;gap:.35rem!important;margin:.45rem 0!important}
+.mission-private-options button{min-width:0;min-height:40px!important;padding:.2rem!important;font-size:.84rem;white-space:nowrap}
+.mission-private-manager{margin:.35rem 0 0!important;padding:.35rem 0 0!important;gap:0 .7rem!important;font-size:.82rem}
+.mission-private-rsvp>[data-mission-participation-status]{margin:.3rem 0 0!important;font-size:.82rem}
+.mission-private-privacy{margin:.2rem 0 0!important;font-size:.78rem}
+.mission-public-reply{margin-top:.5rem;border:1px solid var(--line);border-radius:.8rem;padding:0 .8rem}
+.mission-public-reply:has(form[hidden]){display:none}
+.mission-public-reply summary{padding:.55rem 0;font-size:.86rem;font-weight:750;color:var(--accent);cursor:pointer}
+.mission-public-reply .mission-saturday-form{border:0;padding:0 0 .7rem;background:none}
+.mission-attendance{margin:0}
+.mission-attendance-tabs button{gap:.35em}
+.mission-attendance-note{margin:.3rem 0 0}
+.mission-home .mission-home-board-grid{padding:.2rem 0 .8rem}
+@media(max-width:520px){
+  .mission-content-tabs:not(#_) :is(button,a){min-height:44px!important;padding:0 .2rem!important}
+  .mission-activity-hub .mission-content-tabs:not(#_) :is(button,a){font-size:.79rem!important;letter-spacing:-.045em}
+}
+@media(min-width:900px){.mission-content-tabs:not(#_) :is(button,a){flex:0 1 auto!important;padding:0 1.15rem!important}}

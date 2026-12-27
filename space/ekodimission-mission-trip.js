@@ -8,7 +8,8 @@ const LANGS=['ko','en','ja'];
 let lang=(()=>{const q=new URLSearchParams(location.search).get('lang');if(LANGS.includes(q))return q;try{const v=localStorage.getItem('ekodi.missionTrip.lang');if(LANGS.includes(v))return v}catch{}return'ko'})();
 const UI={
  ko:{loading:'선교여행 정보를 불러오는 중입니다.',failed:'선교여행 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',notFound:'해당 선교여행을 찾을 수 없습니다.',
-  tabs:{proposal:'선교 제안서',schedule:'일정 및 지도',transport:'교통 및 숙박',partners:'현지 협력기관',budget:'예산 및 회계',community:'의견수렴',apply:'참가신청',applicants:'신청현황',prep:'준비현황',education:'교육·안전',prayer:'기도·후원',records:'활동기록',admin:'관리'},
+  groups:{about:'안내',plan:'일정',cost:'비용',talk:'소통',join:'신청',manage:'관리'},required:'필수',guestDone:'신청이 정상 접수되었습니다. 같은 연락처로 이미 신청하셨다면 처음 신청이 그대로 유지됩니다. 변경·취소 문의: ',guestHint:'로그인하지 않아도 신청할 수 있습니다. 성명과 연락처는 꼭 적어 주세요.',
+  tabs:{proposal:'제안서',schedule:'일정·지도',transport:'교통·숙박',partners:'협력기관',budget:'예산·회계',community:'의견',apply:'참가신청',applicants:'신청현황',prep:'준비현황',education:'교육·안전',prayer:'기도·후원',records:'활동기록',admin:'관리'},
   period:'여행기간',fee:'참가비(제안)',capacity:'모집인원',readiness:'준비현황',people:'명',proposed:'제안',confirmed:'확정',negotiating:'협의 중',tbd:'미정',unavailable:'운항 불가',estimate:'추정',
   login:'로그인',loginNeed:'로그인 후 이용할 수 있습니다.',share:'공유하기',copy:'링크 복사',copied:'링크를 복사했습니다.',print:'인쇄 · PDF 저장',
   background:'추진 배경',purpose:'선교 목적과 필요성',values:'네 가지 핵심 가치',audience:'참가 대상',effects:'기대효과',vision:'중장기 일본 선교 비전',history:'변경이력',
@@ -26,6 +27,7 @@ const UI={
   ai:'AI 협업',aiRun:'에코디 AI로 의견 요약·분류 제안 받기',aiNote:'AI 제안은 참고용이며 자동으로 결정되지 않습니다.',aiSave:'제안을 AI 협업 기록에 저장',aiLog:'AI 조사·제안 기록',approved:'관리자 승인',pending:'미승인',exportCsv:'명단 CSV 내려받기',printList:'명단 인쇄',
   seedNotice:'온라인 의견·신청 저장소를 연결하는 중입니다. 지금은 공개 계획안만 열람할 수 있습니다.',list:'선교여행 목록',open:'자세히 보기',noTrips:'공개된 선교여행이 없습니다.'},
  en:{loading:'Loading the mission trip…',failed:'Could not load the trip. Please try again shortly.',notFound:'Trip not found.',
+  groups:{about:'About',plan:'Plan',cost:'Cost',talk:'Talk',join:'Join',manage:'Admin'},required:'required',guestDone:'Your registration was received. If this phone number was already registered, the first registration is kept. To change or cancel: ',guestHint:'No sign-in needed. Name and phone are required.',
   tabs:{proposal:'Proposal',schedule:'Schedule & Map',transport:'Transport & Lodging',partners:'Local Partners',budget:'Budget',community:'Feedback',apply:'Register',applicants:'Applicants',prep:'Preparation',education:'Training & Safety',prayer:'Prayer & Giving',records:'Records',admin:'Admin'},
   period:'Dates',fee:'Fee (proposed)',capacity:'Capacity',readiness:'Readiness',people:'',proposed:'Proposed',confirmed:'Confirmed',negotiating:'In talks',tbd:'TBD',unavailable:'Unavailable',estimate:'Estimate',
   login:'Sign in with EKODI',loginNeed:'Please sign in to continue.',share:'Share',copy:'Copy link',copied:'Link copied.',print:'Print / PDF',
@@ -44,6 +46,7 @@ const UI={
   ai:'AI collaboration',aiRun:'Ask EKODI AI to summarize feedback',aiNote:'AI output is a proposal only; nothing is decided automatically.',aiSave:'Save proposal to AI log',aiLog:'AI research & proposals',approved:'Approved',pending:'Not approved',exportCsv:'Download CSV',printList:'Print list',
   seedNotice:'The online feedback store is connecting. The public plan is readable now.',list:'Mission trips',open:'Open',noTrips:'No public trips.'},
  ja:{loading:'宣教旅行の情報を読み込んでいます。',failed:'情報を読み込めませんでした。しばらくして再度お試しください。',notFound:'該当する宣教旅行が見つかりません。',
+  groups:{about:'案内',plan:'日程',cost:'費用',talk:'交流',join:'申込',manage:'管理'},required:'必須',guestDone:'お申し込みを受け付けました。同じ連絡先で既にお申し込みの場合は、最初のお申し込みが維持されます。変更・取消：',guestHint:'ログインなしで申し込めます。氏名と連絡先は必須です。',
   tabs:{proposal:'提案書',schedule:'日程・地図',transport:'交通・宿泊',partners:'現地協力機関',budget:'予算・会計',community:'意見募集',apply:'参加申込',applicants:'申込状況',prep:'準備状況',education:'研修・安全',prayer:'祈り・献金',records:'活動記録',admin:'管理'},
   period:'期間',fee:'参加費（案）',capacity:'募集人数',readiness:'準備状況',people:'名',proposed:'提案',confirmed:'確定',negotiating:'協議中',tbd:'未定',unavailable:'運航なし',estimate:'推定',
   login:'エコディでログイン',loginNeed:'ログインしてご利用ください。',share:'共有',copy:'リンクをコピー',copied:'コピーしました。',print:'印刷・PDF',
@@ -74,13 +77,15 @@ const token=()=>window.EKODIMissionAuth?.getToken?.()||'';
 const loginUrl=()=>window.EKODIMissionAuth?.loginUrl||('/auth/?site=mission&return_to='+encodeURIComponent(location.href));
 
 async function api(action,payload={}){
-  const bearer=token();if(!bearer){const e=new Error(t('loginNeed'));e.code='AUTH';throw e}
-  const r=await fetch(`${API}/${encodeURIComponent(SLUG)}`,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+bearer},body:JSON.stringify({action,...payload})});
+  // Only a new application may be sent without a login (server and database enforce the same rule).
+  const bearer=token();if(!bearer&&action!=='apply'){const e=new Error(t('loginNeed'));e.code='AUTH';throw e}
+  const r=await fetch(`${API}/${encodeURIComponent(SLUG)}`,{method:'POST',headers:{'content-type':'application/json',...(bearer?{authorization:'Bearer '+bearer}:{})},body:JSON.stringify({action,...payload})});
   const d=await r.json().catch(()=>({}));if(!r.ok||d.ok===false){const e=new Error(errText(d.error)||t('failed'));e.code=d.error;throw e}return d;
 }
 function errText(code){const map={MISSION_TRIP_AUTH_REQUIRED:t('loginNeed'),PLAN_REVISION_CONFLICT:t('conflict'),PRIVACY_CONSENT_REQUIRED:lang==='ko'?'개인정보 수집·이용 동의가 필요합니다.':'Consent is required.',
   NAME_REQUIRED:lang==='ko'?'성명을 2자 이상 입력해 주세요.':'Please enter your name.',PHONE_INVALID:lang==='ko'?'연락처를 확인해 주세요.':'Check the phone number.',EMAIL_INVALID:lang==='ko'?'이메일을 확인해 주세요.':'Check the email.',
   APPLICATION_CLOSED:lang==='ko'?'지금은 신청을 받지 않습니다.':'Registration is closed.',POST_RATE_LIMITED:lang==='ko'?'오늘 작성 가능한 글 수를 넘었습니다.':'Daily post limit reached.',
+  GUEST_RATE_LIMIT:lang==='ko'?'지금 신청이 많습니다. 잠시 후 다시 시도해 주세요.':'Too many requests. Please try again later.',
   MISSION_TRIP_FORBIDDEN:t('adminOnly'),mission_trip_unavailable:t('seedNotice'),POST_BODY_INVALID:lang==='ko'?'내용을 2자 이상 입력해 주세요.':'Please write at least 2 characters.'};return map[code]||''}
 function flash(target,msg,ok=true){const p=h('p',{class:'mt-flash'+(ok?'':' bad'),role:'status',text:msg});target.prepend(p);setTimeout(()=>p.remove(),5000)}
 function chip(kind,label){return h('span',{class:`mt-chip ${kind}`,text:label})}
@@ -113,10 +118,9 @@ function openJsonEditor(sectionKey){
 // ── header ──
 function renderHero(){
   const b=plan().basic||{};
-  hero.replaceChildren(...[h('p',{class:'mt-eyebrow',text:'EKODI MISSION TRIPS'}),h('h1',{text:tx(b.title)}),
-    h('p',{class:'mt-theme',text:tx(b.theme)}),b.verse?h('blockquote',{class:'mt-verse'},h('p',{text:tx(b.verse.text)}),h('cite',{text:tx(b.verse.ref)})):null,
-    h('p',{class:'mt-org',text:tx(b.organizer)}),
-    h('div',{class:'mt-stage'},chip('stage',tx(b.stageLabel)||t('proposed')),h('span',{text:tx(b.proposalNotice)})),
+  hero.replaceChildren(...[h('div',{class:'mt-stage'},chip('stage',tx(b.stageLabel)||t('proposed')),h('span',{class:'mt-theme',text:tx(b.theme)})),h('h1',{text:tx(b.title)}),
+    b.verse?h('blockquote',{class:'mt-verse'},h('p',{text:tx(b.verse.text)}),h('cite',{text:tx(b.verse.ref)})):null,
+    h('p',{class:'mt-notice',text:tx(b.proposalNotice)}),
     data.source==='bundled-seed'?h('p',{class:'mt-flash bad',text:t('seedNotice')}):null].filter(Boolean));
   const budget=computeBudget(plan().budget||{});const r=readiness();
   const stats=data.stats||{};
@@ -138,12 +142,17 @@ function computeBudget(b,override={}){
 
 // ── tabs ──
 const TAB_KEYS=['proposal','schedule','transport','partners','budget','community','apply','applicants','prep','education','prayer','records'];
+// 열두 메뉴를 다섯 갈래로 묶어 한 줄에 모두 보이게 한다(2026-12-27 소유자 지시). 주소(#키)는 그대로다.
+const TAB_GROUPS=[['about',['proposal','partners','prep','education']],['plan',['schedule','transport']],['cost',['budget']],['talk',['community','prayer','records']],['join',['apply','applicants']]];
+const lastInGroup={};
 function renderTabs(){
-  const keys=[...TAB_KEYS,...(isOp()?['admin']:[])];
-  tabsEl.replaceChildren(...keys.map(k=>h('button',{type:'button',role:'tab','aria-selected':String(k===active),class:k===active?'on':'',onclick:()=>go(k)},t('tabs.'+k))));
+  const groups=[...TAB_GROUPS,...(isOp()?[['manage',['admin']]]:[])];
+  const current=groups.find(([,keys])=>keys.includes(active))||groups[0];lastInGroup[current[0]]=active;
+  tabsEl.replaceChildren(...[h('div',{class:'mt-tabrow'},...groups.map(([g,keys])=>{const on=g===current[0];return h('button',{type:'button','aria-current':on?'true':null,class:on?'on':'',onclick:()=>go(lastInGroup[g]||keys[0])},t('groups.'+g))})),
+    current[1].length>1?h('div',{class:'mt-subrow'},...current[1].map(k=>h('button',{type:'button','aria-current':k===active?'page':null,class:k===active?'on':'',onclick:()=>go(k)},t('tabs.'+k)))):null].filter(Boolean));
   tabsEl.hidden=false;
 }
-function go(k){if(!data)return;active=k;try{history.replaceState(null,'',`${location.pathname}${location.search}#${k}`)}catch{}renderTabs();renderTab();content.focus({preventScroll:true});const top=tabsEl.getBoundingClientRect().top+window.scrollY-4;if(window.scrollY<top)window.scrollTo({top,behavior:'smooth'})}
+function go(k){if(!data)return;active=k;try{history.replaceState(null,'',`${location.pathname}${location.search}#${k}`)}catch{}renderTabs();renderTab();content.focus({preventScroll:true});const top=strip.getBoundingClientRect().bottom+window.scrollY-(parseFloat(getComputedStyle(tabsEl).top)||0);if(window.scrollY>top)window.scrollTo({top})}
 function renderTab(){
   const fn={proposal:tabProposal,schedule:tabSchedule,transport:tabTransport,partners:tabPartners,budget:tabBudget,community:tabCommunity,apply:tabApply,applicants:tabApplicants,prep:tabPrep,education:tabEducation,prayer:tabPrayer,records:tabRecords,admin:tabAdmin}[active]||tabProposal;
   content.replaceChildren(...[fn()].flat().filter(Boolean));
@@ -291,28 +300,29 @@ function tabApplicants(){
 }
 function tabApply(){
   const wrap=h('div');const msg=h('div');
-  if(!token())wrap.append(h('div',{class:'mt-card mt-login-card'},h('p',{text:t('loginNeed')}),h('a',{class:'mt-login',href:loginUrl(),text:t('login')})));
   const cur=me?.interest?.level;
-  wrap.append(section(t('interest'),h('div',{class:'mt-levels'},...Object.keys(UI.ko.levels).map(l=>h('button',{type:'button',class:l===cur?'on':'',onclick:async()=>{try{await api('interest',{level:l});await load();flash(content,t('interestSaved'))}catch(err){authAware(msg,err)}}},t('levels.'+l)))),msg));
+  const interest=section(t('interest'),h('div',{class:'mt-levels'},...Object.keys(UI.ko.levels).map(l=>h('button',{type:'button',class:l===cur?'on':'',onclick:async()=>{try{await api('interest',{level:l});await load();flash(content,t('interestSaved'))}catch(err){authAware(msg,err)}}},t('levels.'+l)))),msg);
   const a=me?.application||{};const f={};
-  const field=(k,input)=>{f[k]=input;return h('label',{class:'mt-field'},h('span',{text:t(k)}),input)};
+  const field=(k,input)=>{f[k]=input;return h('label',{class:'mt-field'},h('span',{},t(k),input.required?h('b',{class:'mt-required',text:' · '+t('required')}):null),input)};
   const sel=(k,opts,val)=>{const s=h('select',{name:k},...opts.map(o=>{const op=h('option',{value:o,text:t(`${k==='type'?'types':'rooms'}.${o}`)});if(o===val)op.selected=true;return op}));return s};
-  const contact={};
-  const form=h('form',{class:'mt-card mt-form',onsubmit:async e=>{e.preventDefault();const out={name:f.name.value,phone:f.phone.value,email:f.email.value,church:f.church.value,type:f.type.value,companions:Number(f.companions.value||0),room:f.room.value,diet:f.diet.value,roleWish:f.roleWish.value,consent:f.consent.checked};
-    try{await api('apply',{form:out});await load();flash(content,t('submitted')+tx(plan().basic?.contact))}catch(err){authAware(fmsg,err)}}},
-    h('h2',{text:t('formal')}),a.status?h('p',{},`${t('myStatus')}: `,chip(a.status,t('appStatus.'+a.status))):null,
+  const contact={};const trap=h('input',{name:'website',tabindex:'-1',autocomplete:'off'});let sendBtn;
+  const form=h('form',{class:'mt-card mt-form',onsubmit:async e=>{e.preventDefault();const out={name:f.name.value,phone:f.phone.value,email:f.email.value,church:f.church.value,type:f.type.value,companions:Number(f.companions.value||0),room:f.room.value,diet:f.diet.value,roleWish:f.roleWish.value,website:trap.value,consent:f.consent.checked};
+    const guest=!token(),contactText=tx(plan().basic?.contact);sendBtn.disabled=true;
+    try{await api('apply',{form:out});if(guest){const done=h('section',{class:'mt-card mt-done',role:'status',tabindex:'-1'},h('h2',{text:t('formal')}),h('p',{text:t('guestDone')+contactText}));form.replaceWith(done);done.focus()}else{await load();flash(content,t('submitted')+contactText)}}
+    catch(err){sendBtn.disabled=false;authAware(fmsg,err)}}},
+    h('h2',{text:t('formal')}),token()?null:h('p',{class:'mt-muted',text:t('guestHint')}),a.status?h('p',{},`${t('myStatus')}: `,chip(a.status,t('appStatus.'+a.status))):null,
     field('name',h('input',{required:true,maxlength:'40',value:a.name||contact.name||''})),field('phone',h('input',{required:true,type:'tel',maxlength:'20',value:a.phone||contact.phone||''})),
     field('email',h('input',{type:'email',maxlength:'254',value:a.email||contact.email||''})),field('church',h('input',{maxlength:'80',value:a.church||''})),
     field('type',sel('type',Object.keys(UI.ko.types),a.type||'participant')),field('companions',h('input',{type:'number',min:'0',max:'5',value:String(Math.max(0,(a.partySize||1)-1))})),
     field('room',sel('room',Object.keys(UI.ko.rooms),a.room||'any')),field('diet',h('input',{maxlength:'300',value:a.diet||''})),field('roleWish',h('input',{maxlength:'80',value:a.roleWish||''})),
     h('label',{class:'mt-consent'},(f.consent=h('input',{type:'checkbox'})),h('span',{text:t('consent')})),h('p',{class:'mt-muted',text:t('passportNote')}),
-    h('div',{class:'mt-row'},h('button',{type:'submit',class:'primary'},a.status&&a.status!=='cancelled'?t('update'):t('apply')),
+    h('label',{class:'mt-trap','aria-hidden':'true'},'Website',trap),h('div',{class:'mt-row'},sendBtn=h('button',{type:'submit',class:'primary'},a.status&&a.status!=='cancelled'?t('update'):t('apply')),
       a.status&&a.status!=='cancelled'?h('button',{type:'button',onclick:async()=>{if(!confirm(t('cancel')+'?'))return;try{await api('apply',{cancel:true});await load()}catch(err){authAware(fmsg,err)}}},t('cancel')):null));
   const fmsg=h('div');form.append(fmsg);
   // Prefill only empty fields from the member's own EKODI profile (shared shell, async, login only).
   if(token()&&typeof window.EKODIMissionAuth?.applicationContact==='function'){Promise.resolve().then(()=>window.EKODIMissionAuth.applicationContact()).then(c=>{for(const k of ['name','phone','email'])if(c?.[k]&&f[k]&&!f[k].value)f[k].value=c[k]}).catch(()=>{})}
   if(data.source==='bundled-seed'||data.registrationOpen===false)form.append(h('p',{class:'mt-flash bad',text:data.source==='bundled-seed'?t('seedNotice'):errText('APPLICATION_CLOSED')}));
-  wrap.append(form);return wrap;
+  wrap.append(form,interest);return wrap;
 }
 
 function tabPrep(){
@@ -422,7 +432,7 @@ async function load(){
   if(bearer&&d.source!=='bundled-seed'){try{me=await api('me')}catch{me=null}if(me?.operator){try{admin=await api('admin_state')}catch{admin=null}}}
   document.documentElement.lang=lang;document.title=`${tx(plan().basic?.title)} · ${lang==='ko'?'에코디선교회':'EKODI Mission'}`;
   renderHero();renderTabs();renderTab();actions.hidden=false;
-  actions.querySelector('[data-mt-go="apply"]').textContent=t('interest');actions.querySelector('[data-mt-go="community"]').textContent=t('write');actions.querySelector('[data-mt-share]').textContent=t('share');
+  actions.querySelector('[data-mt-go="apply"]').textContent=t('tabs.apply');actions.querySelector('[data-mt-go="community"]').textContent=t('write');actions.querySelector('[data-mt-share]').textContent=t('share');
 }
 function setLang(l){lang=l;try{localStorage.setItem('ekodi.missionTrip.lang',l)}catch{}root.querySelectorAll('[data-mt-lang]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mtLang===l)));if(SLUG){if(data){renderHero();renderTabs();renderTab();load()}}else renderIndex()}
 root.querySelectorAll('[data-mt-lang]').forEach(b=>b.addEventListener('click',()=>setLang(b.dataset.mtLang)));

@@ -237,6 +237,14 @@
   // Same finder as /shell/site-admin-hub.js: any (chunk-suffixed) central session key, nested shapes, unexpired.
   const centralSession=()=>(()=>{const re=/^sb-renzehysxirjilvdxacv-auth-token(?:\.\d+)?$/;const out=[];for(const store of [localStorage,sessionStorage]){try{for(let i=0;i<store.length;i++){const k=store.key(i)||'';if(!re.test(k))continue;try{const raw=JSON.parse(store.getItem(k)||'null');const s=raw?.currentSession||raw?.session||raw;if(s?.access_token&&!(Number(s.expires_at)&&Number(s.expires_at)*1000<=Date.now()+15000))out.push(s)}catch{}}}catch{}}return out})()[0]||null;
   const candidateTokens=()=>[safeRead(sessionStorage,'ekodi-auth-token'),centralSession()?.access_token||'',window.EKODI_MY_AUTH?.getAccessToken?.()||''].filter((value,index,all)=>value&&all.indexOf(value)===index);
+  // MISSION-STICKY-TABS-001 (2026-12-27): 탭 줄이 고정 머리글 바로 아래에 붙도록 실제 머리글 높이를 알려 준다.
+  (()=>{
+    const header=document.querySelector('.mission-site-header');
+    if(!header||typeof ResizeObserver!=='function')return;
+    const measure=()=>document.documentElement.style.setProperty('--mission-sticky-top',Math.max(0,Math.floor(header.getBoundingClientRect().height)-1)+'px');
+    new ResizeObserver(measure).observe(header);
+    measure();
+  })();
   // MISSION-FOOTER-002 (owner 2026-12-19 「푸터 내용 개선」): 선교회 모든 화면의 바닥글을 교회 바닥글과 같은 짜임으로 —
   // 소개 한 줄, 모임·고유번호·장소, 바로가기(문의·재정 투명성·교회), 법적 고지, 저작권·맨 위로.
   // 공개된 사실만 적는다(고유번호·토요모임 시간·장소). 개인 연락처는 넣지 않고 문의 화면으로 잇는다.

@@ -67,6 +67,33 @@
   }
   mountContactForm();
 
+  function keepTabTop(group){
+    const offset=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mission-sticky-top'))||0;
+    const top=group.getBoundingClientRect().top-offset;
+    if(top<0)window.scrollTo({top:window.scrollY+top,behavior:'instant'});
+  }
+  // 토요모임 카드 안의 참석 신청 · 모임 안내 · 참여 명단.
+  function mountSubtabs(){
+    for(const strip of document.querySelectorAll('[data-mission-subtabs]')){
+      const root=strip.closest('[data-mission-saturday]')||strip.parentElement;
+      const tabs=[...strip.querySelectorAll('[data-mission-subtab]')];
+      const show=tab=>{
+        for(const item of tabs){const on=item===tab;item.setAttribute('aria-selected',String(on));item.tabIndex=on?0:-1;}
+        for(const panel of root.querySelectorAll('[data-mission-subtab-panel]'))panel.hidden=panel.dataset.missionSubtabPanel!==tab.dataset.missionSubtab;
+      };
+      tabs.forEach((tab,index)=>{
+        tab.addEventListener('click',()=>show(tab));
+        tab.addEventListener('keydown',event=>{
+          const step={ArrowRight:1,ArrowLeft:-1}[event.key];
+          if(!step)return;
+          event.preventDefault();
+          const next=tabs[(index+step+tabs.length)%tabs.length];next.focus();show(next);
+        });
+      });
+    }
+  }
+  mountSubtabs();
+
   // Public, keyboard-operable content tabs. URLs retain the selected view on reload.
   function mountMissionContentTabs(){
     document.querySelectorAll('[data-mission-tabs]').forEach(group=>{
@@ -98,6 +125,8 @@
           const selected=button.dataset.missionTab;
           show(selected);
           if(location.hash!=='#'+selected)location.hash=selected;
+          // 고정된 탭을 누르면 새 내용의 처음부터 보인다.
+          requestAnimationFrame(()=>keepTabTop(group));
         });
         button.addEventListener('keydown',event=>{
           const keys=['ArrowRight','ArrowLeft','Home','End'];
