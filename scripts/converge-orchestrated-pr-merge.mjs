@@ -644,6 +644,14 @@ const churchMemberRegistrySchemaTouched=changedFiles.some(file=>
   file==='.github/workflows/deploy-church-member-registry-schema.yml'
 );
 // GONGBANG-PHASE2-001: member requests and partner applications promote through their own guarded lane.
+// EKODI-BIBLE-READING-PLAN-001 stage 2: member reading progress schema promotes through its own guarded lane.
+const bibleReadingSchemaTouched=changedFiles.some(file=>
+  file==='supabase/migrations/20261228010000_bible_reading_progress.sql'||
+  file==='scripts/sql/bible-reading-progress-postflight.sql'||
+  file==='scripts/deploy-bible-reading-schema.sh'||
+  file==='test/bible-reading-progress-schema.test.mjs'||
+  file==='.github/workflows/deploy-bible-reading-schema.yml'
+);
 const gongbangRequestsSchemaTouched=changedFiles.some(file=>
   file==='supabase/migrations/20261208090000_gongbang_requests.sql'||
   file==='supabase/migrations/20261208120000_gongbang_staff.sql'||
@@ -1078,6 +1086,19 @@ async function dispatchPostMergeDeploys(){
     });
     if(dispatched.r.status!==204)fail('church-member-registry-schema-release: protected dispatch rejected HTTP '+dispatched.r.status);
     console.log(JSON.stringify({ok:true,action:'protected-schema-release-dispatched',workflow:'deploy-church-member-registry-schema.yml',pr:pr.number,mergeSha,taskId,branch,authority:'ekodi-orchestrator'}));
+  }
+  if(bibleReadingSchemaTouched){
+    const mergedPr=await api('/pulls/'+pr.number);
+    if(!mergedPr.r.ok||mergedPr.data?.merged!==true)fail('bible-reading-schema-release: protected merge required');
+    const mergeSha=String(mergedPr.data.merge_commit_sha||'');
+    if(!/^[a-f0-9]{40}$/.test(mergeSha))fail('bible-reading-schema-release: missing protected merge SHA');
+    const mainHead=await api('/git/ref/heads/main');
+    if(!mainHead.r.ok||String(mainHead.data?.object?.sha||'')!==mergeSha)fail('bible-reading-schema-release: main advanced; re-authorize new exact SHA');
+    const dispatched=await api('/actions/workflows/deploy-bible-reading-schema.yml/dispatches',{
+      method:'POST',body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId,expected_main_sha:mergeSha}})
+    });
+    if(dispatched.r.status!==204)fail('bible-reading-schema-release: protected dispatch rejected HTTP '+dispatched.r.status);
+    console.log(JSON.stringify({ok:true,action:'protected-schema-release-dispatched',workflow:'deploy-bible-reading-schema.yml',pr:pr.number,mergeSha,taskId,branch,authority:'ekodi-orchestrator'}));
   }
   if(gongbangRequestsSchemaTouched){
     const mergedPr=await api('/pulls/'+pr.number);
