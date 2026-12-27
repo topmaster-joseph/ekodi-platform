@@ -18,7 +18,7 @@ test('budget: initial proposal is 700,000 per person and 550,000 fee for 10 peop
   assert.equal(b.people,10);assert.equal(b.perPerson,700000);assert.equal(b.total,7000000);
   assert.equal(b.subsidyPerPerson,150000);assert.equal(b.feePerPerson,550000);
   assert.ok(b.perPersonJpy>80000&&b.perPersonJpy<90000,'JPY conversion uses the recorded planning rate');
-  const lodging=b.lines.find(l=>l.key==='lodging');assert.equal(lodging.rooms,5);assert.equal(lodging.perPerson,150000);
+  const lodging=b.lines.find(l=>l.key==='lodging');assert.equal(lodging.rooms,5);assert.equal(lodging.perPerson,100000,'two nights in Fukuoka, one on board');
 });
 test('budget: odd headcount rounds rooms up and fixed costs split',()=>{
   const b=computeMissionTripBudget({people:9,items:[{key:'room',kind:'room',amount:100000,roomCapacity:2,nights:3},{key:'bus',kind:'fixed',amount:900000}]});
@@ -42,6 +42,14 @@ test('seed: honest proposal — nothing confirmed, partners uncontacted, Muan ma
 test('seed: every user-facing title is trilingual',()=>{
   for(const k of ['title','theme','organizer','dateLabel','stageLabel'])for(const l of ['ko','en','ja'])assert.ok(SEED.basic[k][l],`${k}.${l}`);
   for(const d of SEED.schedule.days)for(const l of ['ko','en','ja'])assert.ok(d.title[l]);
+});
+test('plan: Busan ferry both ways, optional onsen on an open day, glanceable days and one-tap polls',()=>{
+  const ids=SEED.schedule.days.map(d=>d.items.map(i=>i.id));const item=id=>SEED.schedule.days.flatMap(d=>d.items).find(i=>i.id===id);
+  assert.equal(item('d1-sail').time,'22:30');assert.equal(item('d2-arrive').time,'07:30');assert.equal(item('d4-sail').time,'12:30');assert.equal(item('d4-busan').time,'18:30');
+  assert.ok(ids[2].includes('d3-onsen'));assert.match(item('d3-onsen').place.ko,/하카타유/);assert.match(item('d3-onsen').prep.ko,/참여는 자유/);
+  assert.equal(new Set(ids.flat()).size,ids.flat().length);
+  for(const d of SEED.schedule.days){assert.equal(d.highlights.length,2);for(const l of ['ko','en','ja'])for(const x of [...(d.day<4?[d.stay]:[]),...d.highlights])assert.ok(x[l]);assert.deepEqual(d.items.map(i=>i.time),d.items.map(i=>i.time).sort())}
+  assert.equal(SEED.transport.options[0].key,'ferry');assert.deepEqual(SEED.polls.filter(p=>p.quick).map(p=>p.key),['course','ferry','onsen']);
 });
 test('core validation',()=>{
   assert.ok(isMissionTripSlug('2027-fukuoka'));assert.ok(!isMissionTripSlug('Bad Slug'));assert.ok(!isMissionTripSlug('a'));
@@ -95,6 +103,15 @@ test('seed text repair: verbatim seed, guarded to untouched revision 1 with U+FF
   const wf=await read('.github/workflows/deploy-mission-trip-schema.yml');
   const pinned=/git hash-object supabase\/migrations\/20261213120000_mission_trip_seed_text_repair\.sql\)" = '([0-9a-f]{40})'/.exec(wf)?.[1];
   assert.equal(pinned,execFileSync('git',['hash-object','supabase/migrations/20261213120000_mission_trip_seed_text_repair.sql'],{encoding:'utf8'}).trim());
+});
+
+test('ferry/onsen plan update: verbatim seed, only an untouched revision 1, previous plan kept for rollback, pinned in the guarded lane',async()=>{
+  const file='supabase/migrations/20261228030000_mission_trip_fukuoka_ferry_onsen.sql';const sql=await read(file);
+  const m=/\$seed\$([\s\S]*?)\$seed\$/.exec(sql);assert.deepEqual(JSON.parse(m[1]),JSON.parse(JSON.stringify(SEED)));
+  assert.match(sql,/coalesce\(a\.metadata->>'revision','1'\)='1'/);assert.match(sql,/'plan',x\.before_plan/);
+  assert.match(await read('scripts/deploy-mission-trip-schema.sh'),/cat "\$ferry"/);assert.match(await read('scripts/converge-orchestrated-pr-merge.mjs'),/20261228030000_mission_trip_fukuoka_ferry_onsen\.sql/);
+  const pinned=/20261228030000_mission_trip_fukuoka_ferry_onsen\.sql\)" = '([0-9a-f]{40})'/.exec(await read('.github/workflows/deploy-mission-trip-schema.yml'))?.[1];
+  assert.equal(pinned,execFileSync('git',['hash-object',file],{encoding:'utf8'}).trim());
 });
 
 test('api: falls back to the reviewed seed only when the store is unreachable',async()=>{
@@ -202,4 +219,16 @@ test('postgres: migration + permission scenario',{skip:!process.env.MISSION_TRIP
   assert.match(run('scripts/sql/mission-trip-postflight.sql'),/"seed_text_clean": false/);
   run('supabase/migrations/20261213120000_mission_trip_seed_text_repair.sql');run('supabase/migrations/20261213120000_mission_trip_seed_text_repair.sql');
   assert.match(run('scripts/sql/mission-trip-postflight.sql'),/"seed_text_clean": true/);
+  // Ferry/onsen update proof: applies once to an untouched old plan, keeps the old plan in the audit, never touches operator edits.
+  const q=sql=>execFileSync('psql',[url,'-v','ON_ERROR_STOP=1','-q','-At','-c',sql],{encoding:'utf8'}).trim();const FERRY='supabase/migrations/20261228030000_mission_trip_fukuoka_ferry_onsen.sql';
+  const where="where metadata->>'trip_slug'='2027-fukuoka'",audits="select count(*) from public.mission_trip_audit where action='plan_ferry_onsen'";
+  run(FERRY);assert.equal(q(audits),'0','a fresh install already has the new plan');
+  q(`update public.activities set metadata=metadata||'{"revision":1,"plan":{"polls":[],"old":true}}'::jsonb ${where}`);
+  assert.match(run('scripts/sql/mission-trip-postflight.sql'),/"fukuoka_ferry_onsen": false/);
+  run(FERRY);run(FERRY);
+  assert.equal(q(audits),'1');assert.equal(q(`select metadata->>'revision' from public.activities ${where}`),'2');
+  assert.equal(q("select before_value->'plan'->>'old' from public.mission_trip_audit where action='plan_ferry_onsen'"),'true');
+  assert.match(run('scripts/sql/mission-trip-postflight.sql'),/"fukuoka_ferry_onsen": true/);
+  q(`update public.activities set metadata=metadata||'{"plan":{"operator":true}}'::jsonb ${where}`);run(FERRY);
+  assert.equal(q(`select metadata->'plan'->>'operator' from public.activities ${where}`),'true');
 });
