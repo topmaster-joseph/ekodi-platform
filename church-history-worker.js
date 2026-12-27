@@ -1,3 +1,4 @@
+import { mergeChurchHistory, readRegisteredChurchEvents } from './church-history-events.js';
 import { withFooterTraffic } from './footer-traffic-guarantee.js';
 import { withEdgeTrafficShield } from './edge-traffic-shield.js';
 const PUBLIC_PATH = '/ekodichurch/history';
@@ -93,7 +94,9 @@ export function groupHistoryByYear(entries = []) {
   }
   // 연도 안에서도 월·일 내림차순(최신 → 과거)
   // 매주 반복 일정은 해당 연도 맨 위, 나머지는 월·일 내림차순
-  for (const list of groups.values()) list.sort((a, b) => Number(isRecurringHistory(b)) - Number(isRecurringHistory(a)) || clean(b.start_date).localeCompare(clean(a.start_date)) || Number(a.sort_order || 0) - Number(b.sort_order || 0));
+  // 「현재」로 이어지는 기록은 날짜가 있는 행사보다 위에 둔다.
+  const current = entry => clean(entry.date_label, 120) === '현재';
+  for (const list of groups.values()) list.sort((a, b) => Number(current(b)) - Number(current(a)) || Number(isRecurringHistory(b)) - Number(isRecurringHistory(a)) || clean(b.start_date).localeCompare(clean(a.start_date)) || Number(a.sort_order || 0) - Number(b.sort_order || 0));
   return [...groups.entries()];
 }
 
@@ -450,7 +453,8 @@ const ekodiWorkerEntry={
       if (pathMatches(url.pathname, PUBLIC_PATH)) {
         if (!['GET','HEAD'].includes(request.method)) return responseJson({ error:'허용되지 않은 요청입니다.' }, 405, request.method);
         const entries = await listPublic(env);
-        return responseHtml(renderPublicHistory(entries), 200, request.method);
+        const events = await readRegisteredChurchEvents(env);
+        return responseHtml(renderPublicHistory(mergeChurchHistory(entries, events)), 200, request.method);
       }
       return responseJson({ error:'not_found' }, 404, request.method);
     } catch (error) {

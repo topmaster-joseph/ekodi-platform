@@ -14,11 +14,13 @@ on:
   pull_request:
     paths: &history_paths
       - 'church-history-worker.js'
+      - 'church-history-events.js'
       - 'church-history-staging-worker.js'
       - 'migrations/0093_church_history_archive.sql'
       - 'wrangler.church-history.toml'
       - 'wrangler.church-history.staging.toml'
       - 'test/church-history-archive.test.mjs'
+      - 'test/church-history-events-20261227.test.mjs'
       - '.github/workflows/deploy-church-history.yml'
       - '.github/workflows/deploy-church-history-staging.yml'
   push:
@@ -53,7 +55,7 @@ jobs:
           set -euo pipefail
           node --check church-history-worker.js
           node --check church-history-staging-worker.js
-          node --test test/church-history-archive.test.mjs
+          node --test test/church-history-archive.test.mjs test/church-history-events-20261227.test.mjs
           grep -Fq 'visibility TEXT NOT NULL DEFAULT '\''private'\''' migrations/0093_church_history_archive.sql
           grep -Fq '2018-03-14' migrations/0093_church_history_archive.sql
           grep -Fq '2018-08-13' migrations/0093_church_history_archive.sql
