@@ -191,6 +191,10 @@ Optimize for an ecosystem people and paying customers can trust. Visual polish m
 
 Every user-facing EKODI site and every new screen must, on phones (<=760px): use minimal side gutters, tight line spacing, menus as wrapped tab buttons visible at a glance (no hidden horizontal scroll), never clip labels with ellipsis or fixed heights, and never repeat the same text consecutively. The shared implementation is `shell/user-ui-shell.css` + `shell/mobile-fixed-header.js`; the standard is `docs/user-ui-module-principles.md` §5A. Do not override it per site without `data-ekodi-mobile-compact="off"` and a recorded reason.
 
+### Tab + photo design default (EKODI-DESIGN-TAB-PHOTO-001)
+
+Every user-facing EKODI site and new screen groups multiple content sections behind wrapped tab buttons that are all visible at a glance and show only the selected section on click (first, most important tab open by default). Pages open with the site's own real photograph (own photo first, then free real photo, then approved AI photo-real) under a gradient with crisp text, use one restrained site accent color, no emoji/decorative filler, and keep EKODI-MOBILE-COMPACT-001 spacing. Screens with the same function across sites share one structure; only photo, accent and content differ. Standard: `docs/user-ui-module-principles.md` §5B.
+
 ## 16. Mandatory EKODI AI change orchestration
 
 All intent that can change EKODI Platform, an EKODI service, customer surface, shared configuration, runtime, data, integration, secret, route or deployment must enter through **EKODI AI** before mutation begins.
