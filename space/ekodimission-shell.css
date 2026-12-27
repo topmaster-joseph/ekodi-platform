@@ -395,3 +395,17 @@ html{scroll-padding-top:76px}
   .mission-site-header nav{grid-column:2;margin:0}
   .mission-site-header .mission-auth-actions{grid-column:3;justify-self:end;margin:0}
 }
+
+/* MISSION-CHROME-ONE-LOOK-001 (2026-12-27 소유자 모바일 캡처): 공통 셸이 덧씌워지는 화면(활동·행사·선교여행)에서도
+   머리글 두 줄·선교회 초록색·화면 폭이 다른 화면과 같다. 셸은 색을 인라인으로 넣으므로 !important가 필요하다. */
+:root[data-ekodi-service="mission"]{--accent:#315c46!important}
+html,body{max-width:100%;overflow-x:clip}
+.site-footer.mission-footer{padding-top:.8rem;padding-bottom:.8rem}
+.mission-footer-inner{gap:.4rem}
+.mission-footer-info{line-height:1.45}
+.mission-footer-bottom{padding-top:.4rem}
+@media(max-width:850px){
+  .site-footer.mission-footer{padding-top:.7rem;padding-bottom:.7rem}
+  .mission-footer-inner{row-gap:.3rem}
+  .mission-footer-links{padding-top:.3rem}
+}

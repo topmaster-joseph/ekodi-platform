@@ -11,7 +11,7 @@ test('home and activity navigation retain keyboard-accessible tabs with URL rest
     read('space/ekodimission.js')
   ]);
   const homeTabs=['saturday','notices','schedule'];
-  const activityTabs=['events','saturday','join','partners','news','qtin'];
+  const activityTabs=['events','saturday','join','partners','news'];
   for(const tab of homeTabs){
     assert.match(home,new RegExp('data-mission-tab="'+tab+'"'));
     assert.match(home,new RegExp('data-mission-tab-panel="'+tab+'"'));
@@ -97,5 +97,14 @@ test('activity menu opens on volunteer and event list with Christmas 2026 visibl
   assert.doesNotMatch(activities,/<h2|class="eyebrow"|신청 접수|기록 배경/);
   assert.match(site,/\^saturday-\\d\{4\}-\\d\{2\}-\\d\{2\}\$\/\.test\(hash\)/,'공유한 지난 모임 주소는 토요모임 탭을 연다');
   assert.match(activities,/href="\/volunteer"/);
+  // 한 번 더 누르는 중간 화면을 두지 않는다: 내용은 탭에서 바로, 별도 화면은 탭에서 바로 연결.
+  for(const [key,page] of [['join','participate'],['partners','partners'],['news','stories']]){
+    assert.ok(activities.includes('data-mission-tab-panel="'+key+'" data-mission-tab-source="/ekodimission/'+page+'"'),key);
+    assert.match(await read('space/ekodimission-'+page+'.page'),/<main class="subpage mission-compact">/);
+  }
+  assert.doesNotMatch(activities,/mission-tab-detail/);
+  assert.match(activities,/data-mission-tab-link="qtin"/);
+  assert.match(activities,/data-mission-tab-link="trip"/);
+  assert.match(site,/function loadTabSource\(/);
   assert.match(site,/group\.dataset\.missionTabDefault/);
 });

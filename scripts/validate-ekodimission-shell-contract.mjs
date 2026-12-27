@@ -18,8 +18,9 @@ export const REQUIRED_MISSION_ACTIVITY_TABS=Object.freeze([
   ['join','/ekodimission/participate'],
   ['partners','/ekodimission/partners'],
   ['news','/ekodimission/stories'],
-  ['qtin','/qtin/mission'],
 ]);
+// 큐티인·선교여행은 별도 화면이므로 탭 줄에서 바로 연결한다(2026-12-27 중간 화면 제거).
+export const REQUIRED_MISSION_ACTIVITY_LINKS=Object.freeze(['/qtin/mission','/ekodimission/mission-trip']);
 export const REQUIRED_SHELL_MARKERS=Object.freeze([
   'class="mission-site-header"',
   'data-mission-nav',
@@ -110,6 +111,7 @@ export function validateMissionActivityTabs(source){
     if(!source.includes('data-mission-tab-panel="'+tab+'"'))errors.push('missing '+tab+' activity panel');
     if(!source.includes('href="'+href+'"'))errors.push('missing '+tab+' details route '+href);
   }
+  for(const href of REQUIRED_MISSION_ACTIVITY_LINKS)if(!source.includes('class="mission-tab-link" href="'+href+'"'))errors.push('missing direct link '+href);
   if(errors.length)throw new Error('mission activity tabs: '+errors.join('; '));
   return true;
 }
