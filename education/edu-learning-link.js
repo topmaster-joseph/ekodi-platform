@@ -2,7 +2,8 @@
 (function () {
   var status = document.getElementById('eduLearningLinkStatus');
   if (!status || !window.fetch) return;
-  fetch('/api/learning/content', { credentials: 'omit', headers: { accept: 'application/json' }, cache: 'no-store' })
+  // 교육 사이트 계층이 '/'로 시작하는 경로를 /edu/...로 바꾸므로 전체 주소를 쓴다(같은 출처).
+  fetch('https://ekodi.kr/api/learning/content', { credentials: 'omit', headers: { accept: 'application/json' }, cache: 'no-store' })
     .then(function (r) { if (!r.ok) throw new Error('unavailable'); return r.json(); })
     .then(function (d) {
       var entries = Array.isArray(d && d.entries) ? d.entries : [];
