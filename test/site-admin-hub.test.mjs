@@ -21,7 +21,7 @@ test('church hub carries only church dedicated menus, links common menus once, a
   // SITE-MY-DEDICATED-ONLY-001 (2026-12-14 소유자 지시): 마이페이지에는 전용메뉴만, 공통메뉴는 관리자 화면 링크 하나.
   // SITE-NEWSLETTER-WEEKLY-001 (2026-12-19): 전용메뉴 + 모든 사이트 공통 「소식지 관리」 하나.
   // SITE-LEDGER-HUB-001 (2026-12-20): 수입지출 원장·교인명부도 사이트관리 안에.
-  assert.deepEqual(keys(all).sort(), [...CHURCH_ADMIN_MENU.filter((g) => g.scope === 'dedicated').flatMap((g) => g.tabs.map((t) => t.key)).filter((k) => k !== 'worship' && k !== 'care'), 'ledger', 'roster', 'statistics', 'sosik'].sort());
+  assert.deepEqual(keys(all).sort(), [...CHURCH_ADMIN_MENU.filter((g) => g.scope === 'dedicated').flatMap((g) => g.tabs.map((t) => t.key)).filter((k) => k !== 'worship' && k !== 'care'), 'ledger', 'roster', 'statistics', 'history', 'sosik'].sort());
   // CHURCH-MY-ADMIN-CLEANUP-001 (2026-12-20): 「예배 · 말씀」은 교회 사이트관리의 「예배설정」 탭과 같아 버튼 줄에서 뺀다.
   assert.ok(!keys(all).includes('worship'));
   for (const common of ['services', 'access', 'chrome']) assert.ok(!keys(all).includes(common), common);
@@ -48,9 +48,9 @@ test('mission hub uses mission admin pages and the prep room', () => {
   const m = siteAdminHubMenu('ekodimission', { role: 'tenant_admin' });
   assert.ok(!keys(m).includes('services') && keys(m).includes('publishing') && keys(m).includes('activities'));
   assert.equal(m.commonHref, '/ekodimission/admin/services');
-  assert.deepEqual(m.groups.map((g) => g.id), ['mission', 'channels', 'newsletter', 'ledgers']);
+  assert.deepEqual(m.groups.map((g) => g.id), ['mission', 'channels', 'newsletter', 'ledgers', 'history']);
   // SITE-ADMIN-HUB-CATEGORY-001 (2026-12-23): 채널·소식지는 「소통 · 홍보」, 원장은 「재무 · 문서」 분류(공통 분류와 같은 이름).
-  assert.deepEqual(m.groups.map((g) => g.label), ['선교회 운영', '소통 · 홍보', '소통 · 홍보', '재무 · 문서']);
+  assert.deepEqual(m.groups.map((g) => g.label), ['선교회 운영', '소통 · 홍보', '소통 · 홍보', '재무 · 문서', '연혁']);
   const sat = m.groups.flatMap((g) => g.items).find((i) => i.key === 'saturday');
   // SITE-ADMIN-HUB-FLAT-002 (2026-12-20): 토요모임은 바로 아래 프레임(?embed=my)에서 열리고, 「운영 홈」 대신 세부 메뉴가 같은 줄에 있다.
   assert.equal(sat.label, '토요모임'); assert.equal(sat.href, '/ekodimission/prep/?embed=my'); assert.equal(sat.top, false);

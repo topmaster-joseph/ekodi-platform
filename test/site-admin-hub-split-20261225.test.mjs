@@ -12,7 +12,7 @@ const items = (hub) => hub.groups.flatMap((g) => g.items);
 
 test('1차 메뉴는 기능 이름이고 2차 메뉴 키는 겹치지 않는다', () => {
   const hub = layoutSiteAdminHub(full(), 'ekodimission');
-  assert.deepEqual(hub.groups.map((g) => g.label), ['모임 · 행사', '방송 · 채널', '소식 · 메일', '재정', '회원 · 권한', '문서', '설정']);
+  assert.deepEqual(hub.groups.map((g) => g.label), ['모임 · 행사', '방송 · 채널', '소식 · 메일', '재정', '회원 · 권한', '문서', '연혁관리', '설정']);
   const keys = items(hub).map((i) => i.key);
   assert.equal(new Set(keys).size, keys.length);
   assert.equal(new Set(hub.groups.map((g) => g.id)).size, hub.groups.length);
