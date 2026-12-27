@@ -5,6 +5,7 @@ import { channelTargetOptions } from './channel-publishing-catalog.js';
 import { createStoreOrderModel } from './store-order-model.js';
 import { tenantAdminMetricsTabsMarkup, tenantAdminMetricsTabsCss, mountTenantAdminMetricsTabs } from './tenant-admin-metrics-tabs.js';
 import { createStaffPayroll, mountStaffPanel, STORE_STAFF_CSS } from './store-staff-admin.js';
+import { createStaffContract } from './store-staff-contract.js';
 import { TENANT_AUTOMATION_CSS, tenantAutomationOverviewModel, tenantAutomationOverviewHtml, bindTenantAutomationOverview } from './tenant-automation-overview-ui.js';
 
 const STORE_SECTION_CAPABILITY=Object.freeze({staff:TENANT_ADMIN_CAPABILITIES.access,overview:TENANT_ADMIN_CAPABILITIES.dashboard,site:TENANT_ADMIN_CAPABILITIES.site,chrome:TENANT_ADMIN_CAPABILITIES.site,delivery:TENANT_ADMIN_CAPABILITIES.orders,pos:TENANT_ADMIN_CAPABILITIES.orders,mobile:TENANT_ADMIN_CAPABILITIES.orders,menu:TENANT_ADMIN_CAPABILITIES.catalog,orders:TENANT_ADMIN_CAPABILITIES.orders,customers:TENANT_ADMIN_CAPABILITIES.customers,reviews:TENANT_ADMIN_CAPABILITIES.reviews,sales:TENANT_ADMIN_CAPABILITIES.sales,inventory:TENANT_ADMIN_CAPABILITIES.inventory,marketing:TENANT_ADMIN_CAPABILITIES.marketing,publishing:TENANT_ADMIN_CAPABILITIES.marketing,work:TENANT_ADMIN_CAPABILITIES.operations,finance:TENANT_ADMIN_CAPABILITIES.finance,connections:TENANT_ADMIN_CAPABILITIES.connections,members:TENANT_ADMIN_CAPABILITIES.access});
@@ -93,7 +94,7 @@ main{width:100%;max-width:1320px;padding:22px 24px 42px;background:#f5f7f4!impor
 
 `;
 
-function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,OVERVIEW_HTML,OVERVIEW_BIND,STAFF_PAYROLL,STAFF_PANEL){
+function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,OVERVIEW_HTML,OVERVIEW_BIND,STAFF_PAYROLL,STAFF_PANEL,STAFF_CONTRACT){
   let STORE_ID='';
   const PATH_PARTS=location.pathname.split('/').filter(Boolean);
   const IS_PORTFOLIO=PATH_PARTS[0]==='cmpmyi'&&PATH_PARTS[1]==='admin';
@@ -156,7 +157,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     {id:'sales',label:'판매관리',items:[['pos','POS 통합화면'],['mobile','모바일 주문'],['delivery','배달플랫폼'],['menu','메뉴 · 가격'],['orders','주문 · 채널'],['sales','매출']]},
     {id:'customers',label:'고객 · 마케팅',items:[['customers','고객'],['reviews','리뷰'],['marketing','Marketing AI'],['publishing','채널관리']]},
     {id:'operations',label:'매장운영',items:[['inventory','재고'],['work','매장업무']]},
-    {id:'finance',label:'정산관리',items:[['finance','비용 · 정산']]},
+    {id:'finance',label:'정산관리',items:[['finance','비용 · 정산'],...(SLUG==='pizzamaru'?[['staff','직원 · 급여']]:[])]},
     {id:'access',label:'연결 · 권한',items:[['connections','연결관리'],['site','사용자 사이트'],['members','권한 · 구성원'],['chrome','헤더 · 푸터']]}
   ];
   const DELEGATED_GROUPS=FIRST_STORE_SLUGS.has(SLUG)&&!IS_PORTFOLIO?FIRST_STORE_DELEGATED_GROUPS:DEFAULT_GROUPS;
@@ -1167,7 +1168,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     document.documentElement.dataset.storeId=STORE_ID;const storeNameEl=$('storeName'),scopeStoreNameEl=$('scopeStoreName');if(storeNameEl)storeNameEl.textContent=STORE_NAME;if(scopeStoreNameEl)scopeStoreNameEl.textContent=STORE_NAME;document.title=page[0]+' \u00B7 '+STORE_NAME;publishTenantContext(role);
     state.menu=menu;if(!canSection(section,role))return permissionPanel();
     if(section==='members')return memberAccessPanel();
-    if(section==='staff'){$('summaryCards').hidden=true;return STAFF_PANEL({root:$('mainPanel'),rpc,esc,setState,slug:SLUG,storeName:STORE_NAME,pay:STAFF_PAYROLL})}
+    if(section==='staff'&&['bbqcg','pizzamaru'].includes(SLUG)&&!IS_PORTFOLIO){$('summaryCards').hidden=true;return STAFF_PANEL({root:$('mainPanel'),rpc,esc,setState,slug:SLUG,storeName:'BBQ 무안청계점 · 피자마루 목포대점',pay:STAFF_PAYROLL,contract:STAFF_CONTRACT(STAFF_PAYROLL.MIN_WAGE),accessToken,shared:true})}
     if(section==='site'){setState('\uC0AC\uC6A9\uC790 \uC0AC\uC774\uD2B8 \uD655\uC778 \uC911');state.site=await rpc('store_user_site_admin_snapshot_v3',{p_slug:workspaceSlug});return render()}
     if(section==='publishing')return publishingPanel();
     if(section==='mobile'&&!state.terminalReturnHandled){state.terminalReturnHandled=true;handleTerminalReturn().catch(()=>{})}
@@ -1292,7 +1293,7 @@ export function storeAdminCss(){return new Response(CSS+tenantAdminMetricsTabsCs
 // nested functions. They survive Function.prototype.toString(), so the serialised
 // browser script carries a private helper in its own IIFE (repo convention).
 export const STORE_ADMIN_NAME_PRELUDE='(()=>{const __name=(target,value)=>Object.defineProperty(target,"name",{value,configurable:true});\n';
-export function storeAdminScript(){const payload=tenantAdminPolicySnapshot();return new Response(`${STORE_ADMIN_NAME_PRELUDE}${ADMIN_PAGE_DESCRIPTION_PRELUDE}(${mountTenantAdminMetricsTabs.toString()})();\n(${clientMain.toString()})(${JSON.stringify(payload)},${JSON.stringify(channelTargetOptions())},(${createStoreOrderModel.toString()})(),(${createTerminalBridge.toString()})(),(${tenantAutomationOverviewModel.toString()}),(${tenantAutomationOverviewHtml.toString()}),(${bindTenantAutomationOverview.toString()}),(${createStaffPayroll.toString()})(),(${mountStaffPanel.toString()}));})();`,{headers:{'content-type':'text/javascript; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}})}
+export function storeAdminScript(){const payload=tenantAdminPolicySnapshot();return new Response(`${STORE_ADMIN_NAME_PRELUDE}${ADMIN_PAGE_DESCRIPTION_PRELUDE}(${mountTenantAdminMetricsTabs.toString()})();\n(${clientMain.toString()})(${JSON.stringify(payload)},${JSON.stringify(channelTargetOptions())},(${createStoreOrderModel.toString()})(),(${createTerminalBridge.toString()})(),(${tenantAutomationOverviewModel.toString()}),(${tenantAutomationOverviewHtml.toString()}),(${bindTenantAutomationOverview.toString()}),(${createStaffPayroll.toString()})(),(${mountStaffPanel.toString()}),(${createStaffContract.toString()}));})();`,{headers:{'content-type':'text/javascript; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}})}
 export function storeAdminPage(profile){const p=profile||{slug:'store',name:'점포 운영공간',mark:'ST',brand:'STORE OPERATIONS'};const e=v=>String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const slug=e(p.slug),name=e(p.name),mark=e(p.mark||'ST'),brand=e(p.brand||'STORE OPERATIONS'),adminBase=e(p.adminBase||`/${p.slug}/admin`),userBase=p.portfolio?'/cmpmyi':`/${slug}`,embedded=p.embed===true;const requestParts=String(p.pathname||'').split('/').filter(Boolean);const requestedSection=(p.portfolio?requestParts[3]:requestParts[2])?.toLowerCase()||'overview';const initialMetaMap={
   overview:['운영 홈','오늘 매장의 주문·매출·고객 상태와 다음 행동을 한눈에 봅니다.'],
   mobile:['모바일 주문','휴대폰·태블릿으로 매장 어디서나 오늘 주문을 확인합니다. 결제는 휴대용 카드단말기로 받습니다.'],

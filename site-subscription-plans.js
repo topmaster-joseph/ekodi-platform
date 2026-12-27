@@ -20,6 +20,8 @@ export const FEATURE_PLANS=Object.freeze({
 export const EKODI_OPERATED_SITES=Object.freeze(new Set([
   'cgma','cgmurrc','ekodi-church','ekodimission','ekodi-biz','ekodi-lab','ekoditrade','ekodimall',
   'jubilee-distribution','open-distribution','mnubiz','guro',
+  // 2026-12-28 소유자 지시: 비비큐 무안청계점 직원 전자근로계약서.
+  'bbqcg',
 ]));
 const RANK={free:0,premium:1};
 export const defaultSitePlan=tenant=>EKODI_OPERATED_SITES.has(canonicalEdocTenant(tenant))?'premium':'free';
