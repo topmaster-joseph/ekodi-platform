@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ko" data-ekodi-global-nav="off" data-ekodi-character="off" data-ekodi-footer-profile="inherit" data-ekodi-user-ai-entry="off" data-ekodi-progressive-home="off">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="only light">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="ekodi-ui-type" content="USER">
+  <meta name="description" content="휴대폰·구글 포토 사진 가운데 공유할 사진만 골라 앨범으로 관리하는 에코디사진">
+  <title>에코디사진 | EKODI</title>
+  <link rel="stylesheet" href="/my/styles.css?v=20260906-intent-os-1">
+  <link rel="stylesheet" href="/my/user-ui.css?v=20260822-user-ai-1">
+  <link rel="stylesheet" href="/my/comfort-ui.css?v=20260906-context-home-v1">
+  <link rel="stylesheet" href="/my/hub-shell.css?v=20261114-unified-my-width-v1">
+  <link rel="stylesheet" href="/my/photos/styles.css?v=20261228-photo-1">
+</head>
+<body data-ekodi-ui="USER" data-auth-state="member" class="my-subpage" data-ekodi-feature="photo-platform">
+  <header class="topbar my-comfort-header">
+    <a class="brand" href="/photos" aria-label="에코디사진 홈"><span class="brand-leaf" aria-hidden="true"></span><span><strong>에코디사진</strong><small>EKODI Photo</small></span></a>
+    <div class="top-actions"></div>
+  </header>
+  <main class="ph-main" id="photoApp">
+    <h1>에코디사진</h1>
+    <p id="notice" class="ph-status" role="status" aria-live="polite">로그인 상태를 확인하고 있습니다.</p>
+    <a id="loginLink" class="primary ph-login" hidden href="/my/">최고관리자 로그인</a>
+
+    <nav id="tabs" class="ph-tabs" role="tablist" aria-label="에코디사진 메뉴" hidden>
+      <button type="button" role="tab" data-tab="phone" aria-selected="true">휴대폰 사진</button>
+      <button type="button" role="tab" data-tab="shared" aria-selected="false">공유 사진</button>
+      <button type="button" role="tab" data-tab="albums" aria-selected="false">앨범</button>
+      <button type="button" role="tab" data-tab="google" aria-selected="false">구글 연결</button>
+    </nav>
+
+    <section class="ph-panel" data-panel="phone" hidden>
+      <h2>전체 사진은 구글 포토에서</h2>
+      <p>휴대폰 사진은 구글 포토에 백업되어 휴대폰과 웹에서 같은 목록으로 보입니다.</p>
+      <div class="ph-row"><a class="primary" id="openPhotos" href="https://photos.google.com/" target="_blank" rel="noopener noreferrer">구글 포토 열기</a><a class="ghost" href="https://photos.google.com/trash" target="_blank" rel="noopener noreferrer">휴지통 열기</a></div>
+      <dl class="ph-guide">
+        <div><dt>휴대폰과 웹에서 함께 지우기</dt><dd>휴대폰의 구글 포토 앱에서 지우세요. 백업된 사진은 휴지통에 60일 동안 남습니다.</dd></div>
+        <div><dt>휴대폰 공간만 비우기</dt><dd>구글 포토 앱의 「여유 공간 확보」를 쓰면 백업본은 남습니다.</dd></div>
+        <div><dt>웹에서 지울 때</dt><dd>휴대폰 설정에 따라 휴대폰에 원본이 남을 수 있습니다.</dd></div>
+      </dl>
+      <h2>공유할 사진만 에코디로</h2>
+      <p>고른 사진의 사본을 에코디에 따로 보관합니다. 휴대폰 원본을 나중에 지워도 사본은 남고, 사본을 지워도 휴대폰 원본은 그대로입니다.</p>
+      <div class="ph-row"><button type="button" class="primary" data-import>구글 포토에서 고르기</button><button type="button" class="ghost" data-upload>휴대폰에서 바로 올리기</button></div>
+    </section>
+
+    <section class="ph-panel" data-panel="shared" hidden>
+      <div class="ph-row"><button type="button" class="primary" data-import>구글 포토에서 고르기</button><button type="button" class="ghost" data-upload>휴대폰에서 바로 올리기</button></div>
+      <div class="ph-row"><label>보기 <select id="albumFilter"><option value="">모든 공유 사진</option></select></label><span id="stats" class="ph-muted"></span></div>
+      <div id="selectBar" class="ph-select" hidden>
+        <strong id="selectCount"></strong>
+        <button type="button" class="ghost" id="selectNone">선택 해제</button>
+        <label class="ph-target">담을 앨범 <select id="targetAlbum"></select></label>
+        <button type="button" class="primary" id="addToAlbum">앨범에 담기</button>
+        <button type="button" class="ghost" id="removeFromAlbum" hidden>이 앨범에서 빼기</button>
+        <button type="button" class="ghost danger" id="deletePhotos">에코디 사본 삭제</button>
+      </div>
+      <ul id="grid" class="ph-grid" aria-label="공유 사진"></ul>
+      <p id="empty" class="ph-muted" hidden>아직 사진이 없습니다. 위에서 사진을 골라 주세요.</p>
+      <button type="button" class="ghost" id="more" hidden>더 보기</button>
+    </section>
+
+    <section class="ph-panel" data-panel="albums" hidden>
+      <form id="albumForm" class="ph-row"><input id="albumTitle" maxlength="60" required placeholder="새 앨범 이름" aria-label="새 앨범 이름"><button class="primary">앨범 만들기</button></form>
+      <ul id="albumList" class="ph-albums"></ul>
+    </section>
+
+    <section class="ph-panel" data-panel="google" hidden>
+      <h2>구글 포토 연결</h2>
+      <p>에코디는 고른 사진만 읽습니다. 전체 사진을 보거나 지우는 권한은 받지 않습니다.</p>
+      <div class="ph-row"><label>구글 계정 <select id="account"></select></label><button type="button" class="primary" id="connect">연결하기</button></div>
+      <p id="accountState" class="ph-muted"></p>
+      <details><summary>처음 한 번만: 구글에서 기능 켜기</summary>
+        <ol><li><a href="https://console.cloud.google.com/apis/library/photospicker.googleapis.com?project=483044030492" target="_blank" rel="noopener noreferrer">Google Photos Picker API</a>를 열고 「사용」을 누릅니다.</li><li>이 화면으로 돌아와 「연결하기」를 누르고 사진 권한에 동의합니다.</li></ol>
+      </details>
+    </section>
+    <input id="files" type="file" accept="image/*" multiple hidden>
+  </main>
+
+  <dialog id="viewer" class="ph-dialog" aria-label="사진 크게 보기"><img id="viewerImage" alt=""><div class="ph-row"><span id="viewerInfo" class="ph-muted"></span><button type="button" class="ghost" data-close>닫기</button></div></dialog>
+  <dialog id="shareDialog" class="ph-dialog"><form method="dialog" id="shareForm"><h2>앨범 공유 켜기</h2><p>링크를 가진 사람은 누구나 로그인 없이 이 앨범을 볼 수 있습니다. 나중에 담는 사진도 함께 공개됩니다.</p><label class="ph-check"><input type="checkbox" id="consent"> 사진 속 사람의 공개 동의를 확인했습니다. 어린이는 보호자 동의를 확인했습니다.</label><div class="ph-row"><button type="button" class="primary" id="shareGo" disabled>공유 켜기</button><button type="button" class="ghost" data-close>취소</button></div></form></dialog>
+  <script src="/my/config.js"></script>
+  <script type="module" src="/my/photos/app.js?v=20261228-photo-1"></script>
+</body>
+</html>
