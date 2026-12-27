@@ -147,5 +147,9 @@ export function mountCommand({sb,onSaved=()=>{}}){
       loadHistory().catch(()=>{});
     }catch(e){say(e.message,'err');$('cmdPasteSubmit').disabled=false}
   });
-  return {async open(){try{await Promise.all([loadRule(),loadHistory(),loadDelegations()])}catch(e){say(e.message,'err')}}};
+  // 다른 탭(명함)에서 받은 값으로 입력칸을 채운다. 분류는 사용자가 고르도록 비워 둔다.
+  function prefill(v={}){const f=$('cmdForm');f.reset();for(const [k,val] of Object.entries(v)){if(f.elements[k]&&val!=null)f.elements[k].value=val}
+    if(!f.elements.logDate.value)f.elements.logDate.value=todayYYMMDD();f.elements.category.value='';pendingKey='';renderPreview();
+    say('분류(업체·기관·외국인)를 고른 뒤 「주소록에 등록」을 눌러 주세요.');f.elements.category.focus()}
+  return {prefill,async open(){try{await Promise.all([loadRule(),loadHistory(),loadDelegations()])}catch(e){say(e.message,'err')}}};
 }
