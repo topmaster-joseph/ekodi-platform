@@ -136,9 +136,20 @@ create table if not exists public.site_access_requests (
   business_number text
 );
 
--- CGMA tables read by the same alert function (production-only, created outside
--- the repository migrations). Only the columns that function reads are mirrored.
-create table if not exists public.cgma_assembly_2026 (id integer primary key, attendance jsonb not null default '{}'::jsonb);
+-- Production tables created outside the repository migrations. Only the columns
+-- that repository functions read or write are mirrored.
+create table if not exists public.cgma_assembly_2026 (id integer primary key, revision bigint not null default 0, draft jsonb, draft_editor uuid,
+  published jsonb, opinions jsonb, attendance jsonb not null default '{}'::jsonb, preparation jsonb, documents jsonb, survey_open boolean, survey_votes jsonb);
+create table if not exists public.audit_logs (id bigint generated always as identity primary key, tenant_id uuid, store_id uuid, actor_user_id uuid,
+  action text not null, entity_type text, entity_id text, metadata jsonb not null default '{}'::jsonb, created_at timestamptz not null default now());
+alter table public.audit_logs enable row level security;
+create table if not exists public.cgma_admin_audit (id bigint generated always as identity primary key, at timestamptz not null default now(), actor uuid,
+  actor_kind text not null, subject text not null, subject_id text, action text not null, changes jsonb);
+alter table public.cgma_admin_audit enable row level security;
+-- TEST-ONLY stand-in: production returns the caller's view of the assembly row.
+create or replace function public.cgma_assembly_2026_read() returns jsonb language sql stable security definer set search_path=pg_catalog as $$
+  select to_jsonb(a) - 'attendance' from public.cgma_assembly_2026 a where a.id=1 $$;
+revoke all on function public.cgma_assembly_2026_read() from public, anon, authenticated, service_role;
 create table if not exists public.cgma_ai_edu_2026_applications (id uuid primary key default gen_random_uuid(), created_at timestamptz not null default now());
 create table if not exists public.cgma_festival_2026_booth (receipt uuid primary key default gen_random_uuid(), created_at timestamptz not null default now());
 create table if not exists public.cgma_festival_2026_coupon_merchant (receipt uuid primary key default gen_random_uuid(), created_at timestamptz not null default now(), intake_source text);
