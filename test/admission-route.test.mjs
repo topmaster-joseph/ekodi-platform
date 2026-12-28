@@ -53,3 +53,8 @@ test('schedule state follows Korean calendar days',()=>{
   assert.deepEqual(at('2026-12-28T23:50:00+09:00'),{state:'soon',days:7});assert.deepEqual(at('2027-01-04T08:59:00+09:00'),{state:'soon',days:0});
   assert.deepEqual(at('2027-01-04T09:00:00+09:00'),{state:'open',days:3});assert.deepEqual(at('2027-01-07T17:59:00+09:00'),{state:'open',days:0});assert.equal(at('2027-01-07T18:00:01+09:00').state,'done');
 });
+test('browser copy survives the bundler: helpers defined, embedded functions carry no inner function',()=>{
+  // 2026-12-28 운영 확인: 묶음 도구가 넣은 __name 때문에 D-day 와 첫 결과가 멈췄다.
+  assert.match(ADMISSION_JS,/const __name=f=>f;/);
+  for(const fn of [matchTracks,scheduleState])assert.equal((fn.toString().match(/function\b|=>/g)||[]).length,1);
+});
