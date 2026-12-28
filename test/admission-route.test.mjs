@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MOKPO_2027 as U, matchTracks, scheduleState } from '../admission-catalog.js';
+import { MOKPO_2027 as U, REGIONAL_NATIONALS, REGIONAL_REGIONS, matchTracks, scheduleState } from '../admission-catalog.js';
 import { isAdmissionPath, routeAdmission, ADMISSION_JS, ADMISSION_TABS } from '../admission-route.js';
 import { PLATFORM_ROUTE_REGISTRY } from '../platform-route-registry.js';
 import { trafficSiteIdForVisit } from '../traffic-intelligence.js';
@@ -57,4 +57,19 @@ test('browser copy survives the bundler: helpers defined, embedded functions car
   // 2026-12-28 운영 확인: 묶음 도구가 넣은 __name 때문에 D-day 와 첫 결과가 멈췄다.
   assert.match(ADMISSION_JS,/const __name=f=>f;/);
   for(const fn of [matchTracks,scheduleState])assert.equal((fn.toString().match(/function\b|=>/g)||[]).length,1);
+});
+test('30 regional national universities: official list, honest unknowns, no close outside the national window',()=>{
+  assert.equal(REGIONAL_NATIONALS.length,30);assert.equal(new Set(REGIONAL_NATIONALS.map(x=>x.name)).size,30);
+  const regions=new Set(REGIONAL_REGIONS.map(r=>r[0]));
+  for(const x of REGIONAL_NATIONALS){
+    assert.ok(regions.has(x.region),x.name);assert.equal(x.level==='check',x.close===null,x.name);
+    if(x.url)assert.match(x.url,/^https?:\/\/[a-z0-9.-]+\.ac\.kr\//,x.name);
+    if(x.close){const c=Date.parse(x.close);assert.ok(c>=Date.parse('2027-01-06T00:00:00+09:00')&&c<=Date.parse('2027-01-07T23:59:59+09:00'),x.name)}
+  }
+  assert.equal(REGIONAL_NATIONALS.find(x=>x.name==='경북대학교').close,'2027-01-06T18:00:00+09:00');
+});
+test('page lists every regional university and says which tabs are Mokpo only',async()=>{
+  const html=await (await routeAdmission(req('/admission/'))).text();
+  assert.equal((html.match(/class="ad-uni"/g)||[]).length,30);for(const x of REGIONAL_NATIONALS)assert.ok(html.includes(x.name));
+  assert.match(html,/1\.6\(수\) 18:00/);for(const h of ['국립목포대 일정','국립목포대 전형별','국립목포대 제출 서류'])assert.ok(html.includes(h));
 });
