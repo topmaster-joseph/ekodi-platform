@@ -66,7 +66,7 @@ export const MOKPO_2027=Object.freeze({
 });
 export const ADMISSION_UNIVERSITIES=Object.freeze([MOKPO_2027]);
 
-// 화면과 테스트가 같은 함수를 쓴다(브라우저에는 toString 으로 실린다 — 바깥 변수를 참조하지 말 것).
+// 화면과 테스트가 같은 함수를 쓴다(브라우저에는 toString 으로 실린다 — 바깥 변수를 참조하거나 안에 함수를 만들지 말 것: 배포 묶음 도구가 __name 호출을 끼워 넣는다).
 // 결과는 '지원자격이 맞을 수 있는 전형'이며 합격 가능성이 아니다.
 export function matchTracks(a){
   if(a.susi==='yes')return {blocked:true,ids:[]};
@@ -82,8 +82,8 @@ export function matchTracks(a){
   return {blocked:false,ids:ids};
 }
 export function scheduleState(item,now){
-  var s=Date.parse(item.start),e=Date.parse(item.end),day=86400000,kst=function(x){return Math.floor((x+32400000)/day)};
+  var s=Date.parse(item.start),e=Date.parse(item.end),day=86400000,kst=32400000,today=Math.floor((now+kst)/day);
   if(now>e)return {state:'done',days:0};
-  if(now>=s)return {state:'open',days:kst(e)-kst(now)};
-  return {state:'soon',days:kst(s)-kst(now)};
+  if(now>=s)return {state:'open',days:Math.floor((e+kst)/day)-today};
+  return {state:'soon',days:Math.floor((s+kst)/day)-today};
 }
