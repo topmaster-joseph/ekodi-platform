@@ -83,7 +83,7 @@ function publicMember(row, authority) {
   return {
     userId: row.user_id == null ? null : Number(row.user_id),
     email: row.email,
-    displayName: row.display_name || displayNameHint(row.note) || '',
+    displayName: displayNameHint(row.note) || row.display_name || '',
     userStatus: status === 'disabled' || status === 'expired' ? 'disabled' : (row.user_status || 'active'),
     role: row.role,
     roleLabel: ROLE_LABELS[row.role] || row.role,

@@ -36,6 +36,14 @@ for(const [name,source,start,end] of [
   });
 }
 
+test('workspace roster is a compact list whose rows open in place for editing',()=>{
+  const block=workspace.slice(workspace.indexOf('  async function membersAdmin(){'),workspace.indexOf('  async function financeAdmin()'));
+  assert.match(block,/<details class="member-row"[^>]*data-member-row=/);
+  for(const field of ['data-member-name','data-member-role=','data-member-save=','data-member-toggle=','data-member-message'])assert.ok(block.includes(field),field);
+  assert.doesNotMatch(block,/<table>/);
+  assert.match(workspace,/#mainPanel \.member-row\[hidden\]/);
+});
+
 test('non-access workspace summary panels remain available for operational KPIs',()=>{
   assert.match(workspace,/function statusAdmin\(\)\{[^\n]*\$\('summaryCards'\)\.innerHTML=/);
   assert.match(workspace,/function recordsAdmin\(\)\{\$\('summaryCards'\)\.innerHTML=/);
