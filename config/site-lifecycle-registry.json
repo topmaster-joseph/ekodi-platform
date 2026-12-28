@@ -83,7 +83,10 @@
         "https://yogurt.ekodi.kr",
         "https://marketing.yogurt.ekodi.kr",
         "https://yogurt.ai.ekodi.kr"
-      ]
+      ],
+      "lifecycleState": "retired",
+      "visibility": "archive-only",
+      "retirementNote": "Store closed (owner, 2026-12-28). Public homepage held private; tenant records retained. No automatic data deletion or access grant."
     },
     {
       "id": "local-cheonggye",

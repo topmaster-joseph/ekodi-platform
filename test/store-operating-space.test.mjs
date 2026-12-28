@@ -70,15 +70,12 @@ test('PizzaMaru and YogurtPurple get dedicated user-page profiles',()=>{
   assert.match(css,/data-store-page="yogurt"/);assert.match(css,/\.yp-mobile-dock/);assert.match(css,/\.yp-local-strip/);assert.match(html,/id="mobilePhone"/);assert.match(html,/www\.yogurtpurple\.com/);
 });
 
-test('production smoke covers each store user page and stylesheet separately',()=>{
-  assert.match(manifest,/https:\/\/ekodi\.kr\/jadam/);
+test('production smoke covers each open store user page and stylesheet separately',()=>{
   assert.match(manifest,/https:\/\/ekodi\.kr\/pizzamaru/);
-  assert.match(manifest,/https:\/\/ekodi\.kr\/yogurt/);
   assert.match(manifest,/https:\/\/ekodi\.kr\/_ekodi\/space\/storefront\.css/);
   assert.match(manifest,/https:\/\/ekodi\.kr\/yogurtpurple/);
   assert.match(manifest,/"statuses": \[410\]/);
   assert.match(manifest,/피자마루 목포대점/);
-  assert.match(manifest,/요거트퍼플 목포대점/);
   assert.match(manifest,/메뉴·가격 보기/);
   assert.match(manifest,/space-storefront/);
 });

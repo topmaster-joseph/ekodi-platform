@@ -2669,22 +2669,11 @@
       },
       {
         "url": "https://ekodi.kr/jadam",
-        "statuses": [
-          200
-        ],
+        "statuses": [404],
         "redirect": "manual",
-        "expect": [
-          "자담치킨",
-          "목포대점"
-        ],
-        "forbid": [
-          "운영공간",
-          "data-ekodi-operating-space-label"
-        ],
-        "headerExpect": [
-          "x-ekodi-tenant-readability: v1",
-          "x-ekodi-operating-space-label: v1"
-        ],
+        "expect": ["매장 홈페이지 비공개"],
+        "forbid": ["배달앱 주문", "운영공간", "data-ekodi-operating-space-label"],
+        "headerExpect": ["x-ekodi-route: closed-store-hold", "x-robots-tag: noindex", "cache-control: private, no-store", "x-content-type-options: nosniff"],
         "rollbackVerify": false
       },
       {
@@ -2709,22 +2698,11 @@
       },
       {
         "url": "https://ekodi.kr/yogurt",
-        "statuses": [
-          200
-        ],
+        "statuses": [404],
         "redirect": "manual",
-        "expect": [
-          "요거트퍼플",
-          "목포대점"
-        ],
-        "forbid": [
-          "운영공간",
-          "data-ekodi-operating-space-label"
-        ],
-        "headerExpect": [
-          "x-ekodi-tenant-readability: v1",
-          "x-ekodi-operating-space-label: v1"
-        ],
+        "expect": ["매장 홈페이지 비공개"],
+        "forbid": ["배달앱 주문", "운영공간", "data-ekodi-operating-space-label"],
+        "headerExpect": ["x-ekodi-route: closed-store-hold", "x-robots-tag: noindex", "cache-control: private, no-store", "x-content-type-options: nosniff"],
         "rollbackVerify": false
       },
       {
