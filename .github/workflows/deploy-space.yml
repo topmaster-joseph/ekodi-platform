@@ -1284,8 +1284,8 @@ jobs:
               qr_failed=1
             fi
           }
-          check_qr 'customer menu title' 'QR 메뉴·주문 안내'
-          check_qr 'checkout button disabled' '<button[^>]*disabled[^>]*>결제·매장 접수 준비 중</button>'
+          check_qr 'customer menu title' 'BBQ 무안청계점 QR 주문'
+          check_qr 'checkout button disabled' '<button[^>]*disabled[^>]*>온라인 결제 준비 중</button>'
           # Shell HTMLRewriter adopts the native BBQ header into canonical v1.
           # The original source attribute bbqcg-v1 is deliberately rewritten;
           # a raw-source assertion wrongly fails on the correctly rendered page.
