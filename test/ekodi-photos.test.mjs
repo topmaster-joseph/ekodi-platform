@@ -153,3 +153,10 @@ test('photo screens paint their own light surface over the dark workspace shell'
   assert.match(css, /\.ph-grid \.ph-open img\{width:100%!important;height:100%!important/);
   assert.match(css, /\.ph-grid \.ph-open\{position:absolute!important;inset:0/);
 });
+test('uploading shows a fixed progress notice that always clears', () => {
+  const app = read('my/photos/app.js');
+  assert.match(read('my/photos/index.html'), /id="working"[^>]*role="status"[^>]*hidden/);
+  assert.match(app, /working\(`업로드 중 · \$\{files\.length\}장 중/);
+  assert.match(app, /finally\{busy=false;working\(''\)\}/);
+  assert.match(read('my/photos/styles.css'), /\.ph-working\{position:fixed/);
+});
