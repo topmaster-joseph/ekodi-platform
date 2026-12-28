@@ -541,6 +541,12 @@ async function updateAccess(request, env, slug) {
     .bind(nextRole, enabled, validated.principalType, validated.githubUsername,
       stringifyCapabilityList(validated.allowed), stringifyCapabilityList(validated.denied), validated.expiresAt || null,
       visibility, now, updatedBy, tenant.id, email).run();
+  // 이 사이트 명단에 보이는 이름만 바꾼다(계정 이름은 그대로).
+  const displayName = normalizeDisplayName(body?.displayName);
+  if (displayName) {
+    await env.DB.prepare('UPDATE customer_access_grants SET note = ? WHERE tenant_id = ? AND email = ?')
+      .bind(displayNameNote(displayName), tenant.id, email).run();
+  }
   const after = { role: nextRole, enabled, principal_type: validated.principalType, github_username: validated.githubUsername,
     capabilities_json: stringifyCapabilityList(validated.allowed), denied_capabilities_json: stringifyCapabilityList(validated.denied),
     expires_at: validated.expiresAt || null, visibility };
