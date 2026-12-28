@@ -136,7 +136,7 @@ test('로그인 전에는 매장명과 쓸 수 있는 쿠폰만 보인다',async
   const {db,send,store,order}=await fixture();
   const first=await browse(db);
   assert.deepEqual(Object.keys(first).sort(),['offers','shops']);
-  assert.deepEqual(Object.keys(first.offers[0]).sort(),['discount','expires','id','minimum','name','store','title']);
+  assert.deepEqual(Object.keys(first.offers[0]).sort(),['discount','expires','id','minimum','name','payer','store','title']);
   assert.deepEqual(Object.keys(first.shops[0]).sort(),['id','name']);
   const t=Date.now();await send(customer,'reserve',order,t);
   assert.equal((await browse(db,t)).offers.length,0);
