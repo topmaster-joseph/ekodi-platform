@@ -1,6 +1,7 @@
 import {renderBbqcgHeader,renderBbqcgFooter,bbqcgSharedChromeCss} from './bbqcg-shared-chrome.js';
-import {storeDepositAccount,renderStoreOrderLayout,renderStoreOrderBar,storeOrderComponentCss,storeOrderClientJs} from './store-qr-order.js';
+import {storeDepositAccount,tableLabel,renderStoreOrderLayout,renderStoreOrderBar,storeOrderComponentCss,storeOrderClientJs} from './store-qr-order.js';
 import {groupStoreMenu} from './store-menu-groups.js';
+import {featuredBbqMenuGroup} from './bbq-cheonggye-site.js';
 const BBQCG_ORDER_CATEGORY_ORDER=['치킨 · 후라이드','치킨 · 양념','치킨 · 구이','치킨 부위 변경','치킨','사이드','안주','음료','주류','소스'];
 
 // The public QR checkout on-ramp is a read-only customer surface.
@@ -98,7 +99,7 @@ a{color:inherit}.skip{position:absolute;left:-9999px}.skip:focus{left:12px;top:1
 .order-body a:focus-visible,.order-body input:focus-visible{outline:3px solid #c7872b;outline-offset:3px}
 @media(max-width:820px){.order-layout{grid-template-columns:1fr}.order-sidebar{order:2}}
 @media(max-width:560px){.wrap{width:calc(100% - 32px)}.order-hero{padding:30px 0}.order-menu input{width:100%}.order-body{padding-top:20px;padding-bottom:36px}}
-`+storeOrderComponentCss+'.order-menu{margin-top:22px}.order-menu h2{margin:0 0 4px}.order-menu-help{margin:0 0 6px;font-size:13px;color:#5b6174}.order-menu .qo-item{display:flex;padding:12px 14px;border-radius:12px}.qo-nav a[aria-selected=true],.qo-qty button[data-step="1"],.qo-actions .qo-call,.qo-bar{background:#161747;border-color:#161747;color:#fff}.qo-item.on{border-color:#161747;box-shadow:0 0 0 1px #161747 inset;background:#f6f6fc}.qo-summary{border-color:#161747}.qo-summary h2 small{color:#161747}.qo-total-row strong{color:#c8102e}.qo-bar strong{color:#fff}.order-hero{padding-top:22px;padding-bottom:22px}.qo-group,.qo-summary{scroll-margin-top:110px}@media(min-width:900px){.qo-summary{top:100px;max-height:calc(100vh - 116px)}}'+bbqcgSharedChromeCss(),{headers:{'content-type':'text/css; charset=utf-8','cache-control':'public, max-age=300','x-content-type-options':'nosniff'}});
+`+storeOrderComponentCss+'.order-menu{margin-top:22px}.order-menu h2{margin:0 0 4px}.order-menu-help{margin:0 0 6px;font-size:13px;color:#5b6174}.order-menu .qo-item{display:flex;padding:12px 14px;border-radius:12px}.qo-nav a[aria-selected=true],.qo-qty button[data-step="1"],.qo-actions .qo-call,.qo-bar{background:#161747;border-color:#161747;color:#fff}.qo-item.on{border-color:#161747;box-shadow:0 0 0 1px #161747 inset;background:#f6f6fc}.qo-summary{border-color:#161747}.qo-summary h2 small{color:#161747}.qo-total-row strong{color:#c8102e}.qo-bar strong{color:#fff}body main#main{width:100%!important;max-width:none!important;margin-inline:0!important;padding-inline:0!important}.order-hero{padding:16px 0}.order-hero h1{margin:4px 0;font-size:clamp(24px,4vw,38px);line-height:1.25}.order-hero .lead{font-size:14px}.order-body{padding-top:14px}.order-menu{margin-top:0}.order-notice{margin-top:22px;padding:12px 16px;font-size:13px}.order-notice strong{font-size:13px}.qo-group,.qo-summary{scroll-margin-top:110px}@media(min-width:900px){.qo-summary{top:100px;max-height:calc(100vh - 116px)}}'+bbqcgSharedChromeCss(),{headers:{'content-type':'text/css; charset=utf-8','cache-control':'public, max-age=300','x-content-type-options':'nosniff'}});
 }
 
 export function bbqcgOrderClientScript(){
@@ -116,23 +117,23 @@ export async function renderBbqcgOrderPortal(request,env={},fetchImpl=fetch){
   const phone=phoneHref(snapshot?.store?.phone);
   const readablePhone=phone?esc(snapshot.store.phone):'';
   const deposit=storeDepositAccount('bbqcg',env);
-  const depositHtml=`<section class="order-deposit" aria-labelledby="bbqcgDepositTitle"><h2 id="bbqcgDepositTitle">입금 안내</h2><p>온라인 주문결제가 열리기 전까지는 매장 결제 또는 계좌이체로 결제합니다.</p>${deposit?`<dl><dt>은행</dt><dd>${esc(deposit.bank)}</dd><dt>계좌번호</dt><dd><b>${esc(deposit.number)}</b><button type="button" id="bbqcgCopyAccount" data-account="${esc(deposit.number)}">계좌 복사</button></dd><dt>예금주</dt><dd>${esc(deposit.holder)}</dd></dl><p>입금자명에 주문자 이름을 적고, 이체 후 매장에 전화로 알려 주세요.</p>`:`<p><b>입금계좌는 매장에서 안내합니다.</b></p>`}</section>`;
+  const depositHtml=`<section class="order-deposit" aria-labelledby="bbqcgDepositTitle"><h2 id="bbqcgDepositTitle">입금 안내</h2><p>온라인 주문결제가 열리기 전까지는 매장 결제 또는 계좌이체로 결제합니다.</p>${deposit?`<dl><dt>은행</dt><dd>${esc(deposit.bank)}</dd><dt>계좌번호</dt><dd><b>${esc(deposit.number)}</b><button type="button" id="bbqcgCopyAccount" data-account="${esc(deposit.number)}">계좌 복사</button></dd><dt>예금주</dt><dd>${esc(deposit.holder)}</dd></dl><p>입금자명에 주문자 이름(또는 테이블 번호)을 적고, 이체 후 매장에 주문서를 보여 주거나 전화로 알려 주세요.</p>`:`<p><b>입금계좌는 매장에서 안내합니다.</b></p>`}</section>`;
   const groups=groupStoreMenu(menu.map(row=>({...row,base_price:row.price})),{order:BBQCG_ORDER_CATEGORY_ORDER});
-  const menuMarkup=renderStoreOrderLayout(menu.length?groups:[],{storeName:'BBQ 무안청계점',table:(()=>{try{return (new URL(request.url).searchParams.get('table')||'').replace(/[^0-9A-Za-z가-힣-]/g,'').slice(0,12)}catch{return ''}})(),phone,phoneText:phone?snapshot.store.phone:'',note:'아래 합계는 참고용이며 결제가 진행되지 않습니다. 결제 승인 전에는 매장 접수·주문 알림이 발송되지 않습니다.',extraActions:`<a href="${OFFICIAL}" target="_blank" rel="noopener noreferrer">BBQ 공식 메뉴·주문</a><button type="button" disabled aria-disabled="true">결제·매장 접수 준비 중</button>`},'<div class="order-empty"><strong>판매 메뉴 등록을 준비하고 있습니다.</strong><p>매장 승인 메뉴·실제 판매가격이 확인되면 이 화면에서 상품을 직접 선택할 수 있습니다. 지금은 BBQ 공식 주문 사이트에서 메뉴와 가격을 확인해 주세요.</p></div>');
+  const featured=featuredBbqMenuGroup(groups);
+  const table=tableLabel(request.url);
+  const menuMarkup=renderStoreOrderLayout(featured?[featured,...groups]:groups,{storeName:'BBQ 무안청계점',table,phone,phoneText:phone?snapshot.store.phone:'',note:'담은 메뉴는 매장으로 자동 전송되지 않습니다. 주문서를 전화로 불러 주시거나 카운터에 보여 주세요. 부위 변경·쿠폰은 매장에서 최종 확인합니다.',extraActions:`<a href="${OFFICIAL}" target="_blank" rel="noopener noreferrer">BBQ 공식 메뉴·주문</a><button type="button" disabled aria-disabled="true">온라인 결제 준비 중</button>`},'<div class="order-empty"><strong>판매 메뉴 등록을 준비하고 있습니다.</strong><p>매장 승인 메뉴·실제 판매가격이 확인되면 이 화면에서 상품을 직접 선택할 수 있습니다. 지금은 BBQ 공식 주문 사이트에서 메뉴와 가격을 확인해 주세요.</p></div>');
   const cartHtml=renderStoreOrderBar();
   const html=`<!doctype html><html lang="ko" data-store-entity="bbqcg" data-ekodi-mobile-compact="off"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="theme-color" content="#161747">
-<meta name="description" content="BBQ 무안청계점 QR 모바일 메뉴·주문 안내. 공식 판매가격 확인 및 주문 결제 연결 준비 상태를 확인합니다.">
+<meta name="description" content="BBQ 무안청계점 QR 주문 — 매장 판매 메뉴와 가격을 고르고 주문서를 만들어 전화 또는 카운터에서 주문합니다.">
 <link rel="canonical" href="https://ekodi.kr/bbqcg/order">
-<link rel="stylesheet" href="/bbqcg/assets/order.css?v=20261212hdr">
-<title>QR 메뉴·주문 안내 | BBQ 무안청계점</title></head><body>
+<link rel="stylesheet" href="/bbqcg/assets/order.css?v=20261228qr">
+<title>QR 주문 | BBQ 무안청계점</title></head><body>
 <a class="skip" href="#main">본문으로 이동</a>${renderBbqcgHeader()}
-<main id="main"><section class="order-hero"><div class="wrap"><p>BBQ MUAN CHEONGGYE · MOBILE MENU</p><h1>QR 메뉴·주문 안내</h1><p class="lead">매장별로 확인된 메뉴와 가격을 이곳에서 살펴보세요. 주문·결제와 매장 접수는 운영 준비 확인 후 개통됩니다.</p></div></section>
-<div class="wrap order-body"><section class="order-notice" role="status" aria-live="polite"><strong>${BBQCG_ORDER_APPROVAL_NOTE}</strong><p>현재 이 화면에서 금액을 결제하거나 주문을 매장으로 전송할 수 없습니다. 주문을 원하시면 공식 BBQ 주문 또는 매장 전화로 진행해 주세요.</p></section>
-<section class="order-menu" aria-labelledby="catalogTitle"><h2 id="catalogTitle">매장 판매 메뉴</h2><p class="order-menu-help">분류 탭을 누르고 + 버튼으로 담으면 아래 주문서에 금액이 바로 계산됩니다.</p>${menuMarkup}</section>
-<section class="order-steps"><strong>QR 주문 서비스 적용 절차</strong><p>① 매장 메뉴·가격 확정 → ② 독립 결제 가맹점 승인 및 서버 검증 → ③ 주문 접수함·알림 수신 검증 → ④ 실거래 테스트 후 개통</p></section>${depositHtml}</div></main>
-${renderBbqcgFooter()}${cartHtml}<script defer src="/bbqcg/assets/order-client.js?v=20261203a"></script></body></html>`;
+<main id="main"><section class="order-hero"><div class="wrap"><p>BBQ MUAN CHEONGGYE · QR ORDER</p><h1 id="catalogTitle">BBQ 무안청계점 QR 주문</h1><p class="lead">메뉴를 담으면 주문서가 만들어집니다. ${table?`<b>테이블 ${esc(table)}</b> 주문서를 카운터에 보여 주시거나`:'주문서를'} 매장 전화로 불러 주세요. 결제는 매장에서 합니다.</p></div></section>
+<div class="wrap order-body"><section class="order-menu" aria-labelledby="catalogTitle">${menuMarkup}</section>${depositHtml}<section class="order-notice" role="status"><strong>${BBQCG_ORDER_APPROVAL_NOTE}</strong></section></div></main>
+${renderBbqcgFooter()}${cartHtml}<script defer src="/bbqcg/assets/order-client.js?v=20261228qr"></script></body></html>`;
   return new Response(request.method==='HEAD'?null:html,{headers:{
     'content-type':'text/html; charset=utf-8','cache-control':'no-store',
     'x-robots-tag':'noindex,nofollow,noarchive','x-ekodi-workspace':'bbqcg','x-ekodi-order-mode':'read-only-until-verified'
