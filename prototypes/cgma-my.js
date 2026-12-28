@@ -493,14 +493,96 @@ function storePublish(st,can){
   return {node,setText:value=>{text.value=value.slice(0,2000);text.focus();text.scrollIntoView({block:'center'})}};
 }
 // 회의록 한 건 = 한 줄. 누르면 그 자리에서 펼쳐지고 다시 누르면 접힌다(2026-12-28 회장 지시). 내용은 처음 펼칠 때 만든다.
-function minutesRow(m,badge,fill){
-  const row=el('details',{class:'my-min-item'},el('summary',{},el('time',{datetime:m.meetingDate,title:dateLabel(m.meetingDate),text:String(m.meetingDate).slice(2).replaceAll('-','.')}),el('b',{text:m.title}),el('span',{class:'my-badge',text:badge})));
+// ── 회의별 요약 PDF(2026-12-28 회장 지시) ── 화면에서 A4 한두 장으로 그려 바로 내려받는다(내용은 서버·외부로 보내지 않는다).
+// 임원은 작성한 회의록 전체 안건을, 정회원은 서버가 준 공개본(요약·결정 사항)만 담는다.
+export function minutesBrief(m,max=420){
+  const own=String(m.summary||'').trim();if(own)return own;
+  const lines=String(m.body||'').split('\n').map(x=>x.trim().replace(/^#+\s*/,'')).filter(Boolean);
+  let out='';for(const line of lines){if((out+line).length>max)return out?out.trimEnd()+'\n…':line.slice(0,max)+'…';out+=line+'\n'}
+  return out.trimEnd();
+}
+export function minutesPdfBlocks(m,{officer=false}={}){
+  const brief=minutesBrief(m),out=[{type:'title',text:m.title||'회의록'},{type:'meta',text:'일자  '+dateLabel(m.meetingDate)+'  ·  '+(m.kind||'회의')}];
+  if(officer&&m.attendees)out.push({type:'meta',text:'참석  '+m.attendees});
+  if(officer&&m.state!=='approved')out.push({type:'meta',text:'상태  '+(STATE_LABEL[m.state]||m.state)+' (확정 전)'});
+  if(brief)out.push({type:'h',text:'회의 요약'},...brief.split('\n').map(x=>x.trim()).filter(Boolean).map(text=>/^[-•]\s*/.test(text)?{type:'li',mark:'·',text:text.replace(/^[-•]\s*/,'')}:{type:'p',text}));
+  const all=(m.decisions||[]).map(d=>typeof d==='string'?{text:d,status:'agreed'}:d).filter(d=>d?.text);
+  for(const [status,label] of [['agreed','결정 사항'],['proposed','논의 안건'],['deferred','보류'],['disputed','이견']]){
+    const rows=all.filter(d=>d.status===status);if(rows.length)out.push({type:'h',text:label},...rows.map((d,i)=>({type:'li',mark:(i+1)+'.',text:d.text})));
+  }
+  if(out.every(b=>b.type==='title'||b.type==='meta'))out.push({type:'p',text:'적힌 요약이나 결정 사항이 없습니다.'});
+  return out;
+}
+// 띄어쓰기에서 줄을 바꾸고, 한 낱말이 너무 길면 글자에서 자른다.
+export function wrapText(text,width,measure){
+  const lines=[];let line='';
+  for(const word of String(text).split(/\s+/).filter(Boolean)){
+    const next=line?line+' '+word:word;if(measure(next)<=width){line=next;continue}
+    if(line){lines.push(line);line=''}
+    if(measure(word)<=width){line=word;continue}
+    for(const ch of word){if(line&&measure(line+ch)>width){lines.push(line);line=''}line+=ch}
+  }
+  if(line)lines.push(line);return lines;
+}
+// 쪽마다 JPEG 한 장을 담는 A4 PDF.
+export function imagePdf(pages){
+  const enc=new TextEncoder(),chunks=[],offsets=[];let length=0;
+  const push=v=>{const b=typeof v==='string'?enc.encode(v):v;chunks.push(b);length+=b.length};
+  const obj=(id,...parts)=>{offsets[id]=length;push(id+' 0 obj\n');parts.forEach(push);push('\nendobj\n')};
+  push('%PDF-1.4\n');push(new Uint8Array([37,226,227,207,211,10]));
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2,`<< /Type /Pages /Kids [${pages.map((_,i)=>3+i*3+' 0 R').join(' ')}] /Count ${pages.length} >>`);
+  pages.forEach((p,i)=>{const id=3+i*3,draw='q 595.28 0 0 841.89 0 0 cm /Im0 Do Q';
+    obj(id,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 ${id+1} 0 R >> >> /Contents ${id+2} 0 R >>`);
+    obj(id+1,`<< /Type /XObject /Subtype /Image /Width ${p.width} /Height ${p.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.jpeg.length} >>\nstream\n`,p.jpeg,'\nendstream');
+    obj(id+2,`<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`)});
+  const start=length,count=offsets.length;
+  push(`xref\n0 ${count}\n0000000000 65535 f \n`);for(let i=1;i<count;i++)push(String(offsets[i]).padStart(10,'0')+' 00000 n \n');
+  push(`trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF`);
+  const out=new Uint8Array(length);let at=0;for(const c of chunks){out.set(c,at);at+=c.length}return out;
+}
+const PDF_STYLE=Object.freeze({title:{size:50,weight:800,color:'#143f35',lead:1.3,before:0,after:22},meta:{size:27,weight:500,color:'#4b5a55',lead:1.5,before:0,after:2},h:{size:32,weight:800,color:'#143f35',lead:1.4,before:40,after:10},p:{size:29,weight:400,color:'#1d2925',lead:1.6,before:0,after:8},li:{size:29,weight:400,color:'#1d2925',lead:1.6,before:0,after:8}});
+async function minutesPdf(m,options){
+  await document.fonts?.ready;
+  const W=1488,H=2105,X=130,TOP=190,BOTTOM=H-150,pages=[];let c,y;
+  const font=s=>`${s.weight} ${s.size}px "Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif`;
+  const label={size:24,weight:700};
+  const open=()=>{const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;c=canvas.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,W,H);c.textBaseline='top';
+    c.font=font(label);c.fillStyle='#143f35';c.fillText('청계면상인회 · 회의 요약',X,96);c.fillRect(X,140,W-X*2,3);pages.push(canvas);y=TOP};
+  open();
+  for(const b of minutesPdfBlocks(m,options)){
+    const s=PDF_STYLE[b.type],indent=b.type==='li'?52:0,step=Math.round(s.size*s.lead);c.font=font(s);
+    const lines=wrapText(b.text,W-X*2-indent,t=>c.measureText(t).width);
+    y+=s.before;if(y+step*(b.type==='h'?3:1)>BOTTOM)open();
+    lines.forEach((line,i)=>{if(y+step>BOTTOM)open();c.font=font(s);c.fillStyle=s.color;if(indent&&i===0)c.fillText(b.mark,X,y);c.fillText(line,X+indent,y);y+=step});
+    y+=s.after;
+  }
+  const made=new Date(Date.now()+9*3600e3).toISOString().slice(0,10).replaceAll('-','.');
+  const images=pages.map((canvas,i)=>{const p=canvas.getContext('2d');p.font=font({size:21,weight:500});p.fillStyle='#6b7a75';p.fillText((options?.officer?'임원용':'정회원 공개본')+' · '+made+' 내려받음',X,H-96);const n=(i+1)+' / '+pages.length;p.fillText(n,W-X-p.measureText(n).width,H-96);
+    return {width:W,height:H,jpeg:Uint8Array.from(atob(canvas.toDataURL('image/jpeg',.9).split(',')[1]),ch=>ch.charCodeAt(0))}});
+  return new Blob([imagePdf(images)],{type:'application/pdf'});
+}
+export const minutesPdfName=m=>`${String(m.meetingDate||'').slice(2).replaceAll('-','')} ${String(m.title||'회의록').replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/\s+/g,' ').trim().slice(0,60)} 요약.pdf`;
+function pdfButton(m,options){
+  const b=el('button',{type:'button',class:'my-tab my-min-pdf',text:'PDF','aria-label':`${m.title} 요약 PDF 내려받기`,title:'요약 PDF 내려받기'});
+  b.addEventListener('click',async e=>{e.preventDefault();e.stopPropagation();if(b.disabled)return;b.disabled=true;b.textContent='만드는 중';
+    try{const blob=await minutesPdf(m,options),name=minutesPdfName(m);
+      // 카카오톡 안에서 연 화면은 파일 저장이 막혀 있어, 되는 휴대폰에서는 공유 창(파일에 저장)으로 넘긴다.
+      const file=typeof File==='function'?new File([blob],name,{type:'application/pdf'}):null;
+      if(/KAKAOTALK/i.test(navigator.userAgent)&&file&&navigator.canShare?.({files:[file]}))await navigator.share({files:[file],title:name});
+      else{const url=URL.createObjectURL(blob),a=el('a',{href:url,download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+      b.textContent='PDF'}
+    catch(error){b.textContent=error?.name==='AbortError'?'PDF':'다시'}finally{b.disabled=false}});
+  return b;
+}
+function minutesRow(m,badge,fill,pdf=null){
+  const row=el('details',{class:'my-min-item'},el('summary',{},el('time',{datetime:m.meetingDate,title:dateLabel(m.meetingDate),text:String(m.meetingDate).slice(2).replaceAll('-','.')}),el('b',{text:m.title}),el('span',{class:'my-badge',text:badge}),pdf?pdfButton(m,pdf):null));
   row.addEventListener('toggle',()=>{if(row.open&&!row.dataset.filled){row.dataset.filled='1';fill(row)}});
   return row;
 }
 async function memberMinutes(){
   const {items=[]}=await minutesFetch('/published');
-  const wrap=el('div',{class:'my-min'},el('h2',{text:'회의록'}),el('p',{class:'my-min-note',text:'임원회의·총회에서 결정된 사항을 최근 회의부터 공개합니다.'}));
+  const wrap=el('div',{class:'my-min'},el('h2',{text:'회의록'}),el('p',{class:'my-min-note',text:'임원회의·총회에서 결정된 사항을 최근 회의부터 공개합니다. 「PDF」를 누르면 회의별 요약을 내려받습니다.'}));
   if(!items.length){wrap.append(el('p',{class:'my-min-empty',text:'아직 공개된 회의록이 없습니다.'}));return wrap}
   const list=el('div',{class:'my-min-list'});wrap.append(list);
   for(const m of items)list.append(minutesRow(m,m.kind,row=>{
@@ -514,7 +596,7 @@ async function memberMinutes(){
       card.append(row);
     }
     if(!card.children.length)card.append(el('p',{class:'my-min-empty',text:'공개된 결정 사항이 없습니다.'}));
-  }));
+  },{officer:false}));
   return wrap;
 }
 function memberGuide(){
@@ -677,7 +759,7 @@ async function officerMinutes(box,run,openId=''){
   items.sort((a,b)=>String(b.meetingDate).localeCompare(String(a.meetingDate))||String(b.updatedAt).localeCompare(String(a.updatedAt)));
   for(const m of items){
     const state=m.state==='draft'&&m.published?'정정중(공개본 유지)':STATE_LABEL[m.state]||m.state;
-    const row=minutesRow(m,state,node=>node.append(el('div',{class:'my-min-item-body'},editor(m,{...opts,close:()=>{row.open=false}}))));
+    const row=minutesRow(m,state,node=>node.append(el('div',{class:'my-min-item-body'},editor(m,{...opts,close:()=>{row.open=false}}))),{officer:true});
     itemRows.set(m.id,row);list.append(row);
   }
   const head=el('div',{class:'my-min-head'},el('h2',{text:'회의록 작성 · 승인'}),el('button',{type:'button',class:'my-tab',text:'+ 새 회의록',onclick:openNew}));
