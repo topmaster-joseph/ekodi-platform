@@ -50,7 +50,7 @@ test('category buttons are all visible, one panel at a time, one-line rows', () 
   assert.doesNotMatch(html, /숨긴메뉴|<script/);
   assert.match(storePhotoMenuCss, /\.pm-group\{display:none/);
   assert.match(storePhotoMenuCss, /\.pm-r:nth-of-type\(1\):checked~\.pm-panels>\.pm-group:nth-of-type\(1\)\{display:block\}/);
-  assert.match(storePhotoMenuCss, /\.pm-r-all:checked~\.pm-panels>\.pm-group\{display:block\}/);
+  assert.match(storePhotoMenuCss, /\.pm-r-all:checked~\.pm-panels>\.pm-group:not\(\.pm-group-pick\)\{display:block\}/);
   assert.match(storePhotoMenuCss, /\.pm-name\{[^}]*white-space:nowrap/);
   assert.equal(renderStorePhotoMenu([]), '');
 });
@@ -133,4 +133,24 @@ test('pizzamaru first screen mirrors BBQ: menu left, order guide (phone, QR, del
   assert.ok(html.indexOf('data-store-order-qr') > html.indexOf('</div><aside'), 'QR sits in the right-hand guide, not above the menu');
   const source = readFileSync(new URL('../restaurant-storefront.js', import.meta.url), 'utf8');
   assert.match(source, /<div id="order" class="rs-pm-delivery">\$\{delivery\[1\]\}<\/div>/);
+});
+
+test('추천 · 인기 tab opens first, uses only rows the store sells, and never double counts', async () => {
+  const menu = [
+    { name: '뿜치킹', category: '치킨 · 양념/반반/시즈닝', base_price: 24000, availability: 'available' },
+    { name: '황금올리브치킨', category: '치킨 · 후라이드', base_price: 23000, availability: 'available' },
+    { name: '자메이카 통다리', category: '치킨 · 구이', base_price: 24500, availability: 'hidden' }
+  ];
+  const render = async (rows) => (await renderBbqCheonggyePage(new Request('https://ekodi.kr/bbqcg'), { SUPABASE_URL: 'https://e.supabase.co', SUPABASE_PUBLISHABLE_KEY: 'k' }, {}, async () => new Response(JSON.stringify({ store: {}, menu: rows })))).text();
+  const html = await render(menu);
+  assert.match(html, /id="bbq-menu-r0" checked/);
+  assert.match(html, /<label for="bbq-menu-r0" class="pm-tab-pick">추천 · 인기<small>2<\/small>/);
+  const pick = html.match(/<section class="pm-group pm-group-pick"[\s\S]*?<\/section>/)[0];
+  assert.ok(pick.indexOf('황금올리브치킨') < pick.indexOf('뿜치킹'));
+  assert.doesNotMatch(html, /자메이카 통다리/);
+  assert.match(html, /전체 보기<small>2<\/small>/);
+  assert.match(html, /우리 매장 판매 메뉴 <small>2개<\/small>/);
+  assert.match(storePhotoMenuCss, /\.pm-r-all:checked~\.pm-panels>\.pm-group:not\(\.pm-group-pick\)\{display:block\}/);
+  const plain = await render([{ name: '치킨무', category: '소스·기타', base_price: 1000, availability: 'available' }]);
+  assert.doesNotMatch(plain, /추천 · 인기/, 'no empty tab when nothing matches');
 });
