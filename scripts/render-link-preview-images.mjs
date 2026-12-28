@@ -35,6 +35,7 @@ const DESIGN = {
   mokdaehumun: ['총회 공지 · 행사 일정 · 사업 안내', '#5a3a1e', '#ffd08a'],
   policy: ['정책을 원출처와 추진단계로 안내합니다', '#1e2f4d', '#8fc1e8'],
   stats: ['공식 통계를 출처와 기준일까지 함께', '#123f5a', '#7fd6d0'],
+  admission: ['성인·만학도·외국인을 위한 무료 길잡이', '#5c1737', '#f3cfa0', 'education/photos/ecosystem/learn-study.webp', '62% 40%'],
   trend: ['세상의 변화를 읽고 내일을 발견하다', '#1a1f3d', '#c9a24a'],
   gongbang: ['상상을 현실로, 창작을 일상으로', '#2a1d14', '#e6b980', 'experience/gongbang/img/hero.webp'],
   invest: ['투자정보 안내', '#14342b', '#cdb46a'],
