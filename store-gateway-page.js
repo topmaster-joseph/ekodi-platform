@@ -16,7 +16,7 @@ a{color:inherit;text-decoration:none}a:focus-visible{outline:3px solid #bc7a13;o
 .wrap{width:min(1110px,calc(100% - 40px));margin:0 auto}
 header{border-bottom:1px solid var(--line);background:#fff}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:68px}
-.wordmark{font-size:20px;font-weight:900;letter-spacing:-.06em}.top-note{color:var(--muted);font-size:13px}
+.wordmark{font-size:20px;font-weight:900;letter-spacing:-.06em;white-space:nowrap}.top-note{color:var(--muted);font-size:13px}
 .hero{padding:52px 0 24px}.kicker{color:#ad6d24;font-size:12px;font-weight:850;letter-spacing:.12em}.hero h1{font-size:clamp(27px,4.3vw,46px);line-height:1.24;letter-spacing:-.055em;margin:12px 0}
 .hero p{color:var(--muted);font-size:clamp(14px,1.8vw,17px);margin:0}
 .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;padding:18px 0 38px}
@@ -34,7 +34,7 @@ header{border-bottom:1px solid var(--line);background:#fff}
 .notice strong{color:var(--ink)}.notice a{text-decoration:underline;text-underline-offset:3px}
 footer{border-top:1px solid var(--line);background:#fff;padding:20px 0;color:var(--muted);font-size:12px}
 @media(max-width:820px){.cards{grid-template-columns:1fr 1fr}.card .art{min-height:144px}}
-@media(max-width:580px){.wrap{width:calc(100% - 28px)}.top{min-height:59px}.wordmark{font-size:17px}.top-note{font-size:11px}.hero{padding:30px 0 14px}.cards{grid-template-columns:1fr;gap:12px;padding:10px 0 24px}.card{display:grid;grid-template-columns:34% 1fr;border-radius:15px}.card .art{min-height:178px;padding:15px}.art strong{font-size:20px;overflow-wrap:anywhere}.art span{font-size:9px}.details{padding:16px}.details h2{font-size:17px}.details p{font-size:12px;margin-bottom:13px}.go{min-height:44px;font-size:12px}.notice{padding:15px 0 22px}}
+@media(max-width:580px){.wrap{width:calc(100% - 28px)}.top{min-height:59px}.wordmark{font-size:17px}.top-note{display:none}.hero{padding:30px 0 14px}.cards{grid-template-columns:1fr;gap:12px;padding:10px 0 24px}.card{display:grid;grid-template-columns:34% 1fr;border-radius:15px}.card .art{min-height:178px;padding:15px}.art strong{font-size:20px;overflow-wrap:anywhere}.art span{font-size:9px}.details{padding:16px}.details h2{font-size:17px}.details p{font-size:12px;margin-bottom:13px}.go{min-height:44px;font-size:12px}.notice{padding:15px 0 22px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 `;
 
@@ -52,8 +52,8 @@ export function storeGatewayPage(request = new Request('https://ekodi.kr/cmpmyi'
     '<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<meta name="robots" content="index,follow"><meta name="theme-color" content="#faf9f6">' +
     '<meta name="description" content="목포대 후문 BBQ 무안청계점, 피자마루 목포대점의 독립 매장 홈페이지 안내">' +
-    '<link rel="canonical" href="https://ekodi.kr/cmpmyi"><title>목포대 후문 매장 안내</title><style>' + css + '</style></head>' +
-    '<body><header><div class="wrap top"><a class="wordmark" href="/cmpmyi">목포대 후문 · 매장 안내</a><span class="top-note">2개 매장 · 각각 독립 운영</span></div></header>' +
+    '<link rel="canonical" href="https://ekodi.kr/cmpmyi"><title>BBQ · 피자마루 | 목포대 후문 매장 안내</title><style>' + css + '</style></head>' +
+    '<body><header><div class="wrap top"><a class="wordmark" href="/cmpmyi">BBQ · 피자마루</a><span class="top-note">2개 매장 · 각각 독립 운영</span></div></header>' +
     '<main class="wrap"><section class="hero"><div class="kicker">CHEONGGYE STORE GUIDE</div>' +
     '<h1>가까운 우리 동네,<br>두 곳의 맛있는 선택</h1>' +
     '<p>매장을 선택하면 각 매장의 메뉴·주문·방문 정보를 확인할 수 있습니다.</p></section>' +
