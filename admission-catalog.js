@@ -94,37 +94,57 @@ export function scheduleState(item,now){
 export const ADIGA_URL='https://www.adiga.kr/';
 export const REGIONAL_SOURCE='https://www.kosaf.go.kr/ko/scholar.do?pg=scholarship05_12_19&naviParam=JH%2C02%2C07%2C01';
 const R=(region,name,level,open,close,url,more={})=>Object.freeze({region,name,level,open,close,url,...more});
-const O='2027-01-04T09:00:00+09:00',O10='2027-01-04T10:00:00+09:00',D=(d,h)=>`2027-01-0${d}T${h}:00:00+09:00`;
+const O='2027-01-04T09:00:00+09:00',O10='2027-01-04T10:00:00+09:00',O5='2027-01-05T10:00:00+09:00',D=(d,h)=>`2027-01-0${d}T${h}:00:00+09:00`;
 export const REGIONAL_REGIONS=Object.freeze([['gangwon',t('강원','Gangwon')],['chungcheong',t('대전·충청','Daejeon·Chungcheong')],['honam',t('광주·전라','Gwangju·Jeolla')],['daegu',t('대구·경북','Daegu·Gyeongbuk')],['busan',t('부산·경남','Busan·Gyeongnam')],['jeju',t('제주','Jeju')]].map(Object.freeze));
 export const REGIONAL_NATIONALS=Object.freeze([
-  R('gangwon','강원대학교','check',null,null,'https://admission.kangwon.ac.kr/',{note:t('춘천·삼척과 강릉·원주 캠퍼스의 요강이 따로 있습니다.','Separate guides for Chuncheon/Samcheok and Gangneung/Wonju.')}),
-  R('gangwon','춘천교육대학교','check',null,null,null),
+  R('gangwon','강원대학교','official',O,D(7,20),'https://admission.kangwon.ac.kr/',{result:t('2.1(월) 15:00 이후','Feb 1 after 15:00'),adult:t('만학도·평생학습자·재직자(춘천 스마트팜농산업학과). 모집인원은 확인필요','Mature, lifelong and employed tracks (Smart Farm, Chuncheon); check seats'),note:t('서류는 1.8(금) 12:00까지 온라인으로만 냅니다. 강릉·원주 캠퍼스는 요강이 따로 있습니다.','Documents online only, by Jan 8 12:00. Gangneung/Wonju have a separate guide.')}),
+  R('gangwon','춘천교육대학교','report',O,D(7,17),null,{result:t('2.5(금) 14:00','Feb 5 14:00'),note:t('서류는 1.14(목) 18:00까지 도착해야 합니다.','Documents must arrive by Jan 14 18:00.')}),
   R('chungcheong','충남대학교','report',O,D(7,18),'http://ipsi.cnu.ac.kr/',{result:t('2.4(목)','Feb 4')}),
-  R('chungcheong','국립한밭대학교','report',O10,D(7,18),null,{result:t('2.5(금) 15:00 이후','Feb 5 after 15:00'),adult:t('만학도·특성화고졸 재직자(야간). 수시 결원이 있을 때만 다군에서 모집','Mature and employed tracks (evening), group 다, only if seats remain')}),
+  R('chungcheong','국립한밭대학교','report',O10,D(7,18),null,{result:t('2.5(금) 15:00 이후','Feb 5 after 15:00'),adult:t('만학도·특성화고졸 재직자(야간)와 다군 일반전형(야간). 수시 결원이 있을 때만 모집','Evening mature, employed and general tracks, only if seats remain')}),
   R('chungcheong','국립공주대학교','official',O,D(7,18),'https://ipsi.kongju.ac.kr/kor/article/ATCL23610cb7d/16477',{adult:t('요강에 성인학습자·특성화고졸재직자 전형이 있음. 모집인원은 확인필요','Guide lists adult and employed tracks; check seats')}),
-  R('chungcheong','공주교육대학교','check',null,null,null),
+  R('chungcheong','공주교육대학교','report',O5,D(7,16),null,{note:t('하루 늦게 열고, 1.7에 가장 먼저(16:00) 닫습니다.','Opens a day later and is the first to close on Jan 7 (16:00).')}),
   R('chungcheong','충북대학교','report',O,D(7,19),'https://www.chungbuk.ac.kr/',{result:t('2.5(금) 17:00','Feb 5 17:00')}),
-  R('chungcheong','한국교원대학교','official','2027-01-05T10:00:00+09:00',D(7,18),'https://www.knue.ac.kr/ipsi/index.do',{note:t('다른 대학보다 하루 늦은 1.5(화) 10:00에 시작합니다.','Opens a day later, Jan 5 10:00.')}),
+  R('chungcheong','한국교원대학교','official',O5,D(7,18),'https://www.knue.ac.kr/ipsi/index.do'),
   R('chungcheong','국립한국교통대학교','report',O,D(7,18),null),
-  R('chungcheong','청주교육대학교','check',null,null,null),
+  R('chungcheong','청주교육대학교','report',O,D(7,17),null,{result:t('2.5(금) 10:00','Feb 5 10:00'),note:t('서류는 1.8(금) 18:00까지입니다.','Documents by Jan 8 18:00.')}),
   R('honam','국립목포대학교','official',O,D(7,18),MOKPO_2027.sources.guide,{result:t('2.5(금) 18:00','Feb 5 18:00'),adult:t('성인학습자·만학도·특성화고졸재직자. 이월인원이 있을 때만 모집','Adult, mature and employed tracks, only if seats remain'),note:t('자세한 내용은 이 사이트의 다른 탭에 있습니다.','See the other tabs on this site.')}),
-  R('honam','전남대학교','check',null,null,'https://admission.jnu.ac.kr/',{note:t('접수 기간은 1.4~1.7로 확인했고, 마감 시각은 확인필요입니다.','Dates Jan 4–7 confirmed; closing hour needs checking.'),result:t('1.28(목)','Jan 28')}),
-  R('honam','국립순천대학교','check',null,null,'https://www.scnu.ac.kr/iphak/',{adult:t('수시에 성인학습자·만학도 전형이 있었음. 정시 모집 여부는 확인필요','Adult and mature tracks existed in the early round; check for this round')}),
-  R('honam','국립목포해양대학교','check',null,null,'https://www.mmu.ac.kr/main'),
-  R('honam','광주교육대학교','check',null,null,null),
+  R('honam','전남대학교','report',O,D(7,18),'https://admission.jnu.ac.kr/',{result:t('1.28(목) 15:00','Jan 28 15:00'),note:t('서류는 1.8(금) 18:00까지 온라인으로만 냅니다.','Documents online only, by Jan 8 18:00.')}),
+  R('honam','국립순천대학교','report',O,D(7,18),'https://www.scnu.ac.kr/iphak/',{adult:t('수시에 성인학습자·만학도 전형이 있었음. 정시 모집 여부는 확인필요','Adult and mature tracks existed in the early round; check for this round')}),
+  R('honam','국립목포해양대학교','official',O,D(7,18),'https://www.mmu.ac.kr/upload/pdf/1197/82dbd132728f4ca390bf3f631cc54a83.pdf',{result:t('2.5(금)','Feb 5'),note:t('서류는 1.11(월) 18:00까지 도착해야 합니다. 해사대학은 선원건강진단서도 냅니다.','Documents must arrive by Jan 11 18:00. Maritime majors also need a seafarer medical certificate.')}),
+  R('honam','광주교육대학교','report',O,D(7,18),'https://www.gnue.ac.kr/',{result:t('2.5(금) 14:00','Feb 5 14:00')}),
   R('honam','전북대학교','report',O,D(7,19),'https://enter.jbnu.ac.kr/',{result:t('2.5(금) 14:00','Feb 5 14:00')}),
-  R('honam','국립군산대학교','check',null,null,'https://www.kunsan.ac.kr/index.kunsan?menuCd=DOM_000001213005000000'),
+  R('honam','국립군산대학교','report',O,D(7,20),'https://www.kunsan.ac.kr/index.kunsan?menuCd=DOM_000001213005000000',{result:t('2.5(금)','Feb 5'),note:t('서류는 1.11(월) 18:00까지입니다.','Documents by Jan 11 18:00.')}),
   R('honam','전주교육대학교','report',O,D(7,17),null),
-  R('daegu','경북대학교','report',O,D(6,18),'http://ipsi1.knu.ac.kr/',{result:t('2.5(금) 16:00','Feb 5 16:00'),adult:t('특성화고졸재직자(농산업학과). 이월인원이 있을 때만 모집','Employed track (Agricultural Industry), only if seats remain'),note:t('다른 대학보다 하루 빨리 마감합니다. 서류는 1.7(목) 18:00까지이며 방문 제출은 받지 않습니다.','Closes a day EARLIER than others. Documents by Jan 7 18:00, no in-person delivery.')}),
-  R('daegu','대구교육대학교','check',null,null,null),
+  R('daegu','경북대학교','official',O,D(6,18),'http://ipsi1.knu.ac.kr/',{result:t('2.5(금) 16:00','Feb 5 16:00'),adult:t('특성화고졸재직자(농산업학과). 이월인원이 있을 때만 모집','Employed track (Agricultural Industry), only if seats remain'),note:t('다른 대학보다 하루 빨리 마감합니다. 서류는 1.7(목) 18:00까지이며 방문 제출은 받지 않습니다.','Closes a day EARLIER than others. Documents by Jan 7 18:00, no in-person delivery.')}),
+  R('daegu','대구교육대학교','report',O10,D(7,18),'https://admission.dnue.ac.kr/',{result:t('2.5(금)','Feb 5')}),
   R('daegu','국립경국대학교','report',O,D(7,21),'https://ipsi.gknu.ac.kr/',{note:t('최종 모집인원은 12.31에 공지할 예정입니다.','Final seats to be posted on Dec 31.')}),
-  R('daegu','국립금오공과대학교','check',null,null,'https://www.kumoh.ac.kr/ipsi/intro.do'),
-  R('busan','부산대학교','report',O10,D(7,17),'http://go.pusan.ac.kr/',{result:t('2.5(금)','Feb 5'),note:t('부산교육대학교가 2027년 1학기부터 부산대학교로 통합됩니다.','Busan National University of Education merges into PNU from spring 2027.')}),
-  R('busan','부산교육대학교(부산대로 통합)','check',null,null,'http://go.pusan.ac.kr/'),
-  R('busan','국립부경대학교','check',null,null,null),
-  R('busan','국립한국해양대학교','check',null,null,null),
+  R('daegu','국립금오공과대학교','report',O,D(7,19),'https://www.kumoh.ac.kr/ipsi/intro.do',{result:t('2.5(금) 18:00 이전','Feb 5 before 18:00')}),
+  R('busan','부산대학교','official',O5,D(7,18),'http://go.pusan.ac.kr/',{result:t('2.4(목) 16:00','Feb 4 16:00'),note:t('서류는 1.8(금) 12:00까지입니다. 초등교육은 연제캠퍼스 요강을 따로 보세요.','Documents by Jan 8 12:00. Elementary education has its own guide (Yeonje campus).')}),
+  R('busan','부산교육대학교(부산대로 통합)','official',O10,D(7,17),'http://go.pusan.ac.kr/',{result:t('2.5(금)','Feb 5'),note:t('2027년 1학기부터 부산대 연제캠퍼스입니다. 부산대와 접수 시각이 다릅니다. 서류는 1.8(금) 우체국 소인까지입니다.','Becomes PNU Yeonje campus from spring 2027, with different hours from PNU. Documents postmarked by Jan 8.')}),
+  R('busan','국립부경대학교','report',O,D(7,18),null,{note:t('서류는 1.11(월) 18:00까지입니다.','Documents by Jan 11 18:00.')}),
+  R('busan','국립한국해양대학교','report',O,D(7,18),null,{result:t('2.5(금) 10:00','Feb 5 10:00'),note:t('서류는 1.11(월) 18:00까지입니다.','Documents by Jan 11 18:00.')}),
   R('busan','경상국립대학교','official',null,D(7,18),'https://www.gnu.ac.kr/new/cm/cntnts/cntntsView.do?mi=4942&cntntsId=2828',{result:t('2.5(금) 16:00','Feb 5 16:00'),note:t('서류는 1.8(금) 18:00까지 도착해야 합니다.','Documents must arrive by Jan 8 18:00.')}),
   R('busan','국립창원대학교','official',O,D(7,18),'https://www.changwon.ac.kr/intro/ipsi/intro.html'),
-  R('busan','진주교육대학교','check',null,null,null),
-  R('jeju','제주대학교','check',null,null,'https://ibsi.jejunu.ac.kr/')
+  R('busan','진주교육대학교','report',O,D(7,18),null),
+  R('jeju','제주대학교','official',O,D(7,18),'https://ibsi.jejunu.ac.kr/',{result:t('2.5(금) 10:00','Feb 5 10:00'),adult:t('만학도·평생학습자(미래융합대학, 만 30세 이상, 서류평가)','Mature and lifelong tracks (age 30+, document review)'),note:t('서류는 1.12(화) 18:00까지 도착해야 합니다.','Documents must arrive by Jan 12 18:00.')})
+]);
+// 관련 기사: 제목은 에코디가 줄여 쓴 요약이고 원문은 각 언론사에 있다. 날짜는 기사 등록일. 최신순.
+const N=(date,press,url,title,note)=>Object.freeze({date,press,url,title,note});
+export const ADMISSION_NEWS=Object.freeze([
+  N('2026-12-28','파이낸셜뉴스','https://www.fnnews.com/news/202612281130065979',t('정시 접수 1월 4일 시작, 전산 장애 때는 마감 연장','Applications open Jan 4; deadline extended if systems fail'),t('장애가 나면 최대 2시간 늦춥니다. 경쟁률은 마감 3시간 전이 마지막 공개입니다.','Up to two hours of extension. Competition rates are last shown three hours before closing.')),
+  N('2026-12-28','헤럴드경제','https://biz.heraldcorp.com/article/10981700',t('공통원서는 미리 써 두세요','Prepare the common application in advance'),t('통합회원 가입과 공통원서 작성을 먼저 끝내면 마감 때 서두르지 않아도 됩니다.','Sign up and fill in the shared form before the rush.')),
+  N('2026-12-28','대학저널','https://www.dhnews.co.kr/news/view/1065577025763360',t('졸업생 학생부 온라인 신청은 1월 7일 18시까지','Graduates: request school records online by Jan 7 18:00'),t('2004~2022학년도 고교 졸업자가 대상입니다.','For 2004–2022 high school graduates.')),
+  N('2026-12-27','중도일보','https://www.joongdo.co.kr/web/view.php?key=20261227010009048',t('국립한밭대 104명, 수능 반영 방식이 학과마다 달라','Hanbat: 104 seats, CSAT weighting varies by department'),t('지원 전에 모집단위별 반영 방식을 확인해야 합니다.','Check how your department counts CSAT scores.')),
+  N('2026-12-23','아시아경제','https://view.asiae.co.kr/article/2026122122111593355',t('국립한밭대 야간 성인학습자 학과, 결원 있으면 정시 모집','Hanbat evening adult departments recruit if seats remain'),t('만학도·재직자 전형이 여기에 들어갑니다.','Includes mature and employed tracks.')),
+  N('2026-12-23','이데일리','https://edaily.co.kr/News/Read?mediaCodeNo=257&newsId=01548166645681472',t('전남대 정시 916명 선발','Chonnam: 916 seats'),t('지역의사선발전형이 새로 생겨 의학과 9명을 뽑습니다.','A new regional-doctor track adds nine medical seats.')),
+  N('2026-12-23','쿠키뉴스','https://www.kukinews.com/article/view/kuk202612230033',t('충남대 가·나군 810명 선발','Chungnam: 810 seats in groups 가 and 나'),t('의·치·약·수의대를 뺀 신입생은 등록금 전액 지원 대상입니다.','Full tuition support except medical fields.')),
+  N('2026-12-22','경북매일','https://www.kbmaeil.com/article/20261222500679',t('대구·경북 22개 대학 3,447명, 대학별 마감 정리','Daegu–Gyeongbuk: 3,447 seats at 22 universities'),t('작년보다 113명 줄었습니다.','113 fewer than last year.')),
+  N('2026-12-15','음성신문','https://www.usnews.co.kr/news/articleView.html?idxno=80508',t('지방 국립대 30곳 신입생 등록금 전액 지원','Full tuition for new students at 30 regional universities'),t('소득과 관계없지만 국가장학금을 신청해야 하고, 의약학계열은 빠집니다.','Any income level, but you must apply; medical fields excluded.')),
+  N('2026-12-11','베리타스알파','https://www.veritas-a.com/news/articleView.html?idxno=642536',t('국립한국교통대 정시 182명 선발','Korea Nat’l Univ. of Transportation: 182 seats'),t('원서는 1월 7일 18시에 마감합니다.','Applications close Jan 7 18:00.')),
+  N('2026-12-11','교수신문','https://www.kyosu.net/news/articleView.html?idxno=213668',t('국립창원대 정시 박람회 상담 현장','Changwon at the admissions fair'),t('원서접수는 1월 4일부터 7일까지입니다.','Applications run Jan 4–7.')),
+  N('2026-11-30','세계일보','https://www.segye.com/newsView/20261130517296',t('경상국립대 915명 선발, 장학 혜택 확대','Gyeongsang: 915 seats and wider scholarships'),t('전액 지원을 계속 받으려면 2학기부터 성적 기준을 채워야 합니다.','Grade rules apply from the second semester.')),
+  N('2026-10-28','교육을 비추다','https://www.kyobit.com/news/articleView.html?idxno=7851',t('등록금 전액 지원, 약정과 환수 조건은','Full tuition: the pledge and the payback rule'),t('추가 지원에 약정해야 하며, 자퇴·제적 때는 추가지원금을 모두 돌려줘야 합니다.','You must sign a pledge, and repay the extra support if you leave.')),
+  N('2026-09-15','제주일보','http://www.jejunews.com/news/articleView.html?idxno=2227758',t('제주대 정시 641명 선발','Jeju: 641 seats'),t('지역의사 전형이 새로 들어갔습니다.','Includes a new regional-doctor track.')),
+  N('2026-09-14','브릿지경제','https://viva100.com/article/20260914501320',t('국립순천대 수시 경쟁률 5.60대 1','Sunchon early round: 5.60 to 1'),t('1,539명 모집에 8,612명이 지원했습니다.','8,612 applied for 1,539 seats.')),
+  N('2026-09-13','이투데이','https://www.etoday.co.kr/news/view/2624757',t('지방 국립대 수시 지원 12.6% 증가','Early-round applications up 12.6% at regional universities'),t('입시업체 분석이며, 등록금 정책만의 영향으로 보기는 어렵다고 했습니다.','An admissions firm’s analysis; it says tuition policy alone does not explain it.'))
 ]);

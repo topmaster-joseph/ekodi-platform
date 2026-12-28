@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MOKPO_2027 as U, REGIONAL_NATIONALS, REGIONAL_REGIONS, matchTracks, scheduleState } from '../admission-catalog.js';
+import { MOKPO_2027 as U, REGIONAL_NATIONALS, REGIONAL_REGIONS, ADMISSION_NEWS, matchTracks, scheduleState } from '../admission-catalog.js';
 import { isAdmissionPath, routeAdmission, ADMISSION_JS, ADMISSION_TABS } from '../admission-route.js';
 import { PLATFORM_ROUTE_REGISTRY } from '../platform-route-registry.js';
 import { trafficSiteIdForVisit } from '../traffic-intelligence.js';
@@ -72,4 +72,19 @@ test('page lists every regional university and says which tabs are Mokpo only',a
   const html=await (await routeAdmission(req('/admission/'))).text();
   assert.equal((html.match(/class="ad-uni"/g)||[]).length,30);for(const x of REGIONAL_NATIONALS)assert.ok(html.includes(x.name));
   assert.match(html,/1\.6\(수\) 18:00/);for(const h of ['국립목포대 일정','국립목포대 전형별','국립목포대 제출 서류'])assert.ok(html.includes(h));
+});
+test('closing hours: the ones that are easy to get wrong stay as checked against the guides',()=>{
+  const at=n=>{const x=REGIONAL_NATIONALS.find(u=>u.name.startsWith(n));return [x.open,x.close].map(v=>v&&v.slice(8,13))};
+  // 부산대와 부산교대(연제캠퍼스)는 접수 시각이 다르다. 2026-12-28 요강 대조에서 뒤바뀐 값을 바로잡았다.
+  assert.deepEqual(at('부산대학교'),['05T10','07T18']);assert.deepEqual(at('부산교육대학교'),['04T10','07T17']);
+  assert.deepEqual(at('공주교육대학교'),['05T10','07T16']);assert.deepEqual(at('한국교원대학교'),['05T10','07T18']);
+  for(const n of ['춘천교육','청주교육','전주교육'])assert.equal(at(n)[1],'07T17',n);
+  for(const x of REGIONAL_NATIONALS)if(x.open&&x.close)assert.ok(Date.parse(x.open)<Date.parse(x.close),x.name);
+});
+test('news tab: newest first, unique https/http links, every item in the list',async()=>{
+  const html=await (await routeAdmission(req('/admission/'))).text();
+  assert.ok(ADMISSION_NEWS.length>=10);assert.equal(new Set(ADMISSION_NEWS.map(x=>x.url)).size,ADMISSION_NEWS.length);
+  assert.deepEqual(ADMISSION_NEWS.map(x=>x.date),ADMISSION_NEWS.map(x=>x.date).sort().reverse());
+  for(const x of ADMISSION_NEWS){assert.match(x.date,/^2026-\d\d-\d\d$/);assert.match(x.url,/^https?:\/\//);assert.ok(html.includes(x.url.replace(/&/g,'&amp;')),x.press);for(const v of [...x.title,...x.note])assert.ok(v)}
+  assert.equal((html.match(/<time datetime="/g)||[]).length,ADMISSION_NEWS.length);
 });
