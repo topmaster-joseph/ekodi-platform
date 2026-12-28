@@ -15,7 +15,7 @@ export const STORE_QR_ORDER_STORES = Object.freeze({
     aliases: { '클래식': '클래식(L)' }
   })
 });
-export const STORE_QR_ORDER_ASSET_VERSION = '20261228a';
+export const STORE_QR_ORDER_ASSET_VERSION = '20261228b';
 // Bank transfer details shown until online payment is approved. Only fill these
 // with details confirmed by the store owner; never guess an account number.
 // Env override: STORE_DEPOSIT_<SLUG> = "은행|계좌번호|예금주".
@@ -179,7 +179,7 @@ const tabs=[...document.querySelectorAll('.qo-nav [data-tab]')],panels=[...docum
 function show(i,reveal){tabs.forEach(t=>t.setAttribute('aria-selected',String(t.dataset.tab===String(i))));let active;panels.forEach(p=>{p.hidden=p.dataset.panel!==String(i);if(!p.hidden)active=p});if(reveal&&active){const top=active.getBoundingClientRect().top;if(top<0||top>window.innerHeight*0.7)window.scrollTo({top:Math.max(0,top+window.scrollY-12),behavior:'smooth'})}}
 tabs.forEach(t=>t.addEventListener('click',e=>{e.preventDefault();show(t.dataset.tab,true)}));
 if(tabs.length)show(0,false);
-function render(){let sum=0,items=0;lines.textContent='';for(const out of document.querySelectorAll('output[data-qty-for]')){const q=qty.get(out.dataset.qtyFor)||0;out.textContent=String(q);out.closest('.qo-item')?.classList.toggle('on',q>0);if(!q)continue;const price=Number.parseInt(out.dataset.price,10);if(!Number.isSafeInteger(price))continue;sum+=q*price;items+=q;const li=document.createElement('li');li.className='qo-line';const n=document.createElement('span');n.textContent=out.dataset.name+' × '+q;const a=document.createElement('b');a.textContent=won(q*price);li.append(n,a);li.dataset.sheet=out.dataset.name+' × '+q+' = '+won(q*price);lines.append(li)}
+function render(){let sum=0,items=0;const seen=new Set();lines.textContent='';for(const out of document.querySelectorAll('output[data-qty-for]')){const q=qty.get(out.dataset.qtyFor)||0;out.textContent=String(q);out.closest('.qo-item')?.classList.toggle('on',q>0);if(!q||seen.has(out.dataset.qtyFor))continue;seen.add(out.dataset.qtyFor);const price=Number.parseInt(out.dataset.price,10);if(!Number.isSafeInteger(price))continue;sum+=q*price;items+=q;const li=document.createElement('li');li.className='qo-line';const n=document.createElement('span');n.textContent=out.dataset.name+' × '+q;const a=document.createElement('b');a.textContent=won(q*price);li.append(n,a);li.dataset.sheet=out.dataset.name+' × '+q+' = '+won(q*price);lines.append(li)}
 if(!items){const e=document.createElement('li');e.className='qo-line qo-line-empty';e.textContent='메뉴의 + 버튼을 눌러 담아 주세요.';lines.append(e)}
 document.querySelectorAll('.qo-total-val').forEach(el=>{el.textContent=won(sum)});document.querySelectorAll('.qo-count-val').forEach(el=>{el.textContent=String(items)});return {sum,items}}
 document.addEventListener('click',e=>{const b=e.target.closest('.qo-qty button');if(!b)return;const id=b.parentElement.dataset.id;const next=Math.max(0,Math.min(20,(qty.get(id)||0)+Number(b.dataset.step)));qty.set(id,next);render()});

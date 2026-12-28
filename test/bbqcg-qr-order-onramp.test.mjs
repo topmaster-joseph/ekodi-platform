@@ -19,8 +19,8 @@ test('QR is a stable customer route, not an anchor or unverified payment channel
   assert.match(qr,/const target='https:\/\/ekodi\.kr\/bbqcg\/order'/);
   assert.doesNotMatch(qr,/bbqcg#order/);
   assert.match(homepage,/href="\/bbqcg\/order"/);
-  assert.match(homepage,/QR 메뉴 확인/);
-  assert.match(homepage,/온라인 결제와 매장 자동 접수는 승인 후 개통/);
+  assert.match(homepage,/QR로 주문하기/);
+  assert.match(homepage,/href="\/bbqcg\/order">QR 주문 화면 열기/);
   assert.match(qr,/BBQ-무안청계점/);
 });
 
@@ -118,4 +118,15 @@ test('mutations are rejected; HEAD and assets preserve the same chrome and respo
   assert.match(space,/resolved\.source!=='store-user-sites'\|\|resolved\.status==='paused'/);
   assert.match(space,/renderBbqcgOrderPortal\(request,env\)/);
   assert.match(space,/withHeaders\(env,await renderBbqcgOrderPortal\(request,env\),'bbqcg-qr-order'\)/);
+});
+
+test('QR order page opens on 추천 · 인기, and a menu listed twice is charged once',async()=>{
+  const row={id:validId,name:'황금올리브치킨',category:'치킨 · 후라이드',base_price:23000,source_basis:'operator_verified',verified_at:'2026-11-15T12:00:00Z',availability:'available'};
+  const html=await (await renderBbqcgOrderPortal(new Request(url+'?table=3'),{SUPABASE_URL:'https://e.supabase.co',SUPABASE_PUBLISHABLE_KEY:'k'},async()=>new Response(JSON.stringify({store:{phone:'061-453-8295'},menu:[row]})))).text();
+  assert.match(html,/data-tab="0">추천 · 인기 <small>1<\/small>/);
+  assert.match(html,/BBQ 무안청계점 QR 주문/);
+  assert.match(html,/테이블 3/);
+  assert.match(html,/매장으로 자동 전송되지 않습니다/);
+  assert.equal((html.match(/<output data-qty-for/g)||[]).length,2);
+  assert.match(await bbqcgOrderClientScript().text(),/seen\.has\(out\.dataset\.qtyFor\)/);
 });
