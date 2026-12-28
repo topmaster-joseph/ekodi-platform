@@ -55,12 +55,12 @@ export const MOKPO_2027=Object.freeze({
     [t('특성화고졸재직자 추가','Vocational graduate, extra'),t('재직기간이 적힌 재직증명서, 4대보험 가입확인서, 자기소개서. 경력을 합치면 건강보험 자격득실확인서도 냅니다.','Employment certificate with dates, social-insurance proof, personal statement; health-insurance history to combine jobs.')]
   ].map(Object.freeze)),
   money:Object.freeze([
-    [t('등록금 전액 지원','Full tuition support'),t('2027년 이후 지방 국립대 신입생이 대상입니다. 약학과는 제외됩니다.','For new students of regional national universities from 2027. Pharmacy is excluded.')],
+    [t('등록금 전액 지원','Full tuition support'),t('2027년 이후 지방 국립대 신입생이 대상입니다. 의대·치대·한의대·약대·수의대는 제외됩니다.','For new students of regional national universities from 2027. Medicine, dentistry, Korean medicine, pharmacy and veterinary medicine are excluded.')],
     [t('꼭 할 일 두 가지','Two things you must do'),t('① 기간 안에 국가장학금을 본인이 신청하고 ② 「추가 지원 약정」까지 해야 전액이 채워집니다.','① Apply for the national scholarship yourself, on time. ② Sign the “additional support agreement” to be covered in full.')],
     [t('돌려줘야 하는 경우','When you must pay back'),t('자퇴·제적 등으로 다른 학교로 옮기면 받은 추가 지원금을 전액 돌려줘야 합니다.','If you withdraw or are expelled and move elsewhere, the additional support is reclaimed in full.')],
     [t('둘째 학기부터','From the second semester'),t('직전 학기 12학점 이상, 80점 이상이어야 합니다. 기초·차상위는 70점입니다.','12+ credits and a score of 80+ in the previous semester (70+ for low-income students).')],
     [t('외국인 유학생 장학금(입학 학기)','International students (first semester)'),t('TOPIK 4급 이상 등록금 전액, 3급 수업료Ⅱ 전액. 한국 국적 취득자는 제외됩니다. 국가장학금 대상 여부는 확인필요입니다.','TOPIK 4+: full tuition. TOPIK 3: full “tuition II”. Naturalized Koreans excluded. Eligibility for the national scholarship needs checking.')],
-    [t('문의','Contact'),t('한국장학재단 1599-2000, 대학 국가장학금 061-450-2045, 교내장학금 061-450-2047','KOSAF 1599-2000; university +82-61-450-2045 (national), -2047 (campus)')]
+    [t('문의','Contact'),t('한국장학재단 1599-2000, 국립목포대 국가장학금 061-450-2045, 교내장학금 061-450-2047','KOSAF 1599-2000; Mokpo +82-61-450-2045 (national), -2047 (campus)')]
   ].map(Object.freeze)),
   contacts:Object.freeze([[t('입학관리과','Admissions'),'061-450-6000'],[t('재외국민·외국인 접수','Overseas applicants'),'061-450-6003'],[t('국제교류교육원','International Exchange Center'),'061-450-6193'],[t('담양캠퍼스','Damyang campus'),'061-380-8461']].map(Object.freeze))
 });
@@ -87,3 +87,44 @@ export function scheduleState(item,now){
   if(now>=s)return {state:'open',days:Math.floor((e+kst)/day)-today};
   return {state:'soon',days:Math.floor((s+kst)/day)-today};
 }
+
+// 지방 국립대 30개교(한국장학재단 「지방 국립대학 전액장학금」 지원 대학). 2026-12-28 확인.
+// level: official = 대학 공식 화면·요강, report = 언론 보도·입시자료(대학 원문은 미대조), check = 마감 시각 미확인.
+// close 는 원서접수 마감(한국시간). 모르면 null 로 두고 추정하지 않는다. url 은 확인한 대학 주소만 쓰고, 없으면 대입정보포털로 보낸다.
+export const ADIGA_URL='https://www.adiga.kr/';
+export const REGIONAL_SOURCE='https://www.kosaf.go.kr/ko/scholar.do?pg=scholarship05_12_19&naviParam=JH%2C02%2C07%2C01';
+const R=(region,name,level,open,close,url,more={})=>Object.freeze({region,name,level,open,close,url,...more});
+const O='2027-01-04T09:00:00+09:00',O10='2027-01-04T10:00:00+09:00',D=(d,h)=>`2027-01-0${d}T${h}:00:00+09:00`;
+export const REGIONAL_REGIONS=Object.freeze([['gangwon',t('강원','Gangwon')],['chungcheong',t('대전·충청','Daejeon·Chungcheong')],['honam',t('광주·전라','Gwangju·Jeolla')],['daegu',t('대구·경북','Daegu·Gyeongbuk')],['busan',t('부산·경남','Busan·Gyeongnam')],['jeju',t('제주','Jeju')]].map(Object.freeze));
+export const REGIONAL_NATIONALS=Object.freeze([
+  R('gangwon','강원대학교','check',null,null,'https://admission.kangwon.ac.kr/',{note:t('춘천·삼척과 강릉·원주 캠퍼스의 요강이 따로 있습니다.','Separate guides for Chuncheon/Samcheok and Gangneung/Wonju.')}),
+  R('gangwon','춘천교육대학교','check',null,null,null),
+  R('chungcheong','충남대학교','report',O,D(7,18),'http://ipsi.cnu.ac.kr/',{result:t('2.4(목)','Feb 4')}),
+  R('chungcheong','국립한밭대학교','report',O10,D(7,18),null,{result:t('2.5(금) 15:00 이후','Feb 5 after 15:00'),adult:t('만학도·특성화고졸 재직자(야간). 수시 결원이 있을 때만 다군에서 모집','Mature and employed tracks (evening), group 다, only if seats remain')}),
+  R('chungcheong','국립공주대학교','official',O,D(7,18),'https://ipsi.kongju.ac.kr/kor/article/ATCL23610cb7d/16477',{adult:t('요강에 성인학습자·특성화고졸재직자 전형이 있음. 모집인원은 확인필요','Guide lists adult and employed tracks; check seats')}),
+  R('chungcheong','공주교육대학교','check',null,null,null),
+  R('chungcheong','충북대학교','report',O,D(7,19),'https://www.chungbuk.ac.kr/',{result:t('2.5(금) 17:00','Feb 5 17:00')}),
+  R('chungcheong','한국교원대학교','official','2027-01-05T10:00:00+09:00',D(7,18),'https://www.knue.ac.kr/ipsi/index.do',{note:t('다른 대학보다 하루 늦은 1.5(화) 10:00에 시작합니다.','Opens a day later, Jan 5 10:00.')}),
+  R('chungcheong','국립한국교통대학교','report',O,D(7,18),null),
+  R('chungcheong','청주교육대학교','check',null,null,null),
+  R('honam','국립목포대학교','official',O,D(7,18),MOKPO_2027.sources.guide,{result:t('2.5(금) 18:00','Feb 5 18:00'),adult:t('성인학습자·만학도·특성화고졸재직자. 이월인원이 있을 때만 모집','Adult, mature and employed tracks, only if seats remain'),note:t('자세한 내용은 이 사이트의 다른 탭에 있습니다.','See the other tabs on this site.')}),
+  R('honam','전남대학교','check',null,null,'https://admission.jnu.ac.kr/',{note:t('접수 기간은 1.4~1.7로 확인했고, 마감 시각은 확인필요입니다.','Dates Jan 4–7 confirmed; closing hour needs checking.'),result:t('1.28(목)','Jan 28')}),
+  R('honam','국립순천대학교','check',null,null,'https://www.scnu.ac.kr/iphak/',{adult:t('수시에 성인학습자·만학도 전형이 있었음. 정시 모집 여부는 확인필요','Adult and mature tracks existed in the early round; check for this round')}),
+  R('honam','국립목포해양대학교','check',null,null,'https://www.mmu.ac.kr/main'),
+  R('honam','광주교육대학교','check',null,null,null),
+  R('honam','전북대학교','report',O,D(7,19),'https://enter.jbnu.ac.kr/',{result:t('2.5(금) 14:00','Feb 5 14:00')}),
+  R('honam','국립군산대학교','check',null,null,'https://www.kunsan.ac.kr/index.kunsan?menuCd=DOM_000001213005000000'),
+  R('honam','전주교육대학교','report',O,D(7,17),null),
+  R('daegu','경북대학교','report',O,D(6,18),'http://ipsi1.knu.ac.kr/',{result:t('2.5(금) 16:00','Feb 5 16:00'),adult:t('특성화고졸재직자(농산업학과). 이월인원이 있을 때만 모집','Employed track (Agricultural Industry), only if seats remain'),note:t('다른 대학보다 하루 빨리 마감합니다. 서류는 1.7(목) 18:00까지이며 방문 제출은 받지 않습니다.','Closes a day EARLIER than others. Documents by Jan 7 18:00, no in-person delivery.')}),
+  R('daegu','대구교육대학교','check',null,null,null),
+  R('daegu','국립경국대학교','report',O,D(7,21),'https://ipsi.gknu.ac.kr/',{note:t('최종 모집인원은 12.31에 공지할 예정입니다.','Final seats to be posted on Dec 31.')}),
+  R('daegu','국립금오공과대학교','check',null,null,'https://www.kumoh.ac.kr/ipsi/intro.do'),
+  R('busan','부산대학교','report',O10,D(7,17),'http://go.pusan.ac.kr/',{result:t('2.5(금)','Feb 5'),note:t('부산교육대학교가 2027년 1학기부터 부산대학교로 통합됩니다.','Busan National University of Education merges into PNU from spring 2027.')}),
+  R('busan','부산교육대학교(부산대로 통합)','check',null,null,'http://go.pusan.ac.kr/'),
+  R('busan','국립부경대학교','check',null,null,null),
+  R('busan','국립한국해양대학교','check',null,null,null),
+  R('busan','경상국립대학교','official',null,D(7,18),'https://www.gnu.ac.kr/new/cm/cntnts/cntntsView.do?mi=4942&cntntsId=2828',{result:t('2.5(금) 16:00','Feb 5 16:00'),note:t('서류는 1.8(금) 18:00까지 도착해야 합니다.','Documents must arrive by Jan 8 18:00.')}),
+  R('busan','국립창원대학교','official',O,D(7,18),'https://www.changwon.ac.kr/intro/ipsi/intro.html'),
+  R('busan','진주교육대학교','check',null,null,null),
+  R('jeju','제주대학교','check',null,null,'https://ibsi.jejunu.ac.kr/')
+]);
