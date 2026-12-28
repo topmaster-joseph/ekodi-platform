@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import siteWorker from '../site-worker.js';
 import platformRouter from '../platform-router-entry-worker.js';
+import { isClosedStorePublicPath } from '../closed-store-hold.js';
 import { realtimeTenantList } from '../realtime-tenant-registry.js';
 
 test('shared tenant Live paths render on ekodi.kr with isolated tenant identity',async()=>{
@@ -16,6 +17,7 @@ test('shared tenant Live paths render on ekodi.kr with isolated tenant identity'
     assert.match(html,/id="openViewerButton"/,tenant.id);
     assert.match(html,/시청 화면/,tenant.id);
     const apex=await platformRouter.fetch(new Request(`https://ekodi.kr${tenant.path}`),{});
+    if(isClosedStorePublicPath(tenant.path)){assert.equal(apex.status,404,tenant.id);assert.equal(apex.headers.get('x-ekodi-route'),'closed-store-hold');continue;}
     assert.equal(apex.status,200,`apex ${tenant.id}`);
     const apexHtml=await apex.text();
     assert.match(apexHtml,new RegExp(`data-tenant=\"${tenant.apiTenant}\"`),`apex ${tenant.id}`);

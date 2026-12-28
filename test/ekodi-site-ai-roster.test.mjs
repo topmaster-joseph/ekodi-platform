@@ -146,6 +146,7 @@ test('확인된 9곳은 확인된 묶음 그대로 선다', () => {
   const list = roster();
   for (const [siteId, profile] of Object.entries(OWNER_DECISION_20261212)) {
     const ai = list.find(r => r.siteId === siteId);
+    if (siteId === 'yogurt') { assert.equal(ai, undefined, '폐업한 매장(2026-12-28)은 명부에서 빠진다'); continue; }
     assert.ok(ai, siteId + ' 이 명부에 없다');
     assert.equal(ai.profile, profile, siteId);
     assert.equal(ai.profileSource, 'owner_confirmed', siteId);

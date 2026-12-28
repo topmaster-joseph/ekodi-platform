@@ -51,7 +51,6 @@ test('live mobile verifier checks canonical apex tenant paths only',async()=>{
   for(const url of [
     'https://ekodi.kr/bbqcg',
     'https://ekodi.kr/pizzamaru',
-    'https://ekodi.kr/yogurt',
     'https://ekodi.kr/cgma',
     'https://ekodi.kr/cgma/market-ai',
     'https://ekodi.kr/cgma/admin',
@@ -126,9 +125,7 @@ test('guarded release keeps public site bodies brand-only while ownership stays 
   for(const url of [
     'https://ekodi.kr/ekodichurch/',
     'https://ekodi.kr/ekodibiz',
-    'https://ekodi.kr/jadam',
     'https://ekodi.kr/pizzamaru',
-    'https://ekodi.kr/yogurt',
   ]){
     const probe=manifest.worker.requests.find(item=>item.url===url);
     assert.ok(probe,'missing public-site release probe: '+url);

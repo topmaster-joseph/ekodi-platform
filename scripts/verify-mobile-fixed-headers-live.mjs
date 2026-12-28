@@ -82,7 +82,6 @@ async function audit(){
     ['cafe','https://ekodi.kr/ekodicafe',true],
     ['bbqcg-registry','https://ekodi.kr/bbqcg',true],
     ['pizzamaru-registry','https://ekodi.kr/pizzamaru',true],
-    ['yogurt-registry','https://ekodi.kr/yogurt',true],
     ['cheonggye-registry','https://ekodi.kr/cheonggye',true],
     ['cgma-registry','https://ekodi.kr/cgma',true],
     ['mnubiz-registry','https://ekodi.kr/mnubiz',true],
@@ -108,7 +107,6 @@ async function audit(){
   const tenants=[
     ['bbqcg','https://ekodi.kr/bbqcg','BBQ 무안청계점'],
     ['pizzamaru','https://ekodi.kr/pizzamaru','피자마루 목포대점'],
-    ['yogurt','https://ekodi.kr/yogurt','요거트퍼플 목포대점'],
   ];
   for(const [id,url,label] of tenants){
     const result=await get(url);

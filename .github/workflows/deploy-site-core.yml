@@ -317,6 +317,7 @@ on:
       - 'history.html'
       - 'discovery-layer.js'
       - 'site-discovery-head.js'
+      - 'closed-store-hold.js'
       - 'public-discovery-registry.js'
       - 'test/search-exposure-registry-20261019.test.mjs'
       - 'test/search-exposure-direct-workers-20261019.test.mjs'

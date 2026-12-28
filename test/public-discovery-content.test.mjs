@@ -6,12 +6,12 @@ import { buildEkodiPublicRegistry, ekodiDynamicSitemapResponse, ekodiDynamicLlms
 
 function db(){
   const publicSites=[
-    {site_id:'jadam',workspace_id:'jadam',domain:'ekodi.kr/jadam',public_status:'public',maintenance_display_type:'default',maintenance_redirect_url:'',maintenance_title:'',maintenance_message:'',redirect_mode:'button',updated_at:'2026-10-02T00:00:00Z'},
+    {site_id:'pizzamaru',workspace_id:'pizzamaru',domain:'ekodi.kr/pizzamaru',public_status:'public',maintenance_display_type:'default',maintenance_redirect_url:'',maintenance_title:'',maintenance_message:'',redirect_mode:'button',updated_at:'2026-10-02T00:00:00Z'},
     {site_id:'seonammedi',workspace_id:'seonammedi',domain:'ekodi.kr/seonammedi',public_status:'public',maintenance_display_type:'default',maintenance_redirect_url:'',maintenance_title:'',maintenance_message:'',redirect_mode:'button',updated_at:'2026-10-02T00:00:00Z'}
   ];
   const ledger=[{
-    content_key:'jadam:service:special',site_id:'jadam',kind:'service',title:'자담치킨 공개 서비스',
-    canonical_path:'/jadam/services/special',description:'공개 서비스 안내',image_url:'',source:'test',
+    content_key:'pizzamaru:service:special',site_id:'pizzamaru',kind:'service',title:'피자마루 공개 서비스',
+    canonical_path:'/pizzamaru/services/special',description:'공개 서비스 안내',image_url:'',source:'test',
     published_at:'2026-10-02T01:00:00Z',updated_at:'2026-10-02T02:00:00Z',changefreq:'daily',priority:'0.8'
   }];
   const notices=[{id:7,title:'공개 공지',body:'공지 본문',notice_kind:'notice',published_at:'2026-10-02T03:00:00Z',updated_at:'2026-10-02T03:00:00Z'}];
@@ -57,15 +57,15 @@ function db(){
 
 test('collects registered public content and verified notice adapter content',async()=>{
   const items=await collectPublicDiscoveryItems({DB:db()});
-  assert.ok(items.some(item=>item.url==='https://ekodi.kr/jadam/services/special'));
+  assert.ok(items.some(item=>item.url==='https://ekodi.kr/pizzamaru/services/special'));
   assert.ok(items.some(item=>item.url==='https://ekodi.kr/seonammedi/notices/7'));
 });
 
 test('central registry merges site and content projections',async()=>{
   const registry=await buildEkodiPublicRegistry({DB:db()});
   assert.equal(registry.policy,'EKODI-PUBLIC-DISCOVERY-002');
-  assert.ok(registry.urls.includes('https://ekodi.kr/jadam'));
-  assert.ok(registry.urls.includes('https://ekodi.kr/jadam/services/special'));
+  assert.ok(registry.urls.includes('https://ekodi.kr/pizzamaru'));
+  assert.ok(registry.urls.includes('https://ekodi.kr/pizzamaru/services/special'));
   assert.ok(registry.urls.includes('https://ekodi.kr/seonammedi/notices/7'));
   assert.equal(new Set(registry.urls).size,registry.urls.length);
 });
@@ -74,13 +74,13 @@ test('dynamic sitemap and llms are generated from central registry',async()=>{
   const env={DB:db()};
   const sitemap=await ekodiDynamicSitemapResponse(env);
   const xml=await sitemap.text();
-  assert.match(xml,/https:\/\/ekodi\.kr\/jadam\/services\/special/);
+  assert.match(xml,/https:\/\/ekodi\.kr\/pizzamaru\/services\/special/);
   assert.match(xml,/https:\/\/ekodi\.kr\/seonammedi\/notices\/7/);
   assert.equal(sitemap.headers.get('x-ekodi-route'),'dynamic-public-sitemap');
 
   const llms=await ekodiDynamicLlmsResponse(env);
   const text=await llms.text();
-  assert.match(text,/자담치킨 공개 서비스/);
+  assert.match(text,/피자마루 공개 서비스/);
   assert.match(text,/공개 공지/);
   assert.equal(llms.headers.get('x-ekodi-route'),'dynamic-public-llms');
 });
@@ -101,16 +101,16 @@ test('approved Korean-IDN canonical keeps SeonamMedi managed but does not advert
   assert.equal(isApexSearchSubmissionUrl(alias+'/'),false);
   assert.equal(isApexSearchSubmissionUrl('https://ekodi.kr/seonammedi/notices/7'),true,
     'other content must not be removed before canonical evidence');
-  assert.equal(isApexSearchSubmissionUrl('https://ekodi.kr/jadam'),true);
-  assert.equal(isApexSearchSubmissionUrl('https://other.example/jadam'),false);
-  assert.equal(isApexSearchSubmissionUrl('https://ekodi.kr/jadam?token=secret'),false);
-  assert.equal(isApexSearchSubmissionUrl('https://ekodi.kr@other.example/jadam'),false);
+  assert.equal(isApexSearchSubmissionUrl('https://ekodi.kr/pizzamaru'),true);
+  assert.equal(isApexSearchSubmissionUrl('https://other.example/pizzamaru'),false);
+  assert.equal(isApexSearchSubmissionUrl('https://ekodi.kr/pizzamaru?token=secret'),false);
+  assert.equal(isApexSearchSubmissionUrl('https://ekodi.kr@other.example/pizzamaru'),false);
   const registry=await buildEkodiPublicRegistry({DB:db()});
   assert.ok(registry.urls.includes(alias), 'public site admin registry must retain accessible alias');
   const sitemap=await (await ekodiDynamicSitemapResponse({DB:db()})).text();
   assert.ok(!sitemap.includes('<loc>'+alias+'</loc>'));
   assert.ok(!sitemap.includes('<loc>'+alias+'/</loc>'));
-  assert.ok(sitemap.includes('<loc>https://ekodi.kr/jadam</loc>'));
+  assert.ok(sitemap.includes('<loc>https://ekodi.kr/pizzamaru</loc>'));
   const {readFile}=await import('node:fs/promises');
   const schedule=await readFile(new URL('../marketing-indexnow-scheduler.js',import.meta.url),'utf8');
   assert.match(schedule,/isApexSearchSubmissionUrl\(resource\.url\)/,

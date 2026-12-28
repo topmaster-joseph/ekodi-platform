@@ -27,13 +27,13 @@ test('platform IndexNow key uses one apex ownership contract',async()=>{
 
 test('public discovery policy blocks private control surfaces',()=>{
   assert.equal(EKODI_PUBLIC_REGISTRY_PATH,'/public-registry.json');
-  for(const path of ['/admin','/api/test','/auth/start','/oauth/callback','/my','/preview/dev','/jadam/admin'])assert.equal(isPublicDiscoveryPath(path),false,path);
-  for(const path of ['/','/jadam','/ekodimission','/seonammedi'])assert.equal(isPublicDiscoveryPath(path),true,path);
+  for(const path of ['/admin','/api/test','/auth/start','/oauth/callback','/my','/preview/dev','/jadam/admin','/jadam','/yogurt'])assert.equal(isPublicDiscoveryPath(path),false,path);
+  for(const path of ['/','/pizzamaru','/ekodimission','/seonammedi'])assert.equal(isPublicDiscoveryPath(path),true,path);
 });
 
 test('central registry includes public routes and excludes maintenance/private sites',async()=>{
   const rows=[
-    {site_id:'jadam',public_status:'public',updated_at:'2026-10-02T00:00:00Z'},
+    {site_id:'pizzamaru',public_status:'public',updated_at:'2026-10-02T00:00:00Z'},
     {site_id:'seonammedi',public_status:'maintenance',updated_at:'2026-10-02T00:00:00Z'},
   ];
   const env={DB:{
@@ -47,7 +47,7 @@ test('central registry includes public routes and excludes maintenance/private s
   }};
   const registry=await buildEkodiPublicRegistry(env);
   assert.equal(registry.canonicalHost,'ekodi.kr');
-  assert.ok(registry.urls.includes('https://ekodi.kr/jadam'));
+  assert.ok(registry.urls.includes('https://ekodi.kr/pizzamaru'));
   assert.ok(!registry.urls.includes('https://ekodi.kr/seonammedi'));
   assert.equal(new Set(registry.urls).size,registry.urls.length);
 });
