@@ -6,7 +6,7 @@ import { buildStorePromoWeek, isoWeekKey, weekStartUtc, slotTime, josa, STORE_PR
 import { lintMarketingText } from '../marketing-seo-engine.js';
 import { handleStorePromoApi } from '../store-promo-runtime.js';
 
-const FACTS = { address:'전남 무안군 청계면 승달산길 37-1', phone:'061-453-8295', hours:{ display:'11:00–22:00' } };
+const FACTS = { address:'전남광주통합특별시 무안군 청계면 승달산길 37-1', phone:'061-453-8295', hours:{ display:'11:00–22:00' } };
 
 // ---- engine -----------------------------------------------------------------
 

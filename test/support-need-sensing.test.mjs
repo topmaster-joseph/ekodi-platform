@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {assessNeedState,NEED_SIGNAL_SOURCES,opportunityNeedAlignment} from '../support/need-sensing.js';
 
 test('explicit user need can become proactive only with explicit proactive consent',()=>{
-  const profile={profileType:'사업자',region:'전남 무안군',need:'AI 마케팅과 냉난방 설비 교체 지원이 필요해요',interests:['소상공인']};
+  const profile={profileType:'사업자',region:'전남광주통합특별시 무안군',need:'AI 마케팅과 냉난방 설비 교체 지원이 필요해요',interests:['소상공인']};
   const withoutConsent=assessNeedState(profile,{});
   assert.equal(withoutConsent.proactiveEligible,false);
   assert.ok(withoutConsent.needScore>=50);

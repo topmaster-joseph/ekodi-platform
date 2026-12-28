@@ -129,7 +129,7 @@ test('BBQ public indexing requires three visible verified facts and matching rob
   const facts='<div class="stats-bg"><section class="stats" id="guide">'
     +'<small>영업시간</small><strong>11:00 ~ 23:00</strong>'
     +'<small>매장전화</small><strong><a href="tel:0611234567">061-123-4567</a></strong>'
-    +'<small>오시는 길</small><strong class="store-address">전남 무안군 청계면 시험로 1</strong>'
+    +'<small>오시는 길</small><strong class="store-address">전남광주통합특별시 무안군 청계면 시험로 1</strong>'
     +'</section></div>';
   const verified=base+facts+'</html>';
   assert.equal(bbqIndexingProof(verified,'index, follow'),true);
@@ -145,7 +145,7 @@ test('BBQ public indexing requires three visible verified facts and matching rob
   for(const body of [
     verified.replace('11:00 ~ 23:00','매장 확인 후 안내'),
     verified.replace('tel:0611234567','#call'),
-    verified.replace('전남 무안군 청계면 시험로 1','매장 확인 후 안내'),
+    verified.replace('전남광주통합특별시 무안군 청계면 시험로 1','매장 확인 후 안내'),
     verified.replace('content="index,follow"','content="noindex,nofollow,noarchive"')
   ]){
     assert.equal(bbqIndexingProof(body,'index, follow'),false);
@@ -164,7 +164,7 @@ test('unverified BBQ must remain noindex; missing meta or advertised index fails
 test('BBQ public index evidence exposes Boolean-only diagnostics without relaxing restrictions',()=>{
   const good='<meta name="robots" content="index,follow"><small>영업시간</small><strong>매일 11:00 ~ 23:00</strong>'
     +'<small>매장전화</small><strong><a href="tel:0614538295">061-453-8295</a></strong>'
-    +'<small>오시는 길</small><strong class="store-address">전남 무안군 청계면 승달산길 37-1, 건물 1층</strong>';
+    +'<small>오시는 길</small><strong class="store-address">전남광주통합특별시 무안군 청계면 승달산길 37-1, 건물 1층</strong>';
   const flags=bbqIndexingSignals(good,'index, follow');
   assert.equal(flags.noindexHeader,false);
   assert.equal(flags.noindexMeta,false);
@@ -193,7 +193,7 @@ test('Operating Space guarded release uses the same fail-closed BBQ robots/publi
 test('robots HTML meta allows harmless whitespace, quote/attribute order and previews but not contradictory noindex',()=>{
   const facts='<small>영업시간</small><strong>매일 11:00 ~ 23:00</strong>'
     +'<small>매장전화</small><strong><a href="tel:0614538295">061-453-8295</a></strong>'
-    +'<small>오시는 길</small><strong class="store-address">전남 무안군 청계면 승달산길 37-1, 건물 1층</strong>';
+    +'<small>오시는 길</small><strong class="store-address">전남광주통합특별시 무안군 청계면 승달산길 37-1, 건물 1층</strong>';
   const variations=[
     '<meta name="robots" content="index, follow">',
     "<meta content='index,follow,max-image-preview:large' name='robots'>",

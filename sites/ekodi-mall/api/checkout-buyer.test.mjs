@@ -20,7 +20,7 @@ function migrated() {
     VALUES ('p1','s1','st1','SHARE1','https://ekodi.kr/ekodimall/p/SHARE1','EKODIBIZ','business','direct','general','에코디 텀블러',15000,10,'c','published',1,?,?,?)`).run(now, now, now);
   return db;
 }
-const BUYER = { name: '김구매', phone: '01012345678', email: 'buyer@example.com', postcode: '58556', address1: '전남 무안군 청계면 영산로 1', address2: '101호', memo: '문 앞', privacyConsent: true };
+const BUYER = { name: '김구매', phone: '01012345678', email: 'buyer@example.com', postcode: '58556', address1: '전남광주통합특별시 무안군 청계면 영산로 1', address2: '101호', memo: '문 앞', privacyConsent: true };
 const LIVE_WIDGET = { PAYMENTS_ENABLED: 'true', PAYMENT_PROVIDER: 'toss', TOSS_CLIENT_KEY: 'live_gck_x', TOSS_SECRET_KEY: 'live_gsk_y', MALL_BASE_URL: 'https://ekodi.kr/ekodimall', MALL_TOSS_MERCHANT_ONLY: 'true', MALL_EKODIAN_EMAILS: 's@x' };
 
 test('buyer validation requires recipient, mobile, 5-digit postcode, address and consent', () => {
@@ -79,7 +79,7 @@ test('direct-sale order stores the recipient and returns widget checkout config;
   assert.equal(order.customerMobilePhone, '01012345678');
   assert.ok(!JSON.stringify(order).includes('live_gsk_y'));
   const row = db.db.prepare('SELECT name, phone, postcode, address1, address2 FROM order_buyers WHERE order_id=?').get(order.id);
-  assert.deepEqual({ ...row }, { name: '김구매', phone: '010-1234-5678', postcode: '58556', address1: '전남 무안군 청계면 영산로 1', address2: '101호' });
+  assert.deepEqual({ ...row }, { name: '김구매', phone: '010-1234-5678', postcode: '58556', address1: '전남광주통합특별시 무안군 청계면 영산로 1', address2: '101호' });
   const gated = await createOrder({ ...env, PAYMENTS_ENABLED: 'false' }, { shareCode: 'SHARE1', quantity: 1, buyer: BUYER });
   assert.equal(gated.status, 409, 'existing payment gates still apply');
 });

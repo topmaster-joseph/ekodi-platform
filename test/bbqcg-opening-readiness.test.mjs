@@ -6,7 +6,7 @@ const site='https://ekodi.kr/bbqcg';
 
 test('BBQ opening notice is truthful and offers an immediate verified phone path',async()=>{
   const snapshot={store:{
-    address:'전남 무안군 청계면 승달산길 37-1, 1층',
+    address:'전남광주통합특별시 무안군 청계면 승달산길 37-1, 1층',
     phone:'061-453-8295',
     business_hours:{display:'매일 11:00 ~ 23:00'}
   },menu:[]};

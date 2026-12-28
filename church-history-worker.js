@@ -161,7 +161,7 @@ export function renderPublicHistory(entries = []) {
       <strong class="church-footer-brand">EKODI CHURCH</strong>
       <div class="church-footer-info" aria-label="에코디교회 운영 정보">
         <span>에코디교회 정찬균</span>
-        <span>전남 무안군 청계면 백련동1길 17-4, 1층</span>
+        <span>전남광주통합특별시 무안군 청계면 백련동1길 17-4, 1층</span>
         <span>고유번호 307-82-82097</span>
         <a href="mailto:ekodichurch@gmail.com">ekodichurch@gmail.com</a>
       </div>

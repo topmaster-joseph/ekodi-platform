@@ -10,7 +10,7 @@ export const MOKDAEHUMUN_MEETING=Object.freeze({
   startsAt:'2026-12-04T15:00:00+09:00',
   endsAt:null,
   venue:'청계목대후문자율상권관리위원회 사무소',
-  address:'전남 무안군 청계면 승달산길 17-4',
+  address:'전남광주통합특별시 무안군 청계면 승달산길 17-4',
   audience:'상권관리 협의회의원',
   agenda:Object.freeze(['상권활성화사업 1차년도 사업의 사업 기간 연장(안) 결의의 건','상권활성화사업 2차년도 사업계획(안) 결의의 건']),
   issuer:'청계목대후문자율상권조합 이사장 양경근'

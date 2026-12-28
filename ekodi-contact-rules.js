@@ -15,7 +15,7 @@ export const LOG_KINDS = Object.freeze({ meeting: '만남', contact: '연락', r
 export const CONTACT_CATEGORIES = Object.freeze({ business: '업체', organization: '국내 기관·단체', foreigner: '외국인' });
 // 지역별 특별 접두어(확장 가능). 사업장 소재지 기준이며 개인 거주지로 판단하지 않는다.
 export const REGION_PREFIXES = Object.freeze([
-  Object.freeze({ id: 'cheonggye-merchant', prefix: '상인', label: '전남 무안군 청계면 소재 업체', match: Object.freeze(['무안', '청계면']) }),
+  Object.freeze({ id: 'cheonggye-merchant', prefix: '상인', label: '전남광주통합특별시 무안군 청계면 소재 업체', match: Object.freeze(['무안', '청계면']) }),
 ]);
 
 const clean = (v, max = 200) => String(v ?? '').replace(/[\0\r]/g, '').trim().slice(0, max);

@@ -154,7 +154,7 @@ export async function renderJadamStorefrontPage(request,env,resolved,slug='jadam
   const store=data?.store||{};
   const chrome=resolved?.chrome||{},chromeHeader=chrome.header||{},chromeFooter=chrome.footer||{};
   const title=chromeHeader.siteName||resolved?.profile?.name||'자담치킨 목포대점';
-  const address=String(store.address||'전남 무안군 청계면 승달산길 37-1').trim();
+  const address=String(store.address||'전남광주통합특별시 무안군 청계면 승달산길 37-1').trim();
   const phone=String(store.phone||'061-453-8295').trim();
   const hours=hoursText(store.business_hours)||'11:00–22:00';
   const note=String(store.business_hours?.note||'휴무·마감시간은 전화 확인').trim();
@@ -165,7 +165,7 @@ export async function renderJadamStorefrontPage(request,env,resolved,slug='jadam
   const map=mapUrl(title,address);
   const description='목포대 후문 자담치킨 목포대점의 메뉴·가격을 확인하고 검증된 배달앱 주문 경로로 연결합니다.';
   const canonical='https://ekodi.kr/jadam';
-  const searchDescription='국립목포대학교 후문·전남 무안군 청계면 자담치킨 목포대점. 메뉴·가격·전화·영업시간·지도와 검증된 배달앱 주문 경로를 확인하세요.';
+  const searchDescription='국립목포대학교 후문·전남광주통합특별시 무안군 청계면 자담치킨 목포대점. 메뉴·가격·전화·영업시간·지도와 검증된 배달앱 주문 경로를 확인하세요.';
   const orderProviders=PROVIDERS.filter(provider=>channels.get(provider.id)?.order_url).map(provider=>provider.name);
   const entity=buildStoreDiscoveryGraph({
     slug:'jadam',name:title,canonical,description:searchDescription,brand:'자담치킨',brandUrl:OFFICIAL.home,

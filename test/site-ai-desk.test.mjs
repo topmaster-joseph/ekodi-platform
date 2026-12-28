@@ -30,7 +30,7 @@ const baseChrome = () => ({
   version:3, updatedAt:'2026-11-30T00:00:00.000Z', siteName:'에코디교회', subjectKey:'ekodi-church',
   header:{ siteName:'에코디교회', tagline:'함께 걷는 교회', homeLabel:'홈', homeUrl:'https://ekodi.kr/ekodichurch', accountingNotice:true },
   footer:{ brand:'에코디교회', operator:{ name:'에코디교회', representative:'정찬균', representativeLabel:'대표', registrationLabel:'고유번호', businessRegistrationNumber:'307-82-82097' },
-    contact:{ address:'전남 무안군', email:'ekodichurch@gmail.com', emailHref:'mailto:ekodichurch@gmail.com' }, precedenceNotice:'안내', legalLinks:[] },
+    contact:{ address:'전남광주통합특별시 무안군', email:'ekodichurch@gmail.com', emailHref:'mailto:ekodichurch@gmail.com' }, precedenceNotice:'안내', legalLinks:[] },
 });
 
 function harness({ admin = true, ai = null, connected = ['openai-api'] } = {}) {

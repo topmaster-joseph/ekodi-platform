@@ -33,7 +33,7 @@ test('PizzaMaru customer page renders full menu navigation and official social l
   globalThis.fetch=async(url)=>{
     const href=String(url);
     if(href.includes('/rest/v1/rpc/store_user_site_public_snapshot'))return new Response(JSON.stringify({
-      store:{address:'전남 무안군 청계면 승달산길 37-1',phone:'061-453-8295',business_hours:{display:'11:00–22:00'}},
+      store:{address:'전남광주통합특별시 무안군 청계면 승달산길 37-1',phone:'061-453-8295',business_hours:{display:'11:00–22:00'}},
       channels:[],menu:[]
     }),{status:200,headers:{'content-type':'application/json'}});
     const category=PIZZAMARU_CATEGORIES.find(row=>href.includes(`/menu/${row.id}/`));
@@ -54,9 +54,9 @@ test('PizzaMaru customer page renders full menu navigation and official social l
     assert.match(html,/data-store-entity="pizzamaru"/);
     assert.match(html,/"@type":"Restaurant"/);
     assert.match(html,/"telephone":"061-453-8295"/);
-    assert.match(html,/"streetAddress":"전남 무안군 청계면 승달산길 37-1"/);
+    assert.match(html,/"streetAddress":"전남광주통합특별시 무안군 청계면 승달산길 37-1"/);
     assert.match(html,/"openingHours":"Mo-Su 11:00-22:00"/);
-    assert.match(html,/국립목포대학교 후문 · 전남 무안군 청계면/);
+    assert.match(html,/국립목포대학교 후문 · 전남광주통합특별시 무안군 청계면/);
     assert.doesNotMatch(html,/Powered by EKODI|EKODI 검증 원칙/);
   }finally{globalThis.fetch=originalFetch}
 });

@@ -243,9 +243,9 @@ function tabTransport(){
 
 function letterDraft(p){
   const b=plan().basic||{};const title=tx(b.title);
-  return{ko:`${tx(p.name)} 귀중\n\n평안을 빕니다. 저희는 한국 전라남도 무안군의 에코디선교회·에코디교회입니다. ${tx(b.dateLabel)} 일정으로 「${title}」를 준비하고 있으며, 주제는 "${tx(b.theme)}"입니다.\n\n귀 기관의 사역을 배우고 교제하기 위해 방문을 요청드립니다. 방문 목적: ${tx(p.purpose)||'교류와 배움'}. 인원은 약 ${b.capacity||10}명이며 일정은 귀 기관의 사정에 맞추겠습니다.\n\n가능 여부와 편하신 시간을 알려 주시면 감사하겠습니다.\n\n에코디선교회 드림 · https://ekodi.kr/mission`,
+  return{ko:`${tx(p.name)} 귀중\n\n평안을 빕니다. 저희는 한국 전남광주통합특별시 무안군의 에코디선교회·에코디교회입니다. ${tx(b.dateLabel)} 일정으로 「${title}」를 준비하고 있으며, 주제는 "${tx(b.theme)}"입니다.\n\n귀 기관의 사역을 배우고 교제하기 위해 방문을 요청드립니다. 방문 목적: ${tx(p.purpose)||'교류와 배움'}. 인원은 약 ${b.capacity||10}명이며 일정은 귀 기관의 사정에 맞추겠습니다.\n\n가능 여부와 편하신 시간을 알려 주시면 감사하겠습니다.\n\n에코디선교회 드림 · https://ekodi.kr/mission`,
     en:`Dear ${tx(p.name,'en')},\n\nGreetings from EKODI Mission and EKODI Church in Muan, South Korea. We are preparing "${tx(b.title)}" (${tx(b.dateLabel)}), themed "${tx(b.theme)}".\n\nWe would be grateful for the opportunity to visit and learn from your ministry. Group size: about ${b.capacity||10}. We will adapt to your schedule.\n\nWith thanks,\nEKODI Mission · https://ekodi.kr/mission`,
-    ja:`${tx(p.name)} 御中\n\n主の御名を賛美いたします。韓国・全羅南道務安郡のエコディ宣教会・エコディ教会です。${tx(b.dateLabel)}の日程で「${title}」を準備しております。\n\n貴団体の働きから学び、交わりをいただきたく、訪問をお願い申し上げます。人数は約${b.capacity||10}名で、日程はご都合に合わせます。\n\nご検討のほど、よろしくお願いいたします。\nエコディ宣教会 · https://ekodi.kr/mission`};
+    ja:`${tx(p.name)} 御中\n\n主の御名を賛美いたします。韓国・全南光州統合特別市務安郡のエコディ宣教会・エコディ教会です。${tx(b.dateLabel)}の日程で「${title}」を準備しております。\n\n貴団体の働きから学び、交わりをいただきたく、訪問をお願い申し上げます。人数は約${b.capacity||10}名で、日程はご都合に合わせます。\n\nご検討のほど、よろしくお願いいたします。\nエコディ宣教会 · https://ekodi.kr/mission`};
 }
 function tabPartners(){
   const pr=plan().partners||{};

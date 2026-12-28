@@ -34,7 +34,7 @@ function migrated({ stock = 2 } = {}) {
     VALUES ('p1','s1','st1','SHARE1','https://ekodi.kr/ekodimall/p/SHARE1','EKODIBIZ','business','direct','general','에코디 텀블러',15000,?,'c','published',1,?,?,?)`).run(stock, now, now, now);
   return db;
 }
-const BUYER = { name: '김구매', phone: '01012345678', email: 'buyer@example.com', postcode: '58556', address1: '전남 무안군 청계면 영산로 1', address2: '101호', memo: '', privacyConsent: true };
+const BUYER = { name: '김구매', phone: '01012345678', email: 'buyer@example.com', postcode: '58556', address1: '전남광주통합특별시 무안군 청계면 영산로 1', address2: '101호', memo: '', privacyConsent: true };
 const ENV = { PAYMENTS_ENABLED: 'true', PAYMENT_PROVIDER: 'toss', EKODIPAY_PROFILE: 'mall', TOSS_CLIENT_KEY: 'live_gck_x', TOSS_SECRET_KEY: 'live_gsk_y',
   TOSS_CLIENT_KEY__MALL: 'live_gck_x', TOSS_SECRET_KEY__MALL: 'live_gsk_y', MALL_BASE_URL: 'https://ekodi.kr/ekodimall' };
 
