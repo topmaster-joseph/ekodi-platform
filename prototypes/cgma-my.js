@@ -730,7 +730,7 @@ function editor(item,{approver,kinds,statuses,reload,close}){
 export function menuGroups(data){
   const SITE_CATEGORIES=Object.freeze([
     {id:'site-manage',label:'설정 및 운영',keys:['site-services','site-members','chrome','design','work','status','records']},
-    {id:'cgma-members',label:'회원 · 상가',keys:['member','stores']},
+    {id:'cgma-members',label:'상가 · 회원 명단',keys:['stores','member']},
     {id:'cgma-events',label:'행사 · 참여',keys:['checkin','booths','festival','education-survey']},
     {id:'cgma-money',label:'회계',keys:['accounting','finance','confirmations']},
     {id:'cgma-papers',label:'문서 · 회의록',keys:['minutes-admin','doc-review','documents','edocs','bylaws','ip-archive']},

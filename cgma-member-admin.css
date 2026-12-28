@@ -126,3 +126,27 @@
 @media(max-width:640px){.cgma-store-table.compact col.c-no,.cgma-store-table.compact col.c-category{width:0}.cgma-store-table.compact th.no,.cgma-store-table.compact td.no,.cgma-store-table.compact th.c-category,.cgma-store-table.compact td.c-category,.cgma-store-table.compact th.c-rep,.cgma-store-table.compact td.c-rep{padding:0!important;font-size:0;color:transparent}
 .cgma-store-table.compact col.c-status{width:76px}.cgma-store-table.compact col.c-rep{width:0}.cgma-store-table.compact col.c-phone{width:100px}.cgma-store-table.compact col.c-manage{width:74px}
 .cgma-store-table.compact .st{max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}.cgma-store-table.compact .mno{display:none}}
+
+/* 2026-12-28 회장 지시: 임원이 휴대폰에서도 두 명단을 보고 고친다 — 정회원명단은 가로 스크롤 없이, 입력칸은 카드로 */
+.cgma-member .cgma-member-new{display:none}.cgma-store-table .rep-m{display:none}
+@media(max-width:720px){
+.cgma-member .cgma-member-new{display:inline-block;flex:0 0 auto}
+.cgma-member-head{gap:4px}.cgma-member-head .actions{flex-wrap:wrap}
+.cgma-member-table,.cgma-member-table thead,.cgma-member-table tbody{display:block;width:100%}
+.cgma-member-table thead tr:first-child,.cgma-member-table tbody tr{display:grid;grid-template-columns:58px minmax(0,1fr) 58px 60px 78px;align-items:center;border-bottom:1px solid var(--m-line)}
+.cgma-member-table th,.cgma-member-table td{border-bottom:0;overflow:hidden;text-overflow:ellipsis}
+.cgma-member-table thead tr:first-child th:is(:nth-child(1),:nth-child(3),:nth-child(4),:nth-child(8)),.cgma-member-table tbody td:is(:nth-child(1),:nth-child(3),:nth-child(4),:nth-child(8)){display:none}
+.cgma-member-table tbody td,.cgma-member-table thead tr:first-child th{padding:3px 3px!important}
+.cgma-member-table tbody td.manage{justify-content:flex-end;overflow:visible}.cgma-member-table tbody td.manage button{min-height:28px!important;height:28px}
+.cgma-member-table tbody td.empty{display:block;grid-column:1/-1}
+.cgma-member-table .cgma-member-add{display:none}
+.cgma-member.form-open .cgma-member-add{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px;padding:8px;margin:4px 0;border:1px solid #f1d58a;border-radius:10px;background:#fffdf3}
+.cgma-member .cgma-member-add td{display:grid;gap:2px;padding:0!important;overflow:visible;background:transparent;font-size:11px;font-weight:700;color:#475467}
+.cgma-member .cgma-member-add td.tag{display:none}
+.cgma-member:not(.notes-open) .cgma-member-add td.note{display:none}
+.cgma-member-add td:nth-child(2)::before{content:"납부일자"}.cgma-member-add td:nth-child(3)::before{content:"가입연도"}.cgma-member-add td:nth-child(4)::before{content:"업종"}.cgma-member-add td:nth-child(5)::before{content:"상호"}.cgma-member-add td:nth-child(6)::before{content:"성명"}.cgma-member-add td:nth-child(7)::before{content:"금액"}.cgma-member-add td:nth-child(8)::before{content:"비고"}
+.cgma-member .cgma-member-add input,.cgma-member .cgma-member-add td.year input{box-sizing:border-box;width:100%;min-height:34px;font-size:14px;text-align:left}
+.cgma-member .cgma-member-add td.manage{display:flex;grid-column:1/-1;gap:8px;justify-content:flex-end}
+.cgma-member .cgma-member-add td.manage button{min-height:34px!important;height:34px;padding:0 18px!important;font-size:13px}
+}
+@media(max-width:640px){.cgma-store-table .rep-m{display:block;line-height:1.2;font-weight:400;color:#475467}}
