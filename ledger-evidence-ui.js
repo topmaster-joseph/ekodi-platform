@@ -46,7 +46,7 @@ function openViewer(title,url){
   document.body.append(box);placeInView(box);box.showModal();
 }
 
-export function evidencePanel({title,items=[],canManage=true,load,upload,remove,onItems=()=>{},onError=()=>{},onClose=null}){
+export function evidencePanel({title,noun='증빙',items=[],canManage=true,canDelete=canManage,load,upload,remove,onItems=()=>{},onError=()=>{},onClose=null}){
   styles();
   let list=items,busy=false;
   const status=el('p',{class:'lev-status',role:'status','aria-live':'polite'});
@@ -57,20 +57,20 @@ export function evidencePanel({title,items=[],canManage=true,load,upload,remove,
   async function send(input){
     const files=[...(input.files||[])];input.value='';if(!files.length||busy)return;
     setBusy(true);let done=0;
-    try{for(const file of files){say(`증빙을 올리는 중입니다. (${done+1}/${files.length})`);list=await upload(await prepareImage(file));done+=1;onItems(list)}draw();setBusy(false);say(`증빙 ${done}장을 올렸습니다.`,'ok')}
+    try{for(const file of files){say(`${noun} 올리는 중입니다. (${done+1}/${files.length})`);list=await upload(await prepareImage(file));done+=1;onItems(list)}draw();setBusy(false);say(`${noun} ${done}장을 올렸습니다.`,'ok')}
     catch(e){draw();setBusy(false);failed(done?Object.assign(new Error(`${done}장은 올렸고 나머지는 올리지 못했습니다. ${e.message}`),{code:e.code,status:e.status}):e)}
   }
   async function erase(item){
-    if(busy||!confirm('이 증빙 이미지를 삭제합니다. 삭제한 이미지는 되돌릴 수 없습니다.'))return;
+    if(busy||!confirm('이 이미지를 삭제합니다. 삭제한 이미지는 되돌릴 수 없습니다.'))return;
     setBusy(true);say('삭제하는 중입니다.');
-    try{list=await remove(item.id);drop(item.id);onItems(list);draw();setBusy(false);say('증빙을 삭제했습니다.','ok')}catch(e){setBusy(false);failed(e)}
+    try{list=await remove(item.id);drop(item.id);onItems(list);draw();setBusy(false);say(`${noun} 1장을 삭제했습니다.`,'ok')}catch(e){setBusy(false);failed(e)}
   }
   function draw(){
     photos.replaceChildren(...(list.length?list.map((item,i)=>{
-      const name=`증빙 ${i+1}`,img=el('img',{alt:name}),open=el('button',{type:'button',class:'lev-thumb','aria-label':`${name} 크게 보기`},img);
+      const name=`${noun} ${i+1}`,img=el('img',{alt:name}),open=el('button',{type:'button',class:'lev-thumb','aria-label':`${name} 크게 보기`},img);
       imageUrl(item.id,load).then(u=>{img.src=u;open.addEventListener('click',()=>openViewer(`${title} ${name}`,u))}).catch(()=>{open.replaceChildren('불러오지 못함');open.classList.add('lev-missing')});
-      return el('figure',{},open,el('figcaption',{},el('span',{},String(item.uploadedAt||'').slice(0,10)),canManage?el('button',{type:'button',class:'lev-delete','aria-label':`${name} 삭제`,onclick:()=>erase(item)},'삭제'):null));
-    }):[el('p',{class:'lev-empty'},'등록된 증빙이 없습니다.')]));
+      return el('figure',{},open,el('figcaption',{},el('span',{},String(item.uploadedAt||'').slice(0,10)),canDelete?el('button',{type:'button',class:'lev-delete','aria-label':`${name} 삭제`,onclick:()=>erase(item)},'삭제'):null));
+    }):[el('p',{class:'lev-empty'},`등록된 ${noun} 없음`)]));
   }
   const pick=(label,attrs)=>{const input=el('input',{type:'file',accept:EVIDENCE_ACCEPT,...attrs,onchange:()=>send(input)});return el('label',{class:'lev-pick'},label,input)};
   const root=el('div',{class:'lev-panel'},el('strong',{class:'lev-title'},title),photos,

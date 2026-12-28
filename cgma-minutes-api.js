@@ -17,13 +17,23 @@
 //   POST   {BASE}/cgma-minutes/{id}/review         임원: 검토요청
 //   POST   {BASE}/cgma-minutes/{id}/approve        승인권자: 승인·공개
 //   POST   {BASE}/cgma-minutes/{id}/amend          승인권자: 정정(다시 작성중, 공개본 유지)
-//   DELETE {BASE}/cgma-minutes/{id}                임원: 한 번도 승인되지 않은 작성중 회의록만 삭제
+//   DELETE {BASE}/cgma-minutes/{id}                임원: 한 번도 승인되지 않은 작성중 회의록만 삭제(첨부가 있으면 첨부부터 삭제)
+// 첨부(CGMA-MINUTES-EVIDENCE-001, 2026-12-28 회장 지시): 회의마다 증빙 영수증과 회의 사진을 올리고 임원끼리 함께 본다.
+//   GET    {BASE}/cgma-minutes/{id}/files                   임원: 첨부 목록 {receipt:[], photo:[]}
+//   POST   {BASE}/cgma-minutes/{id}/files/{receipt|photo}   임원: 이미지 올리기(본문이 이미지, 종류별 10장)
+//   GET    {BASE}/cgma-minutes/{id}/files/{종류}/{fileId}   임원: 이미지 보기
+//   DELETE {BASE}/cgma-minutes/{id}/files/{종류}/{fileId}   임원: 삭제(공개된 적 있는 회의록은 승인권자만)
+//   GET    {BASE}/cgma-minutes/{id}/photos/{fileId}         정회원: 「사진 공개」로 승인된 회의의 사진만
+//  - 영수증은 어떤 경우에도 정회원 화면으로 보내지 않는다.
+//  - 사진은 작성자가 「정회원에게 사진 공개」를 켠 회의록이 승인됐을 때, 승인 시각 이전에 올린 것만 공개한다.
 import { MINUTES_CONTRACT } from './minutes-foundry/workflow.mjs';
+import { addEvidence, evidenceImageResponse, listEvidence, listEvidenceForEntries, removeEvidence } from './ledger-evidence.js';
 
 export const CGMA_MINUTES_PATH = '/cgma-minutes';
 export const MINUTE_KINDS = Object.freeze(['임원회의', '운영위원회', '정기총회', '임시총회', '기타']);
 // 공통 모듈의 결정 상태: agreed(결정) · proposed(논의) · deferred(보류) · disputed(이견). 정회원 공개는 agreed 만.
 export const DECISION_STATUSES = Object.freeze(['agreed', 'proposed', 'deferred', 'disputed']);
+export const MINUTES_FILE_SCOPES = Object.freeze({ receipt:'cgma-minutes-receipt', photo:'cgma-minutes-photo' });
 const APPROVER_ROLES = new Set(['tenant_admin', 'owner', 'platform_admin', 'workspace_admin', 'super_admin']);
 const ID_RE = /^[0-9a-f-]{36}$/;
 const LIMITS = Object.freeze({ title:120, summary:2000, body:20000, attendees:500, decision:500, decisions:50 });
@@ -43,7 +53,7 @@ export function normalizeMinutesInput(input) {
   const raw = Array.isArray(input.decisions) ? input.decisions : [];
   if (raw.length > LIMITS.decisions) throw new MinutesInputError(`안건은 ${LIMITS.decisions}개까지 적을 수 있습니다.`);
   const decisions = raw.map(item => ({ text:clean(item?.text, LIMITS.decision), status:DECISION_STATUSES.includes(item?.status) ? item.status : 'proposed' })).filter(item => item.text);
-  return { meetingDate, kind, title, summary:clean(input.summary, LIMITS.summary), body:clean(input.body, LIMITS.body), attendees:clean(input.attendees, LIMITS.attendees), decisions };
+  return { meetingDate, kind, title, summary:clean(input.summary, LIMITS.summary), body:clean(input.body, LIMITS.body), attendees:clean(input.attendees, LIMITS.attendees), sharePhotos:input.sharePhotos === true, decisions };
 }
 
 // 정회원 공개본: 승인 스냅숏에서 결정 사항만(공통 모듈 approvedShareEnvelope 의 snapshot 과 같은 최소 범위).
@@ -55,6 +65,11 @@ export function memberProjection(row) {
     decisions:(snap.decisions || []).filter(item => item.status === 'agreed').map(item => item.text),
     revision:Number(row.approved_revision || 0), approvedAt:row.approved_at,
   };
+}
+
+// 승인본이 「사진 공개」이고 승인 시각 이전에 올린 사진만 정회원에게 보인다(승인 뒤 올린 사진은 다시 승인해야 공개).
+export function memberPhotos(row, photos = []) {
+  return parseJson(row?.approved_json)?.sharePhotos === true ? photos.filter(photo => photo.uploadedAt <= String(row.approved_at || '')) : [];
 }
 
 export function officerView(row) {
@@ -127,14 +142,26 @@ export async function handleCgmaMinutes(request, env, deps) {
   const officerOnly = () => reply({ error:'임원만 회의록을 작성·관리할 수 있습니다.', code:'CGMA_MINUTES_OFFICER_REQUIRED' }, 403);
   // 감사 기록은 같은 묶음의 변경이 실제로 일어났을 때만 남긴다(해당 id 의 version 이 기대값일 때).
   const audit = (id, action, version, revision) => db.prepare(`INSERT INTO cgma_minutes_audit(minutes_id,action,actor,version,revision,created_at) SELECT ?,?,?,?,?,? WHERE (SELECT version FROM cgma_minutes WHERE id=?)=?`).bind(id, action, session.email, version, revision, now, id, version);
+  const files = { db, bucket:env.R2_BUCKET };
   try {
     await ensureMinutesSchema(db);
     if (sub === '/published' && request.method === 'GET') {
       const rows = await db.prepare(`SELECT id,approved_json,approved_revision,approved_at FROM cgma_minutes WHERE approved_json IS NOT NULL ORDER BY meeting_date DESC, approved_at DESC LIMIT 200`).all();
-      const items = (rows.results || []).map(memberProjection).filter(Boolean).sort((a, b) => b.meetingDate.localeCompare(a.meetingDate));
+      const found = rows.results || [], shared = found.filter(r => parseJson(r.approved_json)?.sharePhotos === true).map(r => r.id);
+      // 사진 목록을 못 읽어도 결정 사항은 보인다.
+      const photos = shared.length && env.R2_BUCKET ? await listEvidenceForEntries(files, MINUTES_FILE_SCOPES.photo, shared).catch(error => { console.error('CGMA minutes photos unavailable', error?.message || error); return {}; }) : {};
+      const items = found.map(r => { const item = memberProjection(r); return item && { ...item, photos:memberPhotos(r, photos[r.id]) }; }).filter(Boolean).sort((a, b) => b.meetingDate.localeCompare(a.meetingDate));
       return reply({ ok:true, items, officer:session.officer });
     }
+    const shown = sub.match(/^\/([0-9a-f-]{36})\/photos\/([0-9a-f-]{36})$/);
+    if (shown && request.method === 'GET') {
+      const target = await row(db, shown[1]), list = target ? (await listEvidence(files, MINUTES_FILE_SCOPES.photo, shown[1]))[shown[1]] : [];
+      if (!memberPhotos(target, list).some(photo => photo.id === shown[2])) return reply({ error:'공개된 사진이 아닙니다.', code:'CGMA_MINUTES_NOT_FOUND' }, 404);
+      return await evidenceImageResponse(files, { scope:MINUTES_FILE_SCOPES.photo, id:shown[2], entryId:shown[1] });
+    }
     if (!session.officer) return officerOnly();
+    const attached = sub.match(/^\/([0-9a-f-]{36})\/files(?:\/(receipt|photo)(?:\/([0-9a-f-]{36}))?)?$/);
+    if (attached) return await minutesFiles(request, { reply, db, files, session, entryId:attached[1], kind:attached[2], fileId:attached[3] });
     if (sub === '/' && request.method === 'GET') {
       const rows = await db.prepare(`SELECT * FROM cgma_minutes ORDER BY meeting_date DESC, created_at DESC LIMIT 300`).all();
       return reply({ ok:true, items:(rows.results || []).map(officerView), approver:session.approver, kinds:MINUTE_KINDS, statuses:DECISION_STATUSES });
@@ -188,6 +215,10 @@ export async function handleCgmaMinutes(request, env, deps) {
       statements = [update(`state='draft'`), audit(id, 'amendment_opened', next, Number(current.revision))];
     } else if (!action && request.method === 'DELETE') {
       if (current.approved_json || current.state === 'approved') return reply({ error:'공개된 적 있는 회의록은 삭제하지 않습니다(기록 보존).', code:'CGMA_MINUTES_KEEP' }, 409);
+      if (env.R2_BUCKET) {
+        const left = await Promise.all(Object.values(MINUTES_FILE_SCOPES).map(scope => listEvidence(files, scope, id)));
+        if (left.some(list => list[id]?.length)) return reply({ error:'영수증·사진이 첨부된 회의록입니다. 첨부를 먼저 삭제해 주세요.', code:'CGMA_MINUTES_HAS_FILES' }, 409);
+      }
       // 삭제: 감사 기록을 먼저(현재 version 일 때만) 남기고, 같은 version 일 때만 지운다.
       statements = [db.prepare(`DELETE FROM cgma_minutes WHERE id=? AND version=? AND approved_json IS NULL`).bind(id, version), db.prepare(`DELETE FROM cgma_minutes_revisions WHERE minutes_id=? AND NOT EXISTS (SELECT 1 FROM cgma_minutes WHERE id=?)`).bind(id, id)];
       statements.unshift(audit(id, 'deleted', version, Number(current.revision)));
@@ -202,9 +233,29 @@ export async function handleCgmaMinutes(request, env, deps) {
     return reply({ ok:true, item:after ? officerView(after) : null, deleted:request.method === 'DELETE' });
   } catch (error) {
     if (error instanceof MinutesInputError) return reply({ error:error.message, code:error.code }, 400);
+    if (/^EVIDENCE_/.test(error?.code || '')) return reply({ error:error.message, code:error.code }, error.status);
     console.error('CGMA minutes failed', error);
     return reply({ error:'회의록을 처리하지 못했습니다.', code:'CGMA_MINUTES_FAILED' }, 500);
   }
+}
+
+async function minutesFiles(request, { reply, db, files, session, entryId, kind, fileId }) {
+  const minutes = await row(db, entryId);
+  if (!minutes) return reply({ error:'회의록을 찾을 수 없습니다.', code:'CGMA_MINUTES_NOT_FOUND' }, 404);
+  const method = request.method, scope = MINUTES_FILE_SCOPES[kind];
+  const list = async key => (await listEvidence(files, key, entryId))[entryId] || [];
+  if (!kind && method === 'GET') return reply({ ok:true, files:{ receipt:await list(MINUTES_FILE_SCOPES.receipt), photo:await list(MINUTES_FILE_SCOPES.photo) } });
+  if (kind && !fileId && method === 'POST') {
+    await addEvidence(files, { scope, entryId, bytes:await request.arrayBuffer(), actor:session.email });
+    return reply({ ok:true, items:await list(scope) }, 201);
+  }
+  if (fileId && method === 'GET') return evidenceImageResponse(files, { scope, id:fileId, entryId });
+  if (fileId && method === 'DELETE') {
+    if (minutes.approved_json && !session.approver) return reply({ error:'공개된 회의록의 첨부는 회장(사이트 관리자)만 삭제할 수 있습니다.', code:'CGMA_MINUTES_APPROVER_REQUIRED' }, 403);
+    await removeEvidence(files, { scope, id:fileId, entryId, actor:session.email });
+    return reply({ ok:true, items:await list(scope) });
+  }
+  return reply({ error:'지원하지 않는 요청입니다.', code:'CGMA_MINUTES_METHOD' }, 405);
 }
 
 async function row(db, id) { return db.prepare(`SELECT * FROM cgma_minutes WHERE id=?`).bind(id).first(); }
