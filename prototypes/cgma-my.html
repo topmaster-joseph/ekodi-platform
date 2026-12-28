@@ -47,7 +47,7 @@ body.cgma-user-page>main#main.my-wrap{width:min(1180px,calc(100% - 16px))!import
 .my-min-card header{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:#5b6b65}.my-min-card h3{font-size:1.02rem;margin:4px 0}
 .my-min-card ul,.my-min-card ol{margin:4px 0 0;padding-left:20px;line-height:1.7}.my-min-summary{margin:2px 0 6px}.my-min-label{display:block;font-size:13px;margin:8px 0 2px}
 .my-min-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-.my-min-list{display:grid;gap:6px;margin-bottom:10px}.my-min-row{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;text-align:left;padding:10px 12px;border:1px solid #dfe6e2;border-radius:12px;background:#fff;font:inherit;color:#143f35;cursor:pointer}
+.my-min-list{border:1px solid #dfe6e2;border-radius:10px;overflow:hidden;margin-bottom:8px}.my-min-item+.my-min-item{border-top:1px solid #e6ece9}.my-min-item>summary{display:flex;align-items:center;gap:8px;min-height:42px;padding:2px 10px;list-style:none;cursor:pointer;color:#143f35}.my-min-item>summary::-webkit-details-marker{display:none}.my-min-item>summary::after{content:'▾';color:#5b6b65;font-size:12px}.my-min-item[open]>summary{background:#eef5f2}.my-min-item[open]>summary::after{content:'▴'}.my-min-item>summary:focus-visible{outline:2px solid #143f35;outline-offset:-2px}.my-min-item time{flex:none;font-size:12px;color:#5b6b65}.my-min-item>summary b{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}.my-min-item .my-badge{flex:none}.my-min-item-body{padding:8px 10px 10px;border-top:1px solid #e6ece9}.my-min-item-body .my-min-editor{border-top:0;padding-top:0;margin-top:0}.my-min-help>summary{cursor:pointer;font-size:13px;color:#5b6b65;min-height:28px}
 .my-min-editor{border-top:1px dashed #cfdcd6;padding-top:10px;margin-top:6px}.my-min-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
 .my-min-field{display:grid;gap:3px;margin:0 0 8px;font-size:13px;font-weight:800;color:#143f35}.my-min-field input,.my-min-field select,.my-min-field textarea,.my-min-decision input,.my-min-decision select{font:inherit;font-weight:400;padding:8px 10px;border:1px solid #cfdcd6;border-radius:10px;width:100%;box-sizing:border-box}
 .my-min-decision{display:grid;grid-template-columns:1fr 90px auto;gap:6px;margin:0 0 6px}.my-min-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
@@ -69,7 +69,7 @@ body.cgma-user-page>main#main.my-wrap{width:min(1180px,calc(100% - 16px))!import
 .my-nl-list li a{font-weight:800;color:#105b45}
 .my-nl-list li small{color:#5b6b65}
 .my-min-msg{font-size:13px;color:#143f35;min-height:1em}
-@media(max-width:560px){.my-min-row{grid-template-columns:1fr auto}.my-min-row>span:first-child{grid-column:1/-1;font-size:12px}.my-min-decision{grid-template-columns:1fr 80px}.my-min-decision button{grid-column:1/-1}}
+@media(max-width:560px){.my-min-decision{grid-template-columns:1fr 80px}.my-min-decision button{grid-column:1/-1}}
 /* 2026-12-23 맞춤형 자료실 · 공유 문서 확인검토 */
 .my-lib-banner{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px;padding:10px 12px;border:1px solid #f0d98c;border-radius:12px;background:#fff8e1;color:#143f35;font-weight:800}
 .my-lib-banner a{color:#105b45}.my-lib-banner .my-tab{min-height:30px}
@@ -100,6 +100,12 @@ body.cgma-user-page>main#main.my-wrap{margin:4px auto 20px!important}
 .my-tabs{padding:6px;margin-bottom:6px;border-radius:12px}.my-cats,.my-subs{gap:4px}.my-tabs .my-cat{min-height:34px!important;height:34px;padding:0 12px;border-radius:8px}.my-min-head .my-tab{min-width:64px;min-height:36px!important}.my-min-head .my-lib-link{min-height:36px!important}
 .my-grp+.my-subs{margin-top:5px;padding-top:5px;border-top:1px solid #edf2ef}.my-subs .my-tab{min-height:30px;padding:0 11px;font-size:13px}
 @media(max-width:560px){.my-top .my-top-tab{min-height:40px;font-size:14px;padding:0 4px}.my-tabs .my-cat{padding:0 9px;font-size:13px}}
+/* 2026-12-28 회장 지시: 전체 줄간격·입력칸·카드 여백을 줄인다. 글자는 16px(휴대폰 확대 방지), 누르는 칸은 40px 안팎을 지킨다. */
+.my-min,.my-card{line-height:1.45}.my-card{padding:10px 12px}.my-min h2{font-size:1.08rem;margin:0 0 2px}.my-min-note{margin:0 0 6px;line-height:1.4}.my-min-empty{padding:6px 0;margin:0}
+.my-min-card{padding:8px 10px;margin:0 0 6px;border-radius:10px}.my-min-card h3{margin:2px 0}.my-min-card ul,.my-min-card ol,.my-min-item-body ol{margin:2px 0 0;padding-left:20px;line-height:1.5}
+.my-min-grid{gap:0 8px}.my-min-field{gap:2px;margin:0 0 6px;min-width:0}.my-min-field input{min-width:0;max-width:100%}.my-min-field input,.my-min-field select,.my-min-field textarea,.my-min-decision input,.my-min-decision select{min-height:40px!important;padding:6px 10px!important;margin:0!important;font-size:16px;border-radius:8px}
+.my-min-label{margin:6px 0 2px}.my-min-actions{margin-top:6px}.my-min-files{gap:6px;margin:6px 0}.my-min .my-tab{min-height:36px!important;padding:0 12px}.my-tabs .my-tab{min-height:34px!important}
+@media(max-width:560px){.my-min-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.my-min-grid>.my-min-field:nth-child(n+3){grid-column:1/-1}}
 /* SITE-MYPAGE-LINES-001 (2026-12-25): 공통 「내 정보·참여현황」 두 줄이 보이는 동안에는 같은 계정 줄을 겹쳐 보이지 않는다. */
 #home:has(#topTabs[data-ekodi-mypage-lines-shown="1"]) .my-who>span:first-child{display:none}
 [hidden]{display:none!important}
@@ -145,6 +151,6 @@ body.cgma-user-page>main#main.my-wrap{margin:4px auto 20px!important}
   <footer data-ekodi-footer></footer>
   <script src="/cgma/site-shell.js?v=20261213-footer-align"></script>
   <script src="/cgma/cgma-mypage-nav.js?v=20261224-header" defer></script>
-  <script type="module" src="/cgma/my/app.js?v=20261228-minutes-files"></script>
+  <script type="module" src="/cgma/my/app.js?v=20261228-minutes-rows"></script>
   <script src="/sosik/embed.js" defer></script>
 </body></html>
