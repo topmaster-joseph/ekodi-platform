@@ -9,16 +9,14 @@
  */
 export const CHEONGGYE_PUBLICATION_HOLD=true;
 
-/** Owner-approved exceptions to the hold (2026-12-07, #11367): only the
- * 국민의숲(가칭) project page, its public script and its public read APIs.
- * Every other Cheonggye surface stays private.
+/** Owner-approved exceptions to the hold. None since 2026-12-28: the owner
+ * withdrew the 국민의숲(가칭) release of 2026-12-07 (#11367), so its page, public
+ * scripts and anonymous read APIs are private again. Admin access and stored
+ * records are unchanged. To re-open, list the approved paths here again.
  */
-export const CHEONGGYE_OWNER_RELEASED_PUBLIC_ROOTS=Object.freeze(['/cheonggye/forest']);
-const OWNER_RELEASED_PUBLIC_ASSETS=new Set(['/cheonggye/local-region-forest-public.js','/cheonggye/local-region-forest-leaflet.js','/cheonggye/local-region-forest-leaflet.css']);
-const OWNER_RELEASED_PUBLIC_APIS=new Set([
-  '/api/local-operations/cheonggye/projects/forest',
-  '/api/local-operations/cheonggye/projects/forest/parcels',
-]);
+export const CHEONGGYE_OWNER_RELEASED_PUBLIC_ROOTS=Object.freeze([]);
+const OWNER_RELEASED_PUBLIC_ASSETS=new Set();
+const OWNER_RELEASED_PUBLIC_APIS=new Set();
 
 const ADMIN_CLIENT_ASSETS=new Set([
   '/cheonggye/local-region-admin-auth.js',

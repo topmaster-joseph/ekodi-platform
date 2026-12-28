@@ -78,12 +78,13 @@ test('parcel input sanitizer rejects personal data, unsourced or malformed bound
   assert.equal(sanitizeParcelInput({geometry:{type:'Polygon',coordinates:[[[0,0],[1,1]]]},boundarySource:'x'}).geometry,undefined);
 });
 
-test('owner release opens only the forest project while the rest of Cheonggye stays held',()=>{
+test('2026-12-28 owner decision: the forest project is held together with the rest of Cheonggye',()=>{
   assert.equal(CHEONGGYE_PUBLICATION_HOLD,true);
-  for(const path of ['/cheonggye/forest','/cheonggye/forest/map','/cheonggye/forest/parcels','/cheonggye/local-region-forest-public.js'])assert.equal(isCheonggyeUnreleasedPublicPath(path),false,path);
+  for(const path of ['/cheonggye/forest','/cheonggye/forest/map','/cheonggye/forest/parcels','/cheonggye/local-region-forest-public.js'])assert.equal(isCheonggyeUnreleasedPublicPath(path),true,path);
+  for(const path of ['/cheonggye/admin/forest','/cheonggye/local-region-forest-admin.js'])assert.equal(isCheonggyeUnreleasedPublicPath(path),false,path);
   for(const path of ['/cheonggye','/cheonggye/','/cheonggye/forestry','/cheonggye/market','/cgpass','/cheonggyepass/x'])assert.equal(isCheonggyeUnreleasedPublicPath(path),true,path);
-  assert.equal(isCheonggyeUnreleasedPublicApi('/api/local-operations/cheonggye/projects/forest','GET'),false);
-  assert.equal(isCheonggyeUnreleasedPublicApi('/api/local-operations/cheonggye/projects/forest/parcels','GET'),false);
+  assert.equal(isCheonggyeUnreleasedPublicApi('/api/local-operations/cheonggye/projects/forest','GET'),true);
+  assert.equal(isCheonggyeUnreleasedPublicApi('/api/local-operations/cheonggye/projects/forest/parcels','GET'),true);
   assert.equal(isCheonggyeUnreleasedPublicApi('/api/local-operations/cheonggye/projects/other','GET'),true);
   assert.equal(isCheonggyeUnreleasedPublicApi('/api/local-operations/cheonggye/projects/other/parcels','GET'),true);
   assert.equal(isCheonggyeUnreleasedPublicApi('/api/local-operations/cheonggye/modules/market','GET'),true);
@@ -143,7 +144,7 @@ test('map library is served same-origin so the platform CSP (script-src self) al
   const client=await localRegionForestPublicScript().text();
   assert.match(client,/\/cheonggye\/local-region-forest-leaflet\.js/);
   assert.doesNotMatch(client,/cdnjs|unpkg|jsdelivr/);
-  for(const path of ['/cheonggye/local-region-forest-leaflet.js','/cheonggye/local-region-forest-leaflet.css'])assert.equal(isCheonggyeUnreleasedPublicPath(path),false,path);
+  for(const path of ['/cheonggye/local-region-forest-leaflet.js','/cheonggye/local-region-forest-leaflet.css'])assert.equal(isCheonggyeUnreleasedPublicPath(path),true,path);
 });
 
 test('addresses follow the 2026-07-01 Jeonnam-Gwangju merger while keeping the notice-era form',()=>{
