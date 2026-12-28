@@ -54,3 +54,10 @@ test('members see and change only their own reading record (real PostgreSQL)', {
   const result = JSON.parse(post);
   assert.ok(Object.values(result).every(v => v === true), post);
 });
+
+test('postflight proves every privacy property it claims', () => {
+  const sql = read('scripts/sql/bible-reading-progress-postflight.sql');
+  const keys = [...sql.matchAll(/^\s+'([a-z_]+)',/gm)].map(m => m[1]);
+  assert.deepEqual(keys, ['progress_table', 'progress_rls', 'settings_table', 'settings_rls', 'anon_no_select_progress', 'anon_no_select_settings', 'auth_no_update_progress', 'auth_no_delete_settings', 'policies', 'own_rows_only']);
+  assert.doesNotMatch(sql, /\b(insert|update|delete)\s+(into|from)?\s*public\./i, 'postflight must stay read-only');
+});
