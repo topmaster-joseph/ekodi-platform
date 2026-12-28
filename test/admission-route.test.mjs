@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { MOKPO_2027 as U, matchTracks, scheduleState } from '../admission-catalog.js';
+import { isAdmissionPath, routeAdmission, ADMISSION_JS, ADMISSION_TABS } from '../admission-route.js';
+import { PLATFORM_ROUTE_REGISTRY } from '../platform-route-registry.js';
+import { trafficSiteIdForVisit } from '../traffic-intelligence.js';
+import { linkPreviewSiteForPath } from '../link-preview-sites.js';
+
+const req=(p,init)=>new Request('https://ekodi.kr'+p,init);
+const base={person:'kr',susi:'no',age:'u25',work:'none',csat:'yes',voc:'no',local:'no',need:'no'};
+const ids=x=>matchTracks({...base,...x}).ids;
+
+test('route: own path only, read-only, strict CSP, registered everywhere',async()=>{
+  assert.equal(isAdmissionPath('/admission'),true);assert.equal(isAdmissionPath('/admissions'),false);
+  for(const p of ['/admission','/admission/']){const r=await routeAdmission(req(p));assert.equal(r.status,200);assert.match(r.headers.get('content-security-policy'),/script-src 'self'/)}
+  assert.equal((await routeAdmission(req('/admission/x'))).status,404);assert.equal((await routeAdmission(req('/admission/',{method:'POST'}))).status,405);assert.equal(await routeAdmission(req('/x')),null);
+  assert.equal(await (await routeAdmission(req('/admission/',{method:'HEAD'}))).text(),'');
+  assert.equal((await (await routeAdmission(req('/admission/health'))).json()).personalDataStored,false);
+  assert.ok(PLATFORM_ROUTE_REGISTRY.platformServices.includes('admission'));assert.equal(trafficSiteIdForVisit('ekodi.kr','admission'),'admission');assert.equal(linkPreviewSiteForPath('/admission/').key,'admission');
+  assert.match(readFileSync(new URL('../platform-router-entry-worker.js',import.meta.url),'utf8'),/isAdmissionPath\(url\.pathname\)\)\{const admission=await routeAdmission\(request\)/);
+});
+test('page: all tabs, no inline script, no data entry beyond choices, independence and check date shown',async()=>{
+  const html=await (await routeAdmission(req('/admission/'))).text();
+  for(const [id,ko] of ADMISSION_TABS){assert.ok(html.includes(ko));assert.ok(html.includes(`id="${id}"`))}
+  assert.doesNotMatch(html,/onclick=|<script>|style="|type="(?:text|tel|email|number)"|<textarea|<form/);
+  assert.match(html,/대학과 관계없는 독립 무료 안내/);assert.match(html,/기준일 2026-12-28/);assert.match(html,/최종 모집인원은 아직 확인되지 않았습니다/);
+  assert.doesNotThrow(()=>new Function(ADMISSION_JS));assert.doesNotMatch(ADMISSION_JS,/fetch\(|sendBeacon|XMLHttpRequest/);
+});
+test('catalog agrees with the official guide totals (71 seats)',()=>{
+  const sum=g=>U.units.filter(u=>u[0]===g).reduce((a,u)=>a+u[2],0);
+  assert.equal(sum('가'),34);assert.equal(sum('다'),29);
+  assert.equal(U.tracks.filter(x=>typeof x.seats==='number').reduce((a,x)=>a+x.seats,0),71);
+  for(const id of ['adult','mature','worker','need','rural'])assert.equal(U.tracks.find(x=>x.id===id).seats,'carry',id);
+  for(const x of U.schedule)assert.ok(Date.parse(x.start)<Date.parse(x.end),x.id);
+  for(const u of Object.values(U.sources))assert.match(u,/^https?:\/\//);
+});
+test('finder: early-round admits are blocked whatever else they answer',()=>{
+  for(const person of ['kr','foreign','overseas'])assert.deepEqual(matchTracks({...base,person,susi:'yes'}),{blocked:true,ids:[]});
+});
+test('finder: eligibility rules',()=>{
+  assert.deepEqual(ids({}),['csat','college']);
+  assert.deepEqual(ids({csat:'no'}),['college','csat']);
+  assert.ok(ids({age:'30',csat:'no'}).includes('mature')&&ids({age:'30'}).includes('adult'));
+  assert.ok(ids({age:'25'}).includes('adult')&&!ids({age:'25'}).includes('mature'));
+  assert.ok(ids({work:'job'}).includes('adult'));assert.ok(!ids({voc:'yes',work:'job'}).includes('worker'));assert.ok(ids({voc:'yes',work:'job3'}).includes('worker'));
+  assert.ok(ids({local:'yes',need:'yes'}).includes('localNeed'));assert.ok(!ids({need:'yes'}).includes('localNeed'));assert.ok(!ids({local:'yes',csat:'no'}).includes('local'));
+  assert.deepEqual(ids({person:'foreign'}),['intl','overseas']);assert.deepEqual(ids({person:'overseas'}),['overseas']);
+  for(const a of ['u25','25','30'])for(const w of ['none','job','job3'])for(const id of ids({age:a,work:w,voc:'yes',local:'yes',need:'yes'}))assert.ok(U.tracks.some(x=>x.id===id));
+});
+test('schedule state follows Korean calendar days',()=>{
+  const x=U.schedule.find(s=>s.id==='apply'),at=s=>scheduleState(x,Date.parse(s));
+  assert.deepEqual(at('2026-12-28T23:50:00+09:00'),{state:'soon',days:7});assert.deepEqual(at('2027-01-04T08:59:00+09:00'),{state:'soon',days:0});
+  assert.deepEqual(at('2027-01-04T09:00:00+09:00'),{state:'open',days:3});assert.deepEqual(at('2027-01-07T17:59:00+09:00'),{state:'open',days:0});assert.equal(at('2027-01-07T18:00:01+09:00').state,'done');
+});

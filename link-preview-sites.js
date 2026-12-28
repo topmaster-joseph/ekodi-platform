@@ -33,6 +33,7 @@ export const LINK_PREVIEW_SITES = Object.freeze([
   { key: 'mokdaehumun', name: '청계목대후문자율상권조합', paths: ['/mokdaehumun'], shareNoindex: 'home' },
   { key: 'policy', name: '에코디정책', paths: ['/policy'] },
   { key: 'stats', name: '에코디통계', paths: ['/stats'] },
+  { key: 'admission', name: '에코디입시', paths: ['/admission'] },
   { key: 'trend', name: '에코디 트렌드', paths: ['/trend'] },
   { key: 'gongbang', name: '에코디공방', paths: ['/gongbang'] },
   { key: 'invest', name: '에코디투자', paths: ['/invest'] },
