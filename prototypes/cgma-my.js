@@ -611,6 +611,59 @@ async function memberNewsletter(){
   paint(await newsletterCall('GET'));
   return wrap;
 }
+// 안건 초안(2026-12-28 회장 지시): 회의록 화면 안의 회장 전용 탭. 서버가 회장(최고관리자)에게만 내용을 보낸다.
+let minutesView=params.get('view')==='agenda'?'agenda':'minutes';
+function minutesTabs(box,run){
+  const tab=(id,label)=>el('button',{type:'button',class:'my-tab',role:'tab','aria-selected':String(minutesView===id),text:label,onclick:()=>{if(minutesView===id)return;minutesView=id;officerMinutes(box,run)}});
+  return el('div',{class:'my-grp my-min-views',role:'tablist','aria-label':'회의록 구분'},tab('minutes','회의록'),tab('agenda','안건 초안 (회장용)'));
+}
+// 「## 」은 소제목, 「- 」은 목록, 모두 글자로만 넣는다.
+export function agendaBlocks(text){
+  const out=[];
+  for(const raw of String(text||'').split('\n')){const line=raw.trim();if(!line)continue;
+    if(line.startsWith('## '))out.push({type:'h',text:line.slice(3)});
+    else if(line.startsWith('- ')){const last=out.at(-1);if(last?.type==='ul')last.items.push(line.slice(2));else out.push({type:'ul',items:[line.slice(2)]})}
+    else out.push({type:'p',text:line})}
+  return out;
+}
+// 링크 뒤(#agenda=)에 담아 보낸 초안을 새 초안 칸에 채운다. 주소의 # 뒤는 서버로 가지 않으며, 저장은 회장이 직접 누를 때만 한다.
+export function agendaFromHash(hash){
+  const packed=/[#&]agenda=([\w-]+)/.exec(hash||'')?.[1];if(!packed)return null;
+  try{const bin=atob(packed.replaceAll('-','+').replaceAll('_','/'));const d=JSON.parse(new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0))));
+    return typeof d?.b==='string'&&typeof d?.t==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d.d||'')?{meetingDate:d.d,title:d.t.slice(0,120),body:d.b.slice(0,20000)}:null}catch{return null}
+}
+let incomingAgenda=agendaFromHash(globalThis.location?.hash);
+function agendaForm(item,{reload,cancel}){
+  const field=(label,input)=>el('label',{class:'my-min-field'},el('span',{text:label}),input);
+  const today=new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
+  const date=el('input',{type:'date',value:item?.meetingDate||today,required:true}),title=el('input',{type:'text',maxlength:120,value:item?.title||'',placeholder:'예: 1월 임원회의 안건'});
+  const body=el('textarea',{rows:12,maxlength:20000,placeholder:'## 소제목\n- 항목\n일반 문장'});body.value=item?.body||'';
+  const msg=el('p',{class:'my-min-msg',role:'status'});
+  const save=el('button',{type:'button',class:'my-tab my-min-primary',text:'저장',onclick:async()=>{
+    save.disabled=true;msg.textContent='저장 중…';const payload={meetingDate:date.value,title:title.value,body:body.value};
+    try{const d=item?.id?await minutesFetch('/agendas/'+item.id,{method:'PUT',body:JSON.stringify({...payload,version:item.version})}):await minutesFetch('/agendas',{method:'POST',body:JSON.stringify(payload)});
+      if(!item?.id&&incomingAgenda){incomingAgenda=null;history.replaceState(history.state,'',location.pathname+location.search)}
+      reload(d.item.id)}catch(error){save.disabled=false;msg.textContent=error.message}}});
+  return el('form',{class:'my-min-editor',onsubmit:e=>e.preventDefault()},el('div',{class:'my-min-grid'},field('회의 일자',date),field('제목',title)),field('안건 내용',body),el('div',{class:'my-min-actions'},save,el('button',{type:'button',class:'my-tab',text:'취소',onclick:cancel})),msg);
+}
+async function chairAgendas(box,run,openId=''){
+  let items;try{({items=[]}=await minutesFetch('/agendas'))}catch(error){if(run===localRun)box.replaceChildren(el('div',{class:'my-min'},minutesTabs(box,run),el('p',{class:'my-min-empty',text:'안건 초안을 불러오지 못했습니다. '+error.message})));return}
+  if(run!==localRun)return;
+  const reload=id=>chairAgendas(box,run,id),newBox=el('div',{}),list=el('div',{class:'my-min-list'}),openNew=draft=>newBox.replaceChildren(agendaForm(draft,{reload,cancel:()=>newBox.replaceChildren()}));
+  const fill=m=>row=>{
+    const body=el('div',{class:'my-min-item-body'}),msg=el('p',{class:'my-min-msg',role:'status'});row.append(body);
+    const view=()=>body.replaceChildren(el('div',{class:'my-agenda'},...agendaBlocks(m.body).map(b=>b.type==='h'?el('h3',{text:b.text}):b.type==='ul'?el('ul',{},...b.items.map(t=>el('li',{text:t}))):el('p',{text:b.text}))),
+      el('div',{class:'my-min-actions'},el('button',{type:'button',class:'my-tab my-min-primary',text:'고치기',onclick:()=>body.replaceChildren(agendaForm(m,{reload,cancel:view}))}),
+        el('button',{type:'button',class:'my-tab',text:'복사',onclick:async()=>{try{await navigator.clipboard.writeText(m.title+'\n\n'+m.body);msg.textContent='복사했습니다.'}catch{msg.textContent='복사하지 못했습니다. 「고치기」에서 글을 길게 눌러 복사해 주세요.'}}}),
+        el('button',{type:'button',class:'my-tab',text:'삭제',onclick:async()=>{if(!confirm('이 안건 초안을 삭제할까요?'))return;try{await minutesFetch('/agendas/'+m.id+'?version='+m.version,{method:'DELETE'});reload('')}catch(error){msg.textContent=error.message}}}),
+        el('button',{type:'button',class:'my-tab',text:'접기',onclick:()=>{row.open=false}})),msg);
+    view();
+  };
+  let target=null;for(const m of items){const row=minutesRow(m,'초안',fill(m));if(m.id===openId)target=row;list.append(row)}
+  box.replaceChildren(el('div',{class:'my-min'},minutesTabs(box,run),el('div',{class:'my-min-head'},el('h2',{text:'안건 초안'}),el('button',{type:'button',class:'my-tab',text:'+ 새 초안',onclick:()=>openNew(null)})),el('p',{class:'my-min-note',text:'회장만 볼 수 있습니다.'}),newBox,items.length?list:el('p',{class:'my-min-empty',text:'저장된 안건 초안이 없습니다.'})));
+  if(target)target.open=true;
+  if(incomingAgenda)openNew(incomingAgenda);
+}
 async function officerMinutes(box,run,openId=''){
   let data;try{data=await minutesFetch('')}catch(error){if(run===localRun)box.replaceChildren(el('p',{class:'my-min-empty',text:error.status===403?'회의록 작성은 상인회 임원만 할 수 있습니다.':'회의록을 불러오지 못했습니다. '+error.message}));return}
   if(run!==localRun)return;
@@ -629,7 +682,8 @@ async function officerMinutes(box,run,openId=''){
   }
   const head=el('div',{class:'my-min-head'},el('h2',{text:'회의록 작성 · 승인'}),el('button',{type:'button',class:'my-tab',text:'+ 새 회의록',onclick:openNew}));
   const note=el('details',{class:'my-min-help'},el('summary',{text:'작성·공개 안내'}),el('p',{class:'my-min-note',text:(approver?'회장(최고관리자)이 쓴 회의록은 「저장하고 바로 승인 · 공개」로 곧바로 공개되고, 임원이 쓴 회의록은 검토요청이 오면 승인할 때 공개됩니다.':'임원 누구나 함께 작성·수정합니다. 「검토요청」 후 회장이 승인하면 공개됩니다.')+' 정회원 마이페이지 「회의록」 탭에는 「결정」으로 표시한 사항과 공개 요약만 최근 일자부터 보입니다. 회의 내용·참석자는 임원만 봅니다.'}));
-  box.replaceChildren(el('div',{class:'my-min'},head,note,editorBox,items.length?list:el('p',{class:'my-min-empty',text:'아직 작성된 회의록이 없습니다.'})));
+  if(data.chair&&minutesView==='agenda')return chairAgendas(box,run);
+  box.replaceChildren(el('div',{class:'my-min'},data.chair?minutesTabs(box,run):null,head,note,editorBox,items.length?list:el('p',{class:'my-min-empty',text:'아직 작성된 회의록이 없습니다.'})));
   const target=openId&&itemRows.get(openId);if(target){target.open=true;target.scrollIntoView?.({block:'nearest'})}
 }
 function editor(item,{approver,kinds,statuses,reload,close}){
