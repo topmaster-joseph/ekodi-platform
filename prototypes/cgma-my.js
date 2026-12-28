@@ -492,12 +492,19 @@ function storePublish(st,can){
     msg,el('strong',{class:'my-min-label',text:'최근 게시·예약'}),jobs);
   return {node,setText:value=>{text.value=value.slice(0,2000);text.focus();text.scrollIntoView({block:'center'})}};
 }
+// 회의록 한 건 = 한 줄. 누르면 그 자리에서 펼쳐지고 다시 누르면 접힌다(2026-12-28 회장 지시). 내용은 처음 펼칠 때 만든다.
+function minutesRow(m,badge,fill){
+  const row=el('details',{class:'my-min-item'},el('summary',{},el('time',{datetime:m.meetingDate,title:dateLabel(m.meetingDate),text:String(m.meetingDate).slice(2).replaceAll('-','.')}),el('b',{text:m.title}),el('span',{class:'my-badge',text:badge})));
+  row.addEventListener('toggle',()=>{if(row.open&&!row.dataset.filled){row.dataset.filled='1';fill(row)}});
+  return row;
+}
 async function memberMinutes(){
   const {items=[]}=await minutesFetch('/published');
   const wrap=el('div',{class:'my-min'},el('h2',{text:'회의록'}),el('p',{class:'my-min-note',text:'임원회의·총회에서 결정된 사항을 최근 회의부터 공개합니다.'}));
   if(!items.length){wrap.append(el('p',{class:'my-min-empty',text:'아직 공개된 회의록이 없습니다.'}));return wrap}
-  for(const m of items){
-    const card=el('article',{class:'my-min-card'},el('header',{},el('time',{datetime:m.meetingDate,text:dateLabel(m.meetingDate)}),el('span',{class:'my-badge',text:m.kind})),el('h3',{text:m.title}));
+  const list=el('div',{class:'my-min-list'});wrap.append(list);
+  for(const m of items)list.append(minutesRow(m,m.kind,row=>{
+    const card=el('div',{class:'my-min-item-body'});row.append(card);
     if(m.summary)card.append(el('p',{class:'my-min-summary',text:m.summary}));
     if(m.decisions.length){const ol=el('ol',{class:'my-min-decisions','aria-label':'결정 사항'});for(const t of m.decisions)ol.append(el('li',{text:t}));card.append(el('strong',{class:'my-min-label',text:'결정 사항'}),ol)}
     if(m.photos?.length){
@@ -506,8 +513,8 @@ async function memberMinutes(){
         minutesRaw(`/${m.id}/photos/${photo.id}`).then(r=>r.blob()).then(blobToDataUrl).then(src=>{img.src=src;a.href=src}).catch(()=>a.remove())});
       card.append(row);
     }
-    wrap.append(card);
-  }
+    if(!card.children.length)card.append(el('p',{class:'my-min-empty',text:'공개된 결정 사항이 없습니다.'}));
+  }));
   return wrap;
 }
 function memberGuide(){
@@ -611,17 +618,19 @@ async function officerMinutes(box,run,openId=''){
   const list=el('div',{class:'my-min-list'});
   const editorBox=el('div',{class:'my-min-editor-box'});
   const reload=id=>officerMinutes(box,run,id);
-  const open=item=>{editorBox.replaceChildren(editor(item,{approver,kinds,statuses,reload,close:()=>editorBox.replaceChildren()}));editorBox.scrollIntoView?.({block:'nearest'})};
+  const opts={approver,kinds,statuses,reload},itemRows=new Map();
+  const openNew=()=>{editorBox.replaceChildren(editor(null,{...opts,close:()=>editorBox.replaceChildren()}));editorBox.scrollIntoView?.({block:'nearest'})};
   // 2026-12-23: 최근 기록이 위로(회의 일자 → 마지막 수정 순).
   items.sort((a,b)=>String(b.meetingDate).localeCompare(String(a.meetingDate))||String(b.updatedAt).localeCompare(String(a.updatedAt)));
   for(const m of items){
     const state=m.state==='draft'&&m.published?'정정중(공개본 유지)':STATE_LABEL[m.state]||m.state;
-    list.append(el('button',{type:'button',class:'my-min-row',onclick:()=>open(m)},el('span',{text:dateLabel(m.meetingDate)}),el('b',{text:m.title}),el('span',{class:'my-badge',text:state})));
+    const row=minutesRow(m,state,node=>node.append(el('div',{class:'my-min-item-body'},editor(m,{...opts,close:()=>{row.open=false}}))));
+    itemRows.set(m.id,row);list.append(row);
   }
-  const head=el('div',{class:'my-min-head'},el('h2',{text:'회의록 작성 · 승인'}),el('button',{type:'button',class:'my-tab',text:'+ 새 회의록',onclick:()=>open(null)}));
-  const note=el('p',{class:'my-min-note',text:(approver?'회장(최고관리자)이 쓴 회의록은 「저장하고 바로 승인 · 공개」로 곧바로 공개되고, 임원이 쓴 회의록은 검토요청이 오면 승인할 때 공개됩니다.':'임원 누구나 함께 작성·수정합니다. 「검토요청」 후 회장이 승인하면 공개됩니다.')+' 정회원 마이페이지 「회의록」 탭에는 「결정」으로 표시한 사항과 공개 요약만 최근 일자부터 보입니다. 회의 내용·참석자는 임원만 봅니다.'});
-  box.replaceChildren(el('div',{class:'my-min'},head,note,items.length?list:el('p',{class:'my-min-empty',text:'아직 작성된 회의록이 없습니다.'}),editorBox));
-  const target=openId&&items.find(i=>i.id===openId);if(target)open(target);
+  const head=el('div',{class:'my-min-head'},el('h2',{text:'회의록 작성 · 승인'}),el('button',{type:'button',class:'my-tab',text:'+ 새 회의록',onclick:openNew}));
+  const note=el('details',{class:'my-min-help'},el('summary',{text:'작성·공개 안내'}),el('p',{class:'my-min-note',text:(approver?'회장(최고관리자)이 쓴 회의록은 「저장하고 바로 승인 · 공개」로 곧바로 공개되고, 임원이 쓴 회의록은 검토요청이 오면 승인할 때 공개됩니다.':'임원 누구나 함께 작성·수정합니다. 「검토요청」 후 회장이 승인하면 공개됩니다.')+' 정회원 마이페이지 「회의록」 탭에는 「결정」으로 표시한 사항과 공개 요약만 최근 일자부터 보입니다. 회의 내용·참석자는 임원만 봅니다.'}));
+  box.replaceChildren(el('div',{class:'my-min'},head,note,editorBox,items.length?list:el('p',{class:'my-min-empty',text:'아직 작성된 회의록이 없습니다.'})));
+  const target=openId&&itemRows.get(openId);if(target){target.open=true;target.scrollIntoView?.({block:'nearest'})}
 }
 function editor(item,{approver,kinds,statuses,reload,close}){
   const today=new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
@@ -633,7 +642,7 @@ function editor(item,{approver,kinds,statuses,reload,close}){
   const title=el('input',{type:'text',maxlength:120,value:v.title||'',placeholder:'예: 12월 임원회의',required:true,disabled:frozen});
   const attendees=el('input',{type:'text',maxlength:500,value:v.attendees||'',placeholder:'예: 회장, 사무국장, 총무',disabled:frozen});
   const summary=el('textarea',{rows:2,maxlength:2000,disabled:frozen,placeholder:'정회원에게 함께 보이는 한두 줄 요약'});summary.value=v.summary||'';
-  const body=el('textarea',{rows:8,maxlength:20000,disabled:frozen,placeholder:'회의 내용(임원만 봅니다)'});body.value=v.body||'';
+  const body=el('textarea',{rows:Math.min(8,Math.max(3,String(v.body||'').split('\n').length+1)),maxlength:20000,disabled:frozen,placeholder:'회의 내용(임원만 봅니다)'});body.value=v.body||'';
   const rows=el('div',{class:'my-min-decision-rows'});
   const addRow=(d={text:'',status:'agreed'})=>{const t=el('input',{type:'text',maxlength:500,value:d.text,placeholder:'안건·결정 내용',disabled:frozen});const st=el('select',{disabled:frozen},...statuses.map(x=>el('option',{value:x,text:STATUS_LABEL[x]||x,selected:x===d.status})));const row=el('div',{class:'my-min-decision'},t,st,frozen?null:el('button',{type:'button',class:'my-tab','aria-label':'이 안건 삭제',text:'삭제',onclick:()=>row.remove()}));rows.append(row)};
   (v.decisions||[]).forEach(addRow);if(!frozen&&!(v.decisions||[]).length)addRow();
@@ -655,7 +664,7 @@ function editor(item,{approver,kinds,statuses,reload,close}){
   if(item)buttons.append(btn('임원에게 공유',()=>shareMinutes(item,msg)));
   buttons.append(btn('닫기',close));
   const meta=item?el('p',{class:'my-min-note',text:`${STATE_LABEL[item.state]||item.state} · ${item.revision}번째 고침 · 마지막 수정 ${item.updatedBy}`+(item.published?` · 공개본 ${item.approvedRevision}번째 고침 (${item.approvedAt.slice(0,10)})`:'')}):null;
-  return el('form',{class:'my-min-editor',onsubmit:e=>e.preventDefault()},el('h3',{text:item?'회의록 '+(frozen?'보기':'고치기'):'새 회의록'}),meta,
+  return el('form',{class:'my-min-editor',onsubmit:e=>e.preventDefault()},item?null:el('h3',{text:'새 회의록'}),meta,
     el('div',{class:'my-min-grid'},field('회의 일자',date),field('구분',kind),field('제목',title),field('참석자',attendees)),
     field('공개 요약',summary),field('회의 내용',body),el('strong',{class:'my-min-label',text:'안건 · 결정 사항 (「결정」만 정회원에게 공개)'}),rows,
     frozen?null:btn('+ 안건 추가',()=>addRow()),
