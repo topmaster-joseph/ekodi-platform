@@ -130,13 +130,13 @@ test('marketing capability, store isolation, mutation switch and unknown posts a
 });
 
 // BBQCG-ADMIN-TABS-001
-test('BBQ drafts use the store ledger its channels are connected to, and never mention delivery apps', async () => {
+test('BBQ drafts use the same tenant ledger its channels are connected to, and never mention delivery apps', async () => {
   const { DB } = d1(); const restore = mockAuth(); const e = env({ DB });
   try {
     const made = await (await handleStorePromoApi(req('/v1/store-promo/week/ensure', { method:'POST', store:'bbqcg' }), e)).json();
     assert.equal(made.posts.length, 4);
     const row = await DB.prepare("SELECT DISTINCT subject_type t, subject_key k FROM marketing_content_items WHERE json_extract(content_json,'$.storePromo.storeKey')='bbqcg'").all();
-    assert.deepEqual(row.results.map(r => [r.t, r.k]), [['store', 'ba050000-c8a3-4c79-8e91-e74ac5da44cb']]);
+    assert.deepEqual(row.results.map(r => [r.t, r.k]), [['tenant', 'bbqcg']]);
     assert.doesNotMatch(JSON.stringify(made.posts), /배달앱/);
     const other = await (await handleStorePromoApi(req('/v1/store-promo/week', { store:'jadam' }), e)).json();
     assert.equal(other.posts.length, 0);

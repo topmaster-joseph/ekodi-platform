@@ -18,10 +18,9 @@ import { lintMarketingText, sanitizeMarketingText } from './marketing-seo-engine
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
 export const STORE_PROMO_STORES = Object.freeze({
-  // BBQ 게시채널은 「채널관리」에서 매장(store) 기준으로 연결되므로 홍보글도 같은 기준으로 만든다.
   // 배달앱 연결이 없어(orderLinks:false) 주문 안내는 전화만 말한다.
   bbqcg: Object.freeze({
-    subjectKey:'bbqcg', subjectType:'store', ledgerKey:'ba050000-c8a3-4c79-8e91-e74ac5da44cb', orderLinks:false,
+    subjectKey:'bbqcg', channelsInMyPage:true, orderLinks:false,
     name:'BBQ 무안청계점', brand:'BBQ', category:'치킨', menuNoun:'치킨',
     canonical:'https://ekodi.kr/bbqcg',
     keywords:Object.freeze(['무안 청계 치킨','목포대 치킨','청계면 치킨','BBQ 무안청계점']),

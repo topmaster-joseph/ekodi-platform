@@ -33,8 +33,8 @@ function json(request, env, data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers:{ 'content-type':'application/json; charset=utf-8', 'cache-control':'no-store', 'x-content-type-options':'nosniff', 'referrer-policy':'no-referrer', ...headers } });
 }
 
-// 홍보글·채널이 함께 쓰는 원장 기준. 기본은 tenant:<매장>, BBQ는 store:<매장 ID>.
-const ledger = store => [store.subjectType || 'tenant', store.ledgerKey || store.subjectKey];
+// 홍보글·채널이 함께 쓰는 원장 기준.
+const ledger = store => ['tenant', store.subjectKey];
 
 async function context(request, env, write = false) {
   const { ctx, response } = await storeOrderAdminContext(request, env, { write, capability:TENANT_ADMIN_CAPABILITIES.marketing, errorCode:'STORE_MARKETING_CAPABILITY_REQUIRED' });
@@ -134,7 +134,7 @@ async function getWeek(request, env) {
   const [posts, channels] = await Promise.all([weekRows(env, store, weekKey), activeChannels(env, store)]);
   await auditPrincipal(env, ctx.principal, 'conversation:read');
   return json(request, env, {
-    storeKey:store.subjectKey, weekKey, canonical:store.canonical, marketingUrl:store.subjectType === 'store' ? `https://ekodi.kr/${store.subjectKey}/?view=my&tab=site&admin=publishing` : `https://ekodi.kr/${store.subjectKey}/marketing`,
+    storeKey:store.subjectKey, weekKey, canonical:store.canonical, marketingUrl:store.channelsInMyPage ? `https://ekodi.kr/${store.subjectKey}/?view=my&tab=site&admin=publishing` : `https://ekodi.kr/${store.subjectKey}/marketing`,
     channels:channels.map(ch => ({ provider:ch.provider, type:ch.channel_type, name:ch.display_name })), posts,
   });
 }
