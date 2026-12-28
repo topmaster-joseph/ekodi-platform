@@ -255,3 +255,10 @@ test('BBQ channel screens ask for the registered site subject, not an unregister
   assert.equal(await resolveChannelAutomationSubject(env,manager,'store','ba050000-c8a3-4c79-8e91-e74ac5da44cb'),null);
   assert.equal(await resolveChannelAutomationSubject(env,manager,'tenant','jadam'),null);
 });
+
+test('STORE-PROMO-LIST-001: 주간 홍보는 날짜·제목·자세히·승인 한 줄 목록이고 내용은 접혀 있다',async()=>{
+  const src=await source('store-admin-engine.js');
+  assert.match(src,/data-promo-toggle="\$\{post\.id\}" aria-expanded="\$\{open\}" aria-controls="promo-detail-\$\{post\.id\}"><time>/);
+  assert.match(src,/class="m-promo-detail" id="promo-detail-\$\{post\.id\}"\$\{open\?'':' hidden'\}/);
+  assert.match(src,/state\.promoOpen=String\(state\.promoOpen\|\|''\)===id\?'':id/);
+});
