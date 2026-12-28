@@ -2,7 +2,7 @@ import { principalFromSupabaseRequest, buildPrincipal, auditPrincipal } from './
 import { TENANT_ADMIN_CAPABILITIES, tenantAdminCan } from './tenant-admin-policy.js';
 import { enqueueMessengerOutbox, drainMessengerOutbox } from './messenger-outbox.js';
 
-const DEFAULT_STORES=Object.freeze(['jadam','pizzamaru','yogurt']);
+const DEFAULT_STORES=Object.freeze(['bbqcg','jadam','pizzamaru','yogurt']);
 const SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 const clean=(value,max=8000)=>String(value??'').trim().slice(0,max);

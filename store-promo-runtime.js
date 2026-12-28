@@ -33,6 +33,9 @@ function json(request, env, data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers:{ 'content-type':'application/json; charset=utf-8', 'cache-control':'no-store', 'x-content-type-options':'nosniff', 'referrer-policy':'no-referrer', ...headers } });
 }
 
+// 홍보글·채널이 함께 쓰는 원장 기준. 기본은 tenant:<매장>, BBQ는 store:<매장 ID>.
+const ledger = store => [store.subjectType || 'tenant', store.ledgerKey || store.subjectKey];
+
 async function context(request, env, write = false) {
   const { ctx, response } = await storeOrderAdminContext(request, env, { write, capability:TENANT_ADMIN_CAPABILITIES.marketing, errorCode:'STORE_MARKETING_CAPABILITY_REQUIRED' });
   if (response) return { response };
@@ -43,7 +46,12 @@ async function context(request, env, write = false) {
 
 function factsFrom(ctx) {
   const s = ctx.store || {};
-  const menu = (ctx.menu || []).map(item => ({ name:item?.name || item?.display_name, price:item?.price_krw ?? item?.price ?? item?.priceKrw }));
+  // 숨김·품절 메뉴와 주류는 홍보하지 않는다. 대표 메뉴가 있으면 사이드·소스·음료·부위 변경은 쓰지 않는다.
+  const kind = item => String(item?.category || '');
+  const sellable = (ctx.menu || []).filter(item => (!item?.availability || item.availability === 'available') && !/주류|술|맥주|소주/.test(kind(item)));
+  const mains = sellable.filter(item => !/사이드|소스|음료|안주|변경|추가/.test(kind(item)));
+  const menu = (mains.length ? mains : sellable)
+    .map(item => ({ name:item?.name || item?.display_name, price:item?.price_krw ?? item?.price ?? item?.priceKrw ?? item?.base_price }));
   return { address:s.address || s.public_address, phone:s.phone || s.public_phone, hours:s.business_hours?.display || s.hours, menu };
 }
 
@@ -53,8 +61,8 @@ async function weekRows(env, store, weekKey) {
     FROM marketing_content_items c
     LEFT JOIN marketing_content_variants v ON v.content_id = c.id
     LEFT JOIN marketing_publication_jobs j ON j.variant_id = v.id
-    WHERE c.subject_type = 'tenant' AND c.subject_key = ? AND json_extract(c.content_json, '$.storePromo.weekKey') = ?
-    ORDER BY c.id, v.id`).bind(store.subjectKey, weekKey).all();
+    WHERE c.subject_type = ? AND c.subject_key = ? AND json_extract(c.content_json, '$.storePromo.weekKey') = ?
+    ORDER BY c.id, v.id`).bind(...ledger(store), weekKey).all();
   const posts = new Map();
   for (const row of rows.results || []) {
     const meta = safeParse(row.content_json, {}).storePromo || {};
@@ -69,7 +77,7 @@ async function weekRows(env, store, weekKey) {
 
 async function activeChannels(env, store) {
   const rows = await env.DB.prepare(`SELECT id, provider, channel_type, display_name, status FROM marketing_publish_channels
-    WHERE subject_type = 'tenant' AND subject_key = ? AND status = 'active' ORDER BY id`).bind(store.subjectKey).all();
+    WHERE subject_type = ? AND subject_key = ? AND status = 'active' ORDER BY id`).bind(...ledger(store)).all();
   return rows.results || [];
 }
 
@@ -77,13 +85,13 @@ export async function ensureWeek(env, actor, store, facts, weekKey) {
   const week = buildStorePromoWeek(store.subjectKey, facts, { weekKey });
   let created = 0;
   for (const post of week.posts) {
-    const existing = await env.DB.prepare(`SELECT id FROM marketing_content_items WHERE subject_type = 'tenant' AND subject_key = ?
-      AND json_extract(content_json, '$.storePromo.key') = ? LIMIT 1`).bind(store.subjectKey, post.key).first();
+    const existing = await env.DB.prepare(`SELECT id FROM marketing_content_items WHERE subject_type = ? AND subject_key = ?
+      AND json_extract(content_json, '$.storePromo.key') = ? LIMIT 1`).bind(...ledger(store), post.key).first();
     if (existing) continue;
     let contentId = 0;
     for (const variant of post.variants) {
       const made = await createVariant(env, actor, {
-        ...(contentId ? { contentId } : { content:{ subjectType:'tenant', subjectKey:store.subjectKey, title:post.title, caption:variant.body } }),
+        ...(contentId ? { contentId } : { content:{ subjectType:ledger(store)[0], subjectKey:ledger(store)[1], title:post.title, caption:variant.body } }),
         channel:variant.channel, format:variant.format, title:variant.title, body:variant.body, hashtags:variant.hashtags,
         aiGenerated:false, campaignKey:`store-promo-${post.key}`,
       });
@@ -126,7 +134,7 @@ async function getWeek(request, env) {
   const [posts, channels] = await Promise.all([weekRows(env, store, weekKey), activeChannels(env, store)]);
   await auditPrincipal(env, ctx.principal, 'conversation:read');
   return json(request, env, {
-    storeKey:store.subjectKey, weekKey, canonical:store.canonical, marketingUrl:`https://ekodi.kr/${store.subjectKey}/marketing`,
+    storeKey:store.subjectKey, weekKey, canonical:store.canonical, marketingUrl:store.subjectType === 'store' ? `https://ekodi.kr/${store.subjectKey}/?view=my&tab=site&admin=publishing` : `https://ekodi.kr/${store.subjectKey}/marketing`,
     channels:channels.map(ch => ({ provider:ch.provider, type:ch.channel_type, name:ch.display_name })), posts,
   });
 }
@@ -141,7 +149,7 @@ async function postEnsure(request, env) {
 
 async function postDecision(request, env, contentId, decision) {
   const { ctx, store, response } = await context(request, env, true); if (response) return response;
-  const owned = await env.DB.prepare(`SELECT id, content_json FROM marketing_content_items WHERE id = ? AND subject_type = 'tenant' AND subject_key = ?`).bind(contentId, store.subjectKey).first();
+  const owned = await env.DB.prepare(`SELECT id, content_json FROM marketing_content_items WHERE id = ? AND subject_type = ? AND subject_key = ?`).bind(contentId, ...ledger(store)).first();
   if (!owned || !safeParse(owned.content_json, {}).storePromo) return json(request, env, { error:'PROMO_POST_NOT_FOUND' }, 404);
   const variants = await env.DB.prepare(`SELECT id FROM marketing_content_variants WHERE content_id = ? AND status = 'pending_review'`).bind(contentId).all();
   let changed = 0;

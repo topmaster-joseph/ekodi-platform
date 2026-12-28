@@ -23,8 +23,8 @@ test('BBQ administrator shows accurate account/role recovery, not same-page self
   assert.doesNotMatch(script,/허용된 운영 홈으로/);
   const html=await storeAdminPage({slug:'bbqcg',name:'BBQ 무안청계점',mark:'ST'}).text();
   assert.match(html,/data-ekodi-store-brand="bbqcg"/);
-  assert.match(html,/store-admin\.css\?v=20261108-bbqcg-compact-v1/);
-  assert.match(html,/store-admin\.js\?v=20261108-bbqcg-compact-v1/);
+  assert.match(html,/store-admin\.css\?v=20261228-bbqcg-tabs-v1/);
+  assert.match(html,/store-admin\.js\?v=20261228-bbqcg-tabs-v1/);
   const other=await storeAdminPage({slug:'jadam',name:'자담치킨'}).text();
   assert.match(other,/store-admin\.css\?v=20261028-today-board-v1/);
 });
@@ -95,13 +95,13 @@ test('BBQ left-nav content is direct, without redundant right-side heading and w
   assert.match(other,/id="mainPanel" role="tabpanel" aria-labelledby="adminWorkTab"/);
   assert.match(css,/:root\[data-ekodi-store-brand="bbqcg"\]:not\(\[data-ekodi-store-portfolio\]\) \.layout main>\.heading/);
   assert.match(css,/:root\[data-ekodi-store-brand="bbqcg"\]:not\(\[data-ekodi-store-portfolio\]\) \.layout main>#summaryCards\{display:none!important\}/);
-  assert.match(css,/#bbqcgHandbook \.bbqcg-handbook-tabs\{order:-1;justify-content:flex-end/);
+  assert.match(css,/#bbqcgHandbook \.bbqcg-handbook-tabs\{order:-1;justify-content:flex-start/);
 });
-test('BBQ-only POS tabs are upper-right, keyboard navigable and restore selected content on refresh',async()=>{
+test('BBQ-only POS tabs sit at the top left of the content, keyboard navigable and restore selected content on refresh',async()=>{
   const script=await storeAdminScript().text();
   const css=await storeAdminCss().text();
   assert.match(script,/function mountBbqPosTabs\(\)/);
-  for(const key of ['programs','orders','channels','agent'])assert.ok(script.includes("['"+key+"'"),key);
+  for(const key of ['programs','orders','agent'])assert.ok(script.includes("['"+key+"'"),key);
   assert.match(script,/if\(SLUG==='bbqcg'&&!IS_PORTFOLIO\)mountBbqPosTabs\(\)/);
   assert.match(script,/aria-selected/);
   assert.match(script,/ArrowLeft/);
@@ -111,7 +111,7 @@ test('BBQ-only POS tabs are upper-right, keyboard navigable and restore selected
   assert.match(script,/state\.posSubTab=id/);
   assert.match(script,/if\(SLUG==='bbqcg'&&!IS_PORTFOLIO\)\{\s*\/\/ Draw the local store's selected workspace immediately\./);
   assert.match(script,/renderPosConsole\(\);\s*await probePosAgent\(\);\s*if\(section==='pos'\)renderPosConsole\(\)/);
-  assert.match(css,/\.bbq-pos-subtabs\{display:flex;align-items:center;justify-content:flex-end/);
+  assert.match(css,/\.bbq-pos-subtabs\{display:flex;align-items:center;justify-content:flex-start/);
   assert.match(css,/\[data-bbq-pos-pane\]\[hidden\]/);
   assert.match(css,/@media\(max-width:620px\)/);
   // No changes to POS bridge permissions or machine-application launch behavior.
@@ -230,4 +230,16 @@ test('BBQ chicken ho-size range and piece units are recorded without false gram 
   for(const key of ['kind','unit','stage'])assert.ok(script.includes('data-bbq-print-value="'+key+'"'));
   assert.match(script,/법령 위반 자동 판정 아님/);
   assert.doesNotThrow(()=>new Function(script));
+});
+
+test('BBQ handbook declares its root before use, so 매장업무 opens',async()=>{
+  const src=await source('store-admin-engine.js');
+  const body=src.slice(src.indexOf('function bbqCgHandbookPanel'),src.indexOf('function workPanel'));
+  assert.ok(body.indexOf("const root=$('bbqcgHandbook')")<body.indexOf('root.querySelectorAll'));
+  assert.equal(body.split("const root=").length,2);
+});
+test('BBQ my page keeps header, body and footer on one width; home page width is unchanged',async()=>{
+  const {bbqcgSharedChromeCss}=await import('../bbqcg-shared-chrome.js');const css=bbqcgSharedChromeCss();
+  assert.match(css,/body:has\(\.ekodi-mypage:not\(\[hidden\]\)\) \.header \.wrap,.*\.foot \.wrap,body \.ekodi-mypage:not\(\[hidden\]\)\{[^}]*min\(1120px/);
+  assert.match(css,/body \.header \.wrap,body \.foot \.wrap\{width:min\(1300px/);
 });

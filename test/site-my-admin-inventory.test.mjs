@@ -29,7 +29,9 @@ test('store controls match the store engine and never cross sites',()=>{
     const base='/'+key+'/admin';
     const list=items(key,base,'store_owner').filter(i=>i.key!=='sosik');
     // STORE-STAFF-PAYROLL-001: 「직원 · 급여」는 비비큐·피자마루 공동 근무표다.
-    assert.deepEqual(list.map(i=>i.key).sort(),key!=='yogurt'?sections:sections.filter(k=>k!=='staff'));
+    // BBQCG-ADMIN-TABS-001: 비비큐는 원장이 없거나 겹치는 화면을 메뉴에서 뺀다.
+    const dropped=key==='bbqcg'?['sales','customers','reviews','inventory','finance','connections','chrome']:key==='yogurt'?['staff']:[];
+    assert.deepEqual(list.map(i=>i.key).sort(),sections.filter(k=>!dropped.includes(k)));
     for(const i of list)assert.equal(i.href,base+'/'+i.key+'?embed=my');
   }
 });

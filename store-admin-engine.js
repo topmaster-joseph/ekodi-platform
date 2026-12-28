@@ -180,6 +180,16 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     return LOCAL_GROUPS;
   }
 
+  // BBQCG-ADMIN-TABS-001: 비비큐 무안청계점은 마이페이지 「사이트관리」와 같은 묶음을 쓴다(site-member-menu.js BBQCG_MY_GROUPS).
+  const BBQCG=SLUG==='bbqcg'&&!IS_PORTFOLIO;
+  if(BBQCG)DELEGATED_GROUPS.splice(0,DELEGATED_GROUPS.length,
+    {id:'home',label:'홈',items:[['overview','운영 홈']]},
+    {id:'sales',label:'주문',items:[['orders','주문 현황'],['mobile','휴대폰 주문 · 결제'],['pos','매장 PC 프로그램'],['delivery','배달앱']]},
+    {id:'catalog',label:'메뉴',items:[['menu','메뉴 · 가격']]},
+    {id:'marketing',label:'마케팅 AI',items:[['marketing','이번 주 홍보'],['publishing','채널관리']]},
+    {id:'staff',label:'직원 · 급여',items:[['staff','직원 · 급여']]},
+    {id:'work',label:'매장업무',items:[['work','매장업무']]},
+    {id:'settings',label:'설정',items:[['site','매장 정보'],['members','사용자 · 권한']]});
   const NAV=DELEGATED_GROUPS.flatMap(group=>group.items);
   const META={
     mobile:['모바일 주문','휴대폰·태블릿으로 매장 어디서나 오늘 주문을 확인합니다. 결제는 휴대용 카드단말기로 받습니다.'],
@@ -303,7 +313,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
   function connectorStatus(provider){
     const row=(state.connector?.connectors||[]).find(x=>x.provider===provider);return row||{provider,status:'setup_required',displayName:provider};
   }
-  function statusTag(status){const live=status==='active'||status==='ready';const warn=['setup_required','partner_required','credentials_required'].includes(status);return `<span class="tag ${live?'live':warn?'warn':'bad'}">${esc(status||'unknown')}</span>`}
+  function statusTag(status){const live=status==='active'||status==='ready';const warn=['setup_required','partner_required','credentials_required'].includes(status);return `<span class="tag ${live?'live':warn?'warn':'bad'}">${esc(({active:'연결됨',ready:'준비됨',setup_required:'설정 필요',partner_required:'연결 필요',credentials_required:'인증 필요',available:'판매 중',sold_out:'품절',hidden:'숨김'})[status]||status||'확인 필요')}</span>`}
   function connectedCount(){return (state.connector?.connectors||[]).filter(x=>x.status==='active'||x.status==='ready').length}
   function sourceLabel(kind){return ({official_api:'공식 API',partner_import:'파트너 자료',verified_file:'검증 파일',manual_verified:'운영자 확인',not_connected:'미연결'})[String(kind||'')]||String(kind||'미연결')}
   const PLATFORM_LABELS={ddangyo:'땡겨요',baemin:'배달의민족',yogiyo:'요기요',mukkebi:'먹깨비',coupang_eats:'쿠팡이츠',daangn:'당근 주문',naver_order:'네이버 주문',store:'EKODI 기준메뉴'};
@@ -329,7 +339,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
       throw e;
     }finally{clearTimeout(timer)}
   }
-  function posWebHref(target){return ADMIN_BASE+'/'+encodeURIComponent(target?.webSection||'orders')}
+  function posWebHref(target){const to=target?.webSection||'orders';return ADMIN_BASE+'/'+encodeURIComponent(BBQCG&&to==='connections'?'delivery':to)}
   const POS_ERROR_TEXT={window_not_found:'프로그램 창을 찾지 못했습니다. 프로그램이 켜져 있는지 확인하세요.',target_not_running:'프로그램이 실행 중이 아닙니다. 먼저 프로그램을 켜 주세요.',target_not_configured:'이 PC에 아직 연결 설정이 없습니다.',foreground_switch_blocked:'Windows가 창 전환을 막았습니다. 작업표시줄에서 직접 열어 주세요.',origin_not_allowed:'허용되지 않은 화면에서 요청했습니다.',store_not_allowed:'이 PC에서 허용되지 않은 매장입니다.',pos_agent_timeout:'Agent 응답이 늦습니다. 잠시 후 다시 시도하세요.'};
   function posErrorText(code){return POS_ERROR_TEXT[String(code||'')]||(/failed to fetch|networkerror|load failed/i.test(String(code||''))?'이 PC의 POS Agent에 연결할 수 없습니다.':String(code||'알 수 없는 오류'))}
   function connectorRow(provider){return (state.connector?.connectors||[]).find(x=>x.provider===provider)||null}
@@ -480,10 +490,10 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
       if((d.posts||[]).some(post=>post.variants.some(v=>v.status==='approved'&&v.channel!=='naver_blog'))&&(d.channels||[]).length){const s=await workspace('/v1/store-promo/schedule',{method:'POST',body:'{}'});d.posts=s.posts||d.posts}
       state.promo=d;state.promoError='';
     }catch(e){state.promoError=e.status===403?'홍보 관리 권한이 필요합니다.':e.status===401?'로그인이 필요합니다.':'홍보 초안을 불러오지 못했습니다.'}
-    finally{state.promoLoading=false;if(state.mobileTab==='promo')mobilePanel()}
+    finally{state.promoLoading=false;if(section==='marketing')marketingPanel();else if(state.mobileTab==='promo')mobilePanel()}
   }
   function bindPromo(){
-    const act=async(id,action)=>{try{const d=await workspace(`/v1/store-promo/posts/${id}/${action}`,{method:'POST',body:'{}'});state.promo={...state.promo,posts:d.posts};const s=(d.scheduling||[]);state.promoNotice=action==='reject'?'반려했습니다.':s.some(x=>x.state==='scheduled')?'승인 완료 · 연결된 채널에 예약했습니다.':s.some(x=>x.state==='channel_required')?'승인 완료 · 채널을 연결하면 예정 시간에 자동 게시됩니다.':'승인 완료'}catch(e){state.promoNotice=e.status===403?'홍보 관리 권한이 필요합니다.':'처리하지 못했습니다. 다시 시도해 주세요.'}mobilePanel()};
+    const act=async(id,action)=>{try{const d=await workspace(`/v1/store-promo/posts/${id}/${action}`,{method:'POST',body:'{}'});state.promo={...state.promo,posts:d.posts};const s=(d.scheduling||[]);state.promoNotice=action==='reject'?'반려했습니다.':s.some(x=>x.state==='scheduled')?'승인 완료 · 연결된 채널에 예약했습니다.':s.some(x=>x.state==='error')?'승인은 됐지만 채널에 예약하지 못했습니다'+(/PLAN/.test(String(s.find(x=>x.state==='error').error))?' (예약 게시 이용권 필요)':'')+'. 글을 복사해 직접 올릴 수 있습니다.':s.some(x=>x.state==='channel_required')?'승인 완료 · 채널을 연결하면 예정 시간에 자동 게시됩니다.':'승인 완료'}catch(e){state.promoNotice=e.status===403?'홍보 관리 권한이 필요합니다.':'처리하지 못했습니다. 다시 시도해 주세요.'}if(section==='marketing')marketingPanel();else mobilePanel()};
     document.querySelectorAll('[data-promo-approve]').forEach(b=>b.onclick=()=>{b.disabled=true;act(b.dataset.promoApprove,'approve')});
     document.querySelectorAll('[data-promo-reject]').forEach(b=>b.onclick=()=>{b.disabled=true;act(b.dataset.promoReject,'reject')});
     document.querySelectorAll('[data-promo-copy]').forEach(b=>b.onclick=async()=>{const post=(state.promo?.posts||[]).find(p=>String(p.id)===b.dataset.promoCopy);const v=post?.variants?.[0];if(!v)return;const text=(post.theme==='blog'?v.title+'\n\n':'')+v.body+((v.hashtags||[]).length&&post.theme!=='blog'?'\n'+v.hashtags.map(t=>'#'+t).join(' '):'');try{await navigator.clipboard.writeText(text);b.textContent='복사됨'}catch{b.textContent='복사 실패'}});
@@ -495,7 +505,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
   function mobilePanel(){
     document.body.classList.add('store-mobile');
     const view=posOrderView();const t=view.today;const live=state.posLive||{};
-    const tabs=[['new','새 주문',o=>o.status==='new'||o.status==='pending_customer'],['active','진행 중',o=>o.status==='in_progress'||o.status==='in_delivery'],['done','완료',o=>o.status==='completed'||o.status==='cancelled'||o.status==='unknown'],['promo','홍보',null],['pay','결제',null]];
+    const tabs=[['new','새 주문',o=>o.status==='new'||o.status==='pending_customer'],['active','진행 중',o=>o.status==='in_progress'||o.status==='in_delivery'],['done','완료',o=>o.status==='completed'||o.status==='cancelled'||o.status==='unknown'],['promo','홍보',null],['pay','결제',null]].filter(x=>!(BBQCG&&x[0]==='promo'));
     const tab=tabs.some(x=>x[0]===state.mobileTab)?state.mobileTab:'new';
     const today=view.orders.filter(o=>!o.ordered_at||ORDER_MODEL.kstDay(o.ordered_at)===t.day);
     const counts=Object.fromEntries(tabs.filter(x=>x[2]).map(([id,,fn])=>[id,today.filter(fn).length]));
@@ -549,9 +559,9 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     const options=[
       ['programs','프로그램','.pos-programs'],
       ['orders','최근 주문','.pos-orders'],
-      ['channels','배달플랫폼','.pos-platforms'],
-      ['agent','Agent 관리','.pos-agent-guide']
+      ['agent','PC 연결 프로그램 설치','.pos-agent-guide']
     ];
+    const duplicate=root.querySelector('.pos-platforms');if(duplicate)duplicate.hidden=true;
     const panes=options.map(([id,label,selector])=>({id,label,node:root.querySelector(selector)}))
       .filter(item=>item.node);
     if(panes.length<2)return;
@@ -643,6 +653,16 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     });
     setState(agentOnline?'웹 사용 가능 · Agent 연결':'웹 사용 가능 · Agent 선택사항','live');
   }
+  // 한 화면의 구역을 위쪽 세부 탭으로 나눈다. 누르면 그 구역만 보인다. 고른 탭은 다시 그려도 유지된다.
+  function mountPanelTabs(options,{key,label,attr='data-panel-tab'}){
+    const root=$('mainPanel'),panes=options.map(([id,name,selector])=>({id,name,nodes:[...root.querySelectorAll(selector)]})).filter(p=>p.nodes.length);
+    if(panes.length<2)return;
+    const nav=document.createElement('nav');nav.className='bbq-pos-subtabs cct-tabs';nav.setAttribute('role','tablist');nav.setAttribute('aria-label',label);
+    const show=id=>{state[key]=id;for(const p of panes)for(const n of p.nodes)n.hidden=p.id!==id;for(const b of nav.children){const on=b.getAttribute(attr)===id;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1}};
+    for(const p of panes){for(const n of p.nodes)if(n.tagName==='DETAILS'&&!n.classList.contains('publishing-formats'))n.open=true;const b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.setAttribute(attr,p.id);b.textContent=p.name;b.onclick=()=>show(p.id);nav.append(b)}
+    nav.onkeydown=e=>{const list=[...nav.children].filter(b=>b.offsetParent),i=list.indexOf(document.activeElement);if(i<0||!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();const n=list[(i+(e.key==='ArrowRight'?1:-1)+list.length)%list.length];n.focus();n.click()};
+    root.prepend(nav);show(panes.some(p=>p.id===state[key])?state[key]:panes[0].id);
+  }
   async function posPanel(){
     setState('POS 통합화면 확인 중');
     if(SLUG==='bbqcg'&&!IS_PORTFOLIO){
@@ -702,13 +722,42 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     }
     cards.innerHTML=[card('오늘 매출',won(m.sales),'완료 주문 집계'),card('오늘 주문',num(o.count),'개인정보 미노출'),card('재방문율',m.repeatRate==null?'—':`${m.repeatRate}%`,'목표 '+(m.targetRepeatRate??45)+'%'),card('메뉴 원장',num(menu.canonical_menu_count||0),`연결 ${connectedCount()}개`)].join('');
   }
+  function bbqOverview(){
+    const m=state.snapshot?.metrics||{},o=state.snapshot?.orders||{},menu=Array.isArray(state.menu?.menu)?state.menu.menu:[];
+    const shown=menu.filter(x=>x.availability==='available').length,sms=(state.smsOrders?.orders||[]).filter(x=>x.status==='customer_confirmed').length;
+    const go=[['orders','주문 현황','오늘 주문과 문자주문 접수'],['staff','직원 · 급여','근무시간, 월급, 계약서, 출퇴근 QR'],['marketing','이번 주 홍보','홍보글 확인하고 승인'],['menu','메뉴 · 가격','홈페이지에 보일 메뉴 고르기']].filter(([k])=>canSection(k));
+    $('mainPanel').innerHTML=`<div class="mini-grid"><div class="mini"><small>오늘 주문</small><strong>${num(o.count)}건</strong></div><div class="mini"><small>오늘 매출</small><strong>${won(m.sales)}</strong></div><div class="mini"><small>접수할 문자주문</small><strong>${num(sms)}건</strong></div><div class="mini"><small>홈페이지 메뉴</small><strong>${num(shown)}개</strong></div></div><div class="service-list bbq-home-links">${go.map(([k,t,d])=>`<a class="service-row" href="${ADMIN_BASE}/${k}"><div><strong>${esc(t)}</strong><p>${esc(d)}</p></div><span class="tag live">열기</span></a>`).join('')}</div><div class="note">주문과 매출은 에코디에 기록된 것만 셉니다. 배달앱과 매장 POS 매출은 아직 연결되지 않아 포함되지 않습니다.</div>`;
+  }
+  // 배달앱: 매장 주문 주소를 등록하면 고객 홈페이지 주문 버튼이 된다. 앱 안의 주문·정산은 공식 연결 전이라 표시하지 않는다.
+  const BBQ_APPS=[['baemin','배달의민족'],['coupang_eats','쿠팡이츠'],['yogiyo','요기요'],['ddangyo','땡겨요'],['mukkebi','먹깨비'],['daangn','당근 주문'],['naver_order','네이버 주문']];
+  async function savePublicInfo(patch){
+    const d=state.site||await rpc('store_user_site_admin_snapshot_v3',{p_slug:workspaceSlug});
+    const url=k=>String((d.delivery_channels||[]).find(x=>x.provider===k)?.public_order_url||'');
+    const v={address:d.public_address||'',phone:d.public_phone||'',...Object.fromEntries(BBQ_APPS.map(([k])=>[k,url(k)])),...patch};
+    state.site=await rpc('update_storefront_public_settings_v3',{p_slug:workspaceSlug,p_public_address:v.address,p_public_phone:v.phone,...Object.fromEntries(BBQ_APPS.map(([k])=>['p_'+k+'_url',v[k]]))});
+  }
+  async function bbqDeliveryPanel(){
+    if(!canSection('site')){$('mainPanel').innerHTML='<div class="empty"><strong>배달앱 주소는 매장 관리자가 등록합니다.</strong></div>';return}
+    try{state.site=await rpc('store_user_site_admin_snapshot_v3',{p_slug:workspaceSlug})}catch(e){$('mainPanel').innerHTML=`<div class="empty"><strong>배달앱 정보를 불러오지 못했습니다.</strong>${esc(e.message)}</div>`;return}
+    const url=k=>String((state.site.delivery_channels||[]).find(x=>x.provider===k)?.public_order_url||'');
+    $('mainPanel').innerHTML=`<form id="bbqApps"><p class="panel-lead">각 앱에서 우리 매장 화면의 「공유」 주소를 붙여 넣으면 홈페이지에 주문 버튼이 생깁니다. 비워 두면 버튼이 나오지 않습니다.</p><div class="site-grid">${BBQ_APPS.map(([k,n])=>`<label class="site-field"><strong>${esc(n)} ${url(k)?'<span class="tag live">홈페이지 표시 중</span>':'<span class="tag">미등록</span>'}</strong><input name="${k}" type="url" pattern="https://.*" value="${esc(url(k))}" placeholder="https://"></label>`).join('')}</div><div class="actions"><button class="button primary" type="submit">저장</button><a class="button" href="/bbqcg#order" target="_blank" rel="noopener">홈페이지에서 확인</a></div></form><div class="note">앱 안의 주문·정산·리뷰를 자동으로 가져오려면 각 배달앱의 공식 연동 승인이 필요합니다. 지금은 각 앱의 사장님 화면에서 확인하세요.</div>`;
+    $('bbqApps').onsubmit=async e=>{e.preventDefault();const b=e.currentTarget.querySelector('button'),v=Object.fromEntries([...new FormData(e.currentTarget)].map(([k,x])=>[k,String(x).trim()]));b.disabled=true;setState('배달앱 주소 저장 중');try{await savePublicInfo(v);await bbqDeliveryPanel();setState('저장 완료 · 홈페이지에 반영','live')}catch(err){b.disabled=false;setState('저장 실패: '+String(err.message).slice(0,80),'warn');window.alert('저장하지 못했습니다. 주소가 https:// 로 시작하는지 확인해 주세요.')}};
+  }
+  function bbqSitePanel(){
+    const d=state.site||{};
+    $('mainPanel').innerHTML=`<form id="bbqInfo"><p class="panel-lead">홈페이지 「매장 안내」에 보이는 주소와 전화번호입니다.</p><div class="site-grid"><label class="site-field site-wide"><strong>매장 주소</strong><input name="address" required maxlength="200" value="${esc(d.public_address||'')}"></label><label class="site-field"><strong>전화번호</strong><input name="phone" required maxlength="30" value="${esc(d.public_phone||'')}"></label></div><div class="actions"><button class="button primary" type="submit">저장</button><a class="button" href="/bbqcg" target="_blank" rel="noopener">홈페이지 열기</a></div></form><div class="note">맨 위 머리글과 맨 아래 바닥글의 전화번호·주소는 디자인에 고정되어 있어 여기서 바뀌지 않습니다. 번호가 바뀌면 에코디에 알려 주세요.</div>`;
+    $('bbqInfo').onsubmit=async e=>{e.preventDefault();const b=e.currentTarget.querySelector('button'),v=Object.fromEntries(new FormData(e.currentTarget));b.disabled=true;setState('매장 정보 저장 중');try{await savePublicInfo(v);bbqSitePanel();setState('저장 완료 · 홈페이지에 반영','live')}catch(err){b.disabled=false;setState('저장 실패','warn');window.alert('저장하지 못했습니다. '+String(err.message).slice(0,120))}};
+    setState('매장 정보','live');
+  }
   function overview(){
+    if(BBQCG)return bbqOverview();
     const s=state.snapshot||{},m=s.metrics||{},o=s.orders||{},mk=s.marketing||{},ops=operationalStatus();
     const channels=Object.entries(o.channels||{}).map(([name,v])=>`<div class="service-row"><div><strong>${esc(name)}</strong><p>주문 ${num(v.orders)}건 · 매출 ${won(v.sales)}</p></div><span class="tag live">집계</span></div>`).join('');
     const platformRows=ops.external.map(c=>{const live=['active','ready'].includes(c.connection_status);const official=live&&['official_api','partner_import'].includes(c.source_kind);return `<div class="service-row"><div><strong>${esc(c.display_name||c.provider)}</strong><p>플랫폼 등록 ${esc(c.platform_store_name||'확인 전')} · <span class="ops-source">데이터 출처 ${esc(sourceLabel(c.source_kind))}</span></p></div><span class="tag ${official?'live':live?'warn':'bad'}">${official?'공식 연결':live?'연결됨':'연결 필요'}</span></div>`}).join('');
     $('mainPanel').innerHTML=`<div class="split"><section><h2>오늘 운영 신호</h2><p class="panel-lead">실제 원장에서 집계한 값만 표시합니다. 없는 값은 만들어내지 않습니다.</p><div class="mini-grid"><div class="mini"><small>신규 고객</small><strong>${num(m.newCustomers)}</strong></div><div class="mini"><small>평균 주문금액</small><strong>${won(o.averageTicket)}</strong></div><div class="mini"><small>미응답 리뷰</small><strong>${num(mk.unansweredReviews)}</strong></div><div class="mini"><small>승인 필요</small><strong>${num(m.pendingApprovals)}</strong></div></div><div class="note">고객 이름·전화번호·주문 상세 원문은 이 화면에 노출하지 않습니다.</div></section><section><h2>오늘 주문 채널</h2><div class="service-list">${channels||'<div class="empty"><strong>채널 주문 없음</strong>오늘 완료 주문이 없거나 주문 원장이 아직 연결되지 않았습니다.</div>'}</div></section></div><section style="margin-top:16px"><h2>배달플랫폼 · 메뉴 운영상태</h2><p class="panel-lead">배달플랫폼 연결, 기준메뉴, 가격차이, 플랫폼 등록상태, 데이터 출처, 공식연결 상태를 한 화면에서 확인합니다.</p><div class="ops-status-list">${platformRows||'<div class="empty"><strong>배달플랫폼 연결정보가 없습니다.</strong>연결관리에서 공식 API·파트너·검증파일 경로를 등록하면 여기에 표시됩니다.</div>'}</div></section>`;
   }
   function deliveryPanel(){
+    if(BBQCG)return bbqDeliveryPanel();
     const d=state.delivery||{},selected=deliveryProvider(),days=deliveryWindow();
     const allOrders=Array.isArray(d.orders)?d.orders:[],allReviews=Array.isArray(d.reviews)?d.reviews:[],allSettlements=Array.isArray(d.settlements)?d.settlements:[];
     const orders=selected==='all'?allOrders:allOrders.filter(x=>x.provider===selected),reviews=selected==='all'?allReviews:allReviews.filter(x=>x.provider===selected),settlements=selected==='all'?allSettlements:allSettlements.filter(x=>x.provider===selected);
@@ -841,6 +890,8 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     });
   }
   function menuPanel(){
+    // 연결된 배달앱이 없는 동안 일괄변경·스냅샷 비교는 누를 수 있는 것이 없어 BBQ에서는 보이지 않는다.
+    if(BBQCG&&!menuItems().some(x=>x.externalItemRef)){$('mainPanel').innerHTML=homepageMenuVisibilityPanel()+bbqQrOwnerMenuPanel();mountPanelTabs([['show','홈페이지에 보일 메뉴','#homepageMenuVisibility'],['add','새 메뉴 등록','#bbqQrOwnerMenu']],{key:'menuTab',label:'메뉴 세부 기능'});bindBbqQrOwnerMenuForm();bindHomepageMenuVisibility();return}
     const items=menuItems(),mismatch=menuMismatches(items),readiness=deliveryMenuReadiness();
     const canonical=Array.isArray(state.menu?.menu)?state.menu.menu:[];
     const rows=items.map(item=>`<tr><td>${esc(item.name)}</td><td>${esc(item.category||'—')}</td><td>${esc(providerLabel(item.provider))}</td><td>${won(item.salePriceKrw??item.priceKrw)}</td><td>${statusTag(item.availability==='available'?'active':item.availability)}</td><td>${esc(item.optionSummary||'—')}</td></tr>`).join('');
@@ -978,7 +1029,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     <div class="publishing-toolbar" data-publishing-quick-actions>
       <a class="button primary" href="#storeChannelAccounts">+ 게시계정 등록</a>
       <a class="button" href="#storePublishPolicy">자동게시 정책</a>
-      <a class="button" href="${STORE_BASE}/marketing">Marketing AI</a>
+      <a class="button" href="${BBQCG?ADMIN_BASE:STORE_BASE}/marketing">Marketing AI</a>
     </div>
     ${healthNotice}
     ${OVERVIEW_HTML(overviewModel)}
@@ -997,16 +1048,25 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
       <summary>자동게시 정책</summary>
       <div class="publishing-detail-body"><form id="storePublishPolicyForm" class="trade-form"><div class="trade-grid"><label>운영 모드<select name="mode"><option value="review" ${policy.mode==='review'?'selected':''}>검토 후 게시</option><option value="assisted" ${policy.mode==='assisted'?'selected':''}>보조 자동화</option><option value="autonomous" ${policy.mode==='autonomous'?'selected':''}>자율 게시</option></select></label><label>일일 총 한도<input name="maxDailyPosts" type="number" min="1" max="100" value="${Number(policy.maxDailyPosts||3)}"></label></div><div class="actions"><button class="button" type="submit">정책 저장</button></div></form></div>
     </details>
-    <details class="publishing-detail"><summary>지원 채널 · 게시형식</summary><div class="publishing-detail-body"><div class="service-list">${catalogRows}</div></div></details>
+    <details class="publishing-detail publishing-formats"><summary>지원 채널 · 게시형식</summary><div class="publishing-detail-body"><div class="service-list">${catalogRows}</div></div></details>
     <details class="publishing-detail" id="storeRecentJobs"><summary>최근 게시 작업${jobs.length?' · '+jobs.length+'건':''}</summary><div class="publishing-detail-body">${jobRows?`<div class="table-wrap"><table><thead><tr><th>상태</th><th>예약</th><th>게시</th><th>오류</th></tr></thead><tbody>${jobRows}</tbody></table></div>`:'<div class="empty">게시 작업이 없습니다.</div>'}</div></details>
   `;
+  if(EMBED==='my'){const quick=$('mainPanel').querySelector('[data-publishing-quick-actions]');if(quick)quick.hidden=true;mountPanelTabs([['overview','채널 계정','[data-publishing-operations],#storeChannelAccounts,.publishing-formats'],['settings','자동게시 정책','#storePublishPolicy'],['jobs','게시 기록','#storeRecentJobs'],['growth','검색·홍보','#tenantAutoOverview']],{key:'publishTab',label:'채널관리 메뉴',attr:'data-cct-tab'})}
   OVERVIEW_BIND($('tenantAutoOverview'));
   const retryPublishing=$('retryPublishing');if(retryPublishing)retryPublishing.onclick=()=>publishingPanel();
   $('storeChannelAccountForm').onsubmit=async e=>{e.preventDefault();try{const fd=new FormData(e.currentTarget),provider=String(fd.get('provider')||''),account=String(fd.get('account')||'').trim(),displayName=String(fd.get('displayName')||'').trim(),target=CHANNEL_TARGETS.get(provider),map=storeRegistryProvider(provider);if(provider==='youtube'&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(account))throw new Error('YouTube는 인증할 Google 이메일을 입력해 주세요.');const capabilities=target?.automationAdapter?['channel.publish']:provider==='naver_blog'?['channel.share']:['channel.manage'];setState('계정 등록 중');await externalAccountCall('/accounts',{method:'POST',body:JSON.stringify({workspaceSlug:SLUG,provider:map.provider,serviceKey:map.serviceKey,providerAccountId:account,loginHint:provider==='youtube'?account:'',displayName:displayName||account,connectionMode:map.connectionMode,capabilities,authorityRef:`store:${STORE_ID}`})});await publishingPanel()}catch(err){$('pageCopy').textContent=err.message;setState('계정 등록 확인 필요','warn')}};
   document.querySelectorAll('[data-store-auth]').forEach(b=>b.onclick=async()=>{try{const a=accounts.find(x=>String(x.id)===String(b.dataset.storeAuth));if(!a)throw new Error('등록 계정을 찾을 수 없습니다.');setState('외부 인증 준비');await startStoreChannelAuth(b.dataset.provider,a)}catch(err){$('pageCopy').textContent=err.message;setState('인증 확인 필요','warn')}});
   document.querySelectorAll('[data-store-channel]').forEach(form=>form.onsubmit=async e=>{e.preventDefault();try{const fd=new FormData(form);setState('채널 설정 저장 중');await publishChannel(`/v1/channels/${encodeURIComponent(form.dataset.storeChannel)}/settings`,{method:'PUT',body:JSON.stringify({autoPublishEnabled:fd.get('autoPublishEnabled')==='on',maxPostsPerDay:Number(fd.get('maxPostsPerDay')||0),timezone:'Asia/Seoul'})});await publishingPanel()}catch(err){$('pageCopy').textContent=err.message;setState('설정 확인 필요','warn')}});
   $('storePublishPolicyForm').onsubmit=async e=>{e.preventDefault();try{const fd=new FormData(e.currentTarget);setState('정책 저장 중');await publishChannel('/v1/policy',{method:'PUT',body:JSON.stringify({mode:fd.get('mode'),maxDailyPosts:Number(fd.get('maxDailyPosts')||3),allowedProviders:(CHANNEL_CATALOG||[]).filter(target=>target.automationAdapter).map(target=>target.id),quietHours:{timezone:'Asia/Seoul',start:'08:00',end:'22:00'}})});await publishingPanel()}catch(err){$('pageCopy').textContent=err.message;setState('정책 확인 필요','warn')}};setState(failures.length?'일부 연결 확인 필요':'채널 · 게시',failures.length?'warn':'live')}catch(e){if(e.status===401)return loginPanel();$('summaryCards').innerHTML=[card('채널 · 게시','확인 필요','연결 상태'),card('다시 확인','가능','재로그인 없이 복구')].join('');$('mainPanel').innerHTML=`<div class="empty publishing-error"><strong>게시채널 확인 필요</strong>${esc(e.message)}<div class="actions"><button class="button primary" id="retryPublishing" type="button">다시 확인</button><a class="button" href="${ADMIN_BASE}/connections">연결관리</a></div></div>`;const retryPublishing=$('retryPublishing');if(retryPublishing)retryPublishing.onclick=()=>publishingPanel();setState('확인 필요','warn')}}
-  function marketingPanel(){$('mainPanel').innerHTML=`<h2>${esc(STORE_NAME)} Marketing AI</h2><p class="panel-lead">다른 점포와 데이터·권한이 분리된 이 점포 전용 마케팅 운영공간입니다.</p><div class="actions"><a class="button primary" href="${STORE_BASE}/marketing">전용 Marketing AI 열기</a><a class="button" href="${ADMIN_BASE}/publishing">채널 · 게시</a></div>`}
+  function marketingPanel(){
+    if(['bbqcg','jadam','pizzamaru','yogurt'].includes(SLUG)){
+      $('mainPanel').innerHTML='<div class="store-promo">'+(promoBody()||'<div class="m-empty"><strong>이번 주 홍보 초안을 준비하고 있습니다.</strong></div>')+'</div>';
+      const link=$('mainPanel').querySelector('.m-promo-head .m-link');
+      if(link){if(BBQCG){link.href=embedHref(ADMIN_BASE+'/publishing');link.removeAttribute('target');}else link.textContent='Marketing AI 전체 화면'}
+      bindPromo();if(!state.promo&&!state.promoLoading&&!state.promoError)loadPromo(true);
+      return;
+    }
+    $('mainPanel').innerHTML=`<h2>${esc(STORE_NAME)} Marketing AI</h2><p class="panel-lead">다른 점포와 데이터·권한이 분리된 이 점포 전용 마케팅 운영공간입니다.</p><div class="actions"><a class="button primary" href="${STORE_BASE}/marketing">전용 Marketing AI 열기</a><a class="button" href="${ADMIN_BASE}/publishing">채널 · 게시</a></div>`}
   
   function bbqCgHandbookPanel(){
     const sections=[
@@ -1063,6 +1123,8 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     const cards=sections.map(x=>`<article class="bbqcg-paper-card" data-bbq-card="${esc(x.id)}" role="tabpanel" id="bbqcg-tab-${esc(x.id)}"><header><small>BBQ 무안청계점 · 관리자 전용</small><h3>${esc(x.title)}</h3><p><strong>상태</strong> ${esc(x.status)}</p><p><strong>출처</strong> ${esc(x.source)}</p><p><strong>버전</strong> 초안 v0.1 · <strong>출력일</strong> ${esc(baseDate)}</p></header><ol>${x.lines.map(line=>`<li>${esc(line)}</li>`).join('')}</ol><footer><span>확인 직원: __________________</span><span>책임자 승인: __________________</span></footer><div class="bbqcg-card-actions"><button type="button" data-bbq-print="${esc(x.id)}">이 카드 인쇄</button></div></article>`).join('');
     $('mainPanel').innerHTML=`<div id="bbqcgHandbook" class="bbqcg-handbook"><h2>매장업무 · 인쇄카드</h2><p class="panel-lead">본사 교육자료의 조리법은 허락 없이 복제하지 않습니다. 승인 전 카드에는 비공개 상세 조리법·시간·온도를 기재하지 않으며 일반 양식만 제공합니다.</p><div class="bbqcg-handbook-tabs" role="tablist" aria-label="업무카드 구분">${tabs.map((x,i)=>`<button type="button" role="tab" data-bbq-tab="${esc(x.id)}" aria-controls="bbqcg-tab-${esc(x.id)}" aria-selected="${i===0?'true':'false'}">${esc(x.label)}</button>`).join('')}</div><div class="bbqcg-card-set">${cards}${extraCards}</div><div class="bbqcg-print-controls"><button id="bbqcgPrintAll" type="button">전체 카드 인쇄</button><small>용지 A4/A5는 브라우저 인쇄 설정에서 선택하세요. 출력기록은 자동 저장되지 않습니다.</small><p>규정 확인: <a href="https://www.foodsafetykorea.go.kr/" target="_blank" rel="noopener noreferrer">식품안전나라</a> · <a href="https://www.law.go.kr/" target="_blank" rel="noopener noreferrer">국가법령정보센터</a></p></div></div>`;
 
+    // 아래 전체가 root 를 쓰므로 여기서 먼저 정한다(뒤에서 선언해 「매장업무」 화면이 열리지 않던 오류, 2026-12-28).
+    const root=$('bbqcgHandbook');
     for(const select of root.querySelectorAll('[data-bbq-card-menu]')){
       const card=select.closest('[data-bbq-card]');
       const fields=[...card.querySelectorAll('[data-bbq-field]')];
@@ -1114,7 +1176,6 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
       update();
     }
 
-    const root=$('bbqcgHandbook');
     const selectTab=id=>{root.querySelectorAll('[data-bbq-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.bbqTab===id?'true':'false'));root.querySelectorAll('[data-bbq-card]').forEach(c=>{c.hidden=c.dataset.bbqCard!==id})};
     root.querySelectorAll('[data-bbq-tab]').forEach(b=>b.addEventListener('click',()=>selectTab(b.dataset.bbqTab)));
     const preparePrint=id=>{
@@ -1143,6 +1204,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
   function siteChromeForm(d={}){const h=d.header||{},f=d.footer||{},o=f.operator||{},c=f.contact||{},links=Array.isArray(f.legalLinks)?f.legalLinks:[],link=k=>links.find(x=>x.i18n===k)?.href||'';return `<form id="siteChromeForm"><div class="site-grid"><label class="site-field"><strong>사이트명</strong><input name="siteName" value="${esc(h.siteName||STORE_NAME)}"></label><label class="site-field"><strong>헤더 한줄소개</strong><input name="tagline" value="${esc(h.tagline||'')}"></label><label class="site-field"><strong>홈 주소</strong><input name="homeUrl" value="${esc(h.homeUrl||STORE_BASE)}"></label><label class="site-field"><strong>회계공지 메뉴 노출</strong><select name="accountingNotice"><option value="true"${h.accountingNotice===false?'':' selected'}>공개</option><option value="false"${h.accountingNotice===false?' selected':''}>숨김</option></select></label><label class="site-field"><strong>푸터 브랜드</strong><input name="brand" value="${esc(f.brand||STORE_NAME)}"></label><label class="site-field"><strong>운영자명</strong><input name="operatorName" value="${esc(o.name||'에코디비즈')}"></label><label class="site-field"><strong>대표자</strong><input name="representative" value="${esc(o.representative||'')}"></label><label class="site-field site-wide"><strong>주소</strong><input name="address" value="${esc(c.address||'')}"></label><label class="site-field"><strong>이메일</strong><input name="email" type="email" value="${esc(c.email||'')}"></label><label class="site-field site-wide"><strong>저작권 문구</strong><input name="copyright" value="${esc(f.copyright||'')}"></label></div><div class="actions"><button class="button primary" type="submit">헤더 · 푸터 저장</button><a class="button" href="${STORE_BASE}" target="_blank" rel="noopener">사이트 확인</a></div></form>`}
   async function siteChromePanel(){setState('헤더 · 푸터 확인 중');try{let current=await siteChromeApi();$('summaryCards').innerHTML=[card('사이트',current.siteName||STORE_NAME,current.abbreviation||'store'),card('설정',current.source==='site'?'개별설정':'기본값',`v${current.version||1}`),card('공개주소',current.canonicalPath||STORE_BASE,'ekodi.kr')].join('');$('mainPanel').innerHTML='<h2>헤더 · 푸터</h2><p class="panel-lead">이 설정은 이 매장 사이트에만 적용되며 최고관리자와 같은 원장을 사용합니다.</p>'+siteChromeForm(current);$('siteChromeForm').onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.currentTarget).entries()),email=v.email||current.footer?.contact?.email||'';current=await siteChromeApi({method:'PUT',body:JSON.stringify({header:{...(current.header||{}),siteName:v.siteName,tagline:v.tagline,homeUrl:v.homeUrl,accountingNotice:v.accountingNotice!=='false'},footer:{...(current.footer||{}),brand:v.brand,operator:{...(current.footer?.operator||{}),name:v.operatorName,representative:v.representative},contact:{...(current.footer?.contact||{}),address:v.address,email,emailHref:'mailto:'+email},copyright:v.copyright}})});await siteChromePanel()};setState('관리 가능','live')}catch(err){$('mainPanel').innerHTML=`<div class="empty"><strong>헤더 · 푸터 설정을 불러오지 못했습니다.</strong>${esc(err.message)}</div>`;setState('확인 필요','warn')}}
   function sitePanel(){
+    if(BBQCG)return bbqSitePanel();
     const d=state.site||{},aliases=Array.isArray(d.alias_slugs)?d.alias_slugs.join(', '):'';
     const sel=(v,c)=>v===c?'selected':'';
     const deliveryUrl=provider=>{const row=(Array.isArray(d.delivery_channels)?d.delivery_channels:[]).find(x=>x.provider===provider);return String(row?.public_order_url||'')};
@@ -1171,6 +1233,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     if(section==='staff'&&['bbqcg','pizzamaru'].includes(SLUG)&&!IS_PORTFOLIO){$('summaryCards').hidden=true;return STAFF_PANEL({root:$('mainPanel'),rpc,esc,setState,slug:SLUG,storeName:'BBQ 무안청계점 · 피자마루 목포대점',pay:STAFF_PAYROLL,contract:STAFF_CONTRACT(STAFF_PAYROLL.MIN_WAGE),accessToken,shared:true})}
     if(section==='site'){setState('\uC0AC\uC6A9\uC790 \uC0AC\uC774\uD2B8 \uD655\uC778 \uC911');state.site=await rpc('store_user_site_admin_snapshot_v3',{p_slug:workspaceSlug});return render()}
     if(section==='publishing')return publishingPanel();
+    if(section==='marketing'&&['bbqcg','jadam','pizzamaru','yogurt'].includes(SLUG)){$('summaryCards').hidden=true;state.promo=null;state.promoError='';marketingPanel();setState('점포 운영','live');return}
     if(section==='mobile'&&!state.terminalReturnHandled){state.terminalReturnHandled=true;handleTerminalReturn().catch(()=>{})}
     if(section==='pos'||section==='mobile'){
       // Keep the last loaded POS order/channel view during a refresh so counts never flash to zero.
@@ -1196,7 +1259,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
         control('/api/marketing/connectors/status?store='+encodeURIComponent(STORE_ID)),
         optionalRpc('store_delivery_platform_admin_snapshot',{p_slug:SLUG,p_days:deliveryWindow()}),
         optionalRpc('delivery_commerce_admin_snapshot',{p_slug:SLUG}),
-        section==='orders'?optionalWorkspace('/v1/store-sms/orders'):Promise.resolve(null)
+        ['orders','overview'].includes(section)?optionalWorkspace('/v1/store-sms/orders'):Promise.resolve(null)
       ]);
       const available=index=>supplemental[index].status==='fulfilled'?supplemental[index].value:null;
       state.snapshot=primarySnapshot;
@@ -1247,7 +1310,7 @@ const BBQCG_COMPACT_ADMIN_CSS=`
 :root[data-ekodi-store-brand="bbqcg"]:not([data-ekodi-store-portfolio]) .layout main>#mainPanel{min-height:0!important;margin-top:0!important;padding:13px!important}
 :root[data-ekodi-store-brand="bbqcg"]:not([data-ekodi-store-portfolio]) #mainPanel>.commerce-toolbar,
 :root[data-ekodi-store-brand="bbqcg"]:not([data-ekodi-store-portfolio]) #mainPanel>h2:first-child{display:none!important}
-:root[data-ekodi-store-brand="bbqcg"] .bbq-pos-subtabs{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin:0 0 12px;padding:0 0 10px;border-bottom:1px solid #e2e9e3}
+:root[data-ekodi-store-brand="bbqcg"] .bbq-pos-subtabs{display:flex;align-items:center;justify-content:flex-start;gap:6px;flex-wrap:wrap;margin:0 0 12px;padding:0 0 10px;border-bottom:1px solid #e2e9e3}
 :root[data-ekodi-store-brand="bbqcg"] .bbq-pos-subtabs button{min-height:37px;padding:7px 12px;background:#fff;border:1px solid #d8e3d9;border-radius:9px;color:#43594a;font-size:12px;font-weight:750;white-space:nowrap;cursor:pointer}
 :root[data-ekodi-store-brand="bbqcg"] .bbq-pos-subtabs button[aria-selected="true"]{background:#205b38;color:#fff;border-color:#205b38}
 :root[data-ekodi-store-brand="bbqcg"] .bbq-pos-subtabs button:focus-visible{outline:3px solid #bd9e56;outline-offset:2px}
@@ -1258,7 +1321,7 @@ const BBQCG_COMPACT_ADMIN_CSS=`
 :root[data-ekodi-store-brand="bbqcg"] #mainPanel .pos-platforms h2{display:none!important}
 :root[data-ekodi-store-brand="bbqcg"] #bbqcgHandbook{display:flex;flex-direction:column}
 :root[data-ekodi-store-brand="bbqcg"] #bbqcgHandbook>h2{display:none!important}
-:root[data-ekodi-store-brand="bbqcg"] #bbqcgHandbook .bbqcg-handbook-tabs{order:-1;justify-content:flex-end;margin:0 0 10px!important;padding-bottom:9px;border-bottom:1px solid #e3eae5}
+:root[data-ekodi-store-brand="bbqcg"] #bbqcgHandbook .bbqcg-handbook-tabs{order:-1;justify-content:flex-start;margin:0 0 10px!important;padding-bottom:9px;border-bottom:1px solid #e3eae5}
 :root[data-ekodi-store-brand="bbqcg"] #bbqcgHandbook .panel-lead{margin:0 0 12px!important;line-height:1.55}
 @media(max-width:620px){
  :root[data-ekodi-store-brand="bbqcg"] .bbq-pos-subtabs{justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
@@ -1287,6 +1350,20 @@ const BBQCG_PRINT_CSS=`
 .bbqcg-handbook{max-width:100%;color:#14241b}.bbqcg-handbook-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0}.bbqcg-handbook-tabs button,.bbqcg-print-controls button,.bbqcg-card-actions button{min-height:40px;background:#fff;border:1px solid #cdd9d2;border-radius:9px;padding:8px 13px;color:#1e4b31;cursor:pointer;font-weight:750}.bbqcg-handbook-tabs button[aria-selected="true"]{background:#1b5a37;color:#fff}.bbqcg-card-set{max-width:850px}.bbqcg-paper-card{padding:26px;border:1px solid #cfdbd4;border-radius:12px;background:#fff;line-height:1.7}.bbqcg-paper-card[hidden]{display:none}.bbqcg-paper-card header small{color:#52635a}.bbqcg-paper-card h3{font-size:23px;margin:5px 0 10px}.bbqcg-paper-card p{margin:4px 0;font-size:13px}.bbqcg-paper-card ol{padding-left:25px;margin:24px 0}.bbqcg-paper-card li{margin:10px 0}.bbqcg-paper-card footer{display:flex;flex-wrap:wrap;gap:16px;margin-top:25px;border-top:1px solid #dbe4df;padding-top:14px;font-size:13px}.bbqcg-card-actions{margin-top:20px}.bbqcg-print-controls{display:grid;justify-items:start;gap:8px;margin-top:18px}.bbqcg-print-controls small{line-height:1.5}
 @media print{@page{margin:12mm}body.bbqcg-print-mode *{visibility:hidden!important}body.bbqcg-print-mode #bbqcgHandbook,body.bbqcg-print-mode #bbqcgHandbook .bbqcg-paper-card,body.bbqcg-print-mode #bbqcgHandbook .bbqcg-paper-card *{visibility:visible!important}body.bbqcg-print-mode #bbqcgHandbook{position:absolute!important;left:0!important;top:0!important;width:100%!important;margin:0!important;padding:0!important}body.bbqcg-print-mode #bbqcgHandbook>h2,body.bbqcg-print-mode #bbqcgHandbook>.panel-lead,body.bbqcg-print-mode #bbqcgHandbook .bbqcg-handbook-tabs,body.bbqcg-print-mode #bbqcgHandbook .bbqcg-print-controls,body.bbqcg-print-mode #bbqcgHandbook .bbqcg-card-actions{display:none!important}body.bbqcg-print-mode #bbqcgHandbook .bbqcg-paper-card{display:none!important;border-radius:0;break-after:page;box-shadow:none!important}body.bbqcg-print-mode #bbqcgHandbook[data-print-target="all"] .bbqcg-paper-card{display:block!important}body.bbqcg-print-mode #bbqcgHandbook[data-print-target="recipe"] .bbqcg-paper-card[data-bbq-card="recipe"],body.bbqcg-print-mode #bbqcgHandbook[data-print-target="hygiene"] .bbqcg-paper-card[data-bbq-card="hygiene"],body.bbqcg-print-mode #bbqcgHandbook[data-print-target="law"] .bbqcg-paper-card[data-bbq-card="law"],body.bbqcg-print-mode #bbqcgHandbook[data-print-target="daily"] .bbqcg-paper-card[data-bbq-card="daily"],body.bbqcg-print-mode #bbqcgHandbook[data-print-target="print"] .bbqcg-paper-card[data-bbq-card="print"]{display:block!important}}
 @media print{body.bbqcg-print-mode #bbqcgHandbook[data-print-target="menuRecipe"] .bbqcg-paper-card[data-bbq-card="menuRecipe"],body.bbqcg-print-mode #bbqcgHandbook[data-print-target="portion"] .bbqcg-paper-card[data-bbq-card="portion"]{display:block!important}body.bbqcg-print-mode #bbqcgHandbook .bbqcg-card-warning{display:none!important}}
+/* BBQCG-ADMIN-TABS-001: 마이페이지 프레임 안 매장 화면 — 세부 탭은 위, 스크롤은 바깥 페이지 하나만. */
+.cct-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;padding:0 0 10px;border-bottom:1px solid #e2e9e3}
+.cct-tabs button{min-height:40px;padding:7px 13px;border:1px solid #d8e3d9;border-radius:9px;background:#fff;color:#43594a;font:inherit;font-size:13px;font-weight:750;cursor:pointer}
+.cct-tabs button[aria-selected="true"]{background:#205b38;border-color:#205b38;color:#fff}
+#mainPanel [hidden]{display:none!important}
+.store-promo .m-promo-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px;align-items:start}
+.store-promo .m-promo-list>:not(.m-promo){grid-column:1/-1}
+.store-promo .m-promo-actions{display:flex;flex-wrap:wrap;gap:8px}.store-promo .m-promo-actions button{flex:1 1 90px;width:auto;min-height:44px;font-size:14px}
+:root[data-ekodi-store-brand="bbqcg"] #bbqcgHandbook .bbqcg-handbook-tabs button{flex:0 0 auto;white-space:nowrap;font-size:13px}
+.bbq-home-links{margin-top:14px}.bbq-home-links a{color:inherit;text-decoration:none}
+:root[data-ekodi-store-brand="bbqcg"] .m-console{display:flex;flex-direction:column;max-width:none;min-height:0;padding-bottom:16px}
+:root[data-ekodi-store-brand="bbqcg"] .m-top{position:static;order:-3}
+:root[data-ekodi-store-brand="bbqcg"] .m-tabs{position:static;order:-2;grid-template-columns:repeat(4,1fr);margin:0 0 12px;padding:4px;border:1px solid #dfe7e0;border-radius:14px}
+:root[data-ekodi-store-brand="bbqcg"] .m-tabs button{min-height:46px}
 `;
 export function storeAdminCss(){return new Response(CSS+tenantAdminMetricsTabsCss+TENANT_AUTOMATION_CSS+BBQCG_PRINT_CSS+BBQCG_COMPACT_ADMIN_CSS+STORE_STAFF_CSS,{headers:{'content-type':'text/css; charset=utf-8','cache-control':'public, max-age=300','x-content-type-options':'nosniff'}})}
 // Wrangler bundles with esbuild keepNames, which inserts __name(fn,"name") calls into
@@ -1336,8 +1413,8 @@ if(['jadam','pizzamaru','yogurt'].includes(p.slug)&&!p.portfolio)Object.assign(i
   chrome:['헤더 · 푸터',`${p.name} 사용자 사이트의 헤더와 푸터를 관리합니다.`]
 });
 const firstStoreLabel=({jadam:'자담치킨',pizzamaru:'피자마루',yogurt:'요거트퍼플'})[p.slug]||'';const initialMeta=initialMetaMap[requestedSection]||['운영 홈','점포 운영 데이터를 확인합니다.'];const initialTitle=e(initialMeta[0]),initialCopy=e(initialMeta[1]);const initialSummary=requestedSection==='publishing'?['연결 채널','자동게시 활성','예약 · 대기','오류 · 복구'].map(label=>`<article class="card"><small>${label}</small><strong>…</strong><span>상태 확인 중</span></article>`).join(''):'';const initialPosPanel=`<div class="commerce-toolbar"><div><h2>EKODI POS Agent 준비</h2><p class="panel-lead">권한·운영 데이터 확인이 지연되어도 Agent 설치와 실행 안내는 바로 사용할 수 있습니다.</p></div></div><div class="service-list"><div class="service-row"><div><strong>처음 설치</strong><p>명령어를 직접 입력하지 말고 원클릭 설치 파일을 내려받아 저장한 뒤 우클릭 → 관리자 권한으로 실행합니다.</p></div><a class="button primary" href="/cmpmyi/admin/agent/download/setup-pos-agent.cmd" target="_blank" rel="noopener">원클릭 설치 (.cmd)</a></div><div class="service-row"><div><strong>이미 설치됨</strong><p>Agent가 꺼져 있으면 실행 파일을 사용합니다. 현재 실행만 멈추려면 중지 파일을 사용합니다.</p></div><div class="actions"><a class="button primary" href="/cmpmyi/admin/agent/download/start-pos-agent.cmd" target="_blank" rel="noopener">실행 파일 (.cmd)</a><a class="button" href="/cmpmyi/admin/agent/download/stop-pos-agent.cmd" target="_blank" rel="noopener">중지 파일 (.cmd)</a></div></div></div><div class="note"><strong>현재 화면이 '운영 데이터를 불러오고 있습니다'에 머물러도 위 설치 버튼은 사용할 수 있습니다.</strong> 설치 후 이 페이지의 새로고침 또는 Agent 상태 확인을 사용하세요.</div>`;const initialPanel=requestedSection==='publishing'?'<div class="publishing-health"><div><strong>채널 운영 상태를 확인하고 있습니다.</strong><span>계정 · OAuth · 자동게시 · 게시 작업을 최대 8초 안에 확인합니다.</span></div></div><div class="empty"><strong>확인된 데이터부터 표시합니다.</strong>일부 서비스가 느려도 전체 화면을 비우지 않습니다.</div>':requestedSection==='pos'?initialPosPanel:'<div class="empty"><strong>운영 데이터를 불러오고 있습니다.</strong>점포 권한과 실제 연결 상태를 확인합니다.</div>';const portfolioSwitch=p.portfolio?`<div class="portfolio-switch" aria-label="통합 매장 선택"><a href="/cmpmyi/admin/overview">통합 현황</a>${Object.values(BOOTSTRAP_STORE_PROFILES).map(store=>`<a class="${store.slug===p.slug?'active':''}" href="/cmpmyi/admin/${e(store.slug)}">${e(store.name)}</a>`).join('')}</div>`:'';const portfolioEntry=p.portfolio?'':'<a class="portfolio-entry" href="/cmpmyi/admin" aria-label="자담치킨 피자마루 요거트퍼플 통합 매장관리">통합 매장관리</a>';const portfolioAction=p.portfolio?'<a href="/cmpmyi/admin/overview">통합 현황</a>':'';const html=`<!doctype html><html lang="ko" data-store-name="${name}" data-ekodi-store-site-admin="true" data-ekodi-authority-scope="tenant" data-ekodi-admin-layout="two-level" data-ekodi-admin-theme="light" data-ekodi-store-brand="${e(p.slug)}"${p.portfolio?' data-ekodi-store-portfolio="cmpmyi"':''}${embedded?' data-ekodi-embedded-admin="true"':''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>${initialTitle} · ${name}</title>${embedded?'':'<script src="/shell/site-admin-handoff.js?v=20261226-2"></script>'}<link rel="stylesheet" href="/store-admin.css?v=20261028-today-board-v1"></head><body${requestedSection==='mobile'?' class="store-mobile"':''}><header class="topbar" data-ekodi-admin-topbar><a class="brand" href="${adminBase}"><span class="mark">${mark}</span><span class="brand-copy"><strong id="storeName">${name}</strong><small>${p.portfolio?'CMPMYI 통합 운영':firstStoreLabel?firstStoreLabel+' 전용 관리자':'점포 운영관리'}</small></span></a><div class="top-actions">${portfolioAction}<a href="${userBase}" target="_blank" rel="noopener">사용자페이지</a></div></header><div class="layout"><aside class="sidebar" data-ekodi-admin-sidebar><div class="scope"><small>${p.portfolio?'통합 관리자':firstStoreLabel?firstStoreLabel+' 매장 관리자':'매장 관리자'}</small><strong id="scopeStoreName">${name}</strong><span>${brand}</span></div>${portfolioSwitch}<div class="admin-nav-head"><strong>${firstStoreLabel&&!p.portfolio?firstStoreLabel+' 관리':'관리 메뉴'}</strong><small>${firstStoreLabel&&!p.portfolio?'매장 전용':'권한별 표시'}</small></div><nav id="adminNav" data-ekodi-admin-nav data-ekodi-admin-nav-mode="primary"></nav>${portfolioEntry}<p class="boundary">데이터와 권한은 브랜드별로 분리됩니다.</p><div class="admin-footer" data-ekodi-admin-sidebar-footer><small id="roleStatus">권한 확인 중</small><button id="logout" data-ekodi-logout type="button">로그아웃</button></div></aside><main data-ekodi-admin-main><nav id="sectionNav" class="section-nav" data-ekodi-admin-subnav aria-label="세부 메뉴" hidden></nav><section class="heading" data-ekodi-admin-page-heading><div><p class="eyebrow">${name} · 운영관리</p><h1 id="pageTitle">${initialTitle}</h1><p id="pageCopy">${initialCopy}</p></div><div class="heading-actions"><span class="state" id="pageState">확인 중</span><button id="refreshData" type="button">새로고침</button></div></section>${p.slug==='bbqcg'&&!p.portfolio?'':tenantAdminMetricsTabsMarkup}<section class="cards" id="summaryCards" role="tabpanel" aria-labelledby="adminMetricsTab" hidden>${initialSummary}</section><section class="panel" id="mainPanel" ${p.slug==='bbqcg'&&!p.portfolio?'role="region" aria-label="매장 관리 화면"':'role="tabpanel" aria-labelledby="adminWorkTab"'}>${initialPanel}</section></main></div><script src="/store-admin.js?v=${p.portfolio?'20261028-today-board-v1':'20261028-today-board-v1'}" defer></script></body></html>`;const scopedHtml=p.slug==='bbqcg'
-    ? html.replace('store-admin.css?v=20261028-today-board-v1','store-admin.css?v=20261108-bbqcg-compact-v1')
-          .replace('store-admin.js?v=20261028-today-board-v1','store-admin.js?v=20261108-bbqcg-compact-v1')
+    ? html.replace('store-admin.css?v=20261028-today-board-v1','store-admin.css?v=20261228-bbqcg-tabs-v1')
+          .replace('store-admin.js?v=20261028-today-board-v1','store-admin.js?v=20261228-bbqcg-tabs-v1')
     : html;
   return new Response(scopedHtml,{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','x-frame-options':embedded?'SAMEORIGIN':'DENY','referrer-policy':'strict-origin-when-cross-origin','content-security-policy':embedded?"default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self' https://renzehysxirjilvdxacv.supabase.co http://127.0.0.1:17831 http://localhost:17831; frame-ancestors 'self'; base-uri 'self'; form-action 'self'":"default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self' https://renzehysxirjilvdxacv.supabase.co http://127.0.0.1:17831 http://localhost:17831; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",'x-ekodi-embedded-admin':embedded?'cmpmyi':'none','x-ekodi-route':p.portfolio?'cmpmyi-'+p.slug+'-store-admin':p.slug+'-store-admin','x-ekodi-store-scope':p.id||p.slug,'x-ekodi-authority-scope':'tenant'}})}
 

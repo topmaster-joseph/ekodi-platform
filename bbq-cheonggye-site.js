@@ -57,6 +57,8 @@ export async function renderBbqCheonggyePage(request,env,profile={},fetchImpl=fe
   const phone=String(store.phone||'').trim();
   const phoneHref=phoneLink(phone);
   const publicPhone=escapeHtml(phone||'매장 확인 후 안내');
+  // 매장 관리자가 「배달앱」 탭에서 등록한 https 주소만 주문 버튼으로 보인다.
+  const appLinks=(Array.isArray(data?.channels)?data.channels:[]).filter(c=>c?.provider!=='store'&&verifiedHttps(c?.order_url)).map(c=>`<a class="order-option" href="${escapeHtml(verifiedHttps(c.order_url))}" target="_blank" rel="noopener noreferrer"><span class="order-icon" aria-hidden="true">▤</span><span><strong>${escapeHtml(c.display_name||c.provider)}</strong><small>배달앱에서 우리 매장 바로 주문</small></span><span class="arrow" aria-hidden="true">›</span></a>`).join('');
   const desc=escapeHtml(store.description||'매장 이용 안내를 준비하고 있습니다.');
   const menuGroups=groupStoreMenu(Array.isArray(data?.menu)?data.menu:[],{order:BBQ_MENU_ORDER});
   const menuCount=menuGroups.reduce((sum,group)=>sum+group.items.length,0);
@@ -103,7 +105,7 @@ ${renderBbqcgHeader()}
 <a class="order-option" href="${official}" target="_blank" rel="noopener noreferrer"><span class="order-icon" aria-hidden="true">▤</span><span><strong>BBQ 공식 주문</strong><small>본사에서 무안청계점 선택 후 주문</small></span><span class="arrow" aria-hidden="true">›</span></a>
 <a class="order-option phone" href="${phoneHref?escapeHtml(phoneHref):'#guide'}"><span class="order-icon" aria-hidden="true">☎</span><span><strong>전화 주문</strong><small>${publicPhone}</small></span><span class="arrow" aria-hidden="true">›</span></a>
 <div class="qr-mini"><div id="bbqOrderQr" class="qr-visual" role="img" aria-label="BBQ 무안청계점 모바일 메뉴·주문 안내 QR"></div><div><strong>QR 메뉴 확인</strong><p>스캔하면 우리 매장 모바일 메뉴로 연결됩니다. 온라인 결제와 매장 자동 접수는 승인 후 개통됩니다.</p><div class="qr-actions"><button type="button" id="bbqQrDownload">QR 저장</button><a href="/bbqcg/order">QR 메뉴 링크</a><small id="bbqQrStatus" aria-live="polite">QR 생성 준비 중</small></div></div></div>
-<details class="pending-channels"><summary>배달앱 주문 채널 확인</summary><div class="pending-list"><span>배달의민족<small>청계점 전용 주문 링크 확인 중</small></span><span>요기요<small>청계점 전용 주문 링크 확인 중</small></span><span>쿠팡이츠<small>청계점 전용 주문 링크 확인 중</small></span></div></details>
+${appLinks||`<details class="pending-channels"><summary>배달앱 주문 채널 확인</summary><div class="pending-list"><span>배달의민족<small>청계점 전용 주문 링크 확인 중</small></span><span>요기요<small>청계점 전용 주문 링크 확인 중</small></span><span>쿠팡이츠<small>청계점 전용 주문 링크 확인 중</small></span></div></details>`}
 </aside></div>
 </section>
 <section class="details-area" id="notice" aria-labelledby="notice-heading"><div class="wrap"><div class="section-head"><div><p class="section-kicker">STORE INFORMATION</p><h2 id="notice-heading">매장 안내</h2></div><p>방문 전 운영 정보를 확인해 주세요.</p></div>

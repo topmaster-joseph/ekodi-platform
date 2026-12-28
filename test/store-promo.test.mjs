@@ -128,3 +128,31 @@ test('marketing capability, store isolation, mutation switch and unknown posts a
     assert.equal((await handleStorePromoApi(req('/v1/store-promo/week', { store:'evilstore' }), e)).status, 403);
   } finally { restore(); }
 });
+
+// BBQCG-ADMIN-TABS-001
+test('BBQ drafts use the store ledger its channels are connected to, and never mention delivery apps', async () => {
+  const { DB } = d1(); const restore = mockAuth(); const e = env({ DB });
+  try {
+    const made = await (await handleStorePromoApi(req('/v1/store-promo/week/ensure', { method:'POST', store:'bbqcg' }), e)).json();
+    assert.equal(made.posts.length, 4);
+    const row = await DB.prepare("SELECT DISTINCT subject_type t, subject_key k FROM marketing_content_items WHERE json_extract(content_json,'$.storePromo.storeKey')='bbqcg'").all();
+    assert.deepEqual(row.results.map(r => [r.t, r.k]), [['store', 'ba050000-c8a3-4c79-8e91-e74ac5da44cb']]);
+    assert.doesNotMatch(JSON.stringify(made.posts), /배달앱/);
+    const other = await (await handleStorePromoApi(req('/v1/store-promo/week', { store:'jadam' }), e)).json();
+    assert.equal(other.posts.length, 0);
+    const bad = await handleStorePromoApi(req(`/v1/store-promo/posts/${made.posts[0].id}/approve`, { method:'POST', store:'jadam' }), e);
+    assert.equal(bad.status, 404);
+  } finally { restore(); }
+});
+
+test('promo menu never recommends alcohol, hidden items or side options when mains exist', async () => {
+  const { DB } = d1(); const original = globalThis.fetch;
+  const item = (name, category, availability = 'available') => ({ name, category, base_price:9000, availability });
+  globalThis.fetch = async url => String(url).endsWith('/auth/v1/user')
+    ? Response.json({ id:'u1', email:'o@example.com', email_confirmed_at:'2026-01-01T00:00:00Z' })
+    : Response.json({ role:'store_owner', store:{ id:'s', address:FACTS.address, phone:FACTS.phone, business_hours:FACTS.hours }, menu:[item('소주제품','주류'), item('감자튀김','사이드'), item('숨김치킨','치킨 · 후라이드','hidden'), item('대표치킨','치킨 · 후라이드')] });
+  try {
+    const out = JSON.stringify(await (await handleStorePromoApi(req('/v1/store-promo/week/ensure', { method:'POST', store:'bbqcg' }), env({ DB }))).json());
+    assert.match(out, /대표치킨\(9,000원\)/); assert.doesNotMatch(out, /소주제품|감자튀김|숨김치킨/);
+  } finally { globalThis.fetch = original; }
+});

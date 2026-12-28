@@ -316,6 +316,17 @@ const STORE_MY_ITEMS = Object.freeze([
 ]);
 // STORE-STAFF-PAYROLL-001: 비비큐 무안청계점·피자마루 목포대점 공동 「직원 · 급여」. 비용 · 정산 바로 다음에 둔다.
 const STORE_STAFF_MY_ITEMS = Object.freeze(STORE_MY_ITEMS.flatMap((i) => (i.key === 'finance' ? [i, ws('staff', '직원 · 급여', 'access')] : [i])));
+// BBQCG-ADMIN-TABS-001 (2026-12-28 소유자 지시): 비비큐 무안청계점은 20개 탭을 7개 분류로 묶고, 분류를 누르면 첫 화면이 바로 열린다.
+// 이어진 원장이 없어 늘 비어 있던 고객·리뷰·재고·비용정산, 운영 홈과 겹치는 매출, 배달앱과 겹치는 연결관리, 홈페이지에 반영되지 않는 헤더·푸터는 메뉴에서 뺐다(화면은 남아 있다).
+const BBQCG_MY_GROUPS = Object.freeze([
+  { id: 'home', label: '홈', items: [ws('overview', '운영 홈', 'dashboard')] },
+  { id: 'orders', label: '주문', items: [ws('orders', '주문 현황', 'orders'), ws('mobile', '휴대폰 주문 · 결제', 'orders'), ws('pos', '매장 PC 프로그램', 'orders'), ws('delivery', '배달앱', 'orders')] },
+  { id: 'menu', label: '메뉴', items: [ws('menu', '메뉴 · 가격', 'catalog')] },
+  { id: 'marketing', label: '마케팅 AI', items: [ws('marketing', '이번 주 홍보', 'marketing'), ws('publishing', '채널관리', 'marketing')] },
+  { id: 'staff', label: '직원 · 급여', items: [ws('staff', '직원 · 급여', 'access')] },
+  { id: 'work', label: '매장업무', items: [ws('work', '매장업무', 'operations')] },
+  { id: 'settings', label: '설정', items: [ws('site', '매장 정보', 'site'), ws('members', '사용자 · 권한', 'access')] }
+]);
 function completeRegisteredHub(hub) {
   const seen = new Set(hub.groups.flatMap(g => g.items.map(item => item.key)));
   const church = hub.subject === 'ekodi-church';
@@ -360,6 +371,12 @@ export function siteAdminHubMenuForSite(subject, { role = '', platformAdmin = fa
   const base = root.replace(/\/+$/, '');
   const mall = ['mall', 'ekodimall'].includes(key) && base === '/ekodimall/admin';
   const store = ['bbqcg', 'pizzamaru', 'yogurt'].includes(key) && base === '/' + key + '/admin';
+  if (store && key === 'bbqcg') {
+    const groups = BBQCG_MY_GROUPS.map((g) => ({ id: g.id, label: g.label, items: g.items.filter((i) => capable(effectiveRole, i.capability))
+      .map((i) => ({ key: i.key, label: i.label, href: `${base}/${i.key}?embed=my`, top: false })) })).filter((g) => g.items.length);
+    if (groups.length) return Object.freeze({ version: SITE_MYPAGE_VERSION, subject: key, label, role: effectiveRole, commonHref: null,
+      groups: [...groups, ...newsletterGroups(subject, effectiveRole, platformAdmin)] });
+  }
   // HOMEPAGE-SITE-MANAGE-001 (2026-12-28 소유자 지시): 최고관리자 /admin 「홈페이지 구독 신청」을 이 사이트 「사이트관리」로 이관.
   // 같은 /homepage/admin 화면을 탭별로 연다. 처리 권한은 DB 함수(is_platform_admin)가 다시 확인한다.
   if (key === 'homepage' && base === '/homepage/admin') {
