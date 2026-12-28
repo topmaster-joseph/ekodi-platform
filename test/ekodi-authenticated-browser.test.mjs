@@ -195,3 +195,18 @@ test('ACTIVITY-ROSTER-COMPACT-001: one participant fits two rows on a phone, fre
   assert.match(src, /<label class="activity-party"><input data-field="partySize"/);
   assert.match(src, /data-activity-points>포인트<\/button>/);
 });
+
+test('BBQCG-ADMIN-AUTH-BROWSER-001: 비비큐 점검은 비비큐 조회만 허용하고 권한을 반드시 회수한다 (2026-12-28)',async()=>{
+  const {isAllowedCanaryMutation,BBQCG_ADMIN_READ_RPCS}=await import('../scripts/ekodi-background-browser-worker.mjs');
+  const P='bbqcg-admin-read',rpc=n=>S+'/rest/v1/rpc/'+n,ok=JSON.stringify({p_slug:'bbqcg'});
+  for(const n of BBQCG_ADMIN_READ_RPCS)assert.equal(isAllowedCanaryMutation(P,'POST',rpc(n),ok),true,n);
+  for(const n of ['store_staff_save','store_staff_month_save','store_staff_shifts_save','store_employer_save','store_clock_link_set','store_clock_fix','update_storefront_public_settings_v3','store_menu_set_homepage_visibility'])assert.equal(isAllowedCanaryMutation(P,'POST',rpc(n),ok),false,n);
+  assert.equal(isAllowedCanaryMutation(P,'POST',rpc('store_staff_year_snapshot'),JSON.stringify({p_slug:'jadam'})),false);
+  assert.equal(isAllowedCanaryMutation(P,'POST','https://ekodi.kr/workspace-api/v1/store-promo/week/ensure',ok),false);
+  assert.equal(isAllowedCanaryMutation('','POST',rpc('store_staff_year_snapshot'),ok),false);
+  assert.equal(isAllowedAuthenticatedPost(rpc('store_staff_year_snapshot')),false);
+  const wf=await read('.github/workflows/ekodi-authenticated-browser-check.yml');
+  assert.match(wf,/name: Grant job-scoped BBQ store-admin role[^\n]*\n        if: inputs\.surface_path == '\/bbqcg\/\?view=my'/);
+  assert.match(wf,/name: Revoke BBQ store-admin role\n        if: always\(\)/);
+  const line=wf.split('\n').find(l=>l.includes('/bbqcg/admin/staff?embed=my'));assert.ok(line);assert.doesNotMatch(line,/"type":"(click|fill|press|select)"/);
+});
