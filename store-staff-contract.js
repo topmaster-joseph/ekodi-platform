@@ -33,6 +33,7 @@ export function createStaffContract(MIN_WAGE) {
     if (c.wage && (!Number.isInteger(wage) || wage <= 0)) errors.push('시급은 숫자로 넣어 주세요.');
     else if (min && wage < min) errors.push(known + '년 최저시급 ' + won(min) + '보다 낮습니다.');
     if (errors.length) return { errors, warnings, weekly, text: '' };
+    if (!c.employer_biz_no) warnings.push('사업자번호가 비어 있습니다. 「직원」 탭의 사업자 정보에서 등록해 주세요.');
     const employer = c.employer_name.trim(), worker = c.worker_name.trim(), insurance = (c.insurance || []).join(', ');
     const text = [
       '근로계약서 (단시간근로자)', '',
@@ -51,7 +52,7 @@ export function createStaffContract(MIN_WAGE) {
       '10. 성실한 이행', '  사업주와 근로자는 근로계약, 취업규칙을 지키고 성실하게 이행한다.', '',
       '11. 그 밖의 사항', '  ' + (String(c.extra || '').trim() || '이 계약에 정하지 않은 사항은 근로기준법 등 관계 법령에 따른다.'), '',
       c.minor ? '[보호자 동의] 보호자 ' + c.guardian_name.trim() + '(' + c.guardian_relation.trim() + ')은 근로자가 이 계약에 따라 근무하는 데 동의한다. 가족관계증명서는 사업장에 따로 갖추어 둔다.\n' : '',
-      '사업주  ' + employer + ' / 대표 ' + c.employer_rep.trim() + ' / ' + c.employer_address.trim() + (c.employer_phone ? ' / ' + c.employer_phone.trim() : ''),
+      '사업주  ' + employer + ' / 대표 ' + c.employer_rep.trim() + ' / ' + c.employer_address.trim() + (c.employer_phone ? ' / ' + c.employer_phone.trim() : '') + (c.employer_biz_no ? ' / 사업자등록번호 ' + c.employer_biz_no : ''),
       '근로자  ' + worker + (c.worker_address ? ' / ' + c.worker_address.trim() : '') + (c.worker_phone ? ' / ' + c.worker_phone.trim() : ''),
     ].filter((line, i, all) => !(line === '' && all[i - 1] === '')).join('\n');
     const signers = [{ role_title: '근로자', signer_name: worker }, ...(c.minor ? [{ role_title: '보호자', signer_name: c.guardian_name.trim() }] : []), { role_title: '사업주', signer_name: c.employer_rep.trim() }];

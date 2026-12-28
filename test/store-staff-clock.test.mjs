@@ -62,3 +62,12 @@ test('clock schema stays closed; the roster owner decides who may manage', () =>
   assert.match(sql, /can_manage_store_user_site\(v_store\)/);
   for (const fn of ['store_clock_admin_snapshot', 'store_clock_qr_rotate', 'store_clock_link_set', 'store_clock_fix']) assert.match(sql.slice(sql.indexOf('function public.' + fn)), /store_staff_require_store\(p_slug\)/);
 });
+
+test('employer: same owner, separate business numbers; contract names the chosen business', () => {
+  const out = C.build(base({ employer_name: '피자마루 목포대점', employer_biz_no: '123-45-67891' }));
+  assert.match(out.text, /피자마루 목포대점 대표/); assert.match(out.text, /사업자등록번호 123-45-67891/); assert.deepEqual(out.warnings, []);
+  assert.match(C.build(base()).warnings.join(), /사업자번호가 비어/);
+  const sql = read('supabase/migrations/20261228060000_store_staff_employers.sql');
+  assert.doesNotMatch(sql, /\d{3}-\d{2}-\d{5}/);
+  for (const fn of ['store_employers_snapshot', 'store_employer_save', 'store_staff_save']) assert.match(sql.slice(sql.indexOf('function public.' + fn)), /store_staff_require_store\(p_slug\)/);
+});
