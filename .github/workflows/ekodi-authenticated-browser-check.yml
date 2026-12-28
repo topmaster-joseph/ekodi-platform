@@ -33,7 +33,7 @@ on:
         # /gongbang/my/ (GONGBANG-STAFF-CANARY-001, owner decision 2026-12-08 option 1): the verifier is made a
         # job-scoped Gongbang staff member, saves a '[EKODI 점검]' reply on the one request the job seeded (id pinned
         # via EKODI_BROWSER_CANARY_TARGET), sees it as the member, then staff role and rows are removed (0 proven).
-        options: ['/mnubiz/members', '/my', '/cgma/admin/member', '/cgma/admin/accounting', '/cgma/admin/accounting?year=2000', '/gongbang/order/', '/gongbang/my/', '/ekodimission/admin/documents', '/ekodichurch/admin/documents', '/cgmurrc/admin/documents', '/ekodimission/admin/activities?activity=261225-christmas-open-table']
+        options: ['/mnubiz/members', '/my', '/cgma/admin/member', '/cgma/admin/accounting', '/cgma/admin/accounting?year=2000', '/gongbang/order/', '/gongbang/my/', '/ekodimission/admin/documents', '/ekodichurch/admin/documents', '/cgmurrc/admin/documents', '/ekodimission/admin/activities?activity=261225-christmas-open-table', '/bbqcg/?view=my']
       device_profile:
         required: true
         type: choice
@@ -137,6 +137,18 @@ jobs:
             -H "Authorization: Bearer $EKODI_VERIFIER_MGMT" -H 'content-type: application/json' --data "$(jq -nc --arg q "$sql" '{query:$q}')")" || { echo 'job-scoped role grant failed'; exit 1; }
           test "$(echo "$out" | jq 'length')" = 1 || { echo "job-scoped role grant matched no $site_key tenant"; exit 1; }
           echo "Job-scoped $site_key site-admin role granted to the system verifier (revoked at job end)."
+      # BBQCG-ADMIN-AUTH-BROWSER-001 (owner approval 2026-12-28 '점검용 계정에도 줘'): the store admin role is read from
+      # tenant_members, so the verifier gets that row (and its registry twin) only for this job. Staff pay data is
+      # readable during the job; page text is never recorded and every write is blocked. Dispatch-only.
+      - name: Grant job-scoped BBQ store-admin role (bbqcg surface only)
+        if: inputs.surface_path == '/bbqcg/?view=my'
+        run: |
+          set -euo pipefail
+          sql="insert into public.site_access_registry(email,site_key,tenant_id,role,status,source,note) select '$VERIFIER_EMAIL','bbqcg',t.id,'tenant_admin','active','ekodi-auth-browser-ephemeral','run $GITHUB_RUN_ID read-only browser proof; auto-revoked' from public.tenants t where t.slug='bbqcg' on conflict (email,site_key,tenant_id,role) do update set status='active',source=excluded.source,note=excluded.note,updated_at=now(); insert into public.tenant_members(tenant_id,user_id,role,status) select t.id,u.id,'tenant_admin','active' from public.tenants t, auth.users u where t.slug='bbqcg' and lower(u.email)='$VERIFIER_EMAIL' on conflict (tenant_id,user_id,role) do update set status='active' returning 1 as granted;"
+          out="$(curl -sS --fail --max-time 30 -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $EKODI_VERIFIER_MGMT" -H 'content-type: application/json' --data "$(jq -nc --arg q "$sql" '{query:$q}')")" || { echo 'BBQ role grant failed'; exit 1; }
+          test "$(echo "$out" | jq 'length')" = 1 || { echo 'BBQ role grant matched no tenant'; exit 1; }
+          echo 'Job-scoped BBQ store-admin role granted to the system verifier (revoked at job end).'
       - name: Seed Gongbang staff reply (gongbang canary only)
         if: inputs.surface_path == '/gongbang/order/'
         run: |
@@ -214,10 +226,14 @@ jobs:
               # 상인회 수입·지출: the server must answer role=manager for a site admin (화면 표시 '총무 관리'),
               # and the ledger table must render. No save is attempted; every write is blocked by the worker.
               actions='[{"type":"waitFor","selector":"#cgmaAccPanel","timeoutMs":25000},{"type":"waitFor","selector":"#pageTitle .cgma-acc-role","timeoutMs":10000},{"type":"assertText","text":"총무 관리"},{"type":"waitFor","selector":".cgma-acc-table","timeoutMs":15000},{"type":"assertText","text":"수입"},{"type":"snapshot"}]';;
+            /bbqcg/\?view=my)
+              # BBQCG-ADMIN-AUTH-BROWSER-001: 비비큐 매장 관리자 — 로그인 → 사이트관리 탭 묶음 → 각 탭 내용이 실제로 뜨는지. 읽기만.
+              mutation_policy=bbqcg-admin-read
+              actions='[{"type":"waitFor","selector":".ekodi-mypage","timeoutMs":15000},{"type":"goto","path":"/bbqcg/?view=my&tab=site&admin=overview"},{"type":"waitFor","selector":".ekodi-admin-hub__group","timeoutMs":15000},{"type":"assertText","text":"마케팅 AI"},{"type":"assertText","text":"매장업무"},{"type":"snapshot"},{"type":"goto","path":"/bbqcg/admin/overview?embed=my"},{"type":"waitFor","selector":"#mainPanel .bbq-home-links","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/bbqcg/admin/staff?embed=my"},{"type":"waitFor","selector":"#mainPanel .staff-tabs","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/bbqcg/admin/marketing?embed=my"},{"type":"waitFor","selector":"#mainPanel .store-promo .m-promo-head","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/bbqcg/admin/publishing?embed=my"},{"type":"waitFor","selector":"#mainPanel [data-cct-tab]","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/bbqcg/admin/work?embed=my"},{"type":"waitFor","selector":"#mainPanel #bbqcgHandbook","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/bbqcg/admin/delivery?embed=my"},{"type":"waitFor","selector":"#mainPanel #bbqApps","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/bbqcg/admin/menu?embed=my"},{"type":"waitFor","selector":"#mainPanel [data-panel-tab]","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/bbqcg/admin/mobile?embed=my"},{"type":"waitFor","selector":"#mainPanel .m-console","timeoutMs":15000},{"type":"snapshot"}]';;
             *) echo 'surface not allowlisted'; exit 1;;
           esac
           jq -n --arg p "$SURFACE" --arg d "$DEVICE" --argjson a "$actions" --arg id "auth-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$DEVICE" --arg mp "$mutation_policy" \
-            '{taskId:$id,path:$p,deviceProfile:$d,allowMutation:false,authenticated:true,mutationPolicy:$mp,timeoutMs:90000,actions:$a}' > artifacts/auth-browser-task.json
+            '{taskId:$id,path:$p,deviceProfile:$d,allowMutation:false,authenticated:true,mutationPolicy:$mp,timeoutMs:120000,actions:$a}' > artifacts/auth-browser-task.json
       - name: Run EKODI authenticated browser
         env:
           EKODI_BROWSER_TASK_FILE: artifacts/auth-browser-task.json
@@ -250,6 +266,17 @@ jobs:
             -H "Authorization: Bearer $EKODI_VERIFIER_MGMT" -H 'content-type: application/json' --data "$(jq -nc --arg q "$sql" '{query:$q}')")" || { echo '::error::gongbang cleanup failed'; exit 1; }
           test "$(echo "$out" | jq -r '.[0].remaining')" = 0 || { echo '::error::gongbang verifier rows remain'; exit 1; }
           echo 'Gongbang verifier rows and job-scoped staff role removed; 0 remain.'
+      # Runs on every surface, so a later run also clears a role left behind by a killed runner.
+      - name: Revoke BBQ store-admin role
+        if: always()
+        run: |
+          set -euo pipefail
+          test -n "${EKODI_VERIFIER_MGMT:-}" || exit 0
+          sql="delete from public.tenant_members m using public.tenants t, auth.users u where m.tenant_id=t.id and m.user_id=u.id and t.slug='bbqcg' and lower(u.email)='$VERIFIER_EMAIL'; select count(*)::int as remaining from public.tenant_members m join public.tenants t on t.id=m.tenant_id join auth.users u on u.id=m.user_id where t.slug='bbqcg' and lower(u.email)='$VERIFIER_EMAIL';"
+          out="$(curl -sS --fail --max-time 30 -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $EKODI_VERIFIER_MGMT" -H 'content-type: application/json' --data "$(jq -nc --arg q "$sql" '{query:$q}')")" || { echo '::error::BBQ role revoke failed'; exit 1; }
+          test "$(echo "$out" | jq -r '.[0].remaining')" = 0 || { echo '::error::BBQ role remains'; exit 1; }
+          echo 'BBQ store-admin role revoked; 0 remain.'
       - name: Revoke job-scoped site-admin role
         if: always()
         run: |

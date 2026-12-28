@@ -93,8 +93,19 @@ export function visibleFailureMarkers(text){
 // enforces the same rule for the verifier account, so a wrong click cannot reach a real year.
 export const CGMA_ACCOUNTING_CANARY_POLICY='cgma-accounting-canary-2000';
 const CGMA_ACCOUNTING_API='/storage/api/control/storage/google/cheonggye-accounting';
+// BBQCG-ADMIN-AUTH-BROWSER-001 (소유자 승인 2026-12-28): 비비큐 매장 관리 화면 로그인 점검. 이 점검에서만, 비비큐 매장의
+// STABLE 조회 함수(쓰기 없음, pg_proc 확인)만 통과한다. 근무·급여·계약 저장은 모두 차단된다.
+export const BBQCG_ADMIN_READ_POLICY='bbqcg-admin-read';
+export const BBQCG_ADMIN_READ_RPCS=Object.freeze(['store_operating_space_snapshot','business_os_store_admin_snapshot','store_delivery_platform_admin_snapshot','delivery_commerce_admin_snapshot','store_user_site_admin_snapshot_v3','store_staff_year_snapshot','store_clock_admin_snapshot','store_employers_snapshot']);
+function isAllowedBbqcgAdminRead(method,u,body){
+  if(method!=='POST'||u.origin!==AUTH_SUPABASE_ORIGIN||u.search) return false;
+  const m=u.pathname.match(/^\/rest\/v1\/rpc\/([a-z0-9_]+)$/);
+  if(!m||!BBQCG_ADMIN_READ_RPCS.includes(m[1])) return false;
+  try{const b=JSON.parse(String(body||''));return (b.p_slug??b.p_operating_slug??b.p_workspace_key)==='bbqcg';}catch{return false;}
+}
 export function isAllowedCanaryMutation(policy,method,rawUrl,body){
   let u; try{u=new URL(String(rawUrl||''));}catch{return false;}
+  if(policy===BBQCG_ADMIN_READ_POLICY) return isAllowedBbqcgAdminRead(method,u,body);
   if(policy===GONGBANG_REQUEST_CANARY_POLICY) return isAllowedGongbangCanary(method,u,body);
   if(policy===GONGBANG_STAFF_CANARY_POLICY) return isAllowedGongbangStaffCanary(method,u,body);
   if(policy!==CGMA_ACCOUNTING_CANARY_POLICY) return false;
@@ -127,7 +138,7 @@ function isAllowedGongbangStaffCanary(method,u,body){
   return data&&!Array.isArray(data)&&Object.keys(data).sort().join(',')==='staff_note,status'&&REQUEST_STATUSES.has(data.status)
     &&typeof data.staff_note==='string'&&data.staff_note.startsWith(GONGBANG_CANARY_MARKER)&&data.staff_note.length<=200;
 }
-const MUTATION_POLICIES=new Set([CGMA_ACCOUNTING_CANARY_POLICY,GONGBANG_REQUEST_CANARY_POLICY,GONGBANG_STAFF_CANARY_POLICY]);
+const MUTATION_POLICIES=new Set([CGMA_ACCOUNTING_CANARY_POLICY,GONGBANG_REQUEST_CANARY_POLICY,GONGBANG_STAFF_CANARY_POLICY,BBQCG_ADMIN_READ_POLICY]);
 const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 function isAllowedGongbangCanary(method,u,body){
   if(u.origin!==AUTH_SUPABASE_ORIGIN||u.pathname!=='/rest/v1/gongbang_requests') return false;
@@ -503,7 +514,7 @@ export async function runTask(rawTask, options={}){
     if(quotaCircuit) return route.abort('blockedbyclient'); // CF-QUOTA-001: stop new production requests
     if(!task.allowMutation && !['GET','HEAD','OPTIONS'].includes(method)){
       // EKODI-AUTH-BROWSER-001: only Supabase auth calls and allowlisted read RPCs may pass.
-      if(!(isAllowedCanaryMutation(task.mutationPolicy,method,req.url(),req.postData()) || (method==='POST' && ((task.authenticated && (isAllowedAuthenticatedPost(req.url()) || isAllowedAuthenticatedGatewayPost(req.url(),requestBodyText(req)))) || isAllowedPublicReadPost(req.url()))))){
+      if(!(isAllowedCanaryMutation(task.mutationPolicy,method,req.url(),requestBodyText(req)) || (method==='POST' && ((task.authenticated && (isAllowedAuthenticatedPost(req.url()) || isAllowedAuthenticatedGatewayPost(req.url(),requestBodyText(req)))) || isAllowedPublicReadPost(req.url()))))){
         // ACTIVITY-ROSTER-AUTH-BROWSER-002: 막힌 요청의 경로·조회 함수 이름·본문 길이만 남긴다(본문 내용은 남기지 않음).
         let blockedPath='',blockedRpc='',bodyLength=-1;
         try{blockedPath=clean(new URL(req.url()).pathname,200);}catch{}
