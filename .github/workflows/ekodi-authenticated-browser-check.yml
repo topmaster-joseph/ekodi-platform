@@ -178,8 +178,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p artifacts
-          mutation_policy=''
           start_path="$SURFACE"
+          mutation_policy=''
           case "$SURFACE" in
             /mnubiz/members)
               # 준회원 verifier: own profile form must render; member directory must stay hidden.
