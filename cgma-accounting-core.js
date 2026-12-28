@@ -16,12 +16,11 @@ export const LEGACY_CARRY = '이월금';
 // 예비비 = 수입예산 합계 − (예비비를 뺀) 지출예산 합계. 저장된 예비비 금액은 쓰지 않고, 예비비 줄이 없는 해에는 차이가 있으면 줄을 만든다.
 export const RESERVE = '예비비';
 export const RESERVE_BASIS = '자동: 수입예산 합계 − 다른 지출예산 합계';
-// 2026-12-19 회장 결정: 회비 수입은 12월~다음 해 11월 기준(12월에 내는 회비는 다음 해 회비), 그 밖의 수입·지출은 1~12월 기준.
-export const isFeeCategory = name => /회비/.test(String(name ?? ''));
+// 2026-12-28 회장 지시: 수입·지출 모두 회계연도는 전년 12월 1일 ~ 그해 11월 30일(이전 2026-12-19 결정: 회비만 12월~다음 해 11월).
+// 연말에 남은 돈을 넘기는 '차년도 이월금' 줄은 날짜와 상관없이 그 장부에 둔다.
+export const fiscalYearOf = date => { const m = /^(20\d{2})-(\d{2})/.exec(String(date)); return m ? String(Number(m[1]) + (m[2] === '12' ? 1 : 0)) : ''; };
 export function ledgerYearFor({ date = '', kind = '', category = '' } = {}) {
-  const year = String(date).slice(0, 4);
-  if (!/^20\d{2}$/.test(year)) return '';
-  return kind === '수입' && isFeeCategory(category) && String(date).slice(5, 7) === '12' ? String(Number(year) + 1) : year;
+  return kind === '이월' || String(category).trim() === CARRY_OUT ? (/^20\d{2}/.exec(String(date))?.[0] || '') : fiscalYearOf(date);
 }
 export const isCarryIn = name => { const v = String(name ?? '').trim(); return v === CARRY_IN || v === LEGACY_CARRY; };
 // 다음 해로 넘길 금액: 장부 잔액 + 이미 '차년도 이월금'으로 지출 처리한 금액
@@ -165,7 +164,7 @@ export function summarize(entries = [], budget = { items: [] }) {
 export function withFeeYearCheck(summary, entries = [], year = '') {
   const off = entries.filter(entry => entry.direction !== 'opening' && ledgerYearFor(entry) && ledgerYearFor(entry) !== String(year));
   if (!off.length) return summary;
-  return { ...summary, checks:[...summary.checks, { code:'LEDGER_YEAR', message:`회비는 12월~다음 해 11월, 그 밖의 수입·지출은 1~12월 기준입니다. ${year}년 장부에 맞지 않는 거래 ${off.length}건이 있습니다(12월 회비는 다음 해 장부).` }] };
+  return { ...summary, checks:[...summary.checks, { code:'LEDGER_YEAR', message:`${year}년 회계연도는 ${Number(year) - 1}년 12월 1일 ~ ${year}년 11월 30일입니다. 이 기간에 맞지 않는 거래 ${off.length}건이 있습니다(12월 거래는 다음 해 장부).` }] };
 }
 
 export function maskAccountNumber(number) {
