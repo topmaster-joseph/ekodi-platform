@@ -111,7 +111,10 @@ test('mutations are rejected; HEAD and assets preserve the same chrome and respo
   assert.match(css,/@media\(max-width:820px\)/);
   assert.match(js,/preventDefault\(\)/);
   assert.match(js,/qo-summary/);
-  assert.doesNotMatch(js,/fetch\(|sendBeacon\(|\/api\/checkout|paymentKey/);
+  // Table orders go only to the owner-approved store board (STORE-TABLE-ORDERS-001); checkout stays closed.
+  assert.equal((js.match(/fetch\(/g)||[]).length,1);
+  assert.match(js,/rest\/v1\/rpc\/'\+name/);
+  assert.doesNotMatch(js,/sendBeacon\(|\/api\/checkout|paymentKey/);
   assert.match(js,/toLocaleString\('ko-KR'\)/);
   const space=await readFile(new URL('../space-worker.js',import.meta.url),'utf8');
   assert.match(space,/if\(url\.pathname==='\/bbqcg\/order'\)/);

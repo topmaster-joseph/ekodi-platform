@@ -18,6 +18,7 @@ import { isModuAiStatusPath, routeModuAiStatus } from './modu-ai-status-route.js
 import { isPillarsPath, routePillars } from './pillars-route.js';
 import { isCheckinPath, routeCheckin } from './checkin-route.js';
 import { isStoreClockPath, routeStoreClock } from './store-clock-route.js';
+import { isStoreTableOrdersPath, routeStoreTableOrders } from './store-table-orders-route.js';
 import { withAdminEmbed } from './admin-embed-policy.js';
 import { isMinutesPagePath, routeMinutesPage } from './workspace-minutes-page.js';
 import { isChurchesPath, routeChurches } from './churches-route.js';
@@ -637,6 +638,8 @@ async function routePlatform(request,env,ctx){
     if(host===PUBLIC_HOST&&isCheckinPath(url.pathname))return routeCheckin(request);
     // 매장 QR 출퇴근(STORE-STAFF-CLOCK-001): 직원 휴대폰 화면. 기록과 권한은 데이터베이스 함수가 확인한다.
     if(host===PUBLIC_HOST&&isStoreClockPath(url.pathname))return routeStoreClock(request);
+    // 테이블 QR 주문 접수(STORE-TABLE-ORDERS-001): 매장 화면. 권한은 데이터베이스 함수가 확인한다.
+    if(host===PUBLIC_HOST&&isStoreTableOrdersPath(url.pathname))return routeStoreTableOrders(request);
     // BBQ 전용 마케팅 화면은 마이페이지 사이트관리 탭 하나다(전에는 이 주소가 다른 매장의 공통 페이지를 열었다).
     if(host===PUBLIC_HOST&&/^\/bbqcg\/marketing\/?$/i.test(url.pathname)&&['GET','HEAD'].includes(request.method))return new Response(null,{status:302,headers:{location:'https://ekodi.kr/bbqcg/?view=my&tab=site&admin=marketing','cache-control':'no-store','x-content-type-options':'nosniff'}});
     if(host===PUBLIC_HOST&&isPillarsPath(url.pathname)){const pillars=await routePillars(request);return injectEkodiShell(pillars,'ekodi','public');}

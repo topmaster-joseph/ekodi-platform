@@ -1,10 +1,10 @@
 // Generic, read-only QR menu ordering surface for EKODI restaurant storefronts.
-// Customers pick items, see the total and hand the order to the store by phone
-// or by showing the order sheet at the counter. No payment, no server-side
-// order mutation and no notifications happen here: real checkout needs a
-// merchant-specific, server-verified payment adapter and must not be toggled on
-// from this module.
+// Customers pick items, see the total and hand the order to the store by phone or by showing the order sheet.
+// While the store has its order board open (STORE-TABLE-ORDERS-001) they can also send the order to it.
+// No payment happens here: real checkout needs a merchant-specific, server-verified payment adapter and
+// must not be toggled on from this module.
 import { groupStoreMenu } from './store-menu-groups.js';
+import { storeTableOrderGuestJs, storeTableOrderGuestCss } from './store-table-order-guest.js';
 
 export const STORE_QR_ORDER_REAL_PAYMENT_ENABLED = false;
 export const STORE_QR_ORDER_STORES = Object.freeze({
@@ -15,7 +15,7 @@ export const STORE_QR_ORDER_STORES = Object.freeze({
     aliases: { '클래식': '클래식(L)' }
   })
 });
-export const STORE_QR_ORDER_ASSET_VERSION = '20261228d';
+export const STORE_QR_ORDER_ASSET_VERSION = '20261228e';
 // Bank transfer details shown until online payment is approved. Only fill these
 // with details confirmed by the store owner; never guess an account number.
 // Env override: STORE_DEPOSIT_<SLUG> = "은행|계좌번호|예금주".
@@ -177,7 +177,7 @@ const storeOrderPageCss = String.raw`:root{color-scheme:light}*{box-sizing:borde
 html[data-store-order][data-store-order] body{background:#fbf8f2!important}@media(prefers-color-scheme:dark){html[data-store-order][data-store-order] body{background:#0f1512!important}}
 `;
 export function storeQrOrderCss() {
-  return new Response(storeOrderPageCss + storeOrderComponentCss, { headers: { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff' } });
+  return new Response(storeOrderPageCss + storeOrderComponentCss + storeTableOrderGuestCss, { headers: { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff' } });
 }
 
 export const storeOrderClientJs = String.raw`(()=>{'use strict';
@@ -207,7 +207,8 @@ function sheet(){const r=render();if(!r.items)return '';const head=summary.datas
 document.getElementById('qo-copy')?.addEventListener('click',async()=>{const t=sheet();if(!t){say('메뉴를 먼저 담아 주세요.');return}try{await navigator.clipboard.writeText(t);say('주문서를 복사했습니다.')}catch{say('복사하지 못했습니다. 화면을 보여 주세요.')}});
 document.getElementById('qo-copy-account')?.addEventListener('click',async e=>{try{await navigator.clipboard.writeText(e.currentTarget.dataset.account);say('계좌번호를 복사했습니다.')}catch{say('복사하지 못했습니다.')}});
 document.getElementById('qo-clear')?.addEventListener('click',()=>{qty.clear();from='';showTable();render();save();say('주문서를 비웠습니다.')});
-showTable();render();})();`;
+showTable();render();
+` + storeTableOrderGuestJs + '})();';
 export function storeQrOrderScript() {
   return new Response(storeOrderClientJs, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff' } });
 }
