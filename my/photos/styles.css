@@ -45,3 +45,11 @@ body.my-subpage .ph-main :is(li,dd) a:not(.primary,.ghost){color:#1f3c88}
 body.my-subpage .ph-main .ph-albums li{background:#fff}
 body.my-subpage .ph-grid .ph-open img{width:100%!important;height:100%!important;max-width:none;object-fit:cover}
 body.my-subpage .ph-grid .ph-open{position:absolute!important;inset:0;width:100%!important;height:100%!important;max-height:none!important;padding:0!important}
+/* EKODI-PHOTO-003: 업로드 중 안내 */
+.ph-working{position:fixed;z-index:2147482000;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(440px,calc(100vw - 24px));box-sizing:border-box;display:flex;gap:12px;align-items:center;padding:14px 16px;border-radius:14px;background:#1f3c88;box-shadow:0 10px 30px rgba(15,30,70,.35)}
+.ph-working>div{flex:1;min-width:0;display:grid;gap:6px}
+body.my-subpage .ph-main .ph-working :is(strong,small){color:#fff;line-height:1.4;word-break:keep-all}
+.ph-working progress{width:100%;height:8px;accent-color:#fff}
+.ph-spin{flex:none;width:28px;height:28px;box-sizing:border-box;border:4px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:ph-spin .9s linear infinite}
+@keyframes ph-spin{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.ph-spin{animation:none}}

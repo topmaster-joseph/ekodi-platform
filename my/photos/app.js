@@ -9,6 +9,13 @@ const selected=new Set();
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const authUrl=new URL('https://ekodi.kr/auth/?site=my');authUrl.searchParams.set('return_to','https://ekodi.kr/photos');$('loginLink').href=authUrl.toString();
 function note(text,kind=''){$('notice').textContent=text;$('notice').className='ph-status'+(kind?' '+kind:'')}
+// 올리거나 저장하는 동안 화면 아래에 고정해 보여 준다(스크롤 위치와 상관없이 보임). total 이 없으면 움직이는 막대만.
+function working(text,done=0,total=0){
+  $('workingText').textContent=text;const bar=$('workingBar');
+  if(total){bar.max=total;bar.value=done}else bar.removeAttribute('value');
+  $('working').hidden=!text;document.querySelectorAll('[data-import],[data-upload]').forEach(b=>{b.disabled=Boolean(text)});
+}
+addEventListener('beforeunload',e=>{if(!$('working').hidden)e.preventDefault()});
 async function handoff(){
   if(!location.hash.includes('ekodi_token'))return;
   const p=new URLSearchParams(location.hash.slice(1)),token=p.get('ekodi_token');
@@ -74,7 +81,7 @@ async function loadPhotos(reset){
 }
 function renderSelect(){$('selectBar').hidden=!selected.size;$('selectCount').textContent=`${selected.size}장 선택`;$('removeFromAlbum').hidden=!$('albumFilter').value;$('addToAlbum').disabled=!state.albums.length}
 async function view(p,date){$('viewerImage').removeAttribute('src');$('viewerInfo').textContent=date;$('viewer').showModal();$('viewerImage').alt=`${date} 사진`;$('viewerImage').src=await image(p.id,'full')}
-async function exclusive(run){if(busy){note('진행 중인 작업이 끝난 뒤 다시 눌러 주세요.');return}busy=true;try{await run()}catch(e){report(e)}finally{busy=false}}
+async function exclusive(run){if(busy){note('진행 중인 작업이 끝난 뒤 다시 눌러 주세요.');return}busy=true;try{await run()}catch(e){report(e)}finally{busy=false;working('')}}
 const chunks=(list,n)=>Array.from({length:Math.ceil(list.length/n)},(_,i)=>list.slice(i*n,(i+1)*n));
 
 async function importGoogle(popup){
@@ -93,7 +100,8 @@ async function importGoogle(popup){
 }
 async function saveChosen(sessionId){
   const sum={added:0,duplicate:0,skippedVideo:0,failed:0};let done=false;
-  while(!done){const r=await api(`/import/${sessionId}`,'POST');for(const k in sum)sum[k]+=r[k];done=r.done;note(`사진을 저장하고 있습니다. ${sum.added}장 저장됨`)}
+  note('');working('업로드 중 · 구글 포토 사진을 저장하고 있습니다');
+  while(!done){const r=await api(`/import/${sessionId}`,'POST');for(const k in sum)sum[k]+=r[k];done=r.done;working(`업로드 중 · ${sum.added}장 저장됨`)}
   await finish(sum);
 }
 async function finish(sum){
@@ -104,9 +112,9 @@ async function shrink(bitmap,max,quality){const r=Math.min(1,max/Math.max(bitmap
 // 서버의 요청 크기 한도(2MB) 아래로 화질을 단계적으로 낮춘다.
 async function shareCopy(bitmap){for(const [max,q] of [[3072,.86],[2560,.82],[2048,.78],[1600,.7]]){const b=await shrink(bitmap,max,q);if(b.size<=1700*1024)return b}throw new Error('사진이 너무 큽니다.')}
 async function uploadFiles(files){
-  const sum={added:0,duplicate:0,skippedVideo:0,failed:0};let n=0;
+  const sum={added:0,duplicate:0,skippedVideo:0,failed:0};let n=0;note('');
   for(const file of files){
-    note(`휴대폰 사진을 올리고 있습니다. ${++n}/${files.length}`);
+    working(`업로드 중 · ${files.length}장 중 ${++n}번째`,n-1,files.length);
     if(file.type.startsWith('video/')){sum.skippedVideo++;continue}
     try{
       // 다시 그려서 저장하므로 촬영 위치 정보가 서버로 가지 않는다.
