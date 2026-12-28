@@ -365,6 +365,25 @@
         "rollbackVerify": false
       },
       {
+        "url": "https://ekodi.kr/api/local-operations/cheonggye/projects/forest",
+        "statuses": [
+          404
+        ],
+        "redirect": "manual",
+        "expect": [
+          "REGIONAL_PUBLICATION_PRIVATE",
+          "서비스 비공개"
+        ],
+        "headerExpect": [
+          "x-ekodi-route: regional-private-hold",
+          "x-ekodi-region-publication: private-owner-release-required",
+          "x-robots-tag: noindex",
+          "cache-control: private, no-store",
+          "x-content-type-options: nosniff"
+        ],
+        "rollbackVerify": false
+      },
+      {
         "url": "https://ekodi.kr/api/local-operations/cheonggye/modules/directory/admin",
         "statuses": [
           401

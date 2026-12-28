@@ -12,9 +12,8 @@ import {
 } from '../region-publication-hold.js';
 
 const root='https://ekodi.kr';
-const publicPaths=['/cheonggye','/cheonggye/','/cgpass','/cgpass/','/cheonggyepass','/cheonggye/pass','/cheonggye/region-tabs-ui.js','/cheonggye/local-region-module-public.js',...localRegionBySlug('cheonggye').modules.map(x=>x.publicPath).filter(x=>x!=='/cheonggye/forest')];
-// Owner-approved release (2026-12-07, #11367): only the 국민의숲 project surface is public.
-const ownerReleasedPaths=['/cheonggye/forest','/cheonggye/forest/map','/cheonggye/local-region-forest-public.js'];
+const publicPaths=['/cheonggye','/cheonggye/','/cgpass','/cgpass/','/cheonggyepass','/cheonggye/pass','/cheonggye/region-tabs-ui.js','/cheonggye/local-region-module-public.js',...localRegionBySlug('cheonggye').modules.map(x=>x.publicPath),'/cheonggye/forest/map','/cheonggye/local-region-forest-public.js'];
+// 2026-12-28 owner decision: the 국민의숲 release (2026-12-07, #11367) is withdrawn; no exception remains.
 const adminPaths=['/cgma','/cgma/','/cgma/admin','/cheonggye/admin','/cheonggye/admin/access','/cheonggye/admin/directory','/cheonggye/admin/pass','/cgpass/admin','/cgpass/admin/vendors','/cheonggyepass/admin','/cheonggye/local-region-admin-auth.js','/cheonggye/local-region-module-admin.js','/cheonggye/local-region-operations-admin.js','/cheonggye/local-region-forest-admin.js','/cheonggye/cheonggyepass-vendor-intake-ui.js'];
 
 test('owner-approved release is mandatory: public regional pages are unavailable',async()=>{
@@ -44,13 +43,12 @@ test('CGMA and region/pass operator administration remain separated and routable
   }
   assert.equal(isPublicDiscoveryPath('/cgma'),true);
   assert.equal(isCheonggyeUnreleasedPublicPath('/cgpass-other'),false);
-  for(const path of ownerReleasedPaths)assert.equal(isCheonggyeUnreleasedPublicPath(path),false,path);
   assert.equal(isCheonggyeUnreleasedPublicPath('/cheonggyepassion'),false);
   assert.equal(isCheonggyeUnreleasedPublicPath('/cheonggyeother'),false);
 });
 
 test('public regional ledger GET API is withheld while authenticated admin API keeps normal guards',async()=>{
-  for(const path of ['/api/local-operations/cheonggye/modules/directory','/api/local-operations/cheonggye/modules/commerce','/api/local-operations/cheonggye/projects/other']){
+  for(const path of ['/api/local-operations/cheonggye/modules/directory','/api/local-operations/cheonggye/modules/commerce','/api/local-operations/cheonggye/projects/other','/api/local-operations/cheonggye/projects/forest','/api/local-operations/cheonggye/projects/forest/parcels']){
     assert.equal(isCheonggyeUnreleasedPublicApi(path,'GET'),true);
     const response=cheonggyePublicApiHoldResponse(new Request(root+path));
     assert.equal(response?.status,404);
@@ -60,8 +58,6 @@ test('public regional ledger GET API is withheld while authenticated admin API k
     ['/api/local-operations/cheonggye/modules/directory/admin','GET'],
     ['/api/local-operations/cheonggye/modules/directory/actions','POST'],
     ['/api/local-operations/cheonggye/projects/forest/admin','GET'],
-    ['/api/local-operations/cheonggye/projects/forest','GET'],
-    ['/api/local-operations/cheonggye/projects/forest/parcels','GET'],
     ['/api/local-operations/cheonggye/operators','GET'],
     ['/api/local-operations/cheonggye/modules/directory','POST'],
     ['/api/local-operations/another/modules/directory','GET']
@@ -84,7 +80,7 @@ test('router enforces hold before site publication, redirects, and regional page
 test('deploy canaries enforce noindex private holds on every regional public route',async()=>{
   const manifest=JSON.parse(await readFile(new URL('../deploy/manifests/shared-site.worker.json',import.meta.url),'utf8'));
   const byUrl=new Map(manifest.worker.requests.map(x=>[x.url,x]));
-  const protectedPaths=['/cheonggyepass',...publicPaths.filter(x=>!x.endsWith('/local-region-module-public.js')&&!x.endsWith('/local-region-forest-public.js'))];
+  const protectedPaths=['/cheonggyepass',...publicPaths.filter(x=>!x.endsWith('/local-region-module-public.js')&&!x.endsWith('/local-region-forest-public.js')&&x!=='/cheonggye/forest/map')];
   for(const path of new Set(protectedPaths)){
     const probe=byUrl.get(root+path);
     if(!probe&&path.endsWith('/'))continue;
@@ -110,8 +106,8 @@ test('sitemap and public registry cannot advertise frozen regional pages',async(
 test('protected release probes require the exact private no-store hold headers',async()=>{
   assert.equal(CHEONGGYE_PUBLICATION_HOLD,true,'regional publication remains owner-approval gated');
   const manifests=[
-    ['shared',new URL('../deploy/manifests/shared-site.worker.json',import.meta.url),12], // /cheonggye/forest owner-released 2026-12-07 (#11367)
-    ['control',new URL('../deploy/manifests/control-api.worker.json',import.meta.url),7]
+    ['shared',new URL('../deploy/manifests/shared-site.worker.json',import.meta.url),13], // /cheonggye/forest private again 2026-12-28
+    ['control',new URL('../deploy/manifests/control-api.worker.json',import.meta.url),8]
   ];
   for(const [label,file,count] of manifests){
     const manifest=JSON.parse(await readFile(file,'utf8'));
