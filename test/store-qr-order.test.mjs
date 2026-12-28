@@ -188,3 +188,16 @@ test('order page ends with the store\'s own footer instead of the generic platfo
   assert.ok(html.indexOf('</main>') < html.indexOf('<footer') && html.indexOf('</footer>') < html.indexOf('class="qo-bar"'));
   assert.match(await storeQrOrderCss().text(), /\.qo-foot\{/);
 });
+
+test('order sheet lets a guest change tables and never claims an unverified payment', async () => {
+  const { renderStoreOrderSummary, storeOrderClientJs, STORE_TABLE_COUNT } = await import('../store-qr-order.js');
+  assert.equal(STORE_TABLE_COUNT, 12);
+  const html = renderStoreOrderSummary({ storeName: '매장', table: '3' });
+  assert.equal((html.match(/<option /g) || []).length, 13);
+  assert.match(html, /<option value="3" selected>테이블 3/);
+  assert.match(html, /<strong>결제확인<\/strong><span>매장 직원 확인 전<\/span>/);
+  assert.match(renderStoreOrderSummary({ storeName: '매장', table: 'A3' }), /<option value="A3" selected>/);
+  assert.match(storeOrderClientJs, /\[결제확인\] 매장 직원 확인 전/);
+  assert.match(storeOrderClientJs, /자리 이동/);
+  assert.doesNotMatch(storeOrderClientJs, /결제 ?완료|fetch\(|sendBeacon/);
+});
