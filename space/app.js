@@ -22,9 +22,9 @@ function publicHours(hours){if(!hours||typeof hours!=='object')return {display:'
 function publicWon(value){return value==null?'가격은 주문채널에서 확인':won(value)}
 async function renderPublicStorefront(slug){
   show('publicStorefront',true);show('internalShell',false);
-  let data={slug,name:'요거트퍼플 목포대점',address:'전남 무안군 청계면 승달산길 37-1',phone:'061-453-8295',business_hours:{display:'11:00–22:00',note:'휴무·마감시간은 전화 확인'},channels:[],menu:[]};
+  let data={slug,name:'요거트퍼플 목포대점',address:'전남광주통합특별시 무안군 청계면 승달산길 37-1',phone:'061-453-8295',business_hours:{display:'11:00–22:00',note:'휴무·마감시간은 전화 확인'},channels:[],menu:[]};
   try{const response=await fetch(`/_ekodi/space/storefront.json?slug=${encodeURIComponent(slug)}`,{cache:'no-store'});if(response.ok){const live=await response.json();if(live&&typeof live==='object')data={...data,...live}}}catch(error){console.warn('public storefront fallback',error)}
-  const address=String(data.address||'전남 무안군 청계면 승달산길 37-1');const phone=String(data.phone||'061-453-8295');const phoneHref='tel:'+phone.replace(/[^0-9+]/g,'');const hours=publicHours(data.business_hours);
+  const address=String(data.address||'전남광주통합특별시 무안군 청계면 승달산길 37-1');const phone=String(data.phone||'061-453-8295');const phoneHref='tel:'+phone.replace(/[^0-9+]/g,'');const hours=publicHours(data.business_hours);
   $('publicAddress').textContent=address;$('publicPhone').textContent=phone;$('publicHours').textContent=hours.display;$('publicHoursNote').textContent=hours.note;$('heroPhone').href=phoneHref;$('phoneLink').href=phoneHref;$('stripPhone').href=phoneHref;$('mobilePhone').href=phoneHref;
   const mapHref='https://map.naver.com/p/search/'+encodeURIComponent(address+' 요거트퍼플 목포대점');$('mapLink').href=mapHref;$('mobileMap').href=mapHref;$('mobileMap').target='_blank';$('mobileMap').rel='noopener';
   const channelRows=Array.isArray(data.channels)?data.channels:[];

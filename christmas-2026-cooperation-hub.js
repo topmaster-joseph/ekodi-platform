@@ -36,7 +36,7 @@ const PROGRAMS=[
 export const COOP_TARGETS=Object.freeze([['지역교회','Local churches',10,'곳',''],['지역단체','Local groups',10,'곳',''],['협력상가','Partner shops',20,'곳',''],['개인 봉사자','Volunteers',30,'명',''],['성탄축하 전달','People greeted',1000,'명',''],['사랑나눔','Families supported',30,'가정','']]);
 // Only places whose address the operator has confirmed. Venue "예정" stays unlocated.
 export const COOP_PLACES=Object.freeze([
- {key:'church',ko:'에코디교회',en:'EKODI Church',roleKo:'성탄기념예배 · 12월 25일 11:00',roleEn:'Christmas worship · Dec 25, 11 am',addressKo:'전남 무안군 청계면 백련동1길 17-4',addressEn:'17-4 Baengnyeondong 1-gil, Cheonggye-myeon, Muan-gun, Jeonnam',verified:true},
+ {key:'church',ko:'에코디교회',en:'EKODI Church',roleKo:'성탄기념예배 · 12월 25일 11:00',roleEn:'Christmas worship · Dec 25, 11 am',addressKo:'전남광주통합특별시 무안군 청계면 백련동1길 17-4',addressEn:'17-4 Baengnyeondong 1-gil, Cheonggye-myeon, Muan-gun, Jeonnam-Gwangju Special Metropolitan City',verified:true},
  {key:'table',ko:'비비큐 무안청계점 (예정)',en:'BBQ Muan Cheonggye (planned)',roleKo:'성탄 식탁나눔 · 12월 25일 15:00~17:00',roleEn:'Open table · Dec 25, 3–5 pm',addressKo:'',addressEn:'',verified:false}]);
 const NAV=[['','지역협력','Overview'],['join','협력 신청','Join'],['calendar','공동 일정','Calendar'],['map','성탄활동 지도','Map'],['proposals','활동 제안','Propose'],['sharing','나눔 연결','Sharing'],['stories','활동 이야기','Stories']];
 const base=site=>'/'+(site==='church'?'church':'mission')+'/christmas/2026';

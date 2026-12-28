@@ -914,7 +914,7 @@ test('delivery: church pickup stays free; parcel adds the fixed shipping fee and
   assert.equal(pickup.draft.delivery.recipientPhone, VALID.phone);
   assert.equal(buildOrderDraft({ ...VALID, delivery: { method: 'pickup', address1: '조작된 주소', shippingFee: 9999 } }, PRODUCTS).draft.delivery.address1, CHURCH_PICKUP_ADDRESS);
   assert.equal(pickup.draft.totalAmount, 3600 * 2 + 4500);
-  const parcelBody = { ...VALID, delivery: { method: 'parcel', postalCode: '58554', address1: '전남 무안군 청계면 테스트로 1', address2: '101호' } };
+  const parcelBody = { ...VALID, delivery: { method: 'parcel', postalCode: '58554', address1: '전남광주통합특별시 무안군 청계면 테스트로 1', address2: '101호' } };
   const parcel = buildOrderDraft(parcelBody, PRODUCTS);
   assert.equal(parcel.ok, true, JSON.stringify(parcel.errors));
   assert.equal(parcel.draft.delivery.shippingFee, 3000);
@@ -931,7 +931,7 @@ test('delivery: church pickup stays free; parcel adds the fixed shipping fee and
 
   const env = await openEnvWithProducts();
   const res = await handleRequest(post('/qtin/api/orders', { campaignId: '2026-12', org: 'church', name: '홍길동', phone: '01012345678', privacyConsent: true,
-    delivery: { method: 'parcel', recipientName: '김받음', postalCode: '58554', address1: '전남 무안군 청계면 테스트로 1' },
+    delivery: { method: 'parcel', recipientName: '김받음', postalCode: '58554', address1: '전남광주통합특별시 무안군 청계면 테스트로 1' },
     items: [{ productId: '2026-12:1719304225', quantity: 1 }] }), env, OPEN_NOW);
   const order = await res.json();
   assert.equal(res.status, 201, JSON.stringify(order));
@@ -1229,7 +1229,7 @@ test('guest (비회원) order: no Google login, same server amount, origin + rec
   const cat = await (await handleRequest(new Request('https://ekodi.kr/qtin/api/catalog'), env, OPEN_NOW)).json();
   const pid = cat.products.find(p => p.name.includes('큰글씨')).id;
   const body = { guest: true, campaignId: '2026-12', org: 'mission', name: '비회원', phone: '010-2222-3333', privacyConsent: true,
-    delivery: { method: 'parcel', postalCode: '58556', address1: '전남 무안군 청계면 백련동1길 17-4', address2: '1층' }, items: [{ productId: pid, quantity: 2, price: 1 }] };
+    delivery: { method: 'parcel', postalCode: '58556', address1: '전남광주통합특별시 무안군 청계면 백련동1길 17-4', address2: '1층' }, items: [{ productId: pid, quantity: 2, price: 1 }] };
   const guestReq = (b, origin = 'https://ekodi.kr') => new Request('https://ekodi.kr/qtin/api/orders', { method: 'POST', headers: { 'content-type': 'application/json', ...(origin ? { origin } : {}) }, body: JSON.stringify(b) });
   // cross-origin guest orders are refused
   assert.equal((await handleRequest(guestReq(body, 'https://evil.example'), env, OPEN_NOW)).status, 403);

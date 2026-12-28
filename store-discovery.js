@@ -3,15 +3,15 @@ const esc=(value)=>String(value??'').replace(/[&<>"']/g,(char)=>({'&':'&amp;','<
 export const STORE_DISCOVERY_PROFILES=Object.freeze({
   jadam:Object.freeze({
     aliases:['자담치킨 목포대점','자담치킨 목포대후문','목포대 자담치킨','무안 자담치킨'],
-    localTerms:['국립목포대학교 후문','목포대 후문','전남 무안군 청계면','목포대 맛집','목포대 배달'],
+    localTerms:['국립목포대학교 후문','목포대 후문','전남광주통합특별시 무안군 청계면','목포대 맛집','목포대 배달'],
   }),
   pizzamaru:Object.freeze({
     aliases:['피자마루 목포대점','피자마루 목포대후문','목포대 피자마루','무안 피자마루'],
-    localTerms:['국립목포대학교 후문','목포대 후문','전남 무안군 청계면','목포대 피자','목포대 배달'],
+    localTerms:['국립목포대학교 후문','목포대 후문','전남광주통합특별시 무안군 청계면','목포대 피자','목포대 배달'],
   }),
   yogurt:Object.freeze({
     aliases:['요거트퍼플 목포대점','요거트퍼플 무안목포대점','목포대 요거트퍼플','무안 요거트퍼플'],
-    localTerms:['국립목포대학교 후문','목포대 후문','전남 무안군 청계면','목포대 디저트','목포대 배달'],
+    localTerms:['국립목포대학교 후문','목포대 후문','전남광주통합특별시 무안군 청계면','목포대 디저트','목포대 배달'],
   }),
 });
 
@@ -28,12 +28,12 @@ export function storeOpeningHours(hours){
     openingHoursSpecification:[{'@type':'OpeningHoursSpecification',dayOfWeek:['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'],opens,closes}],
   };
 }
-// "전남 무안군 청계면 승달산길 37-1" → region/locality split so local search can match the town.
+// "전남광주통합특별시 무안군 청계면 승달산길 37-1" → region/locality split so local search can match the town.
 export function storePostalAddress(address){
   const text=clean(address);
   if(!text)return null;
-  const locality=(/([가-힣]+[시군])\s*([가-힣]+[읍면동])?/.exec(text)||[]);
-  return {'@type':'PostalAddress',streetAddress:text,addressRegion:'전라남도',...(locality[1]?{addressLocality:[locality[1],locality[2]].filter(Boolean).join(' ')}:{}),addressCountry:'KR'};
+  const locality=(/([가-힣]+[시군])\s*([가-힣]+[읍면동])?/.exec(text.replace(/^전남광주통합특별시\s*/,''))||[]);
+  return {'@type':'PostalAddress',streetAddress:text,addressRegion:'전남광주통합특별시',...(locality[1]?{addressLocality:[locality[1],locality[2]].filter(Boolean).join(' ')}:{}),addressCountry:'KR'};
 }
 
 export function storeDiscoveryFaq({name,address,phone,hours,category='메뉴',orderProviders=[]}={}){
@@ -96,7 +96,7 @@ export function buildStoreDiscoveryGraph({
     description:clean(description),
     keywords:uniq([...profile.localTerms,brand,category,'메뉴','가격','배달','포장','전화주문']).join(', '),
     servesCuisine:category,
-    areaServed:{'@type':'Place',name:'국립목포대학교 후문 · 전남 무안군 청계면'},
+    areaServed:{'@type':'Place',name:'국립목포대학교 후문 · 전남광주통합특별시 무안군 청계면'},
     brand:{'@type':'Brand',name:clean(brand),...(brandUrl?{url:brandUrl}:{})},
     menu:{'@id':menuId},
     mainEntityOfPage:{'@id':`${pageUrl}#webpage`},

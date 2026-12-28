@@ -273,7 +273,7 @@ export async function renderRestaurantStorefrontPage(request, env, resolved, slu
   const theme = meta.theme;
   const mobileOrder = primaryOrder || '#order';
   const canonical=`https://ekodi.kr/${slug}`;
-  const locationLabel='국립목포대학교 후문 · 전남 무안군 청계면';
+  const locationLabel='국립목포대학교 후문 · 전남광주통합특별시 무안군 청계면';
   const searchDescription=`${locationLabel} ${meta.brand} ${meta.branch}. 메뉴·가격·전화·영업시간·지도와 배달주문 정보를 한 화면에서 확인하세요.`;
   const orderProviders=channels.filter((channel)=>channel.order_url).map((channel)=>channel.display_name||channel.meta.label);
   const entity=buildStoreDiscoveryGraph({

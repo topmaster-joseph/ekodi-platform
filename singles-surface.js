@@ -289,7 +289,7 @@ function singlesMuanInquiryPage(){
  const row=(k,v)=>'<tr><th scope="row">'+k+'</th><td>'+v+'</td></tr>';
  const head=[
   row('수 신','무안군수 (결혼중개업 신고 담당 부서)'),
-  row('질의인','EKODIBIZ (대표 정찬균)<br>사업자등록번호 213-13-01959 · 통신판매업신고 2023-전남무안-0153<br>사업장: 전라남도 무안군 청계면 백련동1길 17-4 건물1층<br>연락처: 010-3501-8542 · <a href="mailto:joseph@ekodibiz.kr">joseph@ekodibiz.kr</a>'),
+  row('질의인','EKODIBIZ (대표 정찬균)<br>사업자등록번호 213-13-01959 · 통신판매업신고 2023-전남무안-0153<br>사업장: 전남광주통합특별시 무안군 청계면 백련동1길 17-4 건물1층<br>연락처: 010-3501-8542 · <a href="mailto:joseph@ekodibiz.kr">joseph@ekodibiz.kr</a>'),
   row('제 목','온라인 교제·만남 커뮤니티 서비스(「에코디 동행」)의 「결혼중개업의 관리에 관한 법률」상 국내결혼중개업 신고 대상 여부 질의')
  ].join('');
  const svc=[

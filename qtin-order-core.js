@@ -17,7 +17,7 @@ export const FULFILLMENT = Object.freeze(['waiting', 'ordered', 'received', 'dis
 // 수령 방법: 교회 일괄 수령(무료) 또는 택배(신청 1건당 고정 배송비).
 export const SHIPPING_FEE = 3000;
 export const DELIVERY_METHODS = Object.freeze({ pickup: '교회에서 받기', parcel: '택배로 받기' });
-export const CHURCH_PICKUP_ADDRESS = '전남 무안군 청계면 백련동1길 17-4, 1층';
+export const CHURCH_PICKUP_ADDRESS = '전남광주통합특별시 무안군 청계면 백련동1길 17-4, 1층';
 export const QTM_ORIGIN = 'https://www.qtm.or.kr';
 
 export function clean(value, max = 500) {

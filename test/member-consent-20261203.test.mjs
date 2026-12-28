@@ -27,9 +27,9 @@ test('profile and marketing are optional: required-only consent succeeds with an
 });
 
 test('selected fields are normalised; invalid phone, future or under-14 birth dates are refused', () => {
-  const ok = buildConsentPayload({ required: allRequired, marketing: { sms: true }, profile: { name: ' 홍길동 ', phone: '010-1234-5678', birth: '1977-10-19', region: '전남 무안군', } }, now);
+  const ok = buildConsentPayload({ required: allRequired, marketing: { sms: true }, profile: { name: ' 홍길동 ', phone: '010-1234-5678', birth: '1977-10-19', region: '전남광주통합특별시 무안군', } }, now);
   assert.equal(ok.ok, true);
-  assert.deepEqual(ok.payload.profile, { name: '홍길동', phone: '01012345678', birth: '1977-10-19', region: '전남 무안군' });
+  assert.deepEqual(ok.payload.profile, { name: '홍길동', phone: '01012345678', birth: '1977-10-19', region: '전남광주통합특별시 무안군' });
   assert.deepEqual(ok.payload.marketing, { push: false, sms: true, email: false });
   assert.equal(buildConsentPayload({ required: allRequired, profile: { phone: '02-123' } }, now).error, 'invalid_phone');
   assert.equal(buildConsentPayload({ required: allRequired, profile: { birth: '2027-01-01' } }, now).error, 'invalid_birth');
