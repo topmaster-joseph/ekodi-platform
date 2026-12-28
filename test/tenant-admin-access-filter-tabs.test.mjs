@@ -16,7 +16,7 @@ for(const [name,source,start,end] of [
     assert.ok(block.length>1000);
     assert.match(block,/\$\('summaryCards'\)\.hidden=true/);
     assert.doesNotMatch(block,/\$\('summaryCards'\)\.innerHTML=/);
-    for(const filter of ["'all','전체 사용자'","'admin','관리자'","'active','활성'","'pre_registered','인증 대기'"]){
+    for(const filter of ["'all','전체 사용자'","'admin','관리자'","'active','활성'",name==='workspace'?"'pre_registered','로그인 전'":"'pre_registered','인증 대기'"]){
       assert.ok(block.includes(filter),filter);
     }
     assert.match(block,/data-member-filter=/);

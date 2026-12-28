@@ -212,7 +212,7 @@ async function resolveRoleAuthority(request,env,{tenantSlug='',fetchCentral=cent
   }
 
   const grant=await env.DB.prepare(`SELECT role, enabled, principal_type, github_username,
-      capabilities_json, denied_capabilities_json, expires_at
+      capabilities_json, denied_capabilities_json, expires_at, last_verified_at
     FROM customer_access_grants
     WHERE tenant_id = ? AND lower(trim(email)) = ?`)
     .bind(tenant.id,normalize(principal.email)).first();
@@ -231,6 +231,12 @@ async function resolveRoleAuthority(request,env,{tenantSlug='',fetchCentral=cent
       }
     }
     return Object.freeze({ok:false,status:403,code:'TENANT_ACCESS_MANAGE_FORBIDDEN'});
+  }
+
+  // 통합로그인으로 확인된 첫 사용을 기록한다. 이 값이 비어 있으면 명단에 계속 「인증 대기」로 보인다(2026-12-28).
+  if(grant.last_verified_at===null){
+    try{await env.DB.prepare('UPDATE customer_access_grants SET last_verified_at=? WHERE tenant_id=? AND lower(trim(email))=? AND last_verified_at IS NULL')
+      .bind(new Date().toISOString(),tenant.id,normalize(principal.email)).run();}catch{/* 표시용 기록이므로 권한 판정을 막지 않는다 */}
   }
 
   return Object.freeze({
