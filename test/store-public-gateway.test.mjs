@@ -24,6 +24,9 @@ test('public guide describes the operating independent sites, BBQ first, and nev
   assert.doesNotMatch(body,/요거트퍼플|YOGURT|href="\/yogurt"/);
   assert.doesNotMatch(body,/세 곳|세 매장|3개 매장/);
   assert.match(body,/두 곳의 맛있는 선택/);
+  // 2026-12-28 소유자 지정 타이틀
+  assert.match(body,/class="wordmark" href="\/cmpmyi">BBQ · 피자마루<\/a>/);
+  assert.match(body,/<title>BBQ · 피자마루 \| 목포대 후문 매장 안내<\/title>/);
   for(const route of ['/bbqcg','/pizzamaru']){
     assert.match(body,new RegExp('href="'+route+'"'),route);
   }
