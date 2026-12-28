@@ -134,3 +134,20 @@ test('pizzamaru first screen mirrors BBQ: menu left, order guide (phone, QR, del
   const source = readFileSync(new URL('../restaurant-storefront.js', import.meta.url), 'utf8');
   assert.match(source, /<div id="order" class="rs-pm-delivery">\$\{delivery\[1\]\}<\/div>/);
 });
+
+test('피자마루 opens on the 인기추천 tab without double counting its rows', async () => {
+  const row = (name, category, base_price, availability = 'available') => ({ name, category, base_price, availability });
+  const html = pizzamaruStoreMenu([row('R 페퍼로니 피자', '레귤러 클래식(R·6조각)', 7900), row('페퍼로니 피자', '클래식(L)', 10900), row('콤비네이션 피자', '클래식(L)', 12900), row('불고기 피자', '클래식(L)', 13900, 'sold_out')]);
+  assert.match(html, /id="pm-store-menu-r0" checked/);
+  assert.match(html, /<label for="pm-store-menu-r0" class="pm-tab-featured">인기추천<small>2<\/small>/);
+  const featured = html.match(/<section class="pm-group pm-featured"[\s\S]*?<\/section>/)[0];
+  assert.ok(featured.indexOf('콤비네이션 피자') < featured.indexOf('페퍼로니 피자'), 'curated order, not price order');
+  assert.match(featured, /12,900원/);
+  assert.doesNotMatch(featured, /불고기/, 'sold-out rows are never recommended');
+  assert.match(html, /목포대점 판매 메뉴 <small>3개<\/small>/);
+  assert.match(html, /전체 보기<small>3<\/small>/);
+  assert.match(storePhotoMenuCss, /\.pm-r-all:checked~\.pm-panels>\.pm-featured\{display:none\}/);
+  assert.doesNotMatch(pizzamaruStoreMenu([row('콜라 500ml', '음료', 1500)]), /인기추천/, 'no empty tab');
+  const css = await restaurantStorefrontCss().text();
+  assert.match(css, /\/\*pm-compact-hero-v1\*\//);
+});
