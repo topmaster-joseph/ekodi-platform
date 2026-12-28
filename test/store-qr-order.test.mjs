@@ -199,5 +199,6 @@ test('order sheet lets a guest change tables and never claims an unverified paym
   assert.match(renderStoreOrderSummary({ storeName: '매장', table: 'A3' }), /<option value="A3" selected>/);
   assert.match(storeOrderClientJs, /\[결제확인\] 매장 직원 확인 전/);
   assert.match(storeOrderClientJs, /자리 이동/);
+  assert.match(storeOrderClientJs, /searchParams\.set\('table',table\)[\s\S]{0,120}history\.replaceState/, 'a hand-picked table survives a reload');
   assert.doesNotMatch(storeOrderClientJs, /결제 ?완료|fetch\(|sendBeacon/);
 });
