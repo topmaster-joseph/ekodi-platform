@@ -727,6 +727,7 @@ function editor(item,{approver,kinds,statuses,reload,close}){
     el('label',{class:'my-min-check'},sharePhotos,el('span',{text:'승인하면 회의 사진을 정회원에게도 공개 (영수증은 공개되지 않음)'})),buttons,msg);
 }
 // 2026-12-25 회장 지시: 겹치는 분류를 없애고 여섯 분류로 합친다. 메뉴는 키로 한 분류에만 들어가고, 같은 화면은 한 번만 보인다.
+// 2026-12-28 회장 지시: 「상가 · 회원 명단」 안에 전체 상가상인명단·정회원명단을 각각의 탭으로.
 export function menuGroups(data){
   const SITE_CATEGORIES=Object.freeze([
     {id:'site-manage',label:'설정 및 운영',keys:['site-services','site-members','chrome','design','work','status','records']},

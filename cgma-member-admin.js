@@ -10,7 +10,7 @@ const ACCESS=`${SUPABASE_URL}/functions/v1/access-api`;
 const MEMBERSHIP=`${SUPABASE_URL}/functions/v1/membership-api`;
 const TENANT='cheonggye',SITE='cgma';
 const won=value=>value===''||value==null?'':Number(value).toLocaleString('ko-KR');
-const STYLE='/cgma/admin/assets/cgma-member-admin.css?v=member-20261228-two-lists';
+const STYLE='/cgma/admin/assets/cgma-member-admin.css?v=member-20261228-two-lists-2';
 const POLL_MS=60_000;
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const text=value=>String(value??'').trim();
@@ -68,7 +68,7 @@ export async function mountCgmaMemberAdmin({root,summaryRoot,getToken,state,work
     <table class="cgma-member-table"><thead><tr><th><button type="button" data-sort="no">연번</button></th><th><button type="button" data-sort="joinedAt">납부일자</button></th><th><button type="button" data-sort="memberYear">가입연도</button></th><th><button type="button" data-sort="category">업종</button></th><th><button type="button" data-sort="store">상호</button></th><th><button type="button" data-sort="name">성명</button></th><th class="num"><button type="button" data-sort="amount">금액</button></th><th class="note"><button type="button" data-sort="note">비고</button></th><th>관리</th></tr>
     <tr class="cgma-member-add"><td class="tag" id="cgmaMemberMode">새로</td><td><input form="cgmaMemberForm" name="joinedAt" placeholder="26.12.06" aria-label="납부일자" required></td><td class="year"><input form="cgmaMemberForm" name="year" id="cgmaMemberYear" inputmode="numeric" maxlength="4" placeholder="자동" aria-label="가입연도(비우면 납부일자로 자동)" title="비워 두면 납부일자로 자동 계산(12월 납부 = 다음 연도)"></td><td><input form="cgmaMemberForm" name="category" placeholder="업종" aria-label="업종" required></td><td><input form="cgmaMemberForm" name="store" placeholder="상호" aria-label="상호" required></td><td><input form="cgmaMemberForm" name="name" placeholder="성명" aria-label="성명" required></td><td><input form="cgmaMemberForm" name="amount" inputmode="numeric" placeholder="금액" aria-label="금액"></td><td class="note"><input form="cgmaMemberForm" name="note" placeholder="비고" aria-label="비고"></td><td class="manage"><button form="cgmaMemberForm" type="submit" class="primary">등록</button><button type="button" id="cgmaMemberCancel" hidden>취소</button></td></tr></thead>
     <tbody id="cgmaMemberBody"></tbody></table><form id="cgmaMemberForm" hidden></form></div>
-    <p class="cgma-member-hint">맨 윗줄에 입력하고 Enter(또는 ‘등록’)를 누르면 원본 시트에 바로 저장됩니다. 신규 정회원 신청을 ‘승인’하면 그 내용이 윗줄에 채워집니다.</p></div>`};
+    <p class="cgma-member-hint">줄을 누르면 바로 수정됩니다. 입력칸에 적고 ‘등록’(또는 Enter)을 누르면 원본 시트에 바로 저장되고, 신규 정회원 신청을 ‘승인’하면 그 내용이 입력칸에 채워집니다.</p></div>`};
   const form=()=>byId('cgmaMemberForm');
   const field=name=>root.querySelector(`input[form="cgmaMemberForm"][name="${name}"]`);
   // 2026-12-19 회장 요청: 비고 칸은 평소 숨기고 ‘수정’을 누른 동안에만 보인다.
@@ -82,7 +82,7 @@ export async function mountCgmaMemberAdmin({root,summaryRoot,getToken,state,work
   const remove=async no=>{const row=rows.find(item=>Number(item.no)===Number(no));if(!row)return;const button=root.querySelector(`[data-delete="${Number(no)}"]`);if(button&&button.dataset.armed!=='true'){root.querySelectorAll('[data-armed="true"]').forEach(item=>{item.dataset.armed='false';item.textContent='삭제'});button.dataset.armed='true';button.textContent='한 번 더';setMessage(`${row.store} / ${row.name} 회원을 원본에서 삭제하려면 「한 번 더」를 누르세요.`);setTimeout(()=>{if(button.isConnected&&button.dataset.armed==='true'){button.dataset.armed='false';button.textContent='삭제'}},4000);return}setStatus('삭제 중');try{await request(`/${encodeURIComponent(no)}`,{method:'DELETE'});if(editingNo===Number(no))resetForm();await refresh(true);setMessage(`${no}번 회원을 삭제했습니다.`);setStatus('삭제됨')}catch(error){setMessage(error.message,true);setStatus('삭제 실패')}};
   const decide=async(key,decision)=>{const item=pending.find(p=>p.key===key);if(!item)return;const li=root.querySelector(`[data-pending="${CSS.escape(key)}"]`);const memo=li?.querySelector('.memo')?.value.trim()||'';li?.querySelectorAll('button').forEach(b=>b.disabled=true);setStatus(decision==='approve'?'승인 중':'반려 중');
     try{if(item.kind==='access')await review(ACCESS,'/review',{method:'POST',body:JSON.stringify({request_id:item.id,decision,admin_note:memo})});else await review(MEMBERSHIP,'/review',{method:'POST',body:JSON.stringify({claim_id:item.id,decision,admin_note:memo})});
-      if(decision==='approve'&&item.kind==='access'){resetForm();openForm(true);field('joinedAt').value=todayShort();field('category').value=item.category||'';field('store').value=item.store||'';field('name').value=item.name||'';field('amount').focus();setMessage(`${item.store} 신청을 승인했습니다. 윗줄의 내용(회비 금액)을 확인하고 ‘등록’을 누르면 정회원 명단에 올라갑니다.`)}
+      if(decision==='approve'&&item.kind==='access'){resetForm();openForm(true);field('joinedAt').value=todayShort();field('category').value=item.category||'';field('store').value=item.store||'';field('name').value=item.name||'';field('amount').focus();setMessage(`${item.store} 신청을 승인했습니다. 입력칸의 내용(회비 금액)을 확인하고 ‘등록’을 누르면 정회원 명단에 올라갑니다.`)}
       else setMessage(`${item.store} 신청을 ${decision==='approve'?'승인':'반려'}했습니다.`);
       await loadPending();setStatus('운영')}
     catch(error){setMessage(['reviewer_required','tenant_admin_required'].includes(error.message)?'이 신청을 처리할 권한이 없습니다.':`신청 처리를 완료하지 못했습니다(${error.message}).`,true);li?.querySelectorAll('button').forEach(b=>b.disabled=false);setStatus('확인 필요')}};
@@ -104,7 +104,7 @@ export async function mountCgmaMemberAdmin({root,summaryRoot,getToken,state,work
   return {refresh,dispose(){clearInterval(pollTimer)}};
 }
 
-// ── 상가 전체명부(2026-12-11 회장 요청) ─────────────────────────────────────────────
+// ── 전체 상가상인명단(2026-12-11 회장 요청) ─────────────────────────────────────────────
 // 기존 '_상인회전체명단'(2023~24 가입신청 설문 응답 + 가입대상 목록)을 정리해 정회원 명단 스프레드시트의 '상가명부' 탭으로 옮겼다.
 // 이 화면은 그 탭을 읽고 고친다(저장소 API /cheonggye-members/stores, 상인회 관리자만). 보증금·월세·건의사항(비밀보장)은 옮기지 않았다.
 // 정회원 명단(26년 장부)과 맞춰 보고, 명단에는 있는데 명부에 없는 정회원은 한 번에 추가할 수 있다.

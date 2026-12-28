@@ -69,7 +69,7 @@
 .cgma-member-table td.manage button{min-height:20px!important;height:20px;padding:0 6px!important;line-height:18px!important}
 .cgma-member-add td{padding:2px 3px!important}
 .cgma-member-add td.year input{width:64px;min-width:56px;text-align:center}.cgma-member-table td.year sup{color:#b42318;font-weight:800}
-/* 상가 전체명부 */
+/* 전체 상가상인명단 */
 .cgma-store-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
 .cgma-store-tools .chips{display:flex;gap:4px;flex-wrap:wrap}
 .cgma-store-tools .chip{min-height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--m-line);background:#fff;font-size:12px;font-weight:700}
