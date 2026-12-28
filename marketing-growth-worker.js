@@ -1,3 +1,4 @@
+import { META_PICK_PATH, META_PICK_PROVIDER, pagePickerResponse } from './meta-page-picker.js';
 import { runScheduledMetricsCollection } from './marketing-metrics-collector.js';
 import { mallPromotionBoard } from './mall-promotion-board.js';
 import { WorkerEntrypoint } from 'cloudflare:workers';
@@ -414,37 +415,20 @@ function metaFailureReason(message) {
   if (/client secret/i.test(code)) return '에코디 서버의 Meta 앱 시크릿 코드가 앱과 일치하지 않습니다. GitHub 금고의 META_APP_SECRET을 갱신한 뒤 배포하세요.';
   return code;
 }
-async function metaCallback(request, env) {
-  const url = new URL(request.url);
-  const state = await consumeOAuthState(env,url.searchParams.get('state') || '',META_PROVIDER);
-  if (!state) return oauthStateFailure(request,env,META_PROVIDER);
-  if (url.searchParams.get('error')) { const error=new Error(clean(url.searchParams.get('error_description') || url.searchParams.get('error'),160)); await markRegistryFailure(env,state,error); return redirectResult(state.return_url,{ekodi_connect:'error',provider:'meta',reason:error.message}); }
-  try {
-    const code = clean(url.searchParams.get('code'),4096);
-    if (!code) throw new Error('AUTHORIZATION_CODE_MISSING');
-    const version = clean(env.META_GRAPH_VERSION || 'v25.0',16);
-    const exchange = new URL(`https://graph.facebook.com/${version}/oauth/access_token`);
-    exchange.searchParams.set('client_id',String(env.META_APP_ID));
-    exchange.searchParams.set('client_secret',String(env.META_APP_SECRET));
-    exchange.searchParams.set('redirect_uri',callbackUrl(env,META_PROVIDER));
-    exchange.searchParams.set('code',code);
-    const shortToken = await fetchJson(exchange.href);
-    const longExchange = new URL(`https://graph.facebook.com/${version}/oauth/access_token`);
-    longExchange.searchParams.set('grant_type','fb_exchange_token');
-    longExchange.searchParams.set('client_id',String(env.META_APP_ID));
-    longExchange.searchParams.set('client_secret',String(env.META_APP_SECRET));
-    longExchange.searchParams.set('fb_exchange_token',String(shortToken.access_token || ''));
-    const longTokenData = await fetchJson(longExchange.href).catch(() => shortToken);
-    const userToken = String(longTokenData.access_token || shortToken.access_token || '');
-    if (!userToken) throw new Error('ACCESS_TOKEN_MISSING');
-    const expiresAt = Number(longTokenData.expires_in || shortToken.expires_in || 0) > 0 ? new Date(Date.now() + Number(longTokenData.expires_in || shortToken.expires_in) * 1000).toISOString() : '';
+// 이 사이트에 이미 붙어 있는지(here), 다른 사이트가 쓰는지(elsewhere)만 알려 준다. 어느 사이트인지는 보이지 않는다.
+async function metaPageChoices(env, subject, pages) {
+  const choices = [];
+  for (const page of pages) {
+    const used = await env.DB.prepare(`SELECT subject_type,subject_key,status FROM marketing_publish_channels WHERE provider='facebook' AND external_account_id=? AND config_json NOT LIKE '%"removedAt"%'`).bind(String(page.id)).all();
+    const rows = used.results || [];
+    const mine = row => row.subject_type === subject.type && row.subject_key === subject.key;
+    const ig = page.instagram_business_account;
+    choices.push({id:String(page.id),name:clean(page.name || 'Facebook Page',120),instagram:ig?.id ? clean(ig.username ? `@${ig.username}` : ig.name || '',120) : '',here:rows.some(mine),active:rows.some(row => mine(row) && row.status === 'active'),elsewhere:rows.some(row => !mine(row))});
+  }
+  return choices;
+}
+async function attachMetaPages(env, state, {pages,userToken,expiresAt}) {
     const subject = {type:state.subject_type,key:state.subject_key};
-    const pageUrl = new URL(`${graphBase(env)}/me/accounts`);
-    pageUrl.searchParams.set('fields','id,name,access_token,instagram_business_account{id,username,name}');
-    pageUrl.searchParams.set('limit','100');
-    pageUrl.searchParams.set('access_token',userToken);
-    const pagesData = await fetchJson(pageUrl.href);
-    const pages = await metaPagesWithBusinessFallback(env,userToken,pagesData.data || []);
     let count = 0;
     const connectionIds=[];
     for (const page of pages) {
@@ -478,6 +462,72 @@ async function metaCallback(request, env) {
         if (row?.id) { connectionIds.push(Number(row.id)); count += 1; }
       }
     }
+    return {count,connectionIds};
+}
+// META-PAGE-PICKER-001: 고른 페이지만 저장한다. 확인값은 한 번만 쓰이고 10분 뒤 만료되며, 봉인된 내용은 그 확인값과 짝이 맞아야 한다.
+async function metaSelect(request, env) {
+  const form = await request.formData().catch(() => null);
+  const token = clean(form?.get('token'),180), sealed = String(form?.get('sealed') || '').slice(0,400000);
+  const data = safeParse(await decryptToken(env,META_PROVIDER,sealed).catch(() => ''),null);
+  if (!token || !data || data.token !== token) return oauthStateFailure(request,env,META_PROVIDER);
+  const cancel = form.get('act') === 'cancel';
+  const wanted = new Set(form.getAll('page').map(String));
+  const pages = (data.pages || []).filter(page => wanted.has(String(page.id)));
+  if (!cancel && !pages.length) return pagePickerResponse({action:`${publicBase(env)}${META_PICK_PATH}`,token,sealed,pages:data.choices || [],notice:'연결할 페이지를 하나 이상 골라 주세요.'},400);
+  const state = await consumeOAuthState(env,token,META_PICK_PROVIDER);
+  if (!state) return oauthStateFailure(request,env,META_PROVIDER);
+  if (cancel) return redirectResult(state.return_url,{ekodi_connect:'error',provider:'meta',reason:'페이지를 고르지 않고 취소했습니다. 아무것도 연결하지 않았습니다.'});
+  try {
+    const {count,connectionIds} = await attachMetaPages(env,state,{pages,userToken:data.userToken,expiresAt:data.expiresAt});
+    if (!count) throw new Error('META_PUBLISH_RESOURCE_NOT_FOUND');
+    await markRegistryActive(env,state,{connectionIds});
+    return redirectResult(state.return_url,{ekodi_connect:'success',provider:'meta',connections:count});
+  } catch (error) {
+    await markRegistryFailure(env,state,error);
+    return redirectResult(state.return_url,{ekodi_connect:'error',provider:'meta',reason:clean(metaFailureReason(error.message),300)});
+  }
+}
+async function metaCallback(request, env) {
+  const url = new URL(request.url);
+  const state = await consumeOAuthState(env,url.searchParams.get('state') || '',META_PROVIDER);
+  if (!state) return oauthStateFailure(request,env,META_PROVIDER);
+  if (url.searchParams.get('error')) { const error=new Error(clean(url.searchParams.get('error_description') || url.searchParams.get('error'),160)); await markRegistryFailure(env,state,error); return redirectResult(state.return_url,{ekodi_connect:'error',provider:'meta',reason:error.message}); }
+  try {
+    const code = clean(url.searchParams.get('code'),4096);
+    if (!code) throw new Error('AUTHORIZATION_CODE_MISSING');
+    const version = clean(env.META_GRAPH_VERSION || 'v25.0',16);
+    const exchange = new URL(`https://graph.facebook.com/${version}/oauth/access_token`);
+    exchange.searchParams.set('client_id',String(env.META_APP_ID));
+    exchange.searchParams.set('client_secret',String(env.META_APP_SECRET));
+    exchange.searchParams.set('redirect_uri',callbackUrl(env,META_PROVIDER));
+    exchange.searchParams.set('code',code);
+    const shortToken = await fetchJson(exchange.href);
+    const longExchange = new URL(`https://graph.facebook.com/${version}/oauth/access_token`);
+    longExchange.searchParams.set('grant_type','fb_exchange_token');
+    longExchange.searchParams.set('client_id',String(env.META_APP_ID));
+    longExchange.searchParams.set('client_secret',String(env.META_APP_SECRET));
+    longExchange.searchParams.set('fb_exchange_token',String(shortToken.access_token || ''));
+    const longTokenData = await fetchJson(longExchange.href).catch(() => shortToken);
+    const userToken = String(longTokenData.access_token || shortToken.access_token || '');
+    if (!userToken) throw new Error('ACCESS_TOKEN_MISSING');
+    const expiresAt = Number(longTokenData.expires_in || shortToken.expires_in || 0) > 0 ? new Date(Date.now() + Number(longTokenData.expires_in || shortToken.expires_in) * 1000).toISOString() : '';
+    const subject = {type:state.subject_type,key:state.subject_key};
+    const pageUrl = new URL(`${graphBase(env)}/me/accounts`);
+    pageUrl.searchParams.set('fields','id,name,access_token,instagram_business_account{id,username,name}');
+    pageUrl.searchParams.set('limit','100');
+    pageUrl.searchParams.set('access_token',userToken);
+    const pagesData = await fetchJson(pageUrl.href);
+    const pages = await metaPagesWithBusinessFallback(env,userToken,pagesData.data || []);
+    const usable = pages.filter(page => page?.id && page?.access_token);
+    const choices = await metaPageChoices(env,subject,usable);
+    if (choices.length) {
+      const token = await createOAuthState(env,META_PICK_PROVIDER,state.mode,{id:state.actor_id,email:state.actor_email},subject,state.return_url,state.registry_connection_id);
+      const sealed = await encryptToken(env,META_PROVIDER,JSON.stringify({token,userToken,expiresAt,choices,pages:usable.map(page => ({id:page.id,name:page.name,access_token:page.access_token,instagram_business_account:page.instagram_business_account}))}));
+      return pagePickerResponse({action:`${publicBase(env)}${META_PICK_PATH}`,token,sealed,pages:choices});
+    }
+    if (state.mode !== 'paid') throw new Error('META_PUBLISH_RESOURCE_NOT_FOUND');
+    // 유료 광고 연결은 페이지 없이 광고 계정만 있어도 된다.
+    const {count,connectionIds} = await attachMetaPages(env,state,{pages:usable,userToken,expiresAt});
     if (!count) throw new Error('META_PUBLISH_RESOURCE_NOT_FOUND');
     await markRegistryActive(env,state,{connectionIds});
     return redirectResult(state.return_url,{ekodi_connect:'success',provider:'meta',connections:count});
@@ -1039,6 +1089,7 @@ export default {
       return json(request,env,{service:'ekodi-marketing-growth',ok:ready,schemaReady:ready,oauthBroker:true,encryptedVault:true,organicPublishing:true,paidPromotionDrafts:true,paidActivation:false,platform,catalog:channelCatalogSnapshot(platform),graphVersion:clean(env.META_GRAPH_VERSION || 'v25.0',16)},ready ? 200 : 503);
     }
     if (url.pathname === '/oauth/meta/callback' && request.method === 'GET') return metaCallback(request,env);
+    if (url.pathname === META_PICK_PATH && request.method === 'POST') return metaSelect(request,env);
     if (url.pathname === '/oauth/threads/callback' && request.method === 'GET') return threadsCallback(request,env);
     if (url.pathname === '/oauth/youtube/callback' && request.method === 'GET') return youtubeCallback(request,env);
     if (!(await schemaReady(env))) return json(request,env,{error:'SCHEMA_NOT_READY'},503);

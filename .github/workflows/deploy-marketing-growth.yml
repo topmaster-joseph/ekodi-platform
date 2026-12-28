@@ -16,6 +16,7 @@ on:
     paths:
       - 'marketing-growth-worker.js'
       - 'marketing-growth-entry.js'
+      - 'meta-page-picker.js'
       - 'channel-publishing-catalog.js'
       - 'channel-automation-subject.js'
       - 'channel-meta-reels-adapter.js'
