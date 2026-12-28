@@ -280,7 +280,7 @@ test('managers land on the ledger entry view; ?tab= overrides', () => {
 test('CGMA admin home quick actions focus on association work, accounting first', () => {
   const admin = readFileSync(new URL('../workspace-admin-page.js', import.meta.url), 'utf8');
   const home = admin.slice(admin.indexOf('function rootHome(){'), admin.indexOf("state('운영 홈')}", admin.indexOf('function rootHome(){')));
-  assert.ok(home.indexOf("['accounting','수입·지출 입력'") < home.indexOf("['member','정회원 명단'"));
+  assert.ok(home.indexOf("['accounting','수입·지출 입력'") < home.indexOf("['member','정회원명단'"));
   assert.match(home, /정기총회 참석관리/);
   for (const key of ['work', 'marketing', 'finance', 'tax', 'mail']) assert.match(home, new RegExp(`workspace!=='cgma'&&canSection\\('${key}'\\)`));
 });

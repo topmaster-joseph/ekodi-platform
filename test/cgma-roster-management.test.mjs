@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 // 관리자·권한 right under 운영 홈, and a '상인회 정관' menu.
 test('CGMA roster management is a single screen without tabs', async () => {
   const s = await workspaceAdminScript().text();
-  assert.match(s, /member:\['상인회 명단관리'/);
+  assert.match(s, /member:\['정회원명단'/);
   assert.doesNotMatch(s, /cgmaRosterTabs|CGMA_ROSTER_TABS/);
   assert.match(s, /section==='member'\)return cgmaMemberAdmin\(\)/);
   assert.match(s, /section==='applications'\)\{location\.replace\(`\$\{adminBase\}\/member`\)/);

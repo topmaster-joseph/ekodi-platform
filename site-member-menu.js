@@ -33,8 +33,9 @@ export const SITE_MEMBER_MENUS = Object.freeze({
   cgma: Object.freeze({ label: '청계면상인회', myPath: '/cgma/my/', adminPath: '/cgma/admin', groups: Object.freeze([
     // 2026-12-20 회장 지시: 흩어진 상인회 메뉴를 일의 종류로 다시 묶는다 — 회원·상가 / 행사·참여 / 회계·문서
     // (사이트 운영: 서비스 설정·소식지 관리·운영 홈·관리자·권한은 마이페이지 사이트관리 첫 줄, cgma-my.js).
-    group('cgma-members', '회원 · 상가', [
-      item('member', '상인회 명단관리', 'memberRoster', '/cgma/admin/member'), item('stores', '상가 전체명부', 'memberRoster', '/cgma/admin/stores'),
+    group('cgma-members', '상가 · 회원 명단', [
+      // 2026-12-28 회장 지시: 임원이 두 명단을 각각의 탭에서 보고 고친다.
+      item('stores', '전체 상가상인명단', 'memberRoster', '/cgma/admin/stores'), item('member', '정회원명단', 'memberRoster', '/cgma/admin/member'),
     ]),
     group('cgma-events', '행사 · 참여', [
       item('checkin', '행사 출석체크(QR)', 'memberRoster', '/cgma/checkin/admin/'),

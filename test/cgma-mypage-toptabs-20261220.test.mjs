@@ -33,9 +33,9 @@ test('마이페이지 탭은 관리자여도 일반 이용자용 메뉴만', asy
 
 test('흩어져 있던 상인회 관리 메뉴를 회원·상가 / 행사·참여 / 회계·문서로 다시 묶는다', () => {
   const groups = siteMemberMenu('cgma', { role: 'tenant_admin' }).groups;
-  assert.deepEqual(groups.map(g => g.label), ['회원 · 상가', '행사 · 참여', '회계 · 문서']);
+  assert.deepEqual(groups.map(g => g.label), ['상가 · 회원 명단', '행사 · 참여', '회계 · 문서']);
   assert.deepEqual(groups.map(g => g.items.map(i => i.key)), [
-    ['member', 'stores'],
+    ['stores', 'member'],
     ['checkin', 'booths', 'festival', 'education-survey'],
     ['accounting', 'edocs', 'bylaws', 'ip-archive'],
   ]);
@@ -61,7 +61,7 @@ test('사이트관리의 모든 /cgma/admin 메뉴는 마이페이지 프레임(
 
 test('관리자 화면(/cgma/admin) 왼쪽 메뉴도 같은 분류', async () => {
   const page = await read('workspace-admin-page.js');
-  assert.match(page, /\{id:'cgma-members',label:'회원 · 상가',sections:\[\['member','상인회 명단관리'\],\['stores','상가 전체명부'\]\]\}/);
+  assert.match(page, /\{id:'cgma-members',label:'상가 · 회원 명단',sections:\[\['stores','전체 상가상인명단'\],\['member','정회원명단'\]\]\}/);
   assert.match(page, /\{id:'cgma-events',label:'행사 · 참여',sections:\[\['booths','축제 참여부스 선정'\],\['festival','모터페스티벌 신청'\],\['education-survey','AI 교육 신청현황'\]\]\}/);
   assert.match(page, /\{id:'cgma-docs',label:'회계 · 문서',sections:\[\['accounting','수입·지출 관리'\],\['edocs','전자문서 · 서명'\],\['bylaws','상인회 정관'\],\['ip-archive','지식재산권 자료실'\]\]\}/);
 });
