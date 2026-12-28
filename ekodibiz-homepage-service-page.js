@@ -192,7 +192,7 @@ export function ekodiBizHomepageRoute(request, url) {
   const head = request.method === 'HEAD';
   if (/^\/homepage\/designs\/?$/.test(url.pathname)) return homepageDesignLibraryResponse(url,{head});
   if (isEkodiBizHomepageServicePath(url.pathname)) return ekodiBizHomepageServiceResponse({ head });
-  if (isEkodiBizHomepageAdminPath(url.pathname)) return ekodiBizHomepageAdminResponse({ head });
+  if (isEkodiBizHomepageAdminPath(url.pathname)) return ekodiBizHomepageAdminResponse({ head, ...homepageAdminViewOptions(url) });
   // 2026-12-26: 사이트별 마이페이지(자료등록 /homepage/my/hp-…/materials · 운영관리 /homepage/my/hp-…/manage)
   const mine = homepageOwnerMypagePath(url.pathname);
   if (mine) return homepageOwnerMypageResponse({ ...mine, head, clientHelpers: CLIENT_HELPERS });
@@ -669,7 +669,17 @@ ${ekodiBizFooterHtml('homepage')}
 </html>`;
 }
 
-export function ekodiBizHomepageAdminHtml() {
+// HOMEPAGE-SITE-MANAGE-001 (2026-12-28 소유자 지시): 최고관리자 /admin 의 '홈페이지 구독 신청' 메뉴를
+// 홈페이지 사이트 마이페이지 「사이트관리」로 이관했다. 같은 화면이 ?embed=my 로 마이페이지 안에 열린다.
+// 권한은 화면이 아니라 DB 함수(homepage_subscription_admin_list 등, is_platform_admin)가 다시 확인한다.
+export const HOMEPAGE_ADMIN_FILTERS = Object.freeze(['sales', 'all', 'waiting', 'published', 'consult']);
+export const HOMEPAGE_ADMIN_VIEWS = Object.freeze(['requests', 'churches']);
+export function homepageAdminViewOptions(url) {
+  const q = url?.searchParams;
+  const filter = q?.get('f'), view = q?.get('view');
+  return { embed: ['my', 'admin'].includes(q?.get('embed')), filter: HOMEPAGE_ADMIN_FILTERS.includes(filter) ? filter : 'all', view: HOMEPAGE_ADMIN_VIEWS.includes(view) ? view : 'requests' };
+}
+export function ekodiBizHomepageAdminHtml({ embed = false, filter = 'all', view = 'requests' } = {}) {
   const o = OPERATOR;
   return `<!doctype html>
 <html lang="ko">
@@ -687,20 +697,39 @@ export function ekodiBizHomepageAdminHtml() {
     .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.filters button{min-height:38px;padding:4px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-weight:700;cursor:pointer}.filters button[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
     .status.error{color:#b3261e;font-weight:700}.cta{display:inline-flex;min-height:44px;align-items:center;padding:8px 18px;border-radius:999px;background:var(--accent);color:#fff;font-weight:800;text-decoration:none}
     ${SHARED_ROW_CSS}
+    .tab{display:inline-flex;align-items:center;min-height:38px;padding:4px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text);font-weight:700;text-decoration:none}.tab[aria-current=page]{background:var(--accent);color:#fff;border-color:var(--accent)}
+    body.embed{background:transparent}body.embed main{width:100%;padding:4px 2px 24px}.church input{display:block;width:100%;margin-top:4px;font:inherit;padding:6px 8px}
     @media(max-width:640px){.cards{grid-template-columns:1fr 1fr}}${EKODIBIZ_CHROME_CSS}
   </style>
 </head>
-<body>
-${ekodiBizHeaderHtml('homepage')}
-<main data-ekodibiz-homepage-admin="${EKODIBIZ_HOMEPAGE_SERVICE_VERSION}">
-  <h1>홈페이지 구독 관리</h1>
-  <p class="note">일상적인 확인·내용 수정은 <a href="/homepage#mine">내 홈페이지</a> 탭에서 로그인 권한에 따라 처리합니다. 이 화면에서는 전체 신청과 자동 생성된 제안문·후속 업무를 확인하고 공개 여부를 관리합니다.</p>
-  <div id="adminRoot" aria-live="polite"><p class="note">불러오는 중입니다.</p></div>
+<body${embed ? ' class="embed"' : ''}>
+${embed ? '' : ekodiBizHeaderHtml('homepage')}
+<main data-ekodibiz-homepage-admin="${EKODIBIZ_HOMEPAGE_SERVICE_VERSION}" data-view="${view}">
+  ${embed ? '' : `<h1>홈페이지 사이트관리</h1>
+  <nav class="filters" aria-label="사이트관리 화면"><a class="tab" href="?view=requests" aria-current="${view === 'requests' ? 'page' : 'false'}">구독 신청</a><a class="tab" href="?view=churches" aria-current="${view === 'churches' ? 'page' : 'false'}">교회 사전 구축</a></nav>`}
+  ${view === 'churches'
+    ? '<p class="note">비공개로 미리 만든 교회 홈페이지의 미리보기 링크(7일)를 만들거나 취소합니다. 교회에 보낼 때만 링크를 만드세요.</p><div id="churchRoot" aria-live="polite"><p class="note">불러오는 중입니다.</p></div>'
+    : '<p class="note">상담·바로 구독 신청 목록입니다. 바로 구독 신청은 주소가 자동으로 만들어져 비공개로 기다리며, 첫 결제를 확인한 뒤 [공개]를 누르면 열립니다. 일상적인 내용 수정은 <a href="/homepage#mine">내 홈페이지</a>에서 합니다.</p><div id="adminRoot" aria-live="polite"><p class="note">불러오는 중입니다.</p></div>'}
 </main>
-${ekodiBizFooterHtml()}
+${embed ? '' : ekodiBizFooterHtml()}
 <script>(function(){
   ${CLIENT_HELPERS}
-  var root=document.getElementById('adminRoot'),rows=[],filter='all';
+  var root=document.getElementById('adminRoot'),rows=[],filter=${JSON.stringify(filter)};
+  var CH_STATE={draft:'준비 중(비공개)',preview:'미리보기 링크 발급됨',approved:'교회 승인',published:'공개 중',existing_ekodi_site:'기존 에코디 사이트'};
+  var churchRoot=document.getElementById('churchRoot'),churches=[],issued={};
+  function when(v){var d=new Date(v);return isNaN(d)?'':d.toLocaleDateString('ko-KR');}
+  function renderChurches(){if(!churches.length){churchRoot.innerHTML='<p class="note">등록된 사전 구축 교회가 없습니다.</p>';return;}
+    churchRoot.innerHTML=churches.map(function(c){var own=c.site_state==='existing_ekodi_site',link=issued[String(c.id)];
+      return '<article class="hp-row church"><div><strong>'+hpEsc(c.name)+'</strong><p class="note">'+hpEsc(c.district||'')+' · '+hpEsc(CH_STATE[c.site_state]||c.site_state)+' · '+(c.address_known?'주소 확인됨':'주소 확인필요')+' · '+(c.pastor_known?'담임목사 확인됨':'담임목사 확인필요')+'</p>'+
+        (link?'<label class="note">미리보기 링크 ('+hpEsc(link.until)+'까지)<input readonly value="'+hpEsc(link.url)+'" data-ch-link aria-label="'+hpEsc(c.name)+' 미리보기 링크"></label>':'')+'</div><div class="hp-side">'+
+        (own?(c.existing_homepage?'<a href="'+hpEsc(c.existing_homepage)+'" target="_blank" rel="noopener">기존 홈페이지</a>':''):'<button type="button" class="primary" data-ch-issue="'+hpEsc(c.id)+'">미리보기 링크 만들기</button><button type="button" class="ghost" data-ch-revoke="'+hpEsc(c.id)+'">링크 모두 취소</button>')+'</div></article>';}).join('');}
+  async function loadChurches(){try{var d=await hpRpc('church_service_registry_list',{});churches=Array.isArray(d.churches)?d.churches:[];renderChurches();}
+    catch(e){churchRoot.innerHTML=e.code==='login_required'?'<p>관리자 계정으로 로그인해 주세요.</p><a class="cta" href="'+hpLogin(location.href)+'" target="_top">로그인</a>':'<p class="status error">교회 목록을 불러오지 못했습니다: '+hpEsc(e.message)+'</p>';}}
+  if(churchRoot){churchRoot.addEventListener('click',async function(e){var f=e.target.closest('[data-ch-link]');if(f){f.select();return;}
+    var b=e.target.closest('[data-ch-issue],[data-ch-revoke]');if(!b)return;var id=b.getAttribute('data-ch-issue')||b.getAttribute('data-ch-revoke'),revoke=b.hasAttribute('data-ch-revoke');
+    var name=(churches.find(function(c){return String(c.id)===String(id);})||{}).name||'';if(revoke&&!window.confirm(name+'의 미리보기 링크를 모두 취소할까요?'))return;b.disabled=true;
+    try{if(revoke){await hpRpc('church_service_revoke_previews',{p_registry_id:Number(id)});delete issued[String(id)];}else{var d=await hpRpc('church_service_issue_preview',{p_registry_id:Number(id),p_days:7,p_note:null});issued[String(id)]={url:d.url,until:when(d.expires_at)};}await loadChurches();}
+    catch(er){b.disabled=false;window.alert('처리하지 못했습니다: '+er.message);}});loadChurches();return;}
   function render(){var w=rows.filter(function(r){return r.site_slug&&!r.published;}).length,p=rows.filter(function(r){return r.published;}).length,c=rows.filter(function(r){return r.mode==='consult';}).length;
     rows.sort(function(a,b){var x=hpSales(a),y=hpSales(b);return Number(y.needsResponse)-Number(x.needsResponse)||(Date.parse(x.dueAt)||Infinity)-(Date.parse(y.dueAt)||Infinity);});
     var shown=rows.filter(function(r){return (filter==='sales'&&hpSales(r).needsResponse)||filter==='all'||(filter==='waiting'&&r.site_slug&&!r.published)||(filter==='published'&&r.published)||(filter==='consult'&&r.mode==='consult');});
@@ -708,7 +737,7 @@ ${ekodiBizFooterHtml()}
       '<div class="filters" role="group" aria-label="상태">'+[['sales','영업 대기'],['all','전체'],['waiting','공개 대기'],['published','공개 중'],['consult','상담']].map(function(f){return '<button type="button" data-f="'+f[0]+'" aria-pressed="'+(filter===f[0])+'">'+f[1]+'</button>';}).join('')+'</div>'+
       '<div id="adminList">'+(shown.length?shown.map(hpAdminRow).join(''):'<p class="note">해당하는 신청이 없습니다.</p>')+'</div>';}
   async function load(){try{var d=await hpRpc('homepage_subscription_admin_list',{p_limit:200});rows=d.requests||[];render();}
-    catch(e){if(e.code==='login_required')root.innerHTML='<p>관리자 계정으로 로그인해 주세요.</p><a class="cta" href="'+hpLogin('https://ekodi.kr/homepage/admin')+'">로그인</a>';
+    catch(e){if(e.code==='login_required')root.innerHTML='<p>관리자 계정으로 로그인해 주세요.</p><a class="cta" href="'+hpLogin(location.href)+'" target="_top">로그인</a>';
       else if(e.code==='forbidden')root.innerHTML='<p class="status error">플랫폼 관리자 계정이 아닙니다.</p><p><a href="/homepage#mine">내 홈페이지로 이동</a></p>';
       else root.innerHTML='<p class="status error">불러오지 못했습니다: '+hpEsc(e.message)+'</p>';}}
   root.addEventListener('click',function(e){var b=e.target.closest('[data-f]');if(!b)return;filter=b.getAttribute('data-f');render();});
@@ -719,8 +748,8 @@ ${ekodiBizFooterHtml()}
 </html>`;
 }
 
-export function ekodiBizHomepageAdminResponse({ head = false } = {}) {
-  return new Response(head ? null : ekodiBizHomepageAdminHtml(), {
+export function ekodiBizHomepageAdminResponse({ head = false, embed = false, filter = 'all', view = 'requests' } = {}) {
+  return new Response(head ? null : ekodiBizHomepageAdminHtml({ embed, filter, view }), {
     status: 200,
     headers: {
       'content-type': 'text/html; charset=utf-8',
@@ -728,7 +757,7 @@ export function ekodiBizHomepageAdminResponse({ head = false } = {}) {
       'x-content-type-options': 'nosniff',
       'referrer-policy': 'strict-origin-when-cross-origin',
       'x-robots-tag': 'noindex, nofollow',
-      'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://renzehysxirjilvdxacv.supabase.co; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'self'",
+      'content-security-policy': `default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://renzehysxirjilvdxacv.supabase.co; img-src 'self' data:; form-action 'self'; frame-ancestors ${embed ? "'self'" : "'none'"}; base-uri 'self'`,
       'x-ekodi-route': 'ekodibiz-homepage-admin',
     },
   });

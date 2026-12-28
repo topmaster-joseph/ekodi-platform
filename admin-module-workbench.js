@@ -15,7 +15,7 @@ export const MODULE_VIEWS = Object.freeze({
   live: page('/live/admin'), interpretation: page('/ai/interpreter/'), 'site-board': Object.freeze({ kind: 'pages', pages: [['에코디교회', '/church/board?embed=admin'], ['에코디선교회', '/mission/board?embed=admin']] }),
   newsletter: site('sosik'), mail: site('mail'), 'mission-trip': page('/mission/mission-trip'), petition: page('/guro/manage'),
   documents: site('documents'), edocs: site('edocs'), content: admin('services', 'common-scripture'), 'ai-content': admin('services', 'devotional'), 'ai-translation': site('languages'), 'channel-publishing': site('publishing', 'channels'),
-  journal: own(), publishing: admin('services', 'books'), homepage: admin('services', 'homepage-subscriptions'),
+  journal: own(), publishing: admin('services', 'books'), homepage: page('/homepage/admin'),
   ai: admin('ai', 'aiops'), 'ai-automation': admin('ai', 'ai-settings'), 'auto-sales': site('growth', 'marketing'),
   ledger: site('ledger'), 'payment-receipt-confirmation': site('confirmations'), pay: admin('finance', 'finance'), funding: page('/funding/admin'), 'insurance-engine': admin('services', 'insurance'),
   data: admin('settings', 'storage'), 'ai-analysis': admin('ai', 'growth-os'), statistics: page('/stats'), trend: page('/trend'),

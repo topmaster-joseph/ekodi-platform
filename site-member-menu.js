@@ -353,6 +353,12 @@ function completeRegisteredHub(hub) {
   return Object.freeze({ ...hub, groups: merged });
 }
 
+export const HOMEPAGE_SITE_MANAGE_ITEMS = Object.freeze([
+  Object.freeze({ key: 'requests', label: '구독 신청', href: '/homepage/admin?embed=my&view=requests' }),
+  Object.freeze({ key: 'waiting', label: '공개 대기', href: '/homepage/admin?embed=my&view=requests&f=waiting' }),
+  Object.freeze({ key: 'sales', label: '영업 대기', href: '/homepage/admin?embed=my&view=requests&f=sales' }),
+  Object.freeze({ key: 'churches', label: '교회 사전 구축', href: '/homepage/admin?embed=my&view=churches' }),
+]);
 export function siteAdminHubMenuForSite(subject, { role = '', platformAdmin = false, canManage = false, adminRoot = '', label = '', workspaceAdmin = false } = {}) {
   const registered = siteAdminHubMenu(subject, { role, platformAdmin });
   if (registered) return completeRegisteredHub(registered);
@@ -370,6 +376,12 @@ export function siteAdminHubMenuForSite(subject, { role = '', platformAdmin = fa
       .map((i) => ({ key: i.key, label: i.label, href: `${base}/${i.key}?embed=my`, top: false })) })).filter((g) => g.items.length);
     if (groups.length) return Object.freeze({ version: SITE_MYPAGE_VERSION, subject: key, label, role: effectiveRole, commonHref: null,
       groups: [...groups, ...newsletterGroups(subject, effectiveRole, platformAdmin)] });
+  }
+  // HOMEPAGE-SITE-MANAGE-001 (2026-12-28 소유자 지시): 최고관리자 /admin 「홈페이지 구독 신청」을 이 사이트 「사이트관리」로 이관.
+  // 같은 /homepage/admin 화면을 탭별로 연다. 처리 권한은 DB 함수(is_platform_admin)가 다시 확인한다.
+  if (key === 'homepage' && base === '/homepage/admin') {
+    return Object.freeze({ version: SITE_MYPAGE_VERSION, subject: key, label: label || '에코디 홈페이지', role: effectiveRole || 'super_admin', commonHref: null,
+      groups: [{ id: 'homepage-ops', label: '구독 운영', items: HOMEPAGE_SITE_MANAGE_ITEMS.map((i) => ({ ...i, top: false })) }, ...newsletterGroups(subject, roleForMenu, platformAdmin)] });
   }
   if (mall || store) {
     const items = (mall ? MALL_MY_ITEMS : ['bbqcg', 'pizzamaru'].includes(key) ? STORE_STAFF_MY_ITEMS : STORE_MY_ITEMS).filter(i => capable(effectiveRole, i.capability))
@@ -415,7 +427,7 @@ const pm = (id, label, group, section) => Object.freeze({ id, label, href: `/adm
 export const PLATFORM_ADMIN_MY_MENU = Object.freeze([
   Object.freeze({ id: 'home', label: '홈', items: Object.freeze([pm('dashboard', '플랫폼 현황', 'home', 'platform-overview'), pm('governance-policy', '헌법·운영정책', 'home', 'governance-policy')]) }),
   Object.freeze({ id: 'ai', label: 'AI 운영', items: Object.freeze([pm('control', 'AI 운영센터', 'ai', 'aiops'), pm('growth-intelligence', '검색노출·홍보 현황', 'ai', 'search-visibility'), pm('automation-policy', 'AI 정책·사용 등급', 'ai', 'ai-settings')]) }),
-  Object.freeze({ id: 'services', label: '서비스·엔진', items: Object.freeze([pm('engines', '공통모듈 AI', 'services', 'engine-all'), pm('platform-content', '플랫폼 콘텐츠 서비스', 'services', 'books'), pm('activity-points', '활동포인트 운영', 'services', 'points'), pm('homepage-subscriptions', '홈페이지 구독 신청', 'services', 'homepage-subscriptions'), pm('participation', '참여관리', 'services', 'participation')]) }),
+  Object.freeze({ id: 'services', label: '서비스·엔진', items: Object.freeze([pm('engines', '공통모듈 AI', 'services', 'engine-all'), pm('platform-content', '플랫폼 콘텐츠 서비스', 'services', 'books'), pm('activity-points', '활동포인트 운영', 'services', 'points'), pm('participation', '참여관리', 'services', 'participation')]) }),
   Object.freeze({ id: 'finance', label: '재무', items: Object.freeze([pm('revenue', '결제·정산', 'finance', 'finance'), pm('usage', '사용량·비용', 'finance', 'api-cost'), pm('infrastructure-costs', '비용·인프라 관리', 'finance', 'infra-costs')]) }),
   Object.freeze({ id: 'ops', label: '운영·안정성', items: Object.freeze([pm('health', '운영상태', 'ops', 'site-health'), pm('domain-watch', '도메인', 'ops', 'domain-control'), pm('releases', '배포·장애', 'ops', 'deployments'), pm('system', '시스템 구조', 'ops', 'architecture'), pm('infra', '실행 인프라', 'ops', 'devices')]) }),
   Object.freeze({ id: 'settings', label: '설정·연동', items: Object.freeze([pm('design', '디자인·언어', 'settings', 'public-site-controls'), pm('integrations', '연동·저장소', 'settings', 'ai-module-spec')]) }),
