@@ -15,7 +15,7 @@ export const STORE_QR_ORDER_STORES = Object.freeze({
     aliases: { '클래식': '클래식(L)' }
   })
 });
-export const STORE_QR_ORDER_ASSET_VERSION = '20261228c';
+export const STORE_QR_ORDER_ASSET_VERSION = '20261228d';
 // Bank transfer details shown until online payment is approved. Only fill these
 // with details confirmed by the store owner; never guess an account number.
 // Env override: STORE_DEPOSIT_<SLUG> = "은행|계좌번호|예금주".
@@ -185,13 +185,14 @@ const summary=document.querySelector('.qo-summary');if(!summary)return;
 const lines=document.getElementById('qo-lines'),toast=document.getElementById('qo-toast');
 const qty=new Map();let timer;
 // The cart lives only in this phone's browser for 3 hours, so scanning the new table's QR keeps the order.
+// Picking a table by hand also rewrites ?table=, or a reload would silently fall back to the scanned QR's table.
 const KEY='ekodi-qo:'+summary.dataset.store,TTL=3*60*60*1000,select=document.getElementById('qo-table'),now=document.getElementById('qo-table-now');
 let table=summary.dataset.table||'',from='';
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Date.now()-s.at<TTL&&Array.isArray(s.q)&&s.q.length){for(const [id,n] of s.q)if(Number.isInteger(n)&&n>0&&n<=20)qty.set(String(id),n);const old=String(s.t||'');from=String(s.f||'');if(!table)table=old;else if(old&&old!==table&&!from)from=old}}catch{}
 function save(){try{const q=[...qty].filter(x=>x[1]>0);if(q.length)localStorage.setItem(KEY,JSON.stringify({at:Date.now(),t:table,f:from,q}));else localStorage.removeItem(KEY)}catch{}}
 const place=()=>table?(from&&from!==table?'테이블 '+from+' → '+table+' 자리 이동':'테이블 '+table):'';
 function showTable(){if(from===table)from='';if(select){if(table&&![...select.options].some(o=>o.value===table))select.add(new Option('테이블 '+table,table));select.value=table}summary.dataset.table=table;if(now)now.textContent=place();document.querySelectorAll('[data-qo-table]').forEach(el=>{el.textContent=table?'테이블 '+table:'번호 없음'})}
-select?.addEventListener('change',()=>{const has=[...qty.values()].some(n=>n>0);if(has&&table&&!from)from=table;table=select.value;if(!table)from='';showTable();save();if(table)say(from&&from!==table?'테이블 '+table+'번으로 옮겼습니다. 직원에게도 알려 주세요.':'테이블 '+table+'번입니다.')});
+select?.addEventListener('change',()=>{const has=[...qty.values()].some(n=>n>0);if(has&&table&&!from)from=table;table=select.value;if(!table)from='';try{const u=new URL(location.href);if(table)u.searchParams.set('table',table);else u.searchParams.delete('table');history.replaceState(null,'',u)}catch{}showTable();save();if(table)say(from&&from!==table?'테이블 '+table+'번으로 옮겼습니다. 직원에게도 알려 주세요.':'테이블 '+table+'번입니다.')});
 const say=m=>{if(!toast)return;toast.textContent=m;toast.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove('show'),1600)};
 const won=n=>n.toLocaleString('ko-KR')+'원';
 const tabs=[...document.querySelectorAll('.qo-nav [data-tab]')],panels=[...document.querySelectorAll('[data-panel]')];
