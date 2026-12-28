@@ -162,7 +162,7 @@ function renderMonth() {
       tr.append(el('td', { colspan: String(cols.length || 1), class: 'plan-muted' }, '따라잡기 날'));
     } else {
       for (const r of row.readings) {
-        const td = el('td');
+        const td = el('td', { 'data-col': r.columnKo });
         const key = `${row.date}|${r.column}`;
         const box = el('input', { type: 'checkbox', 'aria-label': `${row.date} ${r.label} 읽음` });
         box.checked = state.done.has(key);

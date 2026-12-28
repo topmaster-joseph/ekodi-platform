@@ -68,10 +68,22 @@ button { min-height: 44px; min-width: 44px; border-radius: 10px; border: 1px sol
 .plan-table thead th { color: var(--muted); font-weight: 600; }
 .plan-table tr.is-today { background: var(--green-soft); }
 .plan-table td { display: table-cell; }
-.plan-link { border: 0; background: none; min-height: 36px; padding: 0 4px; color: var(--ink); text-decoration: underline dotted; }
+.plan-table td input { flex: 0 0 auto; margin: 0 6px 0 0; vertical-align: middle; }
+.plan-link { border: 0; background: none; min-height: 36px; padding: 0 4px; color: var(--ink); text-decoration: underline dotted; white-space: nowrap; text-align: left; }
 
 @media (max-width: 640px) {
   .plan-view-tools { margin-left: 0; }
+  /* 월간표: 휴대폰에서는 날짜별 카드 — 체크칸과 본문이 겹치거나 옆으로 넘치지 않게 */
+  .plan-table-wrap { overflow-x: visible; }
+  .plan-table thead { display: none; }
+  .plan-table, .plan-table tbody, .plan-table tr { display: block; width: 100%; }
+  .plan-table tr { border-bottom: 1px solid var(--line); padding: 8px 6px; border-radius: 10px; }
+  .plan-table tbody th { display: block; border: 0; padding: 2px 0 4px; font-size: 1.05em; color: var(--green); }
+  .plan-table tbody th::after { content: "일"; }
+  .plan-table td { display: flex; align-items: center; gap: 8px; border: 0; padding: 4px 0; white-space: normal; min-height: 44px; }
+  .plan-table td::before { content: attr(data-col); flex: 0 0 3.6em; font-size: .78em; color: var(--wood); }
+  .plan-table td input { margin: 0; }
+  .plan-link { white-space: normal; flex: 1 1 auto; min-height: 44px; }
   .plan-reading { flex-direction: column; align-items: stretch; }
   .plan-read { width: 100%; }
 }
