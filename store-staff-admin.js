@@ -91,7 +91,12 @@ export function mountStaffPanel(ctx) {
   const won = (n) => new Intl.NumberFormat('ko-KR').format(Math.round(Number(n || 0))) + '원';
   const hrs = (n) => new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 }).format(Number(n || 0)) + '시간';
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
-  const s = { year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)), tab: 'hours', staffId: '', editId: '', data: null, dirty: false, parsed: null, clock: null, clockId: '', docs: null, form: null };
+  const s = { year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)), tab: 'hours', staffId: '', editId: '', data: null, dirty: false, parsed: null, clock: null, clockId: '', docs: null, form: null, employers: [] };
+  const EMPLOYERS = [['bbqcg', 'BBQ 무안청계점'], ['pizzamaru', '피자마루 목포대점']];
+  const employerOf = (key) => s.employers.find((e) => e.employer_key === key) || { employer_key: key, name: (EMPLOYERS.find((e) => e[0] === key) || EMPLOYERS[0])[1], representative: '', biz_no: '', address: '', phone: '' };
+  const employerSelect = (key) => '<select name="employer_key">' + EMPLOYERS.map(([k]) => '<option value="' + k + '"' + (k === key ? ' selected' : '') + '>' + esc(employerOf(k).name) + '</option>').join('') + '</select>';
+  // 사업자등록번호 검증(국세청 검증식). 잘못 적은 번호가 계약서에 들어가지 않게 한다.
+  const bizNo = (t) => { const d = String(t || '').replace(/\D/g, ''); if (d.length !== 10) return ''; const w = [1, 3, 7, 1, 3, 7, 1, 3, 5]; const sum = w.reduce((a, n, i) => a + n * Number(d[i]), 0) + Math.floor(5 * Number(d[8]) / 10); return (10 - sum % 10) % 10 === Number(d[9]) ? d.slice(0, 3) + '-' + d.slice(3, 5) + '-' + d.slice(5) : ''; };
   const EDOC = '/api/workspace-edocs/bbqcg', DOC_KIND = '근로계약서', CLOCK_URL = 'https://ekodi.kr/bbqcg/clock?k=';
   const ERR = { month_already_paid: '지급완료로 표시한 달입니다. 급여 탭에서 지급 표시를 먼저 풀어 주세요.', store_owner_or_admin_required: shared ? '비비큐와 피자마루의 공동 근무표입니다. 비비큐 무안청계점 관리자로 로그인해야 볼 수 있습니다.' : '이 매장 관리자만 볼 수 있습니다.', invalid_time: '출근과 퇴근 시각을 확인해 주세요.',
     resident_number_not_allowed: '주민등록번호는 저장하지 않습니다. 메모에서 지워 주세요.', wage_from_required: '시급 적용 시작일을 넣어 주세요.', name_required: '이름을 넣어 주세요.' };
@@ -104,8 +109,8 @@ export function mountStaffPanel(ctx) {
   async function load(text) {
     setState('직원 근무 확인 중');
     try {
-      const [data, clock] = await Promise.all([rpc('store_staff_year_snapshot', { p_slug: slug, p_year: s.year }), rpc('store_clock_admin_snapshot', { p_slug: slug, p_month: monthKey() }).catch(() => null)]);
-      s.data = data; s.clock = clock;
+      const [data, clock, employers] = await Promise.all([rpc('store_staff_year_snapshot', { p_slug: slug, p_year: s.year }), rpc('store_clock_admin_snapshot', { p_slug: slug, p_month: monthKey() }).catch(() => null), rpc('store_employers_snapshot', { p_slug: slug }).catch(() => [])]);
+      s.data = data; s.clock = clock; s.employers = employers || [];
     } catch (e) { if (s.data) throw e; root.innerHTML = '<div class="empty"><strong>직원 · 급여를 열 수 없습니다.</strong>' + esc(message(e)) + '</div>'; setState('확인 필요', 'warn'); return; }
     if (s.tab === 'contract') await loadDocs();
     if (!current()) s.staffId = (staffList().find((x) => x.status === 'active') || staffList()[0] || {}).id || '';
@@ -139,7 +144,7 @@ export function mountStaffPanel(ctx) {
     const cards = rows.map(({ x, m }) => {
       const flags = [m.noWage ? '시급 미등록 근무 있음' : '', m.belowMinimum ? s.year + '년 최저임금 ' + won(m.minWage) + '보다 낮음' : '', m.checkWeeks ? '약정보다 적게 일한 주 ' + m.checkWeeks + '번 · 결근이면 주휴 제외' : '',
         m.paidOn && m.paidAmount !== m.net ? '지급액과 현재 계산액이 다름' : ''].filter(Boolean);
-      return '<article class="staff-pay" data-staff="' + x.id + '"><header><strong>' + esc(x.name) + '</strong><span class="tag ' + (m.paidOn ? 'live' : '') + '">' + (m.paidOn ? esc(m.paidOn) + ' 지급' : '미지급') + '</span></header>'
+      return '<article class="staff-pay" data-staff="' + x.id + '"><header><strong>' + esc(x.name) + ' <small>' + esc(employerOf(x.employer_key).name) + '</small></strong><span class="tag ' + (m.paidOn ? 'live' : '') + '">' + (m.paidOn ? esc(m.paidOn) + ' 지급' : '미지급') + '</span></header>'
         + '<dl><div><dt>근무 ' + hrs(m.hours) + ' · 시급 ' + won(m.wage) + '</dt><dd>' + won(m.basePay) + '</dd></div>'
         + '<div><dt>주휴수당 예상 ' + (m.weeks.length ? m.weeks.length + '주 · ' + hrs(m.holidayHours) : x.weekly_holiday_pay === false ? '계산 안 함' : '해당 없음') + '</dt><dd>' + won(m.holidayPay) + '</dd></div>'
         + (m.adjustPay ? '<div><dt>조정' + (m.adjustHours ? ' ' + hrs(m.adjustHours) : '') + (m.note ? ' · ' + esc(m.note) : '') + '</dt><dd>' + won(m.adjustPay) + '</dd></div>' : '')
@@ -150,6 +155,7 @@ export function mountStaffPanel(ctx) {
         + '<div class="staff-actions">' + (m.paidOn ? '<button type="button" class="button" data-unpay>지급 표시 풀기</button>' : '<button type="button" class="button primary" data-pay' + (m.noWage || !m.net ? ' disabled' : '') + '>지급완료 표시</button>') + '<button type="button" class="button" data-slip>임금명세서 인쇄</button></div></article>';
     }).join('');
     return '<div class="staff-kpi"><div><small>이달 인건비</small><strong>' + won(cost) + '</strong></div><div><small>근무시간</small><strong>' + hrs(sum('totalHours')) + '</strong></div><div><small>매출 대비 인건비</small><strong>' + (sales ? (cost / sales * 100).toFixed(1) + '%' : '매출 입력 필요') + '</strong></div></div>'
+      + '<p class="staff-split">' + EMPLOYERS.map(([k]) => { const part = rows.filter((r) => r.x.employer_key === k); return '<span>' + esc(employerOf(k).name) + ' <strong>' + won(part.reduce((a, r) => a + r.m.gross, 0)) + '</strong> · ' + part.length + '명</span>'; }).join('') + '</p>'
       + '<form class="staff-sales" data-sales><label>이달 매출' + (shared ? '(두 매장 합계)' : '') + '<input inputmode="numeric" name="sales" value="' + (sales || '') + '" placeholder="원"></label><button class="button">매출 저장</button><button type="button" class="button" data-csv>엑셀용 내려받기</button></form>'
       + (cards || '<div class="empty"><strong>이달 근무 기록이 없습니다.</strong></div>')
       + '<p class="staff-foot">세전 예상 금액입니다. 야간·연장 가산수당과 4대보험료는 자동 계산하지 않으니 금액 조정에 넣어 주세요. 주휴수당은 주 15시간 이상이고 약속한 날 모두 출근한 주에 생깁니다.</p>';
@@ -158,10 +164,12 @@ export function mountStaffPanel(ctx) {
     const e = staffList().find((x) => x.id === s.editId) || null, v = (k) => esc(e?.[k] ?? ''), nowWage = e ? pay.wageOn(e, today) : 0;
     const soon = pay.addDays(today, 30);
     const list = staffList().map((x) => { const wage = pay.wageOn(x, today), warn = x.status !== 'active' ? [] : [!x.contract_signed_on ? '근로계약서 확인' : '', !x.health_cert_expires_on ? '보건증 날짜 없음' : x.health_cert_expires_on < today ? '보건증 만료' : x.health_cert_expires_on <= soon ? '보건증 만료 임박' : ''].filter(Boolean);
-      return '<div class="service-row"><div><strong>' + esc(x.name) + (x.status === 'left' ? ' · 퇴사' : '') + '</strong><p>' + esc([x.duty, wage ? '시급 ' + won(wage) : '시급 미등록', ...warn].filter(Boolean).join(' · ')) + '</p></div><button type="button" class="button" data-edit="' + x.id + '">수정</button></div>'; }).join('');
+      return '<div class="service-row"><div><strong>' + esc(x.name) + (x.status === 'left' ? ' · 퇴사' : '') + '</strong><p>' + esc([employerOf(x.employer_key).name, x.duty, wage ? '시급 ' + won(wage) : '시급 미등록', ...warn].filter(Boolean).join(' · ')) + '</p></div><button type="button" class="button" data-edit="' + x.id + '">수정</button></div>'; }).join('');
     const f = (label, name, type, extra = '') => '<label class="site-field"><strong>' + label + '</strong><input name="' + name + '" type="' + type + '" value="' + v(name) + '" ' + extra + '></label>';
-    return '<div class="service-list">' + list + '</div><form data-staff-form><h2>' + (e ? esc(e.name) + ' 수정' : '직원 추가') + '</h2><div class="site-grid">'
-      + f('이름', 'name', 'text', 'required maxlength="40"') + f('맡은 일', 'duty', 'text', 'maxlength="40" placeholder="예: 홀, 주방, 배달"')
+    const biz = '<details class="staff-more"' + (s.employers.some((x) => !x.biz_no) ? ' open' : '') + '><summary>사업자 정보</summary><p>근로계약서와 임금명세서에 들어갑니다. 한 번만 등록하면 됩니다.</p>' + s.employers.map((x) => { const g = (l, n, extra = '') => '<label class="site-field"><strong>' + l + '</strong><input name="' + n + '" value="' + esc(x[n] || '') + '" ' + extra + '></label>';
+      return '<form data-employer="' + x.employer_key + '"><h2>' + esc(x.name) + '</h2><div class="site-grid">' + g('상호(사업자등록증 기준)', 'name', 'required maxlength="60"') + g('사업자번호', 'biz_no', 'inputmode="numeric" placeholder="000-00-00000"') + g('대표자', 'representative', 'required maxlength="40"') + g('주소', 'address', 'maxlength="200"') + g('전화', 'phone', 'maxlength="30"') + '</div><div class="staff-actions"><button class="button">사업자 정보 저장</button></div></form>'; }).join('') + '</details>';
+    return biz + '<div class="service-list">' + list + '</div><form data-staff-form><h2>' + (e ? esc(e.name) + ' 수정' : '직원 추가') + '</h2><div class="site-grid">'
+      + f('이름', 'name', 'text', 'required maxlength="40"') + '<label class="site-field"><strong>소속 사업자</strong>' + employerSelect(e?.employer_key || (slug === 'pizzamaru' ? 'pizzamaru' : 'bbqcg')) + '</label>' + f('맡은 일', 'duty', 'text', 'maxlength="40" placeholder="예: 홀, 주방, 배달"')
       + '<label class="site-field"><strong>시급(원)' + (nowWage ? ' · 현재 ' + won(nowWage) : '') + '</strong><input name="hourly_wage" inputmode="numeric" ' + (nowWage ? 'placeholder="바뀔 때만 입력"' : 'required placeholder="예: 10700"') + '></label>'
       + '<label class="site-field"><strong>시급 적용 시작일</strong><input name="wage_from" type="date" value="' + (e ? '' : today) + '"></label>'
       + f('약정 주당 근무시간', 'weekly_hours', 'text', 'inputmode="decimal" placeholder="비우면 실제 근무시간 기준"')
@@ -246,13 +254,13 @@ export function mountStaffPanel(ctx) {
       + (docs || '<div class="empty"><strong>아직 전자근로계약서가 없습니다.</strong>직원을 골라 계약서를 쓰면 각자에게 보낼 서명 링크가 만들어집니다.</div>');
   }
   function newContract(x) {
-    let last = {}; try { last = JSON.parse(localStorage.getItem('ekodi-staff-contract-employer') || '{}'); } catch { /* 저장소를 못 쓰면 기본값 */ }
-    s.form = { staffId: x.id, employer_name: 'BBQ 무안청계점', employer_rep: '박은희', employer_address: '전남 무안군 청계면 승달산길 37-1, 1층', employer_phone: '061-453-8295', pay_day: '10', pay_method: '근로자 명의 계좌로 입금', ...last,
+    let last = {}; try { last = JSON.parse(localStorage.getItem('ekodi-staff-contract-pay') || '{}'); } catch { /* 저장소를 못 쓰면 기본값 */ }
+    s.form = { staffId: x.id, employer_key: x.employer_key, pay_day: '10', pay_method: '근로자 명의 계좌로 입금', ...last,
       worker_name: x.name, duty: x.duty || '', start: x.started_on || today, end: '', place: 'BBQ 무안청계점 · 피자마루 목포대점 (전남 무안군 청계면 승달산길 37-1)', wage: String(pay.wageOn(x, today) || ''), holiday: '일', days: contract.DAYS.map(() => ({})), insurance: [], minor: false };
   }
   function contractForm() {
     const c = s.form, f = (l, n, t = 'text', extra = '') => '<label class="site-field"><strong>' + l + '</strong><input name="' + n + '" type="' + t + '" value="' + esc(c[n] || '') + '" ' + extra + '></label>';
-    return '<form data-contract-form><h2>' + esc(c.worker_name) + ' 근로계약서</h2><div class="site-grid">' + f('사업체명', 'employer_name') + f('사업주 이름(서명할 사람)', 'employer_rep') + f('사업장 주소', 'employer_address') + f('사업장 전화', 'employer_phone')
+    return '<form data-contract-form><h2>' + esc(c.worker_name) + ' 근로계약서</h2><div class="site-grid">' + '<label class="site-field"><strong>고용하는 사업자</strong>' + employerSelect(c.employer_key) + '</label><div class="site-field"><strong>계약서에 들어갈 정보</strong><span data-employer-line>' + esc(employerLine(c.employer_key)) + '</span></div>'
       + f('직원 이름(서명할 사람)', 'worker_name') + f('직원 전화', 'worker_phone') + f('직원 주소', 'worker_address') + f('맡은 일', 'duty', 'text', 'placeholder="예: 홀 서빙, 주방 보조"') + f('근로 시작일', 'start', 'date') + f('종료일(없으면 비움)', 'end', 'date') + f('근무 장소', 'place') + f('시급(원)', 'wage', 'text', 'inputmode="numeric"')
       + f('임금 지급일(매월)', 'pay_day', 'text', 'inputmode="numeric" placeholder="예: 10"') + f('지급 방법', 'pay_method') + f('그 밖의 수당', 'allowance', 'text', 'placeholder="없으면 비움"')
       + '<label class="site-field"><strong>주휴일</strong><select name="holiday">' + contract.DAYS.map((d) => '<option' + (d === c.holiday ? ' selected' : '') + '>' + d + '</option>').join('') + '</select></label></div>'
@@ -263,7 +271,8 @@ export function mountStaffPanel(ctx) {
   }
   function readContract(form) {
     const v = Object.fromEntries(new FormData(form).entries()), c = s.form;
-    for (const k of ['employer_name', 'employer_rep', 'employer_address', 'employer_phone', 'worker_name', 'worker_phone', 'worker_address', 'duty', 'start', 'end', 'place', 'pay_day', 'pay_method', 'allowance', 'holiday', 'guardian_name', 'guardian_relation', 'extra']) c[k] = String(v[k] || '').trim();
+    c.employer_key = v.employer_key; const em = employerOf(c.employer_key); Object.assign(c, { employer_name: em.name, employer_rep: em.representative, employer_address: em.address, employer_phone: em.phone, employer_biz_no: em.biz_no || '' });
+    for (const k of ['worker_name', 'worker_phone', 'worker_address', 'duty', 'start', 'end', 'place', 'pay_day', 'pay_method', 'allowance', 'holiday', 'guardian_name', 'guardian_relation', 'extra']) c[k] = String(v[k] || '').trim();
     c.wage = String(v.wage || '').replace(/[,\s원]/g, ''); c.minor = v.minor === 'on'; c.insurance = new FormData(form).getAll('insurance');
     c.days = contract.DAYS.map((_, i) => ({ start: v['s' + i] || '', end: v['e' + i] || '', rest: v['r' + i] || '0' }));
     return contract.build(c);
@@ -281,15 +290,16 @@ export function mountStaffPanel(ctx) {
   }
   function hourInputs() { return [...root.querySelectorAll('[data-shift]')]; }
   function refreshTotal() { const sum = hourInputs().reduce((a, i) => a + (Number(i.value) || 0), 0); const el = root.querySelector('[data-hours-total]'); if (el) el.textContent = '합계 ' + hrs(Math.round(sum * 100) / 100) + (s.dirty ? ' · 저장 전' : ''); }
+  const employerLine = (key) => { const e = employerOf(key); return [e.name, e.representative && '대표 ' + e.representative, e.biz_no && '사업자등록번호 ' + e.biz_no].filter(Boolean).join(' · '); };
   function csv() {
     const cell = (v) => { let t = String(v ?? ''); if (typeof v === 'string' && /^[=+\-@]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
-    const lines = [['월', '이름', '근무시간', '조정시간', '시급', '기본급', '주휴수당', '조정금액', '세전합계', '공제', '지급할금액', '지급일', '지급한금액']];
-    for (const x of visible()) { const m = pay.month(x, s.year, s.month); lines.push([m.key, x.name, m.hours, m.adjustHours, m.wage, m.basePay, m.holidayPay, m.adjustPay, m.gross, m.deduction, m.net, m.paidOn, m.paidAmount ?? '']); }
+    const lines = [['월', '소속 사업자', '이름', '근무시간', '조정시간', '시급', '기본급', '주휴수당', '조정금액', '세전합계', '공제', '지급할금액', '지급일', '지급한금액']];
+    for (const x of visible()) { const m = pay.month(x, s.year, s.month); lines.push([m.key, employerOf(x.employer_key).name, x.name, m.hours, m.adjustHours, m.wage, m.basePay, m.holidayPay, m.adjustPay, m.gross, m.deduction, m.net, m.paidOn, m.paidAmount ?? '']); }
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.map((l) => l.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' })); a.download = '급여_' + monthKey() + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   function slip(x) {
     const m = pay.month(x, s.year, s.month), row = (a, b, c) => '<tr><td>' + a + '</td><td>' + b + '</td><td>' + c + '</td></tr>';
-    printSheet('<h1>임금명세서</h1><p>' + esc(storeName) + ' · ' + s.year + '년 ' + s.month + '월</p><p>성명 ' + esc(x.name) + ' · 지급일 ' + (m.paidOn ? esc(m.paidOn) : '____-__-__') + '</p><table><thead><tr><th>항목</th><th>계산 방법</th><th>금액</th></tr></thead><tbody>'
+    printSheet('<h1>임금명세서</h1><p>' + esc(employerLine(x.employer_key)) + '</p><p>' + s.year + '년 ' + s.month + '월</p><p>성명 ' + esc(x.name) + ' · 지급일 ' + (m.paidOn ? esc(m.paidOn) : '____-__-__') + '</p><table><thead><tr><th>항목</th><th>계산 방법</th><th>금액</th></tr></thead><tbody>'
       + row('기본급', '근무 ' + hrs(m.hours) + ' × 시급(월말 기준 ' + won(m.wage) + ')', won(m.basePay)) + row('주휴수당', m.weeks.length + '주, ' + hrs(m.holidayHours) + ' × 시급', won(m.holidayPay))
       + (m.adjustPay ? row('조정', esc([m.adjustHours ? hrs(m.adjustHours) + ' × 시급' : '', m.adjustAmount ? '금액 ' + won(m.adjustAmount) : '', m.note].filter(Boolean).join(' · ')), won(m.adjustPay)) : '')
       + row('<b>지급 합계</b>', '', won(m.gross)) + row('공제', Number(x.deduction_rate) + '%', won(m.deduction)) + row('<b>실지급액</b>', '', won(m.paidOn ? m.paidAmount : m.net)) + '</tbody></table>');
@@ -300,12 +310,16 @@ export function mountStaffPanel(ctx) {
       + (bad.length ? '<p class="staff-flag">확인이 필요해 제외: ' + bad.map((b) => b.month + '월').join(', ') + ' (날짜와 요일이 맞지 않거나 시간 칸에 숫자가 아닌 값이 있음)</p>' : '')
       + (ok.length ? '<button type="button" class="button primary" data-paste-save>' + esc(current().name) + ' 근무로 ' + ok.length + '개월 저장</button>' : '<p class="staff-flag">읽을 수 있는 월별 표가 없습니다. 「4월」 같은 제목 줄부터 복사해 주세요.</p>');
   }
-  root.onchange = (e) => { if (e.target.name === 'minor') root.querySelector('[data-guardian]').hidden = !e.target.checked; };
+  root.onchange = (e) => { const line = e.target.name === 'employer_key' && root.querySelector('[data-employer-line]'); if (line) line.textContent = employerLine(e.target.value); if (e.target.name === 'minor') root.querySelector('[data-guardian]').hidden = !e.target.checked; };
   root.oninput = (e) => { if (e.target.matches('[data-shift]')) { s.dirty = true; refreshTotal(); } };
   root.onsubmit = (e) => {
     e.preventDefault(); const form = e.target, v = Object.fromEntries(new FormData(form).entries()), button = form.querySelector('button.button');
     const digits = (t) => String(t || '').replace(/[,\s원]/g, '');
     if (form.matches('[data-sales]')) { const sales = digits(v.sales); if (!/^\d{1,11}$/.test(sales)) return notice('매출은 숫자로 넣어 주세요.', true); return act(button, () => rpc('store_labor_sales_save', { p_slug: slug, p_month: monthKey(), p_sales: Number(sales) }), '매출을 저장했습니다.'); }
+    if (form.matches('[data-employer]')) {
+      if (v.biz_no.trim()) { const ok = bizNo(v.biz_no); if (!ok) return notice('사업자번호를 다시 확인해 주세요. 맞지 않는 번호입니다.', true); v.biz_no = ok; }
+      return act(button, () => rpc('store_employer_save', { p_slug: slug, p_key: form.dataset.employer, p_values: v }), v.name + ' 사업자 정보를 저장했습니다.');
+    }
     if (form.matches('[data-contract-form]')) {
       const out = readContract(form), box = form.querySelector('[data-contract-preview]');
       box.innerHTML = [...out.errors, ...out.warnings].map((t) => '<p class="staff-flag">' + esc(t) + '</p>').join('') + (out.text ? '<pre class="staff-contract">' + esc(out.text) + '</pre><button type="button" class="button primary" data-contract-send>이 내용으로 서명 링크 만들기</button>' : '');
@@ -338,8 +352,9 @@ export function mountStaffPanel(ctx) {
     if ('contractClose' in d) { s.form = null; return draw(); }
     if ('contractSend' in d) {
       const out = readContract(b.closest('form')); if (out.errors.length) return notice(out.errors[0], true);
-      const c = s.form; try { localStorage.setItem('ekodi-staff-contract-employer', JSON.stringify({ employer_name: c.employer_name, employer_rep: c.employer_rep, employer_address: c.employer_address, employer_phone: c.employer_phone, pay_day: c.pay_day, pay_method: c.pay_method })); } catch { /* 편의 기능이라 실패해도 계속 */ }
-      return act(b, async () => { const made = await edoc('', { method: 'POST', body: JSON.stringify({ title: out.title, category: DOC_KIND, summary: out.summary, content_kind: 'text', body_text: out.text, signers: out.signers, source_note: '직원 · 급여에서 작성 (staff:' + c.staffId + ')' }) }); s.form = null; await edoc('/' + made.id + '/start', { method: 'POST' }); }, '서명 링크를 만들었습니다. 근로자부터 차례로 서명합니다.');
+      const c = s.form; try { localStorage.setItem('ekodi-staff-contract-pay', JSON.stringify({ pay_day: c.pay_day, pay_method: c.pay_method })); } catch { /* 편의 기능이라 실패해도 계속 */ }
+      const worker = staffList().find((x) => x.id === c.staffId);
+      return act(b, async () => { if (worker.employer_key !== c.employer_key) { const { wages, shifts, months, updated_at, ...fields } = worker; await rpc('store_staff_save', { p_slug: slug, p_staff: { ...fields, employer_key: c.employer_key } }); } const made = await edoc('', { method: 'POST', body: JSON.stringify({ title: out.title, category: DOC_KIND, summary: out.summary, content_kind: 'text', body_text: out.text, signers: out.signers, source_note: '직원 · 급여에서 작성 (staff:' + c.staffId + ')' }) }); s.form = null; await edoc('/' + made.id + '/start', { method: 'POST' }); }, '서명 링크를 만들었습니다. 근로자부터 차례로 서명합니다.');
     }
     if (d.copy || d.share) {
       const link = d.copy || d.share, text = (d.name ? d.name + '님, ' : '') + '근로계약서입니다. 내용을 확인하고 서명해 주세요. 서명한 뒤에도 이 링크에서 계약서를 볼 수 있습니다.\n' + link;
@@ -411,7 +426,7 @@ export const STORE_STAFF_CSS = `
 .staff-pay dl{margin:10px 0;display:grid;gap:6px}.staff-pay dl div{display:flex;justify-content:space-between;gap:10px}.staff-pay dt{color:#56645b}.staff-pay dd{margin:0;font-weight:750;white-space:nowrap}.staff-pay .staff-net{padding-top:7px;border-top:1px solid #e1e8e2;font-size:16px}.staff-net dt{color:#172018;font-weight:800}
 .staff-flag{margin:4px 0;color:#8a4a12;font-weight:700}.staff-adjust{display:grid;grid-template-columns:1fr 1fr 2fr auto;gap:8px;align-items:end}.staff-adjust label{display:grid;gap:3px;font-size:12px}.staff-foot{margin:0;color:#66736a;font-size:12px;line-height:1.6}.staff-panel form h2{margin:8px 0 10px}.staff-panel .site-field input,.staff-panel .site-field select{font-size:16px;min-height:42px}.staff-panel table{font-size:13px}.staff-slip{display:none}
 .staff-minwage{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:0;padding:11px 14px;border-radius:10px;background:#fff4dc;color:#5f3d05;font-size:15px}.staff-minwage small{font-size:12px;color:#7a5a20}
-.staff-panel section h2{margin:4px 0 8px}.staff-clock-edit{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin:6px 0 10px;padding:12px;border:1px solid #ead8b3;border-radius:10px;background:#fffaf0}.staff-clock-edit p{flex:1 1 100%;margin:0}.staff-clock-edit label{display:grid;gap:3px;font-size:12px}.staff-clock-edit input,.staff-clock-edit select{min-height:42px;padding:4px 8px;border:1px solid #cddcd0;border-radius:8px;background:#fff;font:inherit;font-size:16px}
+.staff-split{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0}.staff-pay header small{font-size:12px;font-weight:650;color:#56645b}.staff-panel section h2{margin:4px 0 8px}.staff-clock-edit{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin:6px 0 10px;padding:12px;border:1px solid #ead8b3;border-radius:10px;background:#fffaf0}.staff-clock-edit p{flex:1 1 100%;margin:0}.staff-clock-edit label{display:grid;gap:3px;font-size:12px}.staff-clock-edit input,.staff-clock-edit select{min-height:42px;padding:4px 8px;border:1px solid #cddcd0;border-radius:8px;background:#fff;font:inherit;font-size:16px}
 .staff-qr{display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:14px;border:1px solid #dce5dc;border-radius:12px}.staff-qr>div:last-child{flex:1 1 220px}.staff-qr p{margin:0;line-height:1.6}.staff-qr canvas,.staff-qr img{display:block;max-width:220px}
 .staff-signer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid #e8eee8}.staff-signer .staff-actions{margin:0}.staff-panel a.button{display:inline-flex;align-items:center}
 .staff-days{display:grid;gap:6px}.staff-days>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.staff-days b{width:18px}.staff-days input{min-height:42px;padding:4px 6px;border:1px solid #cddcd0;border-radius:8px;font:inherit;font-size:16px;min-width:0}.staff-days label input{width:52px}.staff-days label{font-size:13px}
