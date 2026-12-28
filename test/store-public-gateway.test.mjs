@@ -34,6 +34,14 @@ test('public guide describes the operating independent sites, BBQ first, and nev
   assert.doesNotMatch(body,/자담치킨|href="\/jadam"/);
   assert.doesNotMatch(body,/api\/|\/admin\/|POS|결제하기/);
   assert.match(body,/tel:0614538295/);
+  // 상가별 대표이미지: 파일이 저장소에 있고 CSP가 허용하며, 연출 이미지임을 밝힌다.
+  assert.match(response.headers.get('content-security-policy'),/img-src 'self'/);
+  for(const store of STORE_GUIDE_ENTRIES){
+    assert.ok(body.includes('src="'+store.photo+'"'),store.photo);
+    const bytes=await readFile(new URL('..'+store.photo,import.meta.url));
+    assert.equal(bytes.subarray(8,12).toString(),'WEBP');
+  }
+  assert.equal(body.match(/연출 이미지/g).length,STORE_GUIDE_ENTRIES.length);
 });
 
 test('guide HEAD has no body and independent mobile layout',async()=>{
