@@ -10,7 +10,7 @@ const BBQCG_ORDER_CATEGORY_ORDER=['치킨 · 후라이드','치킨 · 양념','�
 // this gate just because the catalog or the store's order_enabled flag changes.
 export const BBQCG_ORDER_PATH='/bbqcg/order';
 export const BBQCG_REAL_PAYMENT_ENABLED=false;
-export const BBQCG_ORDER_APPROVAL_NOTE='온라인 결제 및 매장 자동 접수는 아직 준비 중입니다.';
+export const BBQCG_ORDER_APPROVAL_NOTE='온라인 결제는 아직 준비 중입니다. 결제는 매장에서 합니다.';
 const OFFICIAL='https://bbq.co.kr/';
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -121,19 +121,19 @@ export async function renderBbqcgOrderPortal(request,env={},fetchImpl=fetch){
   const groups=groupStoreMenu(menu.map(row=>({...row,base_price:row.price})),{order:BBQCG_ORDER_CATEGORY_ORDER});
   const featured=featuredBbqMenuGroup(groups);
   const table=tableLabel(request.url);
-  const menuMarkup=renderStoreOrderLayout(featured?[featured,...groups]:groups,{storeName:'BBQ 무안청계점',table,phone,phoneText:phone?snapshot.store.phone:'',note:'담은 메뉴는 매장으로 자동 전송되지 않습니다. 주문서를 전화로 불러 주시거나 카운터에 보여 주세요. 부위 변경·쿠폰은 매장에서 최종 확인합니다.',extraActions:`<a href="${OFFICIAL}" target="_blank" rel="noopener noreferrer">BBQ 공식 메뉴·주문</a><button type="button" disabled aria-disabled="true">온라인 결제 준비 중</button>`},'<div class="order-empty"><strong>판매 메뉴 등록을 준비하고 있습니다.</strong><p>매장 승인 메뉴·실제 판매가격이 확인되면 이 화면에서 상품을 직접 선택할 수 있습니다. 지금은 BBQ 공식 주문 사이트에서 메뉴와 가격을 확인해 주세요.</p></div>');
+  const menuMarkup=renderStoreOrderLayout(featured?[featured,...groups]:groups,{slug:'bbqcg',storeName:'BBQ 무안청계점',table,phone,phoneText:phone?snapshot.store.phone:'',note:'담은 메뉴는 매장으로 자동 전송되지 않습니다. 주문서를 전화로 불러 주시거나 카운터에 보여 주세요. 부위 변경·쿠폰은 매장에서 최종 확인합니다.',extraActions:`<a href="${OFFICIAL}" target="_blank" rel="noopener noreferrer">BBQ 공식 메뉴·주문</a><button type="button" disabled aria-disabled="true">온라인 결제 준비 중</button>`},'<div class="order-empty"><strong>판매 메뉴 등록을 준비하고 있습니다.</strong><p>매장 승인 메뉴·실제 판매가격이 확인되면 이 화면에서 상품을 직접 선택할 수 있습니다. 지금은 BBQ 공식 주문 사이트에서 메뉴와 가격을 확인해 주세요.</p></div>');
   const cartHtml=renderStoreOrderBar();
   const html=`<!doctype html><html lang="ko" data-store-entity="bbqcg" data-ekodi-mobile-compact="off"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="theme-color" content="#161747">
 <meta name="description" content="BBQ 무안청계점 QR 주문 — 매장 판매 메뉴와 가격을 고르고 주문서를 만들어 전화 또는 카운터에서 주문합니다.">
 <link rel="canonical" href="https://ekodi.kr/bbqcg/order">
-<link rel="stylesheet" href="/bbqcg/assets/order.css?v=20261228tc">
+<link rel="stylesheet" href="/bbqcg/assets/order.css?v=20261229tc">
 <title>QR 주문 | BBQ 무안청계점</title></head><body>
 <a class="skip" href="#main">본문으로 이동</a>${renderBbqcgHeader()}
-<main id="main"><section class="order-hero"><div class="wrap"><p>BBQ MUAN CHEONGGYE · QR ORDER</p><h1 id="catalogTitle">BBQ 무안청계점 QR 주문</h1><p class="lead">메뉴를 담으면 주문서가 만들어집니다. ${table?`<b data-qo-table>테이블 ${esc(table)}</b> 주문서를 카운터에 보여 주시거나`:'주문서를'} 매장 전화로 불러 주세요. 결제는 매장에서 합니다.</p></div></section>
+<main id="main"><section class="order-hero"><div class="wrap"><p>BBQ MUAN CHEONGGYE · QR ORDER</p><h1 id="catalogTitle">BBQ 무안청계점 QR 주문</h1><p class="lead" data-qo-lead>메뉴를 담으면 주문서가 만들어집니다. ${table?`<b data-qo-table>테이블 ${esc(table)}</b> 주문서를 카운터에 보여 주시거나`:'주문서를'} 매장 전화로 불러 주세요. 결제는 매장에서 합니다.</p></div></section>
 <div class="wrap order-body"><section class="order-menu" aria-labelledby="catalogTitle">${menuMarkup}</section>${depositHtml}<section class="order-notice" role="status"><strong>${BBQCG_ORDER_APPROVAL_NOTE}</strong></section></div></main>
-${renderBbqcgFooter()}${cartHtml}<script defer src="/bbqcg/assets/order-client.js?v=20261228tc"></script></body></html>`;
+${renderBbqcgFooter()}${cartHtml}<script defer src="/bbqcg/assets/order-client.js?v=20261229tc"></script></body></html>`;
   return new Response(request.method==='HEAD'?null:html,{headers:{
     'content-type':'text/html; charset=utf-8','cache-control':'no-store',
     'x-robots-tag':'noindex,nofollow,noarchive','x-ekodi-workspace':'bbqcg','x-ekodi-order-mode':'read-only-until-verified'

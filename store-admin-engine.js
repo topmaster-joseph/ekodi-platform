@@ -805,7 +805,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
       +'<label class="site-field site-wide"><input name="owner_confirmation" type="checkbox" value="yes"> 가맹본부 운영기준과 실제 메뉴·가격·출처를 확인했고 고객 공개에 동의합니다.</label>'
       +'</div><div class="actions"><button class="button" type="submit" name="action" value="draft">비공개 초안 저장</button>'
       +'<button class="button primary" type="submit" name="action" value="approve">점주 확인 후 공개</button>'
-      +'<a class="button" href="/bbqcg/order" target="_blank" rel="noopener noreferrer">고객 QR 메뉴 확인</a></div>'
+      +'<a class="button" href="/bbqcg/order" target="_blank" rel="noopener noreferrer">고객 QR 메뉴 확인</a><a class="button" href="/bbqcg/orders" target="_blank" rel="noopener noreferrer">주문접수 화면</a></div>'
       +'<p class="panel-lead">기존에 승인된 메뉴를 여기서 덮어쓰지 않습니다. 가격 변경·품절 처리에는 별도 검증이 필요합니다.</p></form>'
       :'<p class="note">메뉴 등록과 공개는 매장 점주 또는 인가된 관리자만 할 수 있습니다.</p>';
     return '<section class="site-lifecycle" id="bbqQrOwnerMenu" aria-labelledby="bbqQrOwnerTitle">'

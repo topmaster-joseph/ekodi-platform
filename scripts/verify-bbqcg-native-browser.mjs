@@ -13,7 +13,7 @@ export const BBQCG_NATIVE_PROFILES=Object.freeze([
 ]);
 export const BBQCG_NATIVE_PHRASES=Object.freeze({
   launch:'11월 24일 개점',
-  paymentLocked:'온라인 결제 및 매장 자동 접수는 아직 준비 중입니다.'
+  paymentLocked:'온라인 결제는 아직 준비 중입니다. 결제는 매장에서 합니다.'
 });
 // Exact stable CSP style violations found in the native EKODI browser before
 // the protected Shell fixes. Unrelated Cloudflare analytics/dynamic inline

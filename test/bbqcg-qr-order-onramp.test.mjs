@@ -75,7 +75,7 @@ test('guest portal can view approved menu but cannot perform a payment or create
   assert.match(html,/tel:0614538295/);
   assert.match(html,/data-item-price="25000"/);
   assert.match(html,/disabled aria-disabled="true"/);
-  assert.match(html,/온라인 결제 및 매장 자동 접수는 아직 준비 중/);
+  assert.match(html,/온라인 결제는 아직 준비 중입니다/);
   assert.match(html,/href="https:\/\/bbq\.co\.kr\/"/);
   assert.equal(html.split(renderBbqcgHeader()).length-1,1);
   assert.equal(html.split(renderBbqcgFooter()).length-1,1);
@@ -111,7 +111,7 @@ test('mutations are rejected; HEAD and assets preserve the same chrome and respo
   assert.match(css,/@media\(max-width:820px\)/);
   assert.match(js,/preventDefault\(\)/);
   assert.match(js,/qo-summary/);
-  assert.doesNotMatch(js,/fetch\(|sendBeacon\(|\/api\/checkout|paymentKey/);
+  assert.doesNotMatch(js,/fetch\((?!'\/api\/store-orders\/)|sendBeacon\(|\/api\/checkout|paymentKey/);
   assert.match(js,/toLocaleString\('ko-KR'\)/);
   const space=await readFile(new URL('../space-worker.js',import.meta.url),'utf8');
   assert.match(space,/if\(url\.pathname==='\/bbqcg\/order'\)/);

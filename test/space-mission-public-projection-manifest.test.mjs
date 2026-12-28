@@ -36,7 +36,7 @@ test('guarded Space manifest checks the actual canonical Mission response, not s
   assert.ok(storefront.expect.includes('전화 주문하기'));
   assert.ok(storefront.expect.includes('자체 온라인 결제는 준비 중입니다.'));
   assert.ok(storefront.headerExpect.includes('x-ekodi-route: space-storefront'));
-  assert.ok(order.expect.includes('온라인 결제 및 매장 자동 접수는 아직 준비 중입니다.'));
+  assert.ok(order.expect.includes('온라인 결제 준비 중'));
   assert.ok(order.headerExpect.includes('x-robots-tag: noindex, nofollow, noarchive'));
   assert.ok(order.headerExpect.includes('x-ekodi-route: bbqcg-qr-order'));
   assert.ok(order.rollbackVerify!==false,'prior stable order route must remain rollback-verifiable');

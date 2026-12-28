@@ -52,10 +52,10 @@ test('table label is sanitized', () => {
   assert.equal(tableLabel('https://ekodi.kr/pizzamaru/order'), '');
 });
 
-test('assets are served with safe headers and the client never posts orders', async () => {
+test('assets are served with safe headers and the client posts only to the store order API', async () => {
   for (const res of [storeQrOrderCss(), storeQrOrderScript(), storeQrOrderQrScript()]) assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
   const js = await storeQrOrderScript().text();
-  assert.doesNotMatch(js, /fetch\(|XMLHttpRequest|sendBeacon/);
+  assert.doesNotMatch(js, /fetch\((?!'\/api\/store-orders\/)|XMLHttpRequest|sendBeacon/);
 });
 
 test('pizzamaru storefront store menu links to QR ordering', () => {
@@ -200,5 +200,5 @@ test('order sheet lets a guest change tables and never claims an unverified paym
   assert.match(storeOrderClientJs, /\[결제확인\] 매장 직원 확인 전/);
   assert.match(storeOrderClientJs, /자리 이동/);
   assert.match(storeOrderClientJs, /searchParams\.set\('table',table\)[\s\S]{0,120}history\.replaceState/, 'a hand-picked table survives a reload');
-  assert.doesNotMatch(storeOrderClientJs, /결제 ?완료|fetch\(|sendBeacon/);
+  assert.doesNotMatch(storeOrderClientJs, /결제 ?완료|fetch\((?!'\/api\/store-orders\/)|sendBeacon/);
 });
