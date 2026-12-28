@@ -90,8 +90,9 @@ test('shared site supports the deployed gateway My prefix',async()=>{
   for(const p of ['pass','pass/app.js','pass/api','pass/my','pass/help','travel','join']){
     const url='https://ekodi.kr/cgma/my/'+p;
     assert.ok(isPass(new URL(url).pathname));
-    const r=await routePass(new Request(url),{});
-    assert.equal(r.status,p==='pass/api'?403:p==='join'?302:200);
+    const r=await routePass(new Request(url),{DB:database()});
+    assert.equal(r.status,p==='join'?302:200);
+    if(p==='pass/api')assert.deepEqual(await r.json(),{offers:[],shops:[]});
     if(p==='pass/app.js')assert.match(r.headers.get('content-type'),/javascript/);
   }
   assert.equal(isPass('/cgma/my/passive'),false);
