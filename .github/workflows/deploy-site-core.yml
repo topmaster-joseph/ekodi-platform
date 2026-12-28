@@ -278,6 +278,7 @@ on:
       - 'store-staff-admin.js'
       - 'store-staff-contract.js'
       - 'store-clock-route.js'
+      - 'store-table-orders-route.js'
       - 'store-terminal-bridge.js'
       - 'store-order-model.js'
       - 'store-pos-agent-download.js'

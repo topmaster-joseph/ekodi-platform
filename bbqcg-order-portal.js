@@ -1,4 +1,5 @@
 import {renderBbqcgHeader,renderBbqcgFooter,bbqcgSharedChromeCss} from './bbqcg-shared-chrome.js';
+import {storeTableOrderGuestCss} from './store-table-order-guest.js';
 import {storeDepositAccount,tableLabel,renderStoreOrderLayout,renderStoreOrderBar,storeOrderComponentCss,storeOrderClientJs} from './store-qr-order.js';
 import {groupStoreMenu} from './store-menu-groups.js';
 import {featuredBbqMenuGroup} from './bbq-cheonggye-site.js';
@@ -99,7 +100,7 @@ a{color:inherit}.skip{position:absolute;left:-9999px}.skip:focus{left:12px;top:1
 .order-body a:focus-visible,.order-body input:focus-visible{outline:3px solid #c7872b;outline-offset:3px}
 @media(max-width:820px){.order-layout{grid-template-columns:1fr}.order-sidebar{order:2}}
 @media(max-width:560px){.wrap{width:calc(100% - 32px)}.order-hero{padding:30px 0}.order-menu input{width:100%}.order-body{padding-top:20px;padding-bottom:36px}}
-`+storeOrderComponentCss+'.order-menu{margin-top:22px}.order-menu h2{margin:0 0 4px}.order-menu-help{margin:0 0 6px;font-size:13px;color:#5b6174}.order-menu .qo-item{display:flex;padding:12px 14px;border-radius:12px}.qo-nav a[aria-selected=true],.qo-qty button[data-step="1"],.qo-actions .qo-call,.qo-bar{background:#161747;border-color:#161747;color:#fff}.qo-item.on{border-color:#161747;box-shadow:0 0 0 1px #161747 inset;background:#f6f6fc}.qo-summary{border-color:#161747}.qo-summary h2 small{color:#161747}.qo-total-row strong{color:#c8102e}.qo-bar strong{color:#fff}body main#main{width:100%!important;max-width:none!important;margin-inline:0!important;padding-inline:0!important}.order-hero{padding:16px 0}.order-hero h1{margin:4px 0;font-size:clamp(24px,4vw,38px);line-height:1.25}.order-hero .lead{font-size:14px}.order-body{padding-top:14px}.order-menu{margin-top:0}.order-notice{margin-top:22px;padding:12px 16px;font-size:13px}.order-notice strong{font-size:13px}.qo-group,.qo-summary{scroll-margin-top:110px}@media(min-width:900px){.qo-summary{top:100px;max-height:calc(100vh - 116px)}}'+bbqcgSharedChromeCss(),{headers:{'content-type':'text/css; charset=utf-8','cache-control':'public, max-age=300','x-content-type-options':'nosniff'}});
+`+storeOrderComponentCss+storeTableOrderGuestCss+'.order-menu{margin-top:22px}.order-menu h2{margin:0 0 4px}.order-menu-help{margin:0 0 6px;font-size:13px;color:#5b6174}.order-menu .qo-item{display:flex;padding:12px 14px;border-radius:12px}.qo-nav a[aria-selected=true],.qo-qty button[data-step="1"],.qo-actions .qo-call,.qo-bar{background:#161747;border-color:#161747;color:#fff}.qo-item.on{border-color:#161747;box-shadow:0 0 0 1px #161747 inset;background:#f6f6fc}.qo-summary{border-color:#161747}.qo-summary h2 small{color:#161747}.qo-total-row strong{color:#c8102e}.qo-bar strong{color:#fff}body main#main{width:100%!important;max-width:none!important;margin-inline:0!important;padding-inline:0!important}.order-hero{padding:16px 0}.order-hero h1{margin:4px 0;font-size:clamp(24px,4vw,38px);line-height:1.25}.order-hero .lead{font-size:14px}.order-body{padding-top:14px}.order-menu{margin-top:0}.order-notice{margin-top:22px;padding:12px 16px;font-size:13px}.order-notice strong{font-size:13px}.qo-group,.qo-summary{scroll-margin-top:110px}@media(min-width:900px){.qo-summary{top:100px;max-height:calc(100vh - 116px)}}'+bbqcgSharedChromeCss(),{headers:{'content-type':'text/css; charset=utf-8','cache-control':'public, max-age=300','x-content-type-options':'nosniff'}});
 }
 
 export function bbqcgOrderClientScript(){
@@ -128,12 +129,12 @@ export async function renderBbqcgOrderPortal(request,env={},fetchImpl=fetch){
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="theme-color" content="#161747">
 <meta name="description" content="BBQ 무안청계점 QR 주문 — 매장 판매 메뉴와 가격을 고르고 주문서를 만들어 전화 또는 카운터에서 주문합니다.">
 <link rel="canonical" href="https://ekodi.kr/bbqcg/order">
-<link rel="stylesheet" href="/bbqcg/assets/order.css?v=20261228tc">
+<link rel="stylesheet" href="/bbqcg/assets/order.css?v=20261228td">
 <title>QR 주문 | BBQ 무안청계점</title></head><body>
 <a class="skip" href="#main">본문으로 이동</a>${renderBbqcgHeader()}
 <main id="main"><section class="order-hero"><div class="wrap"><p>BBQ MUAN CHEONGGYE · QR ORDER</p><h1 id="catalogTitle">BBQ 무안청계점 QR 주문</h1><p class="lead">메뉴를 담으면 주문서가 만들어집니다. ${table?`<b data-qo-table>테이블 ${esc(table)}</b> 주문서를 카운터에 보여 주시거나`:'주문서를'} 매장 전화로 불러 주세요. 결제는 매장에서 합니다.</p></div></section>
 <div class="wrap order-body"><section class="order-menu" aria-labelledby="catalogTitle">${menuMarkup}</section>${depositHtml}<section class="order-notice" role="status"><strong>${BBQCG_ORDER_APPROVAL_NOTE}</strong></section></div></main>
-${renderBbqcgFooter()}${cartHtml}<script defer src="/bbqcg/assets/order-client.js?v=20261228tc"></script></body></html>`;
+${renderBbqcgFooter()}${cartHtml}<script defer src="/bbqcg/assets/order-client.js?v=20261228td"></script></body></html>`;
   return new Response(request.method==='HEAD'?null:html,{headers:{
     'content-type':'text/html; charset=utf-8','cache-control':'no-store',
     'x-robots-tag':'noindex,nofollow,noarchive','x-ekodi-workspace':'bbqcg','x-ekodi-order-mode':'read-only-until-verified'
