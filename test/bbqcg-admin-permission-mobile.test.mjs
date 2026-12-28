@@ -243,3 +243,15 @@ test('BBQ my page keeps header, body and footer on one width; home page width is
   assert.match(css,/body:has\(\.ekodi-mypage:not\(\[hidden\]\)\) \.header \.wrap,.*\.foot \.wrap,body \.ekodi-mypage:not\(\[hidden\]\)\{[^}]*min\(1120px/);
   assert.match(css,/body \.header \.wrap,body \.foot \.wrap\{width:min\(1300px/);
 });
+
+test('BBQ channel screens ask for the registered site subject, not an unregistered store',async()=>{
+  const {resolveChannelAutomationSubject}=await import('../channel-automation-subject.js');
+  const src=await source('store-admin-engine.js');
+  assert.match(src,/const CHANNEL_SUBJECT=BBQCG\?`subject_type=tenant&subject_key=/);
+  const manager={id:'u',contexts:[{workspaceId:'t1',workspaceKey:'tenant:t1',workspaceSlug:'bbqcg',authorizationRole:'tenant_admin',canManage:true}]};
+  const env={DB:{prepare:()=>({bind:()=>({first:async()=>null})})}};
+  const ok=await resolveChannelAutomationSubject(env,manager,'tenant','bbqcg');
+  assert.equal(ok.key,'bbqcg');assert.equal(ok.writable,true);
+  assert.equal(await resolveChannelAutomationSubject(env,manager,'store','ba050000-c8a3-4c79-8e91-e74ac5da44cb'),null);
+  assert.equal(await resolveChannelAutomationSubject(env,manager,'tenant','jadam'),null);
+});
