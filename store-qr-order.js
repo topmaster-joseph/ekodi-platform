@@ -10,12 +10,12 @@ export const STORE_QR_ORDER_REAL_PAYMENT_ENABLED = false;
 export const STORE_QR_ORDER_STORES = Object.freeze({
   pizzamaru: Object.freeze({
     slug: 'pizzamaru', name: '피자마루 목포대점', brand: '피자마루', kicker: 'PIZZAMARU MOKPO UNIV · QR ORDER',
-    fallbackPhone: '061-453-8295', theme: '#0f6b3a', accent: '#f39a1e',
+    fallbackPhone: '061-453-8295', address: '전남광주 무안군 청계면 승달산길 37-1', theme: '#0f6b3a', accent: '#f39a1e',
     order: ['레귤러 클래식', '레귤러 몬스터', '레귤러 옵션', '투탑박스', '점보(', '점보 옵션', '클래식(L)', '클래식(L) 옵션', '반반피자', '몬스터(L)', '골드(L)', '바이트(L)', '시카고', '1인 피자', '원형 1인', '피자 사이드', '소스', '음료', '주류'],
     aliases: { '클래식': '클래식(L)' }
   })
 });
-export const STORE_QR_ORDER_ASSET_VERSION = '20261203b';
+export const STORE_QR_ORDER_ASSET_VERSION = '20261228a';
 // Bank transfer details shown until online payment is approved. Only fill these
 // with details confirmed by the store owner; never guess an account number.
 // Env override: STORE_DEPOSIT_<SLUG> = "은행|계좌번호|예금주".
@@ -107,6 +107,12 @@ export function renderStoreOrderLayout(groups, summaryOptions, emptyHtml = '') {
 }
 
 
+// Same footer as the store's home page (phone · address · legal · copyright). Marked as the service's own
+// footer so the platform does not append its generic "Space" footer (owner request 2026-12-28).
+export function renderStoreOrderFooter(store, phone = '', phoneText = '') {
+  return `<footer class="qo-foot" data-ekodi-service-footer="true"><strong>${esc(store.name)}</strong>${phone ? `<a class="qo-foot-tel" href="${esc(phone)}" aria-label="매장 전화 ${esc(phoneText)}">${esc(phoneText)}</a>` : ''}${store.address ? `<address>${esc(store.address)}</address>` : ''}<nav aria-label="법적 고지"><a href="https://ekodi.kr/privacy">개인정보처리방침</a><a href="https://ekodi.kr/terms">이용약관</a></nav><small>© ${new Date().getUTCFullYear()} EKODI (에코디). All rights reserved.</small></footer>`;
+}
+
 export async function renderStoreQrOrderPage(request, env = {}, slug, fetchImpl = fetch) {
   const store = STORE_QR_ORDER_STORES[slug];
   if (!store) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
@@ -123,6 +129,7 @@ export async function renderStoreQrOrderPage(request, env = {}, slug, fetchImpl 
 <a class="qo-skip" href="#qo-main">본문으로 이동</a>
 <header class="qo-hero"><div class="qo-wrap"><p>${esc(store.kicker)}</p><h1>${esc(store.name)} QR 주문</h1><p class="qo-lead">메뉴를 담으면 주문서가 만들어집니다. ${table ? `<b>테이블 ${esc(table)}</b> 주문서로 카운터에 보여 주시거나` : '주문서를'} 매장 전화로 불러 주세요. 결제는 매장에서 합니다.</p><a class="qo-back" href="/${esc(slug)}">매장 홈으로</a></div></header>
 <main id="qo-main" class="qo-wrap">${renderStoreOrderLayout(groups, { storeName: store.name, table, phone, phoneText }, empty)}<section class="qo-deposit" aria-labelledby="qo-deposit-h"><h2 id="qo-deposit-h">입금 안내</h2><p>온라인 주문결제가 열리기 전까지는 매장 결제 또는 계좌이체로 결제합니다.</p>${deposit ? `<dl><dt>은행</dt><dd>${esc(deposit.bank)}</dd><dt>계좌번호</dt><dd><b id="qo-account">${esc(deposit.number)}</b> <button type="button" id="qo-copy-account" data-account="${esc(deposit.number)}">계좌 복사</button></dd><dt>예금주</dt><dd>${esc(deposit.holder)}</dd></dl><p class="qo-note">입금자명에 주문자 이름(또는 테이블 번호)을 적고, 이체 후 매장에 주문서를 보여 주거나 전화로 알려 주세요.</p>` : `<p class="qo-note"><b>입금계좌는 매장에서 안내합니다.</b> ${phone ? `<a href="${esc(phone)}">${esc(phoneText)}</a>로 문의해 주세요.` : '카운터에 문의해 주세요.'}</p>`}</section></main>
+${renderStoreOrderFooter(store, phone, phoneText)}
 ${renderStoreOrderBar()}
 <script defer src="/_ekodi/space/store-order.js?v=${STORE_QR_ORDER_ASSET_VERSION}"></script></body></html>`;
   return new Response(request.method === 'HEAD' ? null : html, { headers: {
@@ -154,6 +161,9 @@ const storeOrderPageCss = String.raw`:root{color-scheme:light}*{box-sizing:borde
 .qo-skip{position:absolute;left:-9999px}.qo-skip:focus{left:10px;top:10px;background:#fff;padding:8px;z-index:9}
 .qo-wrap{width:min(980px,calc(100% - 28px));margin:0 auto}
 .qo-hero{background:#0f6b3a;color:#fff;padding:18px 0 16px}.qo-hero p{margin:0;font-size:11px;font-weight:800;letter-spacing:.08em;opacity:.85}.qo-hero h1{margin:4px 0;font-size:clamp(22px,5.5vw,32px);line-height:1.2;letter-spacing:-.03em}.qo-hero .qo-lead{font-size:13px;letter-spacing:0;font-weight:500;opacity:.95}.qo-back{display:inline-block;margin-top:6px;color:#fff;font-size:13px}
+.qo-foot{display:grid;justify-items:center;gap:4px;margin-top:20px;padding:18px 16px 20px;background:#0c3a22;color:#e6efe8;text-align:center}.qo-foot>strong{font-size:15px;color:#f1d9a6}.qo-foot-tel{color:#fff;font-size:26px;font-weight:900;line-height:1.25;text-decoration:none;font-variant-numeric:tabular-nums}.qo-foot address{font-style:normal;font-size:14px;color:#d9e6dc}.qo-foot nav{display:flex;gap:18px}.qo-foot nav a{padding:6px 0;color:#f1d9a6;font-size:13px;font-weight:700;text-decoration:none}.qo-foot>small{font-size:12px;color:#b9cbbe}html[data-store-order] .qo-foot a:not(.qo-foot-tel){color:#f1d9a6!important}.qo-foot a:focus-visible{outline:3px solid #f39a1e;outline-offset:2px}
+@media(max-width:899px){html[data-store-order] body{padding-bottom:0!important}html[data-store-order] .qo-foot{padding-bottom:calc(76px + env(safe-area-inset-bottom))}html[data-store-order] .qo-bar{padding-right:52px}}
+html[data-store-order][data-store-order] body{background:#fbf8f2!important}@media(prefers-color-scheme:dark){html[data-store-order][data-store-order] body{background:#0f1512!important}}
 `;
 export function storeQrOrderCss() {
   return new Response(storeOrderPageCss + storeOrderComponentCss, { headers: { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff' } });
