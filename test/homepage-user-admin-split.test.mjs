@@ -41,7 +41,7 @@ test('user page manages own requests by login permission and shows admin tools o
 
 test('admin page only lists all requests and toggles publishing; access decided by DB', () => {
   const html = ekodiBizHomepageAdminHtml();
-  for (const n of ["hpRpc('homepage_subscription_admin_list'", "hpRpc('homepage_subscription_publish'", "e.code==='forbidden'", "hpLogin('https://ekodi.kr/homepage/admin')", 'window.confirm(', 'noindex,nofollow']) assert.ok(html.includes(n), n);
+  for (const n of ["hpRpc('homepage_subscription_admin_list'", "hpRpc('homepage_subscription_publish'", "e.code==='forbidden'", "hpLogin(location.href)", 'window.confirm(', 'noindex,nofollow']) assert.ok(html.includes(n), n);
   assert.ok(!html.includes('homepage_site_owner_update'));
   for (const js of html.split('<script>').slice(1).map((x) => x.split('</script>')[0])) assert.doesNotThrow(() => new vm.Script(js));
 });
