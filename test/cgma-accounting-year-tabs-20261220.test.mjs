@@ -20,7 +20,7 @@ test('회계 화면: 연도 탭 버튼(오래된 해부터), 점검용 2000년�
   const css = await read('cgma-accounting.css');
   assert.match(css, /\.cgma-acc-years button\[aria-selected="true"\]\{background:var\(--acc-teal\)/);
   assert.match(ui, /cgma-accounting\.css\?v=20261221-saving/);
-  for (const file of ['workspace-admin-page.js', 'cgma-accounting-member.js']) assert.match(await read(file), /cgma-accounting-ui\.js\?v=accounting-20261228-photo/, file);
+  for (const file of ['workspace-admin-page.js', 'cgma-accounting-member.js']) assert.match(await read(file), /cgma-accounting-ui\.js\?v=accounting-20261228-fiscal/, file);
 });
 
 test('청계면상인회 로그인 화면 이름은 「청계면상인회」(정회원·고객 로그인 모두)', async () => {

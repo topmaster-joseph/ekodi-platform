@@ -44,15 +44,15 @@ test('verifier saves and deletes only inside the sandbox year 2000', async () =>
   assert.equal(CANARY_YEAR, '2000');
   const h = harness();
   // a real treasurer entry in 2026 that the verifier must never be able to change
-  const real = await h.call('POST', '/entries', entry('2026-12-01'), '2026');
+  const real = await h.call('POST', '/entries', entry('2026-11-01'), '2026');
   assert.equal(real.status, 201);
   h.as(VERIFIER_EMAIL);
-  assert.equal((await h.call('POST', '/entries', entry('2026-12-02'), '2026')).body.code, 'CGMA_ACCOUNTING_VERIFIER_SANDBOX');
+  assert.equal((await h.call('POST', '/entries', entry('2026-11-02'), '2026')).body.code, 'CGMA_ACCOUNTING_VERIFIER_SANDBOX');
   assert.equal((await h.call('DELETE', `/entries/${real.body.id}`, { version:1 }, '2000')).body.code, 'CGMA_ACCOUNTING_VERIFIER_SANDBOX');
-  assert.equal((await h.call('PUT', `/entries/${real.body.id}`, { ...entry('2026-12-01'), version:1 }, '2026')).body.code, 'CGMA_ACCOUNTING_VERIFIER_SANDBOX');
+  assert.equal((await h.call('PUT', `/entries/${real.body.id}`, { ...entry('2026-11-01'), version:1 }, '2026')).body.code, 'CGMA_ACCOUNTING_VERIFIER_SANDBOX');
   assert.equal((await h.call('POST', '/budget', { direction:'out', name:'x', budget:1 }, '2000')).body.code, 'CGMA_ACCOUNTING_VERIFIER_SANDBOX');
   // the sandbox round trip works
-  const made = await h.call('POST', '/entries', entry('2000-12-31'), '2000');
+  const made = await h.call('POST', '/entries', entry('2000-11-30'), '2000');
   assert.equal(made.status, 201);
   const view = await h.call('GET', '/', null, '2000');
   assert.equal(view.body.entries.filter(e => e.description.startsWith('[점검]')).length, 1);
@@ -90,7 +90,7 @@ test('lane is dispatch-only, uses the canary policy and ends by checking the san
   const i = wf.indexOf('/cgma/admin/accounting\\?year=2000)');
   const block = wf.slice(i, wf.indexOf(';;', i));
   assert.match(block, /mutation_policy=cgma-accounting-canary-2000/);
-  assert.match(block, /"value":"2000-12-31"/);
+  assert.match(block, /"value":"2000-11-30"/);
   assert.match(block, /"value":"1"/);
   assert.equal((block.match(/button\[data-delete\]"\}/g) || []).length, 2); // 삭제 is confirmed by a second press
   assert.match(block, /td\.empty/);

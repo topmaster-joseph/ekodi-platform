@@ -19,8 +19,10 @@ const UNCLASSIFIED = '미분류';
 const CANARY_YEAR = '2000'; // 점검용 연도(cgma-accounting-control.js CANARY_YEAR와 같은 값)
 // 세부내역 일자는 yy.mm.dd. (예: 26.01.05.) — 회장 요청 2026-12-09.
 export function ledgerDate(value){const m=String(value||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${m[1].slice(2)}.${m[2]}.${m[3]}.`:String(value||'')}
+// 2026-12-28 회장 지시: 회계연도는 전년 12월 1일 ~ 그해 11월 30일.
+export const fiscalPeriod = y => `${Number(y) - 1}.12.1. ~ ${y}.11.30.`;
 const NEW_CATEGORY = '__new__'; // 항목 선택칸의 '+ 새 항목 추가' 값
-const ACTION_LABEL = { 'entry-create':'거래 입력', 'entry-update':'거래 수정', 'entry-delete':'거래 삭제', 'budget-create':'예산항목 추가', 'budget-update':'예산 수정', 'budget-delete':'예산항목 삭제', 'account-create':'통장 추가', 'account-update':'통장 수정', 'account-delete':'통장 삭제', 'account-restore':'통장 되살리기', 'year-create':'새 연도 시작', 'sheet-import':'시트 자료 가져오기', 'settings-update':'원본 문서 링크' };
+const ACTION_LABEL = { 'entry-create':'거래 입력', 'entry-update':'거래 수정', 'entry-delete':'거래 삭제', 'budget-create':'예산항목 추가', 'budget-update':'예산 수정', 'budget-delete':'예산항목 삭제', 'account-create':'통장 추가', 'account-update':'통장 수정', 'account-delete':'통장 삭제', 'account-restore':'통장 되살리기', 'fiscal-year-migration':'회계연도 변경(12월~11월)', 'year-create':'새 연도 시작', 'sheet-import':'시트 자료 가져오기', 'settings-update':'원본 문서 링크' };
 // 2026-12-19 회장 요청: 탭 순서 총괄표 · 세부내역 · 통장현황 · 설정 · 변경이력, '예산 대비 집행' → '총괄표'.
 const TABS = [['budget','총괄표'], ['ledger','세부내역'], ['accounts','통장현황'], ['settings','설정', true], ['audit','변경이력', true]];
 
@@ -193,14 +195,14 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     };
     const subtotal = (section, kind) => `<tr class="subtotal"><th scope="row">${kind} 소계</th><td class="basis"></td><td class="num">${won(section.budget)}</td><td class="num">${won(section.actual)}</td><td class="num">${signedWon(remainOf(kind === '수입' ? 'in' : 'out', section.budget, section.actual))}</td><td class="num">${rate(section.actual, section.budget)}</td></tr>`;
     const diffBudget = s.income.budget - s.expense.budget, diffActual = s.income.actual - s.expense.actual;
-    return `<section class="cgma-acc-block"><div class="cgma-acc-block-head"><h3>${esc(year)}년 수입·지출 총괄표</h3><span>예산 대비 집행</span></div><div class="cgma-acc-table"><table class="budget summary with-basis"><thead><tr><th>항목</th><th class="basis-head">산출근거</th><th>예산액</th><th>집행액</th><th>잔액</th><th>집행률</th></tr></thead><tbody>${rows(s.income, '수입')}${subtotal(s.income, '수입')}${rows(s.expense, '지출')}${subtotal(s.expense, '지출')}</tbody><tfoot><tr><th>수지 차액<small class="cgma-acc-foot-sub">수입 − 지출</small></th><td class="basis"></td><td class="num">${diffBudget === 0 ? '<span class="cgma-acc-ok">예산 균형 0원</span>' : `<strong class="cgma-acc-gap">예산 차이 ${won(diffBudget)}</strong>`}</td><td class="num">${diffActual === 0 ? '<span class="cgma-acc-ok">수지 일치 0원</span>' : `<strong class="cgma-acc-gap">수지 차이 ${won(diffActual)}</strong>`}</td><td colspan="2" class="cgma-acc-cash-note">남은 돈 <strong class="cgma-acc-cash">${won(s.carryForward ?? s.balance)}</strong> = 차년도 이월금 · 12월에 받은 회비는 다음 해 장부</td></tr></tfoot></table></div></section>`;
+    return `<section class="cgma-acc-block"><div class="cgma-acc-block-head"><h3>${esc(year)}년 수입·지출 총괄표</h3><span>${esc(fiscalPeriod(year))} · 예산 대비 집행</span></div><div class="cgma-acc-table"><table class="budget summary with-basis"><thead><tr><th>항목</th><th class="basis-head">산출근거</th><th>예산액</th><th>집행액</th><th>잔액</th><th>집행률</th></tr></thead><tbody>${rows(s.income, '수입')}${subtotal(s.income, '수입')}${rows(s.expense, '지출')}${subtotal(s.expense, '지출')}</tbody><tfoot><tr><th>수지 차액<small class="cgma-acc-foot-sub">수입 − 지출</small></th><td class="basis"></td><td class="num">${diffBudget === 0 ? '<span class="cgma-acc-ok">예산 균형 0원</span>' : `<strong class="cgma-acc-gap">예산 차이 ${won(diffBudget)}</strong>`}</td><td class="num">${diffActual === 0 ? '<span class="cgma-acc-ok">수지 일치 0원</span>' : `<strong class="cgma-acc-gap">수지 차이 ${won(diffActual)}</strong>`}</td><td colspan="2" class="cgma-acc-cash-note">남은 돈 <strong class="cgma-acc-cash">${won(s.carryForward ?? s.balance)}</strong> = 차년도 이월금 · 12월 수입·지출은 다음 해 장부</td></tr></tfoot></table></div></section>`;
   }
 
   // ── 세부내역 ──
   // 총무는 표 안에서 바로 입력·수정한다: 맨 윗줄이 새 거래 입력줄, ‘수정’을 누르면 그 줄이 입력칸으로 바뀐다.
   // 표 안에는 <form>을 둘 수 없으므로 입력칸은 form 속성으로 표 밖의 빈 폼(cgmaAccNewForm·cgmaAccEditForm)에 연결한다.
-  // 12월에 다음 해 장부를 열면 오늘 날짜(12월 회비는 다음 해 수입)를 기본으로 둔다.
-  const defaultDate = () => (year === today().slice(0, 4) || (Number(year) === Number(today().slice(0, 4)) + 1 && today().slice(5, 7) === '12') ? today() : `${year}-12-31`);
+  // 오늘이 이 장부의 회계연도(전년 12월 1일 ~ 그해 11월 30일) 안이면 오늘, 아니면 마지막 날을 기본으로 둔다.
+  const defaultDate = () => { const t = today(); return t >= `${Number(year) - 1}-12-01` && t <= `${year}-11-30` ? t : `${year}-11-30`; };
   function categoryOptions(kind, current) {
     const options = categoriesFor(kind).filter(name => !isCarryIn(name) && name !== CARRY_OUT);
     const keep = current && !options.includes(current) ? current : '';
@@ -414,8 +416,8 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
       if (target) { editing = null; editDraft = {}; }
       // 연속 입력: 일자·구분·항목은 그대로 두고 내역·금액만 비운다.
       else newDraft = { date:payload.date, kind:payload.kind, category:payload.category };
-      // 회비는 12월~다음 해 11월 기준: 12월 회비는 다음 해 장부로 들어간다.
-      if (saved?.routed) return `${saved.year}년 장부에 넣었습니다(회비는 12월~다음 해 11월 기준).`;
+      // 회계연도 12월 1일 ~ 다음 해 11월 30일: 12월 거래는 다음 해 장부로 들어간다.
+      if (saved?.routed) return `${saved.year}년 장부에 넣었습니다(${fiscalPeriod(saved.year)}).`;
       return target ? (target.direction === 'opening' ? '전년도 이월금을 수정했습니다.' : '거래를 수정했습니다.') : `추가했습니다${payload.category ? '' : ' (미분류)'}. 다음 거래를 이어서 입력하세요.`;
     }).then(() => { if (!target && tab === 'ledger') root.querySelector('[data-row-mode="new"] input[name="description"]')?.focus(); });
   }

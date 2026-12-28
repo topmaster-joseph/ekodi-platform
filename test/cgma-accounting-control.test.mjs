@@ -93,10 +93,10 @@ test('member reads masked data and every write is refused', async () => {
 test('manager entry lifecycle with optimistic versioning and audit', async () => {
   const h = harness('manager');
   await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET });
-  const created = await h.call('POST', '/entries', { date:'2026-12-02', kind:'지출', category:'홍보비', description:'명함', amount:'13,400' });
+  const created = await h.call('POST', '/entries', { date:'2026-11-28', kind:'지출', category:'홍보비', description:'명함', amount:'13,400' });
   assert.equal(created.status, 201);
-  assert.equal((await h.call('POST', '/entries', { date:'2025-12-02', kind:'지출', category:'홍보비', description:'x', amount:1 })).status, 400, 'other-year date rejected');
-  assert.equal((await h.call('POST', '/entries', { date:'2026-12-02', kind:'지출', category:'없는항목', description:'x', amount:1 })).status, 400);
+  assert.equal((await h.call('POST', '/entries', { date:'2025-11-30', kind:'지출', category:'홍보비', description:'x', amount:1 })).status, 400, 'other-year date rejected');
+  assert.equal((await h.call('POST', '/entries', { date:'2026-11-28', kind:'지출', category:'없는항목', description:'x', amount:1 })).status, 400);
   let view = (await h.call('GET')).body;
   const entry = view.entries.find(e => e.id === created.body.id);
   assert.equal(entry.amount, -13400);
@@ -262,7 +262,7 @@ test('next-year carry follows later changes to the prior year', async () => {
   const h = harness('manager');
   await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET });
   await h.call('POST', '/years', { year:'2027' });
-  await h.call('POST', '/entries', { date:'2026-12-20', kind:'지출', category:'회의비', description:'총회 다과', amount:50000 });
+  await h.call('POST', '/entries', { date:'2026-11-20', kind:'지출', category:'회의비', description:'총회 다과', amount:50000 });
   const y2026 = (await h.call('GET')).body.summary.balance;
   const y2027 = (await h.call('GET', '', null, '?year=2027')).body;
   assert.equal(y2027.summary.balance, y2026);
@@ -607,32 +607,35 @@ test('2026-12-19 carry split: 화면은 시작 잔액 줄을 수입 / 전년도 
   assert.doesNotMatch(ui, /<td>이월<input/);
 });
 
-// 2026-12-19 회장 결정: 회비 수입은 12월~다음 해 11월, 지출(과 그 밖의 수입)은 1~12월 기준.
-test('2026-12-19 fee year: 12월 회비는 다음 해 장부로, 12월 지출은 그 해 장부에', async () => {
+// 2026-12-28 회장 지시: 수입·지출 모두 전년 12월 1일 ~ 그해 11월 30일.
+test('2026-12-28 회계연도: 12월 수입과 지출은 모두 다음 해 장부로 간다', async () => {
   const { ledgerYearFor } = await import('../cgma-accounting-core.js');
   assert.equal(ledgerYearFor({ date:'2026-12-14', kind:'수입', category:'신규회비' }), '2027');
   assert.equal(ledgerYearFor({ date:'2026-11-30', kind:'수입', category:'기존회비' }), '2026');
-  assert.equal(ledgerYearFor({ date:'2026-12-14', kind:'지출', category:'회비' }), '2026');
-  assert.equal(ledgerYearFor({ date:'2026-12-14', kind:'수입', category:'후원금' }), '2026');
+  assert.equal(ledgerYearFor({ date:'2026-12-14', kind:'지출', category:'회비' }), '2027');
+  assert.equal(ledgerYearFor({ date:'2025-12-01', kind:'지출', category:'홍보비' }), '2026');
+  assert.equal(ledgerYearFor({ date:'2026-11-30', kind:'지출', category:'홍보비' }), '2026');
+  assert.equal(ledgerYearFor({ date:'2026-12-31', kind:'지출', category:'차년도 이월금' }), '2026');
+  assert.equal(ledgerYearFor({ date:'2026-12-14', kind:'수입', category:'후원금' }), '2027');
   const h = harness('manager');
   await h.call('GET');
   await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET });
   const noNext = await h.call('POST', '/entries', { date:'2026-12-14', kind:'수입', category:'기존회비', description:'12월 회비', amount:60000 });
   assert.equal(noNext.status, 400, '다음 해 장부가 없으면 안내');
-  assert.match(noNext.body.error, /2027년 회비 수입/);
+  assert.match(noNext.body.error, /12월 수입·지출은 2027년 장부/);
   assert.equal((await h.call('POST', '/years', { year:'2027' })).status, 201);
   const routed = await h.call('POST', '/entries', { date:'2026-12-14', kind:'수입', category:'기존회비', description:'12월 회비', amount:60000 });
   assert.equal(routed.status, 201);
   assert.equal(routed.body.year, '2027');
   assert.equal(routed.body.routed, true);
   const out = await h.call('POST', '/entries', { date:'2026-12-15', kind:'지출', category:'회의비', description:'12월 다과', amount:5000 });
-  assert.equal(out.body.year, '2026');
+  assert.equal(out.body.year, '2027');
   const y2026 = (await h.call('GET')).body, y2027 = (await h.call('GET', '', null, '?year=2027')).body;
   assert.ok(!y2026.entries.some(e => e.description === '12월 회비'));
   assert.ok(y2027.entries.some(e => e.description === '12월 회비' && e.date === '2026-12-14'));
-  // 2027년 장부에서 2026-12 회비를 바로 넣을 수 있고, 2026-12 지출을 넣으면 2026년 장부로 간다.
+  // 2027년 장부에서 2026-12 수입·지출을 바로 넣는다.
   assert.equal((await h.call('POST', '/entries', { date:'2026-12-16', kind:'수입', category:'기존회비', description:'12월 회비2', amount:60000 }, '?year=2027')).body.year, '2027');
-  assert.equal((await h.call('POST', '/entries', { date:'2026-12-16', kind:'지출', category:'회의비', description:'다과2', amount:1000 }, '?year=2027')).body.year, '2026');
+  assert.equal((await h.call('POST', '/entries', { date:'2026-12-16', kind:'지출', category:'회의비', description:'다과2', amount:1000 }, '?year=2027')).body.year, '2027');
   // 수정으로 12월 회비가 되면 다음 해 장부로 옮긴다.
   const nov = y2026.entries.find(e => e.category === '기존회비');
   const moved = await h.call('PUT', `/entries/${nov.id}`, { date:'2026-12-01', kind:'수입', category:'기존회비', description:nov.description, amount:Math.abs(nov.amount), version:nov.version });
@@ -660,7 +663,7 @@ test('2026-12-19 fee year: 이미 올해 장부에 있는 12월 회비는 다음
   assert.deepEqual(q(`SELECT year FROM cgma_acc_entries WHERE id LIKE '%f002'`), [{ year:'2026' }], '12월 지출은 그대로');
   assert.deepEqual(q(`SELECT value FROM cgma_acc_settings WHERE key='sheet_dirty_2026'`), [{ value:'1' }]);
   const view = (await h.call('GET', '', null, '?year=2026')).body;
-  assert.ok(!view.summary.checks.some(c => c.code === 'LEDGER_YEAR'));
+  assert.ok(view.summary.checks.some(c => c.code === 'LEDGER_YEAR'), '남은 12월 지출은 회계연도 이동 전이라 경고');
   h.db.sqlite.exec(`INSERT INTO cgma_acc_entries(id,year,entry_date,seq,kind,category,description,amount,version,created_by,created_at,updated_by,updated_at) VALUES('00000000-0000-4000-8000-00000000f003','2026','2026-12-20',1,'수입','기존회비','시트에서',60000,1,'t','t','t','t')`);
   assert.ok((await h.call('GET', '', null, '?year=2026')).body.summary.checks.some(c => c.code === 'LEDGER_YEAR'), '시트로 들어온 12월 회비는 경고');
 });
@@ -726,7 +729,7 @@ test('2026-12-19 지출 영수증: 총무가 거래마다 사진을 올리고(�
   const jsonCall = async (method, path, body) => { const r = await raw(method, path, body ? JSON.stringify(body) : undefined, { 'content-type':'application/json' }); return { status:r.status, body:await r.json() }; };
   await jsonCall('GET', '');
   await jsonCall('POST', '/budget', { direction:'out', name:'운영비', basis:'', budget:'100000' });
-  const made = await jsonCall('POST', '/entries', { date:'2026-12-18', kind:'지출', category:'운영비', description:'복사용지', amount:'12000' });
+  const made = await jsonCall('POST', '/entries', { date:'2026-11-18', kind:'지출', category:'운영비', description:'복사용지', amount:'12000' });
   assert.equal(made.status, 201, JSON.stringify(made.body));
   const entryId = made.body.id;
   const jpg = new Uint8Array([255, 216, 255, 9]);
@@ -821,4 +824,26 @@ test('통장현황에는 통장 삭제 단추가 없고, 사진은 작게 줄여
   assert.match(ui, /1400 \/ Math\.max/); assert.match(ui, /350_000/); assert.match(ui, /업로드하는 중…/);
   assert.match(ui, /note\?\.painted !== true/);
   assert.match(ev, /MAX_BYTES=450_000,MAX_AREA=1_900_000/); assert.match(ev, /업로드하는 중입니다…/);
+});
+
+test('2026-12-28 회계연도 변경: 이미 적힌 12월 거래를 다음 해 장부로 한 번 옮기고, 영수증·이월금이 따라간다', async () => {
+  const { migrateFiscalYear, FISCAL_YEAR_MIGRATION } = await import('../cgma-accounting-control.js');
+  const h = harness('manager'), q = sql => h.db.sqlite.prepare(sql).all().map(r => ({ ...r }));
+  await h.call('GET'); await h.call('POST', '/import', { year:'2026', sheetUrl:SHEET }); await h.call('POST', '/years', { year:'2027' });
+  const ins = (id, date, kind, category, amount) => h.db.sqlite.exec(`INSERT INTO cgma_acc_entries(id,year,entry_date,seq,kind,category,description,amount,version,created_by,created_at,updated_by,updated_at) VALUES('${id}','2026','${date}',1,'${kind}','${category}','${id}',${amount},1,'t','t','t','t')`);
+  ins('dec-out', '2026-12-17', '지출', '정기총회', -900000); ins('dec-in', '2026-12-10', '수입', '후원금', 100000); ins('nov', '2026-11-30', '지출', '홍보비', -10000);
+  h.db.sqlite.exec(`INSERT INTO cgma_acc_receipts(id,year,entry_id,r2_key,content_type,uploaded_by,uploaded_at) VALUES('r1','2026','dec-out','k','image/jpeg','t','t'); DELETE FROM cgma_acc_settings WHERE key='${FISCAL_YEAR_MIGRATION}'; INSERT INTO cgma_acc_settings(key,value,updated_by,updated_at) VALUES('sheet_hash_2026','h','t','t')`);
+  const total = q(`SELECT SUM(amount) n FROM cgma_acc_entries WHERE kind<>'이월'`)[0].n;
+  await migrateFiscalYear(h.db);
+  assert.deepEqual(q(`SELECT id,year,category FROM cgma_acc_entries WHERE id IN ('dec-out','dec-in','nov') ORDER BY id`), [{ id:'dec-in', year:'2027', category:'후원금' }, { id:'dec-out', year:'2027', category:'정기(하반기)' }, { id:'nov', year:'2026', category:'홍보비' }]);
+  assert.equal(q(`SELECT year FROM cgma_acc_receipts WHERE id='r1'`)[0].year, '2027');
+  assert.equal(q(`SELECT SUM(amount) n FROM cgma_acc_entries WHERE kind<>'이월'`)[0].n, total, '전체 금액은 그대로');
+  assert.equal(q(`SELECT value v FROM cgma_acc_settings WHERE key='sheet_dirty_2026'`)[0].v, '1');
+  assert.match(q(`SELECT detail d FROM cgma_acc_audit WHERE action='fiscal-year-migration' ORDER BY id DESC`)[0].d, /"dec-out","2026","정기총회"/, '원래 연도·항목을 남긴다');
+  h.db.sqlite.exec(`DELETE FROM cgma_acc_settings WHERE key='sheet_dirty_2026' OR key='sheet_hash_2026'`);
+  const a = (await h.call('GET')).body, b = (await h.call('GET', '', null, '?year=2027')).body;
+  assert.equal(b.summary.opening, a.summary.carryForward);
+  assert.ok(![a, b].some(v => v.summary.checks.some(c => c.code === 'LEDGER_YEAR')));
+  ins('dec-late', '2026-12-20', '지출', '홍보비', -1); await migrateFiscalYear(h.db);
+  assert.equal(q(`SELECT year FROM cgma_acc_entries WHERE id='dec-late'`)[0].year, '2026', '한 번만 실행');
 });
