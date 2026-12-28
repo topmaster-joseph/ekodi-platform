@@ -178,6 +178,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p artifacts
+          start_path="$SURFACE"
           mutation_policy=''
           case "$SURFACE" in
             /mnubiz/members)
@@ -228,11 +229,13 @@ jobs:
               actions='[{"type":"waitFor","selector":"#cgmaAccPanel","timeoutMs":25000},{"type":"waitFor","selector":"#pageTitle .cgma-acc-role","timeoutMs":10000},{"type":"assertText","text":"총무 관리"},{"type":"waitFor","selector":".cgma-acc-table","timeoutMs":15000},{"type":"assertText","text":"수입"},{"type":"snapshot"}]';;
             /bbqcg/\?view=my)
               # BBQCG-ADMIN-AUTH-BROWSER-001: 비비큐 매장 관리자 — 로그인 → 사이트관리 탭 묶음 → 각 탭 내용이 실제로 뜨는지. 읽기만.
+              # 일회용 로그인은 통합 로그인(/my)에서 쓰고, 같은 로그인으로 비비큐에 들어간다.
               mutation_policy=bbqcg-admin-read
-              actions='[{"type":"waitFor","selector":".ekodi-mypage","timeoutMs":15000},{"type":"goto","path":"/bbqcg/?view=my&tab=site&admin=overview"},{"type":"waitFor","selector":".ekodi-admin-hub__group","timeoutMs":15000},{"type":"assertText","text":"마케팅 AI"},{"type":"assertText","text":"매장업무"},{"type":"snapshot"},{"type":"goto","path":"/bbqcg/admin/overview?embed=my"},{"type":"waitFor","selector":"#mainPanel .bbq-home-links","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/bbqcg/admin/staff?embed=my"},{"type":"waitFor","selector":"#mainPanel .staff-tabs","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/bbqcg/admin/marketing?embed=my"},{"type":"waitFor","selector":"#mainPanel .store-promo .m-promo-head","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/bbqcg/admin/publishing?embed=my"},{"type":"waitFor","selector":"#mainPanel [data-cct-tab]","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/bbqcg/admin/work?embed=my"},{"type":"waitFor","selector":"#mainPanel #bbqcgHandbook","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/bbqcg/admin/delivery?embed=my"},{"type":"waitFor","selector":"#mainPanel #bbqApps","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/bbqcg/admin/menu?embed=my"},{"type":"waitFor","selector":"#mainPanel [data-panel-tab]","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/bbqcg/admin/mobile?embed=my"},{"type":"waitFor","selector":"#mainPanel .m-console","timeoutMs":15000},{"type":"snapshot"}]';;
+              start_path=/my
+              actions='[{"type":"waitFor","selector":"#memberHero","timeoutMs":15000},{"type":"goto","path":"/bbqcg/?view=my&tab=site&admin=overview"},{"type":"waitFor","selector":".ekodi-admin-hub__group","timeoutMs":15000},{"type":"assertText","text":"마케팅 AI"},{"type":"assertText","text":"매장업무"},{"type":"snapshot"},{"type":"goto","path":"/bbqcg/admin/overview?embed=my"},{"type":"waitFor","selector":"#mainPanel .bbq-home-links","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/bbqcg/admin/staff?embed=my"},{"type":"waitFor","selector":"#mainPanel .staff-tabs","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/bbqcg/admin/publishing?embed=my"},{"type":"waitFor","selector":"#mainPanel [data-cct-tab]","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/bbqcg/admin/work?embed=my"},{"type":"waitFor","selector":"#mainPanel #bbqcgHandbook","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/bbqcg/admin/delivery?embed=my"},{"type":"waitFor","selector":"#mainPanel #bbqApps","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/bbqcg/admin/menu?embed=my"},{"type":"waitFor","selector":"#mainPanel [data-panel-tab]","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/bbqcg/admin/mobile?embed=my"},{"type":"waitFor","selector":"#mainPanel .m-console","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/bbqcg/admin/marketing?embed=my"},{"type":"waitFor","selector":"#mainPanel .store-promo .m-promo-head","timeoutMs":15000},{"type":"snapshot"}]';;
             *) echo 'surface not allowlisted'; exit 1;;
           esac
-          jq -n --arg p "$SURFACE" --arg d "$DEVICE" --argjson a "$actions" --arg id "auth-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$DEVICE" --arg mp "$mutation_policy" \
+          jq -n --arg p "$start_path" --arg d "$DEVICE" --argjson a "$actions" --arg id "auth-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$DEVICE" --arg mp "$mutation_policy" \
             '{taskId:$id,path:$p,deviceProfile:$d,allowMutation:false,authenticated:true,mutationPolicy:$mp,timeoutMs:120000,actions:$a}' > artifacts/auth-browser-task.json
       - name: Run EKODI authenticated browser
         env:
