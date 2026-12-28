@@ -177,3 +177,15 @@ test('release manifest markers for order pages and assets exist in what the code
   }
   assert.equal(seen, 3);
 });
+
+test('order page ends with the store\'s own footer instead of the generic platform one', async () => {
+  const html = await (await renderStoreQrOrderPage(new Request('https://ekodi.kr/pizzamaru/order'), env, 'pizzamaru', fetchWith([row(1)]))).text();
+  const footer = html.match(/<footer class="qo-foot" data-ekodi-service-footer="true">[\s\S]*?<\/footer>/)?.[0] || '';
+  assert.match(footer, /피자마루 목포대점/);
+  assert.match(footer, /href="tel:0614538295"/);
+  assert.match(footer, /승달산길 37-1/);
+  assert.match(footer, /ekodi\.kr\/privacy/);
+  assert.match(footer, /ekodi\.kr\/terms/);
+  assert.ok(html.indexOf('</main>') < html.indexOf('<footer') && html.indexOf('</footer>') < html.indexOf('class="qo-bar"'));
+  assert.match(await storeQrOrderCss().text(), /\.qo-foot\{/);
+});

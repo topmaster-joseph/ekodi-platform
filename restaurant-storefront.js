@@ -3,9 +3,10 @@ import { groupStoreMenu } from './store-menu-groups.js';
 import { renderStorePhotoMenu } from './store-photo-menu.js';
 import { pizzamaruMenuImage, pizzamaruRecommended } from './pizzamaru-menu-images.js';
 import { PIZZAMARU_CATALOG_SNAPSHOT } from './pizzamaru-catalog-snapshot.js';
-import { storeQrOrderBanner } from './store-qr-order.js';
-const PIZZAMARU_STORE_PHONE='061-453-8295';
-const PIZZAMARU_STORE_ADDRESS='전남광주 무안군 청계면 승달산길 37-1';
+import { storeQrOrderBanner, STORE_QR_ORDER_STORES } from './store-qr-order.js';
+// One source for the store phone/address: the home page and the QR order page show the same footer details.
+const PIZZAMARU_STORE_PHONE=STORE_QR_ORDER_STORES.pizzamaru.fallbackPhone;
+const PIZZAMARU_STORE_ADDRESS=STORE_QR_ORDER_STORES.pizzamaru.address;
 import { loadPizzamaruOfficialCatalog, PIZZAMARU_CATEGORIES, PIZZAMARU_SOCIALS, PIZZAMARU_CATALOG_VERIFIED_AT } from './pizzamaru-catalog.js';
 
 export { restaurantStorefrontCss };
