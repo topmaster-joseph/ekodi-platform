@@ -75,9 +75,9 @@ test('migration: hashed tokens, admin-only issue/revoke, anonymous read returns 
   assert.ok(dev > 0 && prod > dev);
 });
 
-test('admin panel: church pre-build section inside the existing super-admin panel, no new menu', () => {
-  const src = readFileSync(new URL('../homepage-subscriptions-admin.js', import.meta.url), 'utf8');
-  assert.ok(src.includes('교회 비공개 사전 구축'));
+test('site management: church pre-build lives in the homepage 사이트관리 (moved from /admin 2026-12-28)', () => {
+  const src = readFileSync(new URL('../ekodibiz-homepage-service-page.js', import.meta.url), 'utf8');
+  assert.ok(src.includes('교회 사전 구축'));
   for (const rpc of ['church_service_registry_list', 'church_service_issue_preview', 'church_service_revoke_previews']) assert.ok(src.includes(`'${rpc}'`), rpc);
-  assert.ok(src.includes("if (session?.role !== 'super_admin') return deny();"));
+  assert.ok(src.includes('is_platform_admin'), 'authorization stays in the DB functions');
 });
