@@ -143,7 +143,7 @@ test('budget rename carries matching transactions; new year copies budget and ca
   assert.ok(y2027.budgetItems.some(i => i.name === '후원금'));
 });
 
-test('accounts can be added, edited and removed by managers', async () => {
+test('accounts can be added and edited, but never deleted (only the passbook photo is)', async () => {
   const h = harness('manager');
   const added = await h.call('POST', '/accounts', { purpose:'사업비 계좌', bank:'농협', number:'999 000 111 22', balance:'0', note:'' });
   assert.equal(added.status, 201);
@@ -151,8 +151,9 @@ test('accounts can be added, edited and removed by managers', async () => {
   assert.equal((await h.call('PUT', `/accounts/${account.id}`, { ...account, balance:'50,000', version:account.version })).status, 200);
   account = (await h.call('GET')).body.accounts[0];
   assert.equal(account.balance, 50000);
-  assert.equal((await h.call('DELETE', `/accounts/${account.id}`, { version:account.version })).status, 200);
-  assert.equal((await h.call('GET')).body.accounts.length, 0);
+  const kept = await h.call('DELETE', `/accounts/${account.id}`, { version:account.version });
+  assert.equal(kept.status, 409); assert.equal(kept.body.code, 'CGMA_ACCOUNTING_ACCOUNT_KEPT');
+  assert.equal((await h.call('GET')).body.accounts.length, 1);
 });
 
 test('unauthenticated and DB-less requests are refused', async () => {
@@ -783,4 +784,41 @@ test('2026-12-20 member pages mount the accounting module as member view even fo
   assert.match(member, /viewAs: 'member'/);
   const admin = readFileSync(new URL('../workspace-admin-page.js', import.meta.url), 'utf8');
   assert.doesNotMatch(admin, /viewAs: ?'member'/, '사이트관리는 관리 화면 그대로');
+});
+
+test('2026-12-28 지워진 통장 줄을 변경이력에서 한 번만 되살리고, 떨어져 나간 통장사본을 다시 잇는다', async () => {
+  const { ensureAccountingSchema, ACCOUNT_RESTORE_MIGRATION } = await import('../cgma-accounting-control.js');
+  const h = harness('manager'), q = sql => h.db.sqlite.prepare(sql);
+  await ensureAccountingSchema(h.db);
+  const add = q(`INSERT INTO cgma_acc_audit(action,actor,detail,created_at) VALUES(?,?,?,?)`);
+  const row = (id, purpose, bank, number, sort) => ({ id, purpose, bank, number, balance:1000, note:'비고', sort, version:3 });
+  q(`INSERT INTO cgma_acc_accounts(id,purpose,bank,number,balance,note,sort,version,updated_by,updated_at) VALUES('keep','적립금 계좌','신협','555 666',5,'',2,1,'t','t')`).run();
+  add.run('account-delete', 'x', JSON.stringify({ removed:row('gone', '수입금 계좌', '신한', '111 222', 1) }), '2026-12-28T11:08:00.000Z');
+  add.run('account-delete', 'x', JSON.stringify({ removed:row('old', '옛 통장', '농협', '999', 9) }), '2026-12-11T11:08:00.000Z');
+  add.run('account-delete', 'x', JSON.stringify({ removed:row('dup', '적립금 계좌', '신협', '555-666', 2) }), '2026-12-28T11:09:00.000Z');
+  add.run('account-proof-upload', 'x', JSON.stringify({ id:'p1', account:'lost-id', purpose:'수입금 계좌' }), '2026-12-11T00:00:00.000Z');
+  q(`INSERT INTO cgma_acc_proofs(id,year,account_id,r2_key,content_type,uploaded_by,uploaded_at) VALUES('p1','2026','lost-id','k','image/jpeg','x','2026-12-11'),('p2','2026','unknown','k2','image/jpeg','x','2026-12-11')`).run();
+  q(`INSERT INTO cgma_acc_proof_public(proof_id,published_by,published_at) VALUES('p1','x','t')`).run();
+  q(`INSERT INTO cgma_acc_settings(key,value,updated_by,updated_at) VALUES('sheet_hash_2026','abc','t','t')`).run();
+  q(`DELETE FROM cgma_acc_settings WHERE key=?`).run(ACCOUNT_RESTORE_MIGRATION);
+  const again = { sqlite:h.db.sqlite, prepare:h.db.prepare, batch:h.db.batch };
+  await ensureAccountingSchema(again);
+  const list = q(`SELECT id,purpose,number,balance,note FROM cgma_acc_accounts ORDER BY sort`).all();
+  assert.deepEqual(list.map(a => a.id), ['gone', 'keep']);
+  assert.equal(list[0].balance, 1000); assert.equal(list[0].note, '비고');
+  assert.equal(q(`SELECT account_id a FROM cgma_acc_proofs WHERE id='p1'`).get().a, 'gone');
+  assert.equal(q(`SELECT account_id a FROM cgma_acc_proofs WHERE id='p2'`).get().a, 'unknown', '용도를 모르는 사진은 그대로 둔다');
+  assert.equal(q(`SELECT count(*) n FROM cgma_acc_proof_public`).get().n, 0, '다시 이은 사진은 공개를 꺼 둔다');
+  assert.equal(q(`SELECT value v FROM cgma_acc_settings WHERE key='sheet_dirty_2026'`).get().v, '1', '시트에도 다시 쓴다');
+  q(`DELETE FROM cgma_acc_accounts WHERE id='gone'`).run();
+  await ensureAccountingSchema({ sqlite:h.db.sqlite, prepare:h.db.prepare, batch:h.db.batch });
+  assert.equal(q(`SELECT count(*) n FROM cgma_acc_accounts`).get().n, 1, '한 번만 실행');
+});
+test('통장현황에는 통장 삭제 단추가 없고, 사진은 작게 줄여 「업로드하는 중」을 보이며 올린다', () => {
+  const ui = readFileSync(new URL('../cgma-accounting-ui.js', import.meta.url), 'utf8'), ev = readFileSync(new URL('../ledger-evidence-ui.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(ui, /data-account-delete|accountDelete/);
+  assert.match(ui, />통장사본 삭제<\/button>/);
+  assert.match(ui, /1400 \/ Math\.max/); assert.match(ui, /350_000/); assert.match(ui, /업로드하는 중…/);
+  assert.match(ui, /note\?\.painted !== true/);
+  assert.match(ev, /MAX_BYTES=450_000,MAX_AREA=1_900_000/); assert.match(ev, /업로드하는 중입니다…/);
 });

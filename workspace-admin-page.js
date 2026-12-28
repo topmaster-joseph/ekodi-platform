@@ -1681,7 +1681,7 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
     }catch(e){if(e.status===401)return loginPanel('사용자·권한 관리에는 운영공간 로그인이 필요합니다.');$('summaryCards').hidden=true;$('mainPanel').innerHTML='<h2>사용자 · 관리자 · 권한</h2><p class="empty">'+ae(e.message)+'</p>';state('확인 필요')}
   }
 
-  async function financeAdmin(){const moduleUrl=new URL('/tenant-finance-admin.js?v=3de39d482adc',location.origin).href;const module=await import(moduleUrl);return module.mountTenantBankingAdmin({root:$('mainPanel'),summaryRoot:$('summaryCards'),getToken:accessToken,workspace,state,mode:'workspace'});}
+  async function financeAdmin(){const moduleUrl=new URL('/tenant-finance-admin.js?v=c1c37d2be540',location.origin).href;const module=await import(moduleUrl);return module.mountTenantBankingAdmin({root:$('mainPanel'),summaryRoot:$('summaryCards'),getToken:accessToken,workspace,state,mode:'workspace'});}
   async function cgmaEmbeddedAdmin(key){
     if(workspace!=='cgma')return permissionPanel();
     const panel=CGMA_EMBEDDED_PANELS[key];
@@ -1726,7 +1726,7 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
   }
   async function cgmaEdocAdmin(){const moduleUrl=new URL('/cgma/admin/assets/cgma-edoc-admin.js?v=edocs-a176bb7934',location.origin).href;const module=await import(moduleUrl);return module.mountCgmaEdocAdmin({root:$('mainPanel'),summaryRoot:$('summaryCards'),getToken:accessToken,state,workspace,orgLabel:workspaceLabel()})}
   async function cgmaFestivalAdmin(){const moduleUrl=new URL('/cgma/admin/assets/cgma-motor-festival-admin.js?v=20261019-festival-1',location.origin).href;const module=await import(moduleUrl);return module.mountCgmaMotorFestivalAdmin({root:$('mainPanel'),summaryRoot:$('summaryCards'),getToken:accessToken,state})}
-  async function cgmaAccountingAdmin(){const moduleUrl=new URL('/cgma/admin/assets/cgma-accounting-ui.js?v=accounting-20261226-evidence',location.origin).href;const module=await import(moduleUrl);return module.mountCgmaAccounting({root:$('mainPanel'),summaryRoot:$('summaryCards'),getToken:accessToken,state})}
+  async function cgmaAccountingAdmin(){const moduleUrl=new URL('/cgma/admin/assets/cgma-accounting-ui.js?v=accounting-20261228-photo',location.origin).href;const module=await import(moduleUrl);return module.mountCgmaAccounting({root:$('mainPanel'),summaryRoot:$('summaryCards'),getToken:accessToken,state})}
   // Owner decision 2026-12-07: no tabs — 정회원명단 shows 승인 대기(가입신청) and the roster together.
   // 2026-12-08 회장 요청: 정관을 조별 탭으로(장 → 조 버튼, 누르면 그 조 내용), 공유 버튼(공개 정관 주소·조항 문구).
   async function cgmaBylaws(){

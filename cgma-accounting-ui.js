@@ -20,7 +20,7 @@ const CANARY_YEAR = '2000'; // 점검용 연도(cgma-accounting-control.js CANAR
 // 세부내역 일자는 yy.mm.dd. (예: 26.01.05.) — 회장 요청 2026-12-09.
 export function ledgerDate(value){const m=String(value||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${m[1].slice(2)}.${m[2]}.${m[3]}.`:String(value||'')}
 const NEW_CATEGORY = '__new__'; // 항목 선택칸의 '+ 새 항목 추가' 값
-const ACTION_LABEL = { 'entry-create':'거래 입력', 'entry-update':'거래 수정', 'entry-delete':'거래 삭제', 'budget-create':'예산항목 추가', 'budget-update':'예산 수정', 'budget-delete':'예산항목 삭제', 'account-create':'통장 추가', 'account-update':'통장 수정', 'account-delete':'통장 삭제', 'year-create':'새 연도 시작', 'sheet-import':'시트 자료 가져오기', 'settings-update':'원본 문서 링크' };
+const ACTION_LABEL = { 'entry-create':'거래 입력', 'entry-update':'거래 수정', 'entry-delete':'거래 삭제', 'budget-create':'예산항목 추가', 'budget-update':'예산 수정', 'budget-delete':'예산항목 삭제', 'account-create':'통장 추가', 'account-update':'통장 수정', 'account-delete':'통장 삭제', 'account-restore':'통장 되살리기', 'year-create':'새 연도 시작', 'sheet-import':'시트 자료 가져오기', 'settings-update':'원본 문서 링크' };
 // 2026-12-19 회장 요청: 탭 순서 총괄표 · 세부내역 · 통장현황 · 설정 · 변경이력, '예산 대비 집행' → '총괄표'.
 const TABS = [['budget','총괄표'], ['ledger','세부내역'], ['accounts','통장현황'], ['settings','설정', true], ['audit','변경이력', true]];
 
@@ -76,7 +76,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   async function act(label, work, done) {
     if (busy) return; busy = true; const restore = markBusy(label); state(`${label} 중`); message(`${label} 중입니다…`); saveToast(`${label} 중입니다…`, 'busy');
     // work()가 서버 응답 객체를 돌려주면 안내 문구로 쓰지 않는다(문자열만 안내).
-    try { const note = await work(); await refresh(true); const doneText = typeof note === 'string' && note ? note : done || '저장했습니다.'; message(doneText); saveToast(doneText, 'ok'); state('저장됨'); }
+    try { const note = await work(); if (note?.painted !== true) await refresh(true); const doneText = typeof note === 'string' && note ? note : done || '저장했습니다.'; message(doneText); saveToast(doneText, 'ok'); state('저장됨'); }
     catch (error) { message(error.message, true); saveToast(`${label} 실패: ${error.message}`, 'error'); state(`${label} 실패`); if (error.code === 'CGMA_ACCOUNTING_CONFLICT' || error.code === 'CGMA_ACCOUNTING_SHEET_CHANGED') await refresh(true); }
     finally { busy = false; restore(); }
   }
@@ -300,8 +300,8 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
       const thumb = proof ? `<img class="cgma-acc-thumb" alt="${esc(account.purpose)} 최종 통장사본" data-proof-img="${esc(proof.id)}" data-proof-view="${esc(proof.id)}" title="눌러서 크게 보기" tabindex="0" role="button">` : `<span class="cgma-acc-thumb empty">사진 없음</span>`;
       const meta = proof ? `<span class="cgma-acc-proof-date">${proofDate(proof).slice(5).replace('-', '.')} 사진</span><label class="cgma-acc-proof-pub"><input type="checkbox" data-proof-publish="${esc(proof.id)}"${proof.published ? ' checked' : ''}> 총회 공개</label>` : '<span class="cgma-acc-proof-date">통장사본 없음</span>';
       const upload = `<label class="cgma-acc-proof-btn${proof ? ' has' : ''}">${proof ? '다시 찍기' : '📷 통장사본 찍기'}<input type="file" accept="image/*" capture="environment" data-proof-upload="${esc(account.id)}" hidden></label>`;
-      const del = proof ? `<button type="button" class="danger" data-proof-delete="${esc(proof.id)}">사진 삭제</button>` : '';
-      return `<tr class="cgma-acc-r1"><th scope="row">${esc(account.purpose)}</th><td>${esc(account.bank)}</td><td>${esc(account.number)}</td><td class="num">${account.balance == null ? '확인필요' : won(account.balance)}</td><td class="cgma-acc-proof-cell" rowspan="2">${thumb}</td></tr><tr class="cgma-acc-r2"><td colspan="4"><div class="cgma-acc-r2-line">${account.note ? `<span class="cgma-acc-note-text">${esc(account.note)}</span>` : ''}${meta}<button type="button" class="cgma-acc-more" data-acc-more aria-expanded="false">관리</button><span class="cgma-acc-r2-actions" hidden>${upload}${del}<button type="button" data-account-edit="${esc(account.id)}">수정</button><button type="button" class="danger" data-account-delete="${esc(account.id)}">삭제</button></span></div></td></tr>`;
+      const del = proof ? `<button type="button" class="danger" data-proof-delete="${esc(proof.id)}">통장사본 삭제</button>` : '';
+      return `<tr class="cgma-acc-r1"><th scope="row">${esc(account.purpose)}</th><td>${esc(account.bank)}</td><td>${esc(account.number)}</td><td class="num">${account.balance == null ? '확인필요' : won(account.balance)}</td><td class="cgma-acc-proof-cell" rowspan="2">${thumb}</td></tr><tr class="cgma-acc-r2"><td colspan="4"><div class="cgma-acc-r2-line">${account.note ? `<span class="cgma-acc-note-text">${esc(account.note)}</span>` : ''}${meta}<button type="button" class="cgma-acc-more" data-acc-more aria-expanded="false">관리</button><span class="cgma-acc-r2-actions" hidden>${upload}${del}<button type="button" data-account-edit="${esc(account.id)}">수정</button></span></div></td></tr>`;
     };
     const rows = data.accounts.map(account => manage && editingAccount?.id === account.id ? editRow(account) : manage ? manageRows(account) : `<tr><th scope="row">${esc(account.purpose)}</th><td>${esc(account.bank)}</td><td>${esc(account.number)}</td><td class="num">${account.balance == null ? '확인필요' : won(account.balance)}</td><td>${esc(account.note)}</td></tr>`).join('') || `<tr><td colspan="5" class="empty">등록된 통장이 없습니다.</td></tr>`;
     // 총회 결산 보고용: 연도별 최신 통장사본(최종잔액이 보이게 찍은 사진)을 표 아래에 모아 보여 주고 인쇄에도 넣는다.
@@ -517,25 +517,35 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     }
     if (t.dataset.proofDelete) {
       if (!confirmTwice(`proof:${t.dataset.proofDelete}`, t)) return;
-      return act('사진 삭제', () => request(`/proofs/${t.dataset.proofDelete}`, { method:'DELETE' }), '통장사본을 삭제했습니다.');
+      return act('통장사본 삭제', () => request(`/proofs/${t.dataset.proofDelete}`, { method:'DELETE' }), '통장사본만 삭제했습니다. 통장은 그대로 있습니다.');
     }
     if (t.dataset.accountEdit) { editingAccount = data.accounts.find(a => a.id === t.dataset.accountEdit) || null; const r = renderPanel(); root.querySelector('[data-account-row] input')?.focus(); return r; }
     if (t.id === 'cgmaAccAccountCancel') { editingAccount = null; return renderPanel(); }
-    if (t.dataset.accountDelete) {
-      const a = data.accounts.find(x => x.id === t.dataset.accountDelete);
-      if (!a || !confirmTwice(`account:${a.id}`, t)) return;
-      return act('통장 삭제', () => request(`/accounts/${a.id}`, { method:'DELETE', body:JSON.stringify({ version:a.version }) }), '삭제했습니다.');
-    }
   });
-  // 통장사본: 휴대폰 카메라로 찍거나 사진을 골라, 긴 변 1600px JPEG로 줄여 올린다.
+  // 통장사본·증빙: 2026-12-28 회장 요청 — 글자가 읽히는 가장 작은 크기로(긴 변 1400px, 목표 350KB 이하) 줄여 올린다.
   async function shrinkImage(file) {
     const bitmap = await createImageBitmap(file).catch(() => null);
     if (!bitmap) return file;
-    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+    const scale = Math.min(1, 1400 / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(bitmap.width * scale); canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    return await new Promise(resolve => canvas.toBlob(blob => resolve(blob || file), 'image/jpeg', 0.85));
+    const ctx = canvas.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height); bitmap.close?.();
+    let blob = null;
+    for (const quality of [0.7, 0.55, 0.45]) { blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality)) || blob; if (blob && blob.size <= 350_000) break; }
+    return blob || file;
+  }
+  // 누른 버튼에 「업로드하는 중…」을 보인다(아래쪽 안내와 함께).
+  function markUploading(input) {
+    const label = input.closest('label'); if (!label) return;
+    label.classList.add('is-saving'); label.setAttribute('aria-busy', 'true'); input.disabled = true;
+    for (const node of label.childNodes) if (node.nodeType === 3) node.nodeValue = '⏳ 업로드하는 중…';
+  }
+  // 올린 뒤 장부 전체를 다시 불러오지 않고 방금 사진만 화면에 넣는다(시트 확인까지 기다리던 시간을 없앤다).
+  function paintUploaded(kind, uploaded) {
+    renderPanel();
+    for (const { id, blob } of uploaded) { const url = URL.createObjectURL(blob); root.querySelectorAll(`img[data-${kind}-img="${CSS.escape(id)}"]`).forEach(img => { img.src = url; }); }
+    return { painted:true };
   }
   async function uploadProof(accountId, file) {
     const blob = await shrinkImage(file);
@@ -544,6 +554,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     const response = await fetch(`${API}/accounts/${encodeURIComponent(accountId)}/proof?year=${encodeURIComponent(year)}`, { method:'POST', headers:{ authorization:`Bearer ${token}`, 'content-type':blob.type || 'image/jpeg' }, body:blob });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(body.error || `사진 올리기 실패 (${response.status})`);
+    return { id:body.id, uploadedAt:body.uploadedAt, blob };
   }
   async function uploadReceipt(entryId, file) {
     const blob = await shrinkImage(file);
@@ -552,6 +563,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     const response = await fetch(`${API}/entries/${encodeURIComponent(entryId)}/receipts?year=${encodeURIComponent(year)}`, { method:'POST', headers:{ authorization:`Bearer ${token}`, 'content-type':blob.type || 'image/jpeg' }, body:blob });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(body.error || `증빙 올리기 실패 (${response.status})`);
+    return { id:body.id, uploadedAt:body.uploadedAt, blob };
   }
   // 통장사본 크게 보기: 목록의 [보기] 또는 사진을 누르면 화면 가득 보여 준다(닫기·Esc·바깥 누르기).
   async function proofObjectUrl(id, kind = 'proof') {
@@ -588,6 +600,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
   root.addEventListener('click', event => { const more = event.target.closest?.('[data-acc-more]'); if (!more) return; const box = more.nextElementSibling; const open = box.hidden; box.hidden = !open; more.setAttribute('aria-expanded', String(open)); more.textContent = open ? '닫기' : '관리'; });
   root.addEventListener('keydown', event => { const v = event.target.closest?.('img[data-proof-view],img[data-receipt-view]'); if (v && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); v.dataset.receiptView ? openProofViewer(v.dataset.receiptView, 'receipt') : openProofViewer(v.dataset.proofView); } });
   async function loadProofImages() {
+    await null; // 방금 올린 사진(이미 화면에 넣은 것)은 다시 받지 않는다.
     const images = [...root.querySelectorAll('img[data-proof-img]:not([src]),img[data-receipt-img]:not([src])')];
     if (!images.length) return;
     const token = await getToken().catch(() => '');
@@ -595,7 +608,7 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
       try {
         const path = img.dataset.receiptImg ? `receipts/${encodeURIComponent(img.dataset.receiptImg)}` : `proofs/${encodeURIComponent(img.dataset.proofImg)}`;
         const response = await fetch(`${API}/${path}`, { headers:{ authorization:`Bearer ${token}` }, cache:'no-store' });
-        if (response.ok) img.src = URL.createObjectURL(await response.blob());
+        if (response.ok) { const blob = await response.blob(); if (!img.getAttribute('src')) img.src = URL.createObjectURL(blob); }
       } catch {}
     }));
   }
@@ -609,12 +622,27 @@ export async function mountCgmaAccounting({ root, getToken, state = () => {}, su
     if (receiptInput) {
       const files = [...(receiptInput.files || [])]; if (!files.length) return;
       const entryId = receiptInput.dataset.receiptUpload; receiptOpen = entryId;
-      return act('증빙 올리기', async () => { for (const file of files) await uploadReceipt(entryId, file); }, `증빙 ${files.length}장을 올렸습니다.`);
+      markUploading(receiptInput);
+      return act('증빙 업로드', async () => {
+        const uploaded = [];
+        try {
+          for (const [i, file] of files.entries()) { if (files.length > 1) saveToast(`증빙 업로드하는 중입니다… (${i + 1}/${files.length})`, 'busy'); uploaded.push(await uploadReceipt(entryId, file)); }
+        } catch (error) { await refresh(true); throw uploaded.length ? new Error(`${uploaded.length}장은 올렸고 나머지는 올리지 못했습니다. ${error.message}`) : error; }
+        (data.receipts ||= {})[entryId] = [...(data.receipts[entryId] || []), ...uploaded.map(({ id, uploadedAt }) => ({ id, uploadedAt }))];
+        return paintUploaded('receipt', uploaded);
+      }, `증빙 ${files.length}장을 올렸습니다.`);
     }
     const proofInput = event.target.closest?.('[data-proof-upload]');
     if (proofInput) {
       const file = proofInput.files?.[0]; if (!file) return;
-      return act('통장사본 올리기', () => uploadProof(proofInput.dataset.proofUpload, file), '통장사본을 올렸습니다. 아래에서 최종잔액이 잘 보이는지 확인해 주세요.');
+      const accountId = proofInput.dataset.proofUpload; markUploading(proofInput);
+      return act('통장사본 업로드', async () => {
+        let up; try { up = await uploadProof(accountId, file); } catch (error) { renderPanel(); throw error; }
+        const account = data.accounts.find(a => a.id === accountId);
+        if (account) account.proof = { id:up.id, uploadedAt:up.uploadedAt, published:false };
+        (data.proofHistory ||= []).unshift({ id:up.id, accountId, uploadedAt:up.uploadedAt, published:false });
+        return paintUploaded('proof', [up]);
+      }, '통장사본을 올렸습니다. 아래에서 최종잔액이 잘 보이는지 확인해 주세요.');
     }
 
     const key = event.target.dataset?.filter;

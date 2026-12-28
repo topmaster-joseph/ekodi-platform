@@ -49,6 +49,7 @@ export async function ensureAccountingSchema(db) {
   await migrateFeeYear(db);
   await migrateMeetingNames2027(db);
   await migrateSupportItems2027(db);
+  await migrateAccountRestore(db);
   readySchemas.add(db);
 }
 
@@ -208,6 +209,46 @@ export async function migrateFeeYear(db) {
   await db.batch(statements);
 }
 
+// 2026-12-28 회장 요청: 「삭제」를 눌러 지워진 통장 줄을 되살린다. 변경이력에 남은 그날의 삭제 기록(잔액·비고 포함)으로 한 번만 복구하고,
+// 시트에서 다시 가져올 때 통장 id가 바뀌어 떨어져 나간(「삭제된 통장」) 통장사본도 올릴 때 적힌 용도로 다시 잇는다.
+// 다시 이은 사진은 총회 공개를 꺼 둔다 — 총무가 확인하고 다시 켠다.
+export const ACCOUNT_RESTORE_MIGRATION = 'migration_account_restore_20261228';
+const accountKey = a => String(a?.number || '').replace(/\D/g, '') || `${String(a?.purpose || '').trim()}|${String(a?.bank || '').trim()}`;
+const safeDetail = value => { try { return JSON.parse(value) || {}; } catch { return {}; } };
+export async function migrateAccountRestore(db) {
+  const at = new Date().toISOString();
+  const claim = await db.prepare(`INSERT OR IGNORE INTO cgma_acc_settings(key,value,updated_by,updated_at) VALUES(?,?,?,?)`).bind(ACCOUNT_RESTORE_MIGRATION, 'running', 'system', at).run();
+  if (!Number(claim?.meta?.changes)) return;
+  const accounts = (await db.prepare(`SELECT id,purpose,bank,number FROM cgma_acc_accounts`).all()).results || [];
+  const removed = (await db.prepare(`SELECT detail FROM cgma_acc_audit WHERE action='account-delete' AND created_at>='2026-12-28' ORDER BY id DESC`).all()).results || [];
+  const known = new Set(accounts.map(accountKey)), restored = [], statements = [];
+  for (const row of removed) {
+    const a = safeDetail(row.detail).removed;
+    if (!a?.id || !a.purpose || !a.bank || known.has(accountKey(a)) || accounts.some(b => b.purpose === a.purpose && b.bank === a.bank)) continue;
+    known.add(accountKey(a)); restored.push(a);
+    statements.push(db.prepare(`INSERT OR IGNORE INTO cgma_acc_accounts(id,purpose,bank,number,balance,note,sort,version,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,?,'system:account-restore',?)`).bind(a.id, a.purpose, a.bank, a.number || '', a.balance ?? null, a.note || '', Number(a.sort) || 0, (Number(a.version) || 1) + 1, at));
+  }
+  const all = [...accounts, ...restored], ids = new Set(all.map(a => a.id)), relinked = [];
+  const orphans = ((await db.prepare(`SELECT id,account_id FROM cgma_acc_proofs`).all()).results || []).filter(p => !ids.has(p.account_id));
+  if (orphans.length) {
+    const uploads = (await db.prepare(`SELECT detail FROM cgma_acc_audit WHERE action='account-proof-upload'`).all()).results || [];
+    const purposeOf = new Map(uploads.map(row => safeDetail(row.detail)).filter(d => d.account).map(d => [d.account, d.purpose]));
+    for (const p of orphans) {
+      const same = all.filter(a => a.purpose === purposeOf.get(p.account_id));
+      if (same.length !== 1) continue;
+      relinked.push(p.id);
+      statements.push(db.prepare(`UPDATE cgma_acc_proofs SET account_id=? WHERE id=?`).bind(same[0].id, p.id), db.prepare(`DELETE FROM cgma_acc_proof_public WHERE proof_id=?`).bind(p.id));
+    }
+  }
+  if (restored.length) {
+    const synced = (await db.prepare(`SELECT key FROM cgma_acc_settings WHERE key LIKE 'sheet_hash_%' AND value<>''`).all()).results || [];
+    for (const row of synced) statements.push(saveSetting(db, `sheet_dirty_${String(row.key).slice('sheet_hash_'.length)}`, '1', 'system:account-restore'));
+  }
+  if (restored.length || relinked.length) statements.push(db.prepare(`INSERT INTO cgma_acc_audit(action,actor,detail,created_at) VALUES('account-restore','system',?,?)`).bind(JSON.stringify({ restored:restored.map(a => ({ id:a.id, purpose:a.purpose, bank:a.bank })), relinkedProofs:relinked }), at));
+  statements.push(db.prepare(`UPDATE cgma_acc_settings SET value='done', updated_at=? WHERE key=?`).bind(at, ACCOUNT_RESTORE_MIGRATION));
+  await db.batch(statements);
+}
+
 async function accountingSession(request, env, deps) {
   const header = request.headers.get('authorization') || '';
   const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
@@ -353,6 +394,9 @@ async function replaceYearFromSheet(db, year, records, actor) {
   const linked = ((await db.prepare(`SELECT e.id,e.entry_date AS date,e.kind,e.category,e.description,e.amount FROM cgma_acc_entries e WHERE e.year=? AND EXISTS (SELECT 1 FROM cgma_acc_receipts r WHERE r.entry_id=e.id)`).bind(year).all()).results) || [];
   const fresh = records.entries.map(e => ({ ...e, id:crypto.randomUUID(), date:e.date || `${year}-01-01` }));
   const moves = relinkReceipts(linked, fresh);
+  // 같은 통장(계좌번호, 없으면 용도·은행)은 id를 그대로 써서 올려 둔 통장사본이 떨어져 나가지 않게 한다.
+  const accountIds = new Map((((await db.prepare(`SELECT id,purpose,bank,number FROM cgma_acc_accounts`).all()).results) || []).map(a => [accountKey(a), a.id]));
+  const accountId = a => { const id = accountIds.get(accountKey(a)); accountIds.delete(accountKey(a)); return id || crypto.randomUUID(); };
   await db.batch([
     db.prepare(`DELETE FROM cgma_acc_entries WHERE year=?`).bind(year),
     db.prepare(`DELETE FROM cgma_acc_budget WHERE year=?`).bind(year),
@@ -360,7 +404,7 @@ async function replaceYearFromSheet(db, year, records, actor) {
     ...fresh.map(e => db.prepare(`INSERT INTO cgma_acc_entries(id,year,entry_date,seq,kind,category,description,amount,version,created_by,created_at,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,?,1,?,?,?,?)`).bind(e.id, year, e.date, e.seq, e.kind, e.category, e.description, e.amount, actor, stamp, actor, stamp)),
     ...moves.map(([from, to]) => db.prepare(`UPDATE cgma_acc_receipts SET entry_id=? WHERE entry_id=?`).bind(to, from)),
     ...records.budgetItems.map(b => db.prepare(`INSERT INTO cgma_acc_budget(id,year,direction,name,basis,budget,note,sort,version,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,?,1,?,?)`).bind(crypto.randomUUID(), year, b.direction, b.name, b.basis, b.budget, b.note || '', b.sort, actor, stamp)),
-    ...records.accounts.map(a => db.prepare(`INSERT INTO cgma_acc_accounts(id,purpose,bank,number,balance,note,sort,version,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,1,?,?)`).bind(crypto.randomUUID(), a.purpose, a.bank, a.number, a.balance, a.note, a.sort, actor, stamp)),
+    ...records.accounts.map(a => db.prepare(`INSERT INTO cgma_acc_accounts(id,purpose,bank,number,balance,note,sort,version,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,1,?,?)`).bind(accountId(a), a.purpose, a.bank, a.number, a.balance, a.note, a.sort, actor, stamp)),
   ]);
 }
 // 동기화 실패 사유(총무 화면 안내·원인 추적용). 토큰·주소 같은 비밀값은 담지 않고 단계·HTTP 상태·짧은 메시지만 남긴다.
@@ -746,12 +790,9 @@ export async function handleCgmaAccounting(request, env, deps) {
       const id = accountMatch[1];
       const current = await db.prepare(`SELECT * FROM cgma_acc_accounts WHERE id=?`).bind(id).first();
       if (!current) return notFound();
+      // 2026-12-28 회장 요청: 삭제는 통장사본만. 통장 줄은 지우지 않는다(내용은 수정으로 고친다).
+      if (request.method === 'DELETE') return reply({ error:'통장은 삭제하지 않습니다. 통장사본만 삭제할 수 있고, 통장 내용은 「수정」으로 고쳐 주세요.', code:'CGMA_ACCOUNTING_ACCOUNT_KEPT' }, 409);
       if (Number(body.version) !== Number(current.version)) return conflict();
-      if (request.method === 'DELETE') {
-        await db.prepare(`DELETE FROM cgma_acc_accounts WHERE id=? AND version=?`).bind(id, current.version).run();
-        await audit(db, session, 'account-delete', { removed:current });
-        return synced({ ok:true, id });
-      }
       const input = normalizeAccountInput(body);
       if (!input.ok) return reply({ error:input.error, code:'CGMA_ACCOUNTING_INVALID' }, 400);
       const a = input.account;
