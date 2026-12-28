@@ -207,6 +207,7 @@ test('BBQCG-ADMIN-AUTH-BROWSER-001: 비비큐 점검은 비비큐 조회만 허�
   assert.equal(isAllowedAuthenticatedPost(rpc('store_staff_year_snapshot')),false);
   const wf=await read('.github/workflows/ekodi-authenticated-browser-check.yml');
   assert.match(wf,/name: Grant job-scoped BBQ store-admin role[^\n]*\n        if: inputs\.surface_path == '\/bbqcg\/\?view=my'/);
+  assert.match(wf,/mutation_policy=bbqcg-admin-read\n\s+start_path=\/my\n/);
   assert.match(wf,/name: Revoke BBQ store-admin role\n        if: always\(\)/);
   const line=wf.split('\n').find(l=>l.includes('/bbqcg/admin/staff?embed=my'));assert.ok(line);assert.doesNotMatch(line,/"type":"(click|fill|press|select)"/);
 });
