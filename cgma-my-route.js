@@ -10,7 +10,8 @@ const ROUTE='cgma-my';
 // 머리·바닥은 상인회 사용자 화면과 같은 파일(/cgma/*.css, /cgma/site-shell.js)을 쓰므로 같은 출처만 허용한다.
 // 통합 로그인 복귀(#ekodi_token) 처리를 위해 중앙 인증(Supabase) 주소 하나만 연결을 연다.
 const CSP="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://renzehysxirjilvdxacv.supabase.co; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
-const SCRIPT=PREFIX+'/app.js';
+// 회의록 영수증·사진 첨부 화면(공통 모듈 ledger-evidence-ui.js 의 사본, build.mjs). cgma.or.kr 에서도 같은 경로로 열리도록 이 경로 아래 둔다.
+const SCRIPTS=Object.freeze([PREFIX+'/app.js',PREFIX+'/evidence.js']);
 // 관리자 화면 탐색이 마이페이지로 넘기는 상인회 전용 화면 키(site-member-menu 의 cgma 그룹 + 예전 키).
 export const CGMA_DEDICATED_ADMIN_KEYS=Object.freeze([...new Set([...siteDedicatedKeys('cgma'),'applications'])]);
 // 공통메뉴지만 마이페이지 탭 프레임으로도 여는 화면(프레임이 아니면 기존 관리자 화면 그대로).
@@ -26,7 +27,7 @@ export async function routeCgmaMy(request,env){
   if(!isCgmaMyPath(url.pathname))return null;
   if(!['GET','HEAD'].includes(request.method))return new Response('Method Not Allowed',{status:405,headers:headers({allow:'GET, HEAD'})});
   if(url.pathname===PREFIX||url.pathname===PREFIX+'/index.html'){const t=new URL(request.url);t.pathname=PREFIX+'/';return new Response(null,{status:308,headers:headers({location:t.toString()})})}
-  const isPage=url.pathname===PREFIX+'/',isScript=url.pathname===SCRIPT;
+  const isPage=url.pathname===PREFIX+'/',isScript=SCRIPTS.includes(url.pathname);
   if(!isPage&&!isScript)return new Response('Not Found',{status:404,headers:headers()});
   if(!env?.ASSETS?.fetch)return new Response('My page unavailable',{status:503,headers:headers()});
   let asset;try{asset=await env.ASSETS.fetch(new Request(url.toString(),{method:request.method}))}catch{return new Response('My page unavailable',{status:503,headers:headers()})}

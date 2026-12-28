@@ -168,6 +168,33 @@ async function minutesFetch(path,options={}){
   const r=await fetch(MINUTES_API+path,{...options,cache:'no-store',credentials:'omit',headers:{authorization:'Bearer '+s.access_token,accept:'application/json',...(options.body?{'content-type':'application/json'}:{})}});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(d.error||('오류 '+r.status)),{status:r.status,data:d});return d;
 }
+// 회의록 첨부(2026-12-28 회장 지시): 영수증·회의 사진. 화면 부품은 원장 증빙과 같은 공통 모듈을 쓴다.
+const MINUTES_FILE_KINDS=Object.freeze([['receipt','증빙 영수증 (임원만 봅니다)','영수증'],['photo','회의 사진','사진']]);
+async function minutesRaw(path,options={}){
+  const s=session();if(!s)throw Object.assign(new Error('로그인이 필요합니다. 새로고침한 뒤 다시 로그인해 주세요.'),{status:401});
+  const r=await fetch(MINUTES_API+path,{...options,cache:'no-store',credentials:'omit',headers:{authorization:'Bearer '+s.access_token,...(options.body?{'content-type':options.body.type||'image/jpeg'}:{})}});
+  if(!r.ok){const d=await r.json().catch(()=>({}));throw Object.assign(new Error(d.error||('오류 '+r.status)),{status:r.status})}
+  return r;
+}
+const blobToDataUrl=blob=>new Promise((done,fail)=>{const f=new FileReader();f.onload=()=>done(f.result);f.onerror=()=>fail(f.error);f.readAsDataURL(blob)});
+function minutesFilesBox(item,{canDelete}){
+  const box=el('div',{class:'my-min-files'},el('p',{class:'my-min-note',text:'첨부를 불러오는 중입니다…'}));
+  const base='/'+item.id+'/files';
+  Promise.all([import('./evidence.js?v=20261228-minutes-files'),minutesFetch(base)]).then(([ui,data])=>{
+    box.replaceChildren(...MINUTES_FILE_KINDS.map(([kind,title,noun])=>ui.evidencePanel({title,noun,items:data.files[kind]||[],canManage:true,canDelete,
+      load:id=>minutesRaw(`${base}/${kind}/${id}`).then(r=>r.blob()),
+      upload:blob=>minutesRaw(`${base}/${kind}`,{method:'POST',body:blob}).then(r=>r.json()).then(d=>d.items),
+      remove:id=>minutesRaw(`${base}/${kind}/${id}`,{method:'DELETE'}).then(r=>r.json()).then(d=>d.items)})));
+  }).catch(error=>box.replaceChildren(el('p',{class:'my-min-empty',text:'첨부를 불러오지 못했습니다. '+error.message})));
+  return box;
+}
+// 임원에게 이 회의록을 바로 여는 주소를 보낸다(열려면 임원 로그인이 필요하다).
+export function minutesLink(id,loc=location){const u=new URL(loc.pathname,loc.origin);u.searchParams.set('tab','minutes-admin');u.searchParams.set('minutes',id);return u.href}
+async function shareMinutes(item,msg){
+  const url=minutesLink(item.id),text=`[청계면상인회] ${dateLabel(item.meetingDate)} ${item.title} 회의록`;
+  try{if(navigator.share)await navigator.share({title:text,text,url});else{await navigator.clipboard.writeText(text+'\n'+url);msg.textContent='공유 문구와 주소를 복사했습니다. 단톡방에 붙여 넣으세요.'}}
+  catch(error){if(error?.name!=='AbortError')msg.textContent='공유하지 못했습니다. 주소: '+url}
+}
 function showLocalPanel(kind,box){
   const run=++localRun;box.replaceChildren(el('p',{class:'my-loading',text:'불러오는 중입니다…'}));
   const done=node=>{if(run===localRun)box.replaceChildren(node)};
@@ -175,7 +202,7 @@ function showLocalPanel(kind,box){
   if(kind==='member-status')return memberStatusPanel(box,run);
   if(kind==='newsletter')return memberNewsletter().then(done,error=>done(el('p',{class:'my-min-empty',text:error.status===401?'로그인이 만료되었습니다. 다시 로그인해 주세요.':'소식지 정보를 불러오지 못했습니다. '+error.message})));
   if(kind==='minutes')return memberMinutes().then(done,error=>done(el('p',{class:'my-min-empty',text:error.status===403?'회의록은 청계면상인회 정회원만 볼 수 있습니다.':'회의록을 불러오지 못했습니다. '+error.message})));
-  if(kind==='minutes-admin')return officerMinutes(box,run);
+  if(kind==='minutes-admin')return officerMinutes(box,run,params.get('minutes')||'');
   if(kind==='store')return storePanel(box,run);
   if(kind==='library')return memberLibrary().then(done,error=>done(el('p',{class:'my-min-empty',text:'자료실을 불러오지 못했습니다. '+error.message})));
   if(kind==='doc-review')return officerDocReview(box,run);
@@ -473,6 +500,12 @@ async function memberMinutes(){
     const card=el('article',{class:'my-min-card'},el('header',{},el('time',{datetime:m.meetingDate,text:dateLabel(m.meetingDate)}),el('span',{class:'my-badge',text:m.kind})),el('h3',{text:m.title}));
     if(m.summary)card.append(el('p',{class:'my-min-summary',text:m.summary}));
     if(m.decisions.length){const ol=el('ol',{class:'my-min-decisions','aria-label':'결정 사항'});for(const t of m.decisions)ol.append(el('li',{text:t}));card.append(el('strong',{class:'my-min-label',text:'결정 사항'}),ol)}
+    if(m.photos?.length){
+      const row=el('div',{class:'my-min-photos'});
+      m.photos.forEach((photo,i)=>{const name=`${m.title} 사진 ${i+1}`,img=el('img',{alt:name}),a=el('a',{download:name+'.jpg',title:'눌러서 저장'},img);row.append(a);
+        minutesRaw(`/${m.id}/photos/${photo.id}`).then(r=>r.blob()).then(blobToDataUrl).then(src=>{img.src=src;a.href=src}).catch(()=>a.remove())});
+      card.append(row);
+    }
     wrap.append(card);
   }
   return wrap;
@@ -605,7 +638,8 @@ function editor(item,{approver,kinds,statuses,reload,close}){
   const addRow=(d={text:'',status:'agreed'})=>{const t=el('input',{type:'text',maxlength:500,value:d.text,placeholder:'안건·결정 내용',disabled:frozen});const st=el('select',{disabled:frozen},...statuses.map(x=>el('option',{value:x,text:STATUS_LABEL[x]||x,selected:x===d.status})));const row=el('div',{class:'my-min-decision'},t,st,frozen?null:el('button',{type:'button',class:'my-tab','aria-label':'이 안건 삭제',text:'삭제',onclick:()=>row.remove()}));rows.append(row)};
   (v.decisions||[]).forEach(addRow);if(!frozen&&!(v.decisions||[]).length)addRow();
   const msg=el('p',{class:'my-min-msg',role:'status'});
-  const payload=()=>({meetingDate:date.value,kind:kind.value,title:title.value,attendees:attendees.value,summary:summary.value,body:body.value,decisions:[...rows.children].map(r=>({text:r.querySelector('input').value,status:r.querySelector('select').value})).filter(d=>d.text.trim())});
+  const sharePhotos=el('input',{type:'checkbox',disabled:frozen});sharePhotos.checked=v.sharePhotos===true;
+  const payload=()=>({sharePhotos:sharePhotos.checked,meetingDate:date.value,kind:kind.value,title:title.value,attendees:attendees.value,summary:summary.value,body:body.value,decisions:[...rows.children].map(r=>({text:r.querySelector('input').value,status:r.querySelector('select').value})).filter(d=>d.text.trim())});
   const act=async(fn,ok)=>{msg.textContent='처리 중…';try{const d=await fn();msg.textContent=ok;reload(d.item?.id||'')}catch(error){msg.textContent=error.message;if(error.status===409&&error.data?.item)setTimeout(()=>reload(error.data.item.id),1200)}};
   const btn=(text,fn,cls='my-tab')=>el('button',{type:'button',class:cls,text,onclick:fn});
   const buttons=el('div',{class:'my-min-actions'});
@@ -618,12 +652,16 @@ function editor(item,{approver,kinds,statuses,reload,close}){
   if(approver&&(!item||item.state==='draft'||item.state==='review'))buttons.append(btn(item?.state==='review'?'승인 · 정회원 공개':'저장하고 바로 승인 · 공개',approveNow,'my-tab my-min-primary'));
   if(item?.state==='approved'&&approver)buttons.append(btn('정정',()=>act(()=>minutesFetch('/'+item.id+'/amend',{method:'POST',body:JSON.stringify({version:item.version})}),'정정할 수 있게 열었습니다. 다시 승인할 때까지 정회원에게는 지금 공개본이 보입니다.')));
   if(item&&!item.published&&item.state!=='approved')buttons.append(btn('삭제',()=>{if(confirm('이 작성중 회의록을 삭제할까요?'))act(()=>minutesFetch('/'+item.id+'?version='+item.version,{method:'DELETE'}),'삭제했습니다.')}));
+  if(item)buttons.append(btn('임원에게 공유',()=>shareMinutes(item,msg)));
   buttons.append(btn('닫기',close));
   const meta=item?el('p',{class:'my-min-note',text:`${STATE_LABEL[item.state]||item.state} · ${item.revision}번째 고침 · 마지막 수정 ${item.updatedBy}`+(item.published?` · 공개본 ${item.approvedRevision}번째 고침 (${item.approvedAt.slice(0,10)})`:'')}):null;
   return el('form',{class:'my-min-editor',onsubmit:e=>e.preventDefault()},el('h3',{text:item?'회의록 '+(frozen?'보기':'고치기'):'새 회의록'}),meta,
     el('div',{class:'my-min-grid'},field('회의 일자',date),field('구분',kind),field('제목',title),field('참석자',attendees)),
     field('공개 요약',summary),field('회의 내용',body),el('strong',{class:'my-min-label',text:'안건 · 결정 사항 (「결정」만 정회원에게 공개)'}),rows,
-    frozen?null:btn('+ 안건 추가',()=>addRow()),buttons,msg);
+    frozen?null:btn('+ 안건 추가',()=>addRow()),
+    el('strong',{class:'my-min-label',text:'영수증 · 사진'}),
+    item?minutesFilesBox(item,{canDelete:approver||!item.published}):el('p',{class:'my-min-note',text:'「만들기」를 누르면 바로 영수증과 사진을 올릴 수 있습니다.'}),
+    el('label',{class:'my-min-check'},sharePhotos,el('span',{text:'승인하면 회의 사진을 정회원에게도 공개 (영수증은 공개되지 않음)'})),buttons,msg);
 }
 // 2026-12-25 회장 지시: 겹치는 분류를 없애고 여섯 분류로 합친다. 메뉴는 키로 한 분류에만 들어가고, 같은 화면은 한 번만 보인다.
 export function menuGroups(data){
