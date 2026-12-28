@@ -180,7 +180,7 @@ const blobToDataUrl=blob=>new Promise((done,fail)=>{const f=new FileReader();f.o
 function minutesFilesBox(item,{canDelete}){
   const box=el('div',{class:'my-min-files'},el('p',{class:'my-min-note',text:'첨부를 불러오는 중입니다…'}));
   const base='/'+item.id+'/files';
-  Promise.all([import('./evidence.js?v=20261228-minutes-files'),minutesFetch(base)]).then(([ui,data])=>{
+  Promise.all([import('./evidence.js?v=20261228-small-photo'),minutesFetch(base)]).then(([ui,data])=>{
     box.replaceChildren(...MINUTES_FILE_KINDS.map(([kind,title,noun])=>ui.evidencePanel({title,noun,items:data.files[kind]||[],canManage:true,canDelete,
       load:id=>minutesRaw(`${base}/${kind}/${id}`).then(r=>r.blob()),
       upload:blob=>minutesRaw(`${base}/${kind}`,{method:'POST',body:blob}).then(r=>r.json()).then(d=>d.items),

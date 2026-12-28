@@ -1,5 +1,5 @@
 const API='/api/finance/banking';
-const EVIDENCE_UI='/ledger-evidence-ui.js?v=20261226a';
+const EVIDENCE_UI='/ledger-evidence-ui.js?v=20261228a';
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const krw=value=>`${Math.round(Number(value)||0).toLocaleString('ko-KR')}원`;
 const dateText=value=>{if(!value)return'—';const d=new Date(value);return Number.isNaN(d.getTime())?'—':d.toLocaleString('ko-KR',{dateStyle:'short',timeStyle:'short'})};

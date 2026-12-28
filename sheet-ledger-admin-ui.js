@@ -5,7 +5,7 @@ const API='/storage/api/control/storage/google/sheet-ledger';
 const phone=matchMedia('(max-width:640px)');
 // 휴대폰 가로 한 줄에 보일 칸: 수입지출 원장, 회원명부
 const phoneColumns=L=>L.columns.includes('이름')?['이름','구분','상태','연락처']:['일자','구분','후원자·항목','금액'];
-const EVIDENCE_UI='/ledger-evidence-ui.js?v=20261226a';
+const EVIDENCE_UI='/ledger-evidence-ui.js?v=20261228a';
 const SESSION_KEY='sb-renzehysxirjilvdxacv-auth-token';
 const roots=[...document.querySelectorAll('[data-sheet-ledger-admin]')];
 if(!roots.length)return;

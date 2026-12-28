@@ -1,7 +1,8 @@
 // LEDGER-EVIDENCE-001 (2026-12-26): 수입·지출 내역별 증빙 이미지 공통 화면. 찍기·고르기·크게 보기·삭제.
 // 부르는 화면이 load(id)→Blob, upload(Blob)→목록, remove(id)→목록 을 넘긴다. 이미지는 로그인 토큰으로만 읽는다.
 export const EVIDENCE_ACCEPT='image/*';
-const MAX_BYTES=1_800_000,MAX_AREA=4_000_000,MAX_SIDE=8000;
+// 2026-12-28 회장 요청: 휴대폰에서 빨리 올라가도록 글자가 읽히는 가장 작은 크기로 줄인다.
+const MAX_BYTES=450_000,MAX_AREA=1_900_000,MAX_SIDE=6000;
 const el=(tag,attrs={},...kids)=>{const n=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(v==null||v===false)continue;if(k==='class')n.className=v;else if(k.startsWith('on'))n.addEventListener(k.slice(2),v);else n.setAttribute(k,v===true?'':v)}for(const k of kids)if(k!=null)n.append(k);return n};
 const urls=new Map();
 
@@ -15,7 +16,7 @@ export async function prepareImage(file){
       const canvas=document.createElement('canvas');
       canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
       const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
-      for(const quality of [.85,.7]){
+      for(const quality of [.7,.55]){
         const blob=await new Promise(done=>canvas.toBlob(done,'image/jpeg',quality));
         if(blob&&blob.size<=MAX_BYTES)return blob;
       }
@@ -57,7 +58,7 @@ export function evidencePanel({title,noun='증빙',items=[],canManage=true,canDe
   async function send(input){
     const files=[...(input.files||[])];input.value='';if(!files.length||busy)return;
     setBusy(true);let done=0;
-    try{for(const file of files){say(`${noun} 올리는 중입니다. (${done+1}/${files.length})`);list=await upload(await prepareImage(file));done+=1;onItems(list)}draw();setBusy(false);say(`${noun} ${done}장을 올렸습니다.`,'ok')}
+    try{for(const file of files){say(`⏳ ${noun} 업로드하는 중입니다… (${done+1}/${files.length})`);list=await upload(await prepareImage(file));done+=1;onItems(list)}draw();setBusy(false);say(`${noun} ${done}장을 올렸습니다.`,'ok')}
     catch(e){draw();setBusy(false);failed(done?Object.assign(new Error(`${done}장은 올렸고 나머지는 올리지 못했습니다. ${e.message}`),{code:e.code,status:e.status}):e)}
   }
   async function erase(item){
