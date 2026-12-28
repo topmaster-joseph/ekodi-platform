@@ -261,6 +261,11 @@ export async function routePass(req, env) {
   const reply = (body, status = 200) => Response.json(body, { status, headers });
   if (path === passRoot + '/api') {
     try {
+      // 공개 쿠폰 목록은 읽기 전용이다. 로그인이 필요한 조회와 모든 변경은 아래 POST로만 받는다.
+      if (req.method === 'GET') {
+        await setup(env.DB);
+        return reply(await browse(env.DB));
+      }
       check(
         req.method === 'POST' &&
           (req.headers.get('origin') === url.origin || (url.hostname==='ekodi.kr' && req.headers.get('origin')==='https://cgma.or.kr')) &&
@@ -275,10 +280,6 @@ export async function routePass(req, env) {
         body = JSON.parse(raw) || {};
       } catch {
         body = {};
-      }
-      if (body.action === 'browse') {
-        await setup(env.DB);
-        return reply(await browse(env.DB));
       }
       const user = await identity(req, env);
       await setup(env.DB);
@@ -340,11 +341,10 @@ const clientScript = String.raw`(function client(){
     return (v?.currentSession||v?.session||v)?.access_token||''}catch{return ''}
   }
   async function api(action,fields={}){
-    const headers={'content-type':'application/json'};if(action!=='browse')headers.authorization='Bearer '+token();
-    const r=await fetch('/cgma/my/pass/api',{method:'POST',headers,body:JSON.stringify({action,...fields})});
+    const r=await fetch('/cgma/my/pass/api',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token()},body:JSON.stringify({action,...fields})});
     const v=await r.json();if(!r.ok){if(r.status===401){data=null;render();preview()}throw Error(v.error)}return v;
   }
-  async function preview(){try{open=await api('browse')}catch{open={offers:[],shops:[],failed:true}}if(!data)render()}
+  async function preview(){try{const r=await fetch('/cgma/my/pass/api');if(!r.ok)throw 0;open=await r.json()}catch{open={offers:[],shops:[],failed:true}}if(!data)render()}
   function ticket(o){
     const net=o.gross-o.discount;
     return card('<small>직원에게 이 화면을 보여 주세요</small><h2>'+esc(o.name)+'</h2><strong class="code">'+code(o)+'</strong><p>'+digits(o.gross)+' − '+digits(o.discount)+' 할인</p><small>매장에서 결제할 금액 · '+esc(o.method)+'</small><strong>'+digits(net)+'</strong>'+
