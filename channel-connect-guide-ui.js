@@ -14,7 +14,7 @@ export function channelConnectReason(reason) {
     [/YOUTUBE_TARGET_ACCOUNT_MISMATCH/, '등록해 둔 이메일과 다른 계정이 선택되었습니다. 「연결」을 다시 눌러 원하는 채널을 골라 주세요.'],
     [/REFRESH_TOKEN_MISSING/, '계속 게시할 권한을 받지 못했습니다. 「연결」을 다시 눌러 모든 권한에 동의해 주세요.'],
     [/YOUTUBE_DATA_API_DISABLED/, '에코디 Google 앱의 YouTube API가 꺼져 있습니다. 최고관리자 확인이 필요합니다.'],
-    [/META_PUBLISH_RESOURCE_NOT_FOUND|페이지를 찾지 못했습니다/, '게시할 Facebook 페이지가 선택되지 않았습니다. 승인 화면의 「기존 설정 편집」에서 이 사이트의 페이지와 Instagram 계정을 골라 주세요.'],
+    [/META_PUBLISH_RESOURCE_NOT_FOUND|페이지를 찾지 못했습니다/, '게시할 Facebook 페이지가 선택되지 않았습니다. 승인 화면의 「기존 설정 편집」에서 관리하는 페이지와 Instagram 계정을 모두 골라 주세요. 이 사이트에 연결할 페이지는 다음 화면에서 고릅니다.'],
     [/client secret|INVALID_CLIENT|APP_NOT_CONFIGURED/i, '에코디 서버의 앱 설정 문제입니다. 최고관리자 확인이 필요합니다.'],
     [/connection_revoked/, '연결이 해제된 상태입니다. 「다시 연결」을 눌러 주세요.'],
     [/expired|invalid_grant|RECONNECT/i, '승인이 만료되었습니다. 「다시 연결」을 눌러 주세요.'],
@@ -41,7 +41,7 @@ export function channelConnectGuideModel({ platform = {}, connections = [], acco
   const reasonOf = channelConnectReason;
   const auto = [
     { id: 'youtube', start: 'youtube', label: 'YouTube', providers: ['youtube'], key: 'youtubeConfigured', need: 'Google 로그인 후 게시할 채널 선택' },
-    { id: 'meta', start: 'facebook', label: 'Facebook · Instagram', providers: ['facebook', 'instagram'], key: 'metaConfigured', need: 'Facebook 로그인 후 이 사이트의 페이지와 Instagram(비즈니스·크리에이터) 선택' },
+    { id: 'meta', start: 'facebook', label: 'Facebook · Instagram', providers: ['facebook', 'instagram'], key: 'metaConfigured', need: 'Facebook에서 관리하는 페이지를 모두 승인한 뒤, 다음 화면에서 이 사이트의 페이지만 선택' },
     { id: 'threads', start: 'threads', label: 'Threads', providers: ['threads'], key: 'threadsConfigured', need: 'Threads 로그인 후 승인' },
   ];
   const names = { youtube: 'YouTube', facebook: 'Facebook', instagram: 'Instagram', threads: 'Threads' };
