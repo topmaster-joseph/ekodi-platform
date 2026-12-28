@@ -16,3 +16,11 @@ export function pizzamaruRepresentative(rows, count = 6) {
   for (const row of list) { if (picked.length >= count) break; if (!picked.includes(row) && pizzamaruMenuImage(row)) picked.push(row); }
   return picked.slice(0, count).map((row) => ({ ...row, image_url: row.image_url || pizzamaruMenuImage(row) || null }));
 }
+
+// 「인기추천」 first tab (owner direction 2026-12-28). A curated pick, not a sales ranking: the platform holds no
+// per-item sales figures yet. Only rows currently on sale are shown, with their own ledger price; order is kept.
+export const PIZZAMARU_RECOMMENDED = Object.freeze([...SIGNATURE, '치즈폭탄 피자', '투탑박스① 콤비네이션 R + 이탈리안치즈 R']);
+export function pizzamaruRecommended(groups) {
+  const items = (Array.isArray(groups) ? groups : []).flatMap((group) => group.items);
+  return PIZZAMARU_RECOMMENDED.map((name) => items.find((row) => String(row.name).trim() === name)).filter(Boolean);
+}
