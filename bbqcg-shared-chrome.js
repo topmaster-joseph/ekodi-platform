@@ -108,6 +108,9 @@ body .foot address.foot-meta{font-style:normal!important;font-size:13px!importan
  body .header .logo-copy{font-size:16px!important;padding-left:11px!important}
  body .header .logo-copy small{font-size:9px!important}
 }
+/* BBQCG-MYPAGE-WIDTH-001: 마이페이지에서는 머리글·본문·바닥글이 같은 폭과 같은 선에 놓인다. */
+body:has(.ekodi-mypage:not([hidden])) .header .wrap,body:has(.ekodi-mypage:not([hidden])) .foot .wrap,body .ekodi-mypage:not([hidden]){box-sizing:border-box!important;width:min(1120px,calc(100% - 48px))!important;max-width:1120px!important;margin-inline:auto!important;padding-inline:0!important}
+@media(max-width:600px){body:has(.ekodi-mypage:not([hidden])) .header .wrap,body:has(.ekodi-mypage:not([hidden])) .foot .wrap,body .ekodi-mypage:not([hidden]){width:calc(100% - 24px)!important}}
 @media print{body .header .nav,body .foot .links{display:none!important}body .header{position:static!important;box-shadow:none!important}}
 @media(prefers-reduced-motion:reduce){body .header .nav a{transition:none!important}}
 `;

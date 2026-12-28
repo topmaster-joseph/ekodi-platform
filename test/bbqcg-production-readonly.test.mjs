@@ -16,7 +16,7 @@ const responses={
   '/bbqcg/resources/qcs-gms-checklist.csv':method=>response(method==='HEAD'?null:'\uFEFF"구분","단계","점검 항목","확인 여부","조치 사항"\r\n',200,attachment('bbqcg-qcs-gms-checklist.csv','text/csv; charset=utf-8')),
   '/bbqcheonggye':()=>response('gone',410,noindex),
   '/bbqcg/admin/pos':()=>response('<!doctype html><html data-ekodi-store-brand="bbqcg"><meta name="robots" content="noindex,nofollow">BBQ 무안청계점</html>'),
-  '/store-admin.js':()=>response("function mountBbqPosTabs(){const options=[['programs','프로그램','.pos-programs'],['orders','최근 주문','.pos-orders'],['channels','배달플랫폼','.pos-platforms'],['agent','Agent 관리','.pos-agent-guide']];const key='data-bbq-pos-tab';const tab='posTab'}"+cardContractFixture,200,{'content-type':'text/javascript; charset=utf-8'}),
+  '/store-admin.js':()=>response("function mountBbqPosTabs(){const options=[['programs','프로그램','.pos-programs'],['orders','최근 주문','.pos-orders'],['agent','PC 연결 프로그램 설치','.pos-agent-guide']];const key='data-bbq-pos-tab';const tab='posTab'}"+cardContractFixture,200,{'content-type':'text/javascript; charset=utf-8'}),
   '/store-admin.css':()=>response('.bbq-pos-subtabs{display:flex}@media(max-width:620px){.bbq-pos-subtabs{overflow-x:auto}}.bbqcg-print-value{display:none} .bbqcg-card-policy{padding:8px} @media print {.bbqcg-print-value{white-space:pre-wrap}}',200,{'content-type':'text/css; charset=utf-8'})
 };
 function stub(overrides={}){
@@ -75,14 +75,14 @@ test('production canary accepts the actual generated store-admin.js, not only ha
   const report=await auditBbqcgProduction({fetchImpl});
   assert.equal(report.ok,true,JSON.stringify(report.records.filter(x=>x.errors.length)));
 });
-test('four-tab verifier tolerates quote/whitespace changes but rejects a missing or wrong pane',()=>{
-  const valid='function mountBbqPosTabs(){ const options = [ ["programs", "프로그램", ".pos-programs"], ["orders","최근 주문",".pos-orders"], ["channels","배달플랫폼",".pos-platforms"], ["agent","Agent 관리",".pos-agent-guide"] ]; }';
+test('three-tab verifier tolerates quote/whitespace changes but rejects a missing or wrong pane',()=>{
+  const valid='function mountBbqPosTabs(){ const options = [ ["programs", "프로그램", ".pos-programs"], ["orders","최근 주문",".pos-orders"], ["agent","PC 연결 프로그램 설치",".pos-agent-guide"] ]; }';
   assert.equal(hasBbqcgPosTabDefinitions(valid),true);
-  assert.equal(hasBbqcgPosTabDefinitions(valid.replace('["agent","Agent 관리",".pos-agent-guide"]','')),false);
+  assert.equal(hasBbqcgPosTabDefinitions(valid.replace('["agent","PC 연결 프로그램 설치",".pos-agent-guide"]','')),false);
   assert.equal(hasBbqcgPosTabDefinitions(valid.replace('".pos-orders"','".other-pane"')),false);
 });
 
-test('ASCII-escaped production bundler labels preserve actual four-tab contract',async()=>{
+test('ASCII-escaped production bundler labels preserve actual three-tab contract',async()=>{
   const actual=await (await storeAdminScript()).text();
   const escaped=actual.replace(/[^\x00-\x7F]/g,char=>'\\u'+char.charCodeAt(0).toString(16).padStart(4,'0'));
   assert.notEqual(escaped,actual,'fixture must introduce actual Unicode escapes');

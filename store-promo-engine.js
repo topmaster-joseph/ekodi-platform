@@ -18,6 +18,15 @@ import { lintMarketingText, sanitizeMarketingText } from './marketing-seo-engine
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
 export const STORE_PROMO_STORES = Object.freeze({
+  // BBQ 게시채널은 「채널관리」에서 매장(store) 기준으로 연결되므로 홍보글도 같은 기준으로 만든다.
+  // 배달앱 연결이 없어(orderLinks:false) 주문 안내는 전화만 말한다.
+  bbqcg: Object.freeze({
+    subjectKey:'bbqcg', subjectType:'store', ledgerKey:'ba050000-c8a3-4c79-8e91-e74ac5da44cb', orderLinks:false,
+    name:'BBQ 무안청계점', brand:'BBQ', category:'치킨', menuNoun:'치킨',
+    canonical:'https://ekodi.kr/bbqcg',
+    keywords:Object.freeze(['무안 청계 치킨','목포대 치킨','청계면 치킨','BBQ 무안청계점']),
+    hashtags:Object.freeze(['무안청계','청계면치킨','목포대치킨','무안치킨','BBQ','BBQ무안청계점']),
+  }),
   jadam: Object.freeze({
     subjectKey:'jadam', name:'자담치킨 목포대점', brand:'자담치킨', category:'치킨', menuNoun:'치킨',
     canonical:'https://ekodi.kr/jadam',
@@ -92,7 +101,7 @@ export function normalizeFacts(store, input = {}) {
     .filter(item => item.name && !lintMarketingText(item.name).length)
     .slice(0, 12);
   return Object.freeze({
-    name:store.name, brand:store.brand, category:store.category, menuNoun:store.menuNoun, canonical:store.canonical,
+    name:store.name, orderLinks:store.orderLinks !== false, brand:store.brand, category:store.category, menuNoun:store.menuNoun, canonical:store.canonical,
     address:clean(input.address, 120), phone:clean(input.phone, 20), hours,
     menu:Object.freeze(menu),
   });
@@ -118,7 +127,8 @@ function snsCopy(theme, facts, weekKey) {
     lunch:[`${where} ${facts.name}, 점심에도 ${facts.menuNoun} 주문할 수 있어요.`, `${hoursText} · 문의 ${facts.phone}`],
     evening:[`과제 끝난 저녁, ${where} ${facts.name}에서 ${facts.menuNoun} 어떠세요?`, `${hoursText} · 마감 직전 주문은 전화로 먼저 확인해 주세요.`],
     location:[`${facts.name}은 ${where}에 있어요.`, facts.address ? `주소: ${facts.address}` : '', `길찾기·메뉴는 공식 페이지에서 확인하세요.`],
-    order:[`${facts.name} 주문은 전화 ${facts.phone} 또는 공식 페이지에 연결된 배달앱 경로로 할 수 있어요.`, '배달비·쿠폰은 각 주문 채널에서 확인해 주세요.'],
+    order:facts.orderLinks ? [`${facts.name} 주문은 전화 ${facts.phone} 또는 공식 페이지에 연결된 배달앱 경로로 할 수 있어요.`, '배달비·쿠폰은 각 주문 채널에서 확인해 주세요.']
+      : [`${facts.name} 주문은 전화 ${facts.phone}로 할 수 있어요.`, '메뉴와 가격은 공식 페이지에서 먼저 확인해 보세요.'],
     menu:[`이번 주 ${facts.name} 추천 메뉴: ${menuLine(facts, weekKey)}.`, '실시간 판매 여부와 가격은 주문 전에 확인해 주세요.'],
     group:[`동아리·스터디 모임 메뉴 고민될 때, ${where} ${facts.name}.`, `여러 명 주문은 ${facts.phone}로 미리 문의하면 편해요.`],
   }[theme] || [];
@@ -152,7 +162,8 @@ export function naverBlogDraft(store, facts, weekKey) {
     `안내 영업시간은 ${hours}입니다. 임시 휴무나 주문 마감은 달라질 수 있으니 방문·주문 전에 전화로 확인해 주세요.`,
     '',
     `## ${facts.name}은 어떻게 주문하나요?`,
-    `${facts.phone ? `전화(${facts.phone})로 주문하거나, ` : ''}공식 페이지(${facts.canonical})에 연결된 배달앱 경로를 이용할 수 있습니다. 배달비와 쿠폰은 각 주문 채널에서 확인하세요.`,
+    facts.orderLinks ? `${facts.phone ? `전화(${facts.phone})로 주문하거나, ` : ''}공식 페이지(${facts.canonical})에 연결된 배달앱 경로를 이용할 수 있습니다. 배달비와 쿠폰은 각 주문 채널에서 확인하세요.`
+      : `전화(${facts.phone || '매장 확인'})로 주문할 수 있습니다. 메뉴와 가격은 공식 페이지(${facts.canonical})에서 확인하세요.`,
     '',
     menu ? `## ${facts.name} 메뉴는 무엇이 있나요?` : '',
     menu ? `등록된 메뉴로는 ${menu} 등이 있습니다. 전체 메뉴와 가격, 실시간 판매 여부는 공식 페이지와 주문 채널에서 확인하세요.` : '',

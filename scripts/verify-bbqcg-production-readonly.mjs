@@ -14,8 +14,8 @@ const PATHS=Object.freeze([
   ['csv-head','HEAD','/bbqcg/resources/qcs-gms-checklist.csv'],
   ['retired-route','GET','/bbqcheonggye'],
   ['admin-guest','GET','/bbqcg/admin/pos'],
-  ['admin-script','GET','/store-admin.js?v=20261108-bbqcg-compact-v1'],
-  ['admin-styles','GET','/store-admin.css?v=20261108-bbqcg-compact-v1']
+  ['admin-script','GET','/store-admin.js?v=20261228-bbqcg-tabs-v1'],
+  ['admin-styles','GET','/store-admin.css?v=20261228-bbqcg-tabs-v1']
 ]);
 const check=(ok,why,failures)=>{if(!ok)failures.push(why);};
 const safeHeader=(response,name)=>response.headers.get(name)||'';
@@ -74,8 +74,7 @@ const decoder=new TextDecoder('utf-8');
 const BBQCG_POS_TUPLES=Object.freeze([
   /\[\s*['"]programs['"]\s*,\s*['"]프로그램['"]\s*,\s*['"]\.pos-programs['"]\s*\]/,
   /\[\s*['"]orders['"]\s*,\s*['"]최근 주문['"]\s*,\s*['"]\.pos-orders['"]\s*\]/,
-  /\[\s*['"]channels['"]\s*,\s*['"]배달플랫폼['"]\s*,\s*['"]\.pos-platforms['"]\s*\]/,
-  /\[\s*['"]agent['"]\s*,\s*['"]Agent 관리['"]\s*,\s*['"]\.pos-agent-guide['"]\s*\]/
+  /\[\s*['"]agent['"]\s*,\s*['"]PC 연결 프로그램 설치['"]\s*,\s*['"]\.pos-agent-guide['"]\s*\]/
 ]);
 // The production Worker bundles clientMain before Function#toString serializes
 // the browser source. Its ASCII output may encode Korean tab labels as \uXXXX.
@@ -157,18 +156,18 @@ export async function auditBbqcgProduction({fetchImpl=fetch,origin=BBQCG_CANARY_
       mark(is200(status)&&/javascript/.test(ctype),'admin-script-http-type');
       mark(body.includes('function mountBbqPosTabs()'),'pos-tabs-function');
       mark(body.includes('data-bbq-pos-tab')&&body.includes('posTab'),'pos-tabs-state');
-      const fourTabs=hasBbqcgPosTabDefinitions(body);
-      mark(fourTabs,'pos-four-tabs');
+      const posTabs=hasBbqcgPosTabDefinitions(body);
+      mark(posTabs,'pos-three-tabs');
       mark(hasBbqcgMenuCardDefinitions(body),'bbq-private-card-assets-delivered');
-      if(!fourTabs){
+      if(!posTabs){
         // Boolean-only diagnostics: no response body, credentials, or private data.
         const normalized=normalizeJsUnicodeEscapes(body);
         record.diagnostics={
           unicodeEscapesPresent:/\\u[0-9a-fA-F]{4}/.test(body),
-          tabs:['programs','orders','channels','agent'].map(id=>({
+          tabs:['programs','orders','agent'].map(id=>({
             id,
             idSeen:normalized.includes(id),
-            paneSeen:normalized.includes(({programs:'.pos-programs',orders:'.pos-orders',channels:'.pos-platforms',agent:'.pos-agent-guide'})[id])
+            paneSeen:normalized.includes(({programs:'.pos-programs',orders:'.pos-orders',agent:'.pos-agent-guide'})[id])
           }))
         };
       }
