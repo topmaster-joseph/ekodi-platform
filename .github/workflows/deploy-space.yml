@@ -1106,7 +1106,7 @@ jobs:
                 and us.status='active') as scoped_customer,
             (select count(*)=1 from public.stores s join public.tenants t on t.id=s.tenant_id
               where t.slug='bbqcg' and s.operating_space_slug='bbqcg'
-                and s.public_address='전남 무안군 청계면 승달산길 37-1, 건물 1층'
+                and replace(s.public_address,'전남 무안군','전남광주통합특별시 무안군')='전남광주통합특별시 무안군 청계면 승달산길 37-1, 건물 1층'
                 and s.public_phone='061-453-8295'
                 and s.business_hours->>'display'='매일 11:00 ~ 23:00'
                 and s.public_description='대표자 박은희 · BBQ 무안청계점 매장 안내') as facts_ready,

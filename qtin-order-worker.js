@@ -723,7 +723,7 @@ const qtinPortalFooter=org=>{
   +`<div class="qf-cols">`
   +`<section><h3>신청 안내</h3><ul><li>매월 15일~25일 다음 달 호 신청</li><li>결제가 확인된 신청만 완료</li><li>교회 수령 무료 · 택배 ${formatWon(SHIPPING_FEE)}</li><li>마감 후 큐티선교회(QTM)에 일괄 주문</li></ul></section>`
   +`<section><h3>문의 · 취소</h3><ul><li>전화 <a href="tel:01035018542">010-3501-8542</a></li><li><a href="mailto:ekodibiz@gmail.com">ekodibiz@gmail.com</a></li><li>신청 확인은 결제 후 받은 주소에서</li><li>취소·환불은 전화나 메일로 문의해 주세요</li></ul></section>`
-  +`<section><h3>판매 · 구매대행</h3><ul><li>에코디비즈(EKODIBIZ) · 대표 정찬균</li><li>사업자등록번호 213-13-01959</li><li>통신판매업 2023-전남무안-0153</li><li>전남 무안군 청계면 백련동1길 17-4, 1층</li></ul></section>`
+  +`<section><h3>판매 · 구매대행</h3><ul><li>에코디비즈(EKODIBIZ) · 대표 정찬균</li><li>사업자등록번호 213-13-01959</li><li>통신판매업 2023-전남무안-0153</li><li>전남광주통합특별시 무안군 청계면 백련동1길 17-4, 1층</li></ul></section>`
   +`<section><h3>운영</h3><ul>${o.org}</ul></section>`
   +`</div>`
   +`<nav class="qtin-site-footer-legal" aria-label="법적 고지"><a href="/privacy">개인정보처리방침</a><a href="/terms">이용약관</a><a href="${QTM_ORIGIN}/" target="_blank" rel="noopener">QTM 큐티선교회</a></nav>`

@@ -12,7 +12,7 @@ const [html, css, js, worker, build] = await Promise.all([
 
 test('Pizza Maru Mokpo page exposes canonical store contact and order actions', () => {
   assert.match(html, /피자마루 목포대점/);
-  assert.match(html, /전남 무안군 청계면 승달산길 37-1 1층/);
+  assert.match(html, /전남광주통합특별시 무안군 청계면 승달산길 37-1 1층/);
   assert.match(html, /tel:0614538295/);
   assert.match(html, /https:\/\/ekodi\.kr\/pizzamaru/);
   assert.match(html, /배달의민족/);

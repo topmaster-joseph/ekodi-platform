@@ -17,7 +17,7 @@ const SEEDS=Object.freeze({[MISSION_YEAREND_SATURDAY.date]:Object.freeze({
     theme:'은혜의 식탁, 소망의 동행',
     intro:'한 해의 은혜에 감사하며 따뜻한 식사와 삶의 나눔으로 새해를 함께 준비합니다.',
     endsAt:'20:00',
-    address:'전남 무안군 삼향읍 대죽서로 42, 2층',
+    address:'전남광주통합특별시 무안군 삼향읍 대죽서로 42, 2층',
     departure:'에코디교회에서 오후 4시 20분 출발',
     mapUrl:'https://map.naver.com/p/search/'+encodeURIComponent('채선당 목포남악점'),
     afterPlace:'인근 카페(추후 확정)',

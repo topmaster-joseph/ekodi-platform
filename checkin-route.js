@@ -59,7 +59,7 @@ export function checkinHtml(){
 <a class="ck-btn" id="ckLogin" hidden href="#">로그인하고 출석하기</a>
 <section class="ck-join" id="ckJoin" hidden aria-labelledby="ckJoinTitle">
   <h2 id="ckJoinTitle">에코디교회를 소개합니다</h2>
-  <p>에코디교회는 전남 무안군 청계면에서 말씀대로 살아내고 살려내는 공동체입니다. 매주 일요일 오전 11시 주일모임으로 함께 예배합니다.</p>
+  <p>에코디교회는 전남광주통합특별시 무안군 청계면에서 말씀대로 살아내고 살려내는 공동체입니다. 매주 일요일 오전 11시 주일모임으로 함께 예배합니다.</p>
   <p>주보 QR 출석은 교인정보가 연결된 분에게 바로 기록됩니다. 함께하길 원하시면 이름·휴대폰을 등록해 교인정보를 연결해 주세요. 연결되면 이 QR을 다시 찍어 바로 출석할 수 있습니다.</p>
   <a class="ck-btn" id="ckIntro" href="#">에코디교회 소개 보기</a>
   <a class="ck-btn ck-btn-alt" id="ckRegister" href="#">교인 등록·연결하기</a>

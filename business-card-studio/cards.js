@@ -6,7 +6,7 @@ const STORE={
   bbq:{title:'비비큐 무안청계점',kind:'store',name:'박은희',phone:'061 453 8295',bank:'신한 110 248 100718',url:'https://ekodi.kr/bbqcg'},
   pizza:{title:'피자마루 목포대점',kind:'store',name:'박은희',phone:'061 453 8295',bank:'신한 110 248 100718',url:'https://ekodi.kr/pizzamaru'},
   combo:{title:'비비큐 무안청계점 · 피자마루 목포대점',kind:'store',combo:true,name:'박은희',phone:'061 453 8295',bank:'신한 110 248 100718',url:'https://ekodi.kr/bbqcg',url2:'https://ekodi.kr/pizzamaru'},
-  church:{title:'에코디교회',kind:'church',name:'정찬균',role:'담임목사',phone:'010 3501 8542',tagline:'말씀으로 삶을 읽고 함께 살아내는 공동체',worship:'주일예배 · 매주 일요일 오전 11시',prayer:'심야기도회 · 일~목 밤 11시 30분',address:'전남 무안군 청계면 백련동1길 17-4, 1층',url:'https://ekodi.kr/ekodichurch/',
+  church:{title:'에코디교회',kind:'church',name:'정찬균',role:'담임목사',phone:'010 3501 8542',tagline:'말씀으로 삶을 읽고 함께 살아내는 공동체',worship:'주일예배 · 매주 일요일 오전 11시',prayer:'심야기도회 · 일~목 밤 11시 30분',address:'전남광주통합특별시 무안군 청계면 백련동1길 17-4, 1층',url:'https://ekodi.kr/ekodichurch/',
     msgTitle:'당신은 하나님께 사랑받는 사람입니다',verse:'하나님이 세상을 이처럼 사랑하사 독생자를 주셨으니 / 이는 저를 믿는 자마다 멸망치 않고 / 영생을 얻게 하려 하심이니라',verseRef:'요한복음 3:16 (개역한글)',invite:'예수님을 만나는 기쁨, 에코디교회에서 함께 나눠요'},
   cgma:{title:'청계면상인회',kind:'association',back:'ekodibiz',name:'정찬균',role:'회장',phone:'010 3501 8542',business:'비비큐치킨&피자마루',email:'cgma4989@gmail.com',bank:'신한 100 037 318876',url:'http://cgma.or.kr',
     backTitle:'에코디비즈',backLine:'프로그램 개발 · 홈페이지 · 쇼핑몰 · 태양광 / 컨설팅 · 무역 · 도서출판 · AI 마케팅',backRole:'대표',backEmail:'ekodibiz@gmail.com',backUrl:'https://ekodibiz.kr',backBank:'케이뱅크 700 151 290001'},

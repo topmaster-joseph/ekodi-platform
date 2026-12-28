@@ -34,4 +34,4 @@ test('PDF 구조: 쪽 수와 xref 위치가 맞다', () => {
   const start = Number(pdf.match(/startxref\n(\d+)/)[1]); assert.equal(pdf.slice(start, start + 4), 'xref');
   [...pdf.slice(start).matchAll(/^(\d{10}) 00000 n/gm)].forEach((x, i) => assert.ok(pdf.slice(Number(x[1])).startsWith(`${i + 1} 0 obj`)));
 });
-test('상인회 바닥글은 새 주소 파일을 쓴다', () => assert.match(html, /site-shell\.js\?v=20261228-address/));
+test('상인회 바닥글은 새 주소 파일을 쓴다', () => assert.match(html, /site-shell\.js\?v=20261228-address2/));

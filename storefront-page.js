@@ -1,6 +1,6 @@
 const BRAND=Object.freeze({
-  pizzamaru:{brand:'피자마루',branch:'목포대점',category:'피자',mark:'PM',tagline:'목포대 후문에서 오늘 먹고 싶은 피자를 바로 만나보세요.',address:'전남 무안군 청계면 승달산길 37-1 1층',phone:'061-453-8295',officialImageHosts:['www.pizzamaru.co.kr','pizzamaru.co.kr']},
-  jadam:{brand:'자담치킨',branch:'목포대점',category:'치킨',mark:'JD',tagline:'국립목포대학교 후문, 메뉴·앱별 가격·주문을 한 화면에서 확인하세요.',address:'전남 무안군 청계면 승달산길 37-1',phone:'061-453-8295'},
+  pizzamaru:{brand:'피자마루',branch:'목포대점',category:'피자',mark:'PM',tagline:'목포대 후문에서 오늘 먹고 싶은 피자를 바로 만나보세요.',address:'전남광주통합특별시 무안군 청계면 승달산길 37-1 1층',phone:'061-453-8295',officialImageHosts:['www.pizzamaru.co.kr','pizzamaru.co.kr']},
+  jadam:{brand:'자담치킨',branch:'목포대점',category:'치킨',mark:'JD',tagline:'국립목포대학교 후문, 메뉴·앱별 가격·주문을 한 화면에서 확인하세요.',address:'전남광주통합특별시 무안군 청계면 승달산길 37-1',phone:'061-453-8295'},
   yogurt:{brand:'요거트퍼플',branch:'목포대점',category:'요거트',mark:'YP',tagline:'목포대점의 디저트와 주문을 가장 빠르게 연결합니다.'},
 });
 const PROVIDERS=Object.freeze({
@@ -121,7 +121,7 @@ function yogurtOrderCard(provider,channels){
 async function renderYogurtStorefront(env,page){
   const data=await snapshot('yogurt',env);
   const store=data?.store||{};
-  const address=String(store.address||'전남 무안군 청계면 승달산길 37-1').trim();
+  const address=String(store.address||'전남광주통합특별시 무안군 청계면 승달산길 37-1').trim();
   const phone=phoneText(store.phone||'061-453-8295');
   const hours=hoursText(store.business_hours)||'11:00–22:00';
   const description=String(store.description||'국립목포대학교 후문에서 만나는 요거트퍼플 목포대점').trim();

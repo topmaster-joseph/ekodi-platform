@@ -200,7 +200,7 @@ export function renderConsentScreen({ email = '', existing = null, displayName =
     field('name', '이름', { maxlength: 40, autocomplete: 'name', placeholder: '예: 홍길동' });
     field('phone', '휴대폰 번호', { maxlength: 20, autocomplete: 'tel', inputmode: 'tel', placeholder: '010-0000-0000' });
     field('birth', '생년월일', { type: 'date', autocomplete: 'bday', min: '1900-01-01' });
-    field('region', '거주 지역', { maxlength: 40, autocomplete: 'address-level2', placeholder: '예: 전남 무안군' });
+    field('region', '거주 지역', { maxlength: 40, autocomplete: 'address-level2', placeholder: '예: 전남광주통합특별시 무안군' });
     card.append(fields);
     card.append(el('hr', { class: 'ekc-sep' }));
 

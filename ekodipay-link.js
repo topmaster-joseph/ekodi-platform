@@ -44,7 +44,7 @@ const linkGoods = link => (SITE_TYPES[link?.site] || ['physical']).includes(link
 export const DIGITAL_PROFILE = 'digital';
 export const SELLER = Object.freeze({
   name: '에코디비즈(EKODIBIZ)', bizNo: '213-13-01959', mailOrderNo: '2023-전남무안-0153',
-  address: '전남 무안군 청계면 백련동1길 17-4 1층', phone: '010-3501-8542',
+  address: '전남광주통합특별시 무안군 청계면 백련동1길 17-4 1층', phone: '010-3501-8542',
 });
 
 const clean = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
