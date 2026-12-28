@@ -2,10 +2,10 @@
 // 로그인한 계정이 관리하는 매장의 주문만 데이터베이스 함수(store_table_order_board)가 돌려준다.
 // 「주문 받기 시작」을 누른 기기가 화면을 열어 둔 동안에만 손님 화면에 「주문 보내기」가 나온다.
 import { CHECKIN_VERSION, CHECKIN_SUPABASE_URL } from './checkin-route.js';
-export const STORE_TABLE_ORDERS_VERSION = '20261228a';
+export const STORE_TABLE_ORDERS_VERSION = '20261228b';
 const PUBLISHABLE = 'sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 const PAGES = ['/bbqcg/orders', '/pizzamaru/orders'], ASSET = '/bbqcg/orders/';
-const CSP = `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' ${CHECKIN_SUPABASE_URL}; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'`;
+const CSP = `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' ${CHECKIN_SUPABASE_URL}; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'`;
 const headers = (type, extra = {}) => ({ 'content-type': type, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-ekodi-route': 'store-table-orders', 'x-robots-tag': 'noindex, nofollow, noarchive', 'cache-control': 'no-store', ...extra });
 const clean = (pathname) => String(pathname || '').replace(/\/+$/, '');
 export function isStoreTableOrdersPath(pathname) { const p = clean(pathname); return PAGES.includes(p) || p === ASSET + 'app.js' || p === ASSET + 'app.css'; }
@@ -14,7 +14,8 @@ const HTML = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta n
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="theme-color" content="#14231b"><title>주문 접수 · 비비큐 무안청계점 · 피자마루 목포대점</title><link rel="stylesheet" href="${ASSET}app.css?v=${STORE_TABLE_ORDERS_VERSION}"></head>
 <body><header><div><h1>주문 접수</h1><p id="state" role="status" aria-live="polite">불러오고 있습니다…</p></div><button type="button" id="stop" hidden>그만 받기</button></header>
 <main id="storeTableOrders"><section id="gate" hidden><h2 id="gateTitle"></h2><p id="gateText"></p><div id="pick"></div><button type="button" id="start" hidden>주문 받기 시작</button><a id="login" hidden href="#">로그인</a></section>
-<nav id="filter" aria-label="매장 고르기" hidden></nav><section id="board" hidden></section></main>
+<nav id="filter" aria-label="매장 고르기" hidden></nav><section id="board" hidden></section>
+<section id="alerts" hidden><h2>휴대폰 알림</h2><p>주문·자리 이동·취소를 이 휴대폰으로도 알려 줍니다. 주문을 받으려면 매장 기기 한 대는 이 화면을 켜 두어야 합니다.</p><button type="button" id="push">이 휴대폰으로 알림 받기</button><button type="button" id="pushTest" hidden>알림 시험</button><p id="pushMsg" role="status" aria-live="polite"></p></section></main>
 <script type="module" src="${ASSET}app.js?v=${STORE_TABLE_ORDERS_VERSION}"></script></body></html>`;
 
 export const STORE_TABLE_ORDERS_CSS = `*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#eef1ee;color:#16201a;font:16px/1.45 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif}
@@ -31,7 +32,7 @@ main{max-width:1280px;margin:0 auto;padding:10px}#gate{max-width:480px;margin:18
 .card ul{margin:0;padding:0;list-style:none}.card li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed #dde3de;font-size:17px;font-weight:700}.card li b{white-space:nowrap}.sum{display:flex;justify-content:space-between;align-items:baseline;font-weight:800}.sum strong{font-size:21px}
 .pay{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;padding:0 14px;border:2px solid #b3261e;border-radius:10px;background:#fff;color:#b3261e}.pay b{font-size:20px;font-weight:900}.pay span{font-size:14px;font-weight:700}.pay.ok{border-color:#0f6b3a;background:#0f6b3a;color:#fff}
 .act{display:flex;gap:6px}.act button,.act select{min-height:48px;border:1px solid #bfc9c2;border-radius:10px;background:#fff;color:#16201a;font-weight:700}.act .main{flex:1;border-color:#0f6b3a;background:#0f6b3a;color:#fff;font-size:17px;font-weight:800}.act button{padding:0 12px}.act select{min-width:0;max-width:112px;padding:0 6px}
-.card[aria-busy=true]{opacity:.55;pointer-events:none}details{margin-top:16px}summary{padding:12px 2px;font-weight:800;cursor:pointer}`;
+.card[aria-busy=true]{opacity:.55;pointer-events:none}#alerts{margin:18px 0 30px;padding:14px;border-radius:14px;background:#fff}#alerts h2{margin:0;font-size:17px}#alerts p{margin:4px 0 10px;font-size:14px;color:#56635b}#alerts button{min-height:48px;margin-right:8px;padding:0 16px;border:1px solid #0f6b3a;border-radius:10px;background:#fff;color:#0f6b3a;font-weight:800}#alerts button:disabled{opacity:.5}#pushMsg:empty{display:none}#alerts #pushMsg{margin:10px 0 0;font-weight:800;color:#16201a}details{margin-top:16px}summary{padding:12px 2px;font-weight:800;cursor:pointer}`;
 
 export const STORE_TABLE_ORDERS_JS = `import {consumeHandoff,token,loginUrl} from '/checkin/common.js?v=${CHECKIN_VERSION}';
 const $=id=>document.getElementById(id),RPC=${JSON.stringify(CHECKIN_SUPABASE_URL + '/rest/v1/rpc/')},PK=${JSON.stringify(PUBLISHABLE)},PICK='ekodi-table-orders:stores';
@@ -44,9 +45,9 @@ function beep(){if(!audio)return;try{audio.resume();const t=audio.currentTime;[[
 async function awake(){try{if(live.length&&document.visibilityState==='visible')lock=await navigator.wakeLock?.request('screen')}catch{}}
 async function load(stop=[]){if(running&&!stop.length)return;running=true;clearTimeout(timer);try{
  const r=await call('store_table_order_board',{p_live:live,p_stop:stop});
- if(r.status===200&&Array.isArray(r.data)){stores=r.data;last=Date.now();failed=false;alarm();draw()}
- else if(r.status===401){live=[];stores=[];$('board').hidden=true;$('filter').hidden=true;gate('로그인해 주세요','매장 관리자 계정으로 로그인하면 주문을 받을 수 있습니다.','login')}
- else if(r.status===403){live=[];$('board').hidden=true;gate('이 계정은 매장 관리자가 아닙니다','비비큐 무안청계점이나 피자마루 목포대점 관리자 계정으로 다시 로그인해 주세요.','login')}
+ if(r.status===200&&Array.isArray(r.data)){stores=r.data;$('alerts').hidden=false;last=Date.now();failed=false;alarm();draw()}
+ else if(r.status===401){$('alerts').hidden=true;live=[];stores=[];$('board').hidden=true;$('filter').hidden=true;gate('로그인해 주세요','매장 관리자 계정으로 로그인하면 주문을 받을 수 있습니다.','login')}
+ else if(r.status===403){$('alerts').hidden=true;live=[];$('board').hidden=true;gate('이 계정은 매장 관리자가 아닙니다','비비큐 무안청계점이나 피자마루 목포대점 관리자 계정으로 다시 로그인해 주세요.','login')}
  else failed=true;
  }finally{running=false;head();timer=setTimeout(load,6000)}}
 function alarm(){const all=stores.flatMap(s=>s.orders),now=new Map(all.map(o=>[o.id,o.table]));const moved=seats&&all.some(o=>seats.has(o.id)&&seats.get(o.id)!==o.table&&!busy.has(o.id)&&o.status!=='cancelled');seats=now;
@@ -78,7 +79,23 @@ $('start').onclick=()=>{live=[...$('pick').querySelectorAll('input:checked')].ma
 $('stop').onclick=async()=>{if(!confirm('주문 받기를 멈출까요? 손님 화면에서 주문 보내기가 사라집니다.'))return;const was=live;live=[];try{await lock?.release()}catch{}lock=null;await load(was)};
 document.addEventListener('focusin',e=>{if(e.target.tagName==='SELECT')picking=Date.now()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){awake();load()}});
-(async()=>{await consumeHandoff().catch(()=>{});load()})();`;
+// 휴대폰 알림(STORE-ORDER-PUSH-001)
+const PUSHED='ekodi-table-orders:push',tell=t=>{$('pushMsg').textContent=t},pushed=()=>{try{return localStorage.getItem(PUSHED)==='1'}catch{return false}};
+const bytes=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')),c=>c.charCodeAt(0));
+function pushState(on){try{on?localStorage.setItem(PUSHED,'1'):localStorage.removeItem(PUSHED)}catch{}$('push').textContent=on?'이 휴대폰 알림 끄기':'이 휴대폰으로 알림 받기';$('pushTest').hidden=!on}
+async function api(path,body){const r=await fetch('/api/store-orders/'+path,{method:'POST',headers:{authorization:'Bearer '+await token(),'content-type':'application/json','x-ekodi-intake-request':'1'},body:JSON.stringify(body)}).catch(()=>null);if(!r)throw Error('인터넷 연결을 확인해 주세요.');const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'알림을 처리하지 못했습니다.');return d}
+const current=async()=>(await navigator.serviceWorker?.getRegistration('/notifications/'))?.pushManager.getSubscription();
+async function pushOn(ask){if(!('serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window))throw Error('이 화면에서는 알림을 켤 수 없습니다. 안드로이드는 Chrome에서 열고, 아이폰은 Safari에서 「홈 화면에 추가」한 뒤 그 아이콘으로 열어 주세요.');
+ if(Notification.permission!=='granted'&&(!ask||await Notification.requestPermission()!=='granted'))throw Error('알림이 차단되어 있습니다. 브라우저의 사이트 설정에서 알림을 허용해 주세요.');
+ const reg=await navigator.serviceWorker.register('/notifications/sw.js',{scope:'/notifications/'});for(let i=0;!reg.active&&i<50;i++)await new Promise(r=>setTimeout(r,100));
+ const v=(await (await fetch('/api/store-orders/vapid')).json()).vapid;if(!v)throw Error('알림 준비가 되지 않았습니다.');const want=bytes(v);let sub=await reg.pushManager.getSubscription();
+ if(sub){const have=sub.options?.applicationServerKey&&new Uint8Array(sub.options.applicationServerKey);if(!have||have.length!==want.length||!have.every((x,i)=>x===want[i])){await sub.unsubscribe();sub=null}}
+ sub||=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:want});await api('push',{subscription:sub.toJSON()})}
+$('push').onclick=async()=>{const b=$('push');b.disabled=true;try{if(pushed()){const sub=await current();if(sub)await api('push/off',{endpoint:sub.endpoint});pushState(false);tell('이 휴대폰의 주문 알림을 껐습니다.')}else{await pushOn(true);pushState(true);tell('알림을 켰습니다. 「알림 시험」을 눌러 확인해 보세요.')}}catch(e){tell(e.message)}finally{b.disabled=false}};
+$('pushTest').onclick=async()=>{const b=$('pushTest');b.disabled=true;try{await api('push/test',{endpoint:(await current())?.endpoint||''});tell('시험 알림을 보냈습니다. 몇 초 안에 휴대폰에 떠야 합니다.')}catch(e){tell(e.message)}finally{b.disabled=false}};
+(async()=>{await consumeHandoff().catch(()=>{});await load();
+ // 권한과 등록 기한(30일)을 새로 확인한다.
+ if(stores.length&&pushed())pushOn(false).then(()=>pushState(true)).catch(()=>pushState(false))})();`;
 
 export function routeStoreTableOrders(request) {
   if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405, headers: headers('text/plain; charset=utf-8', { allow: 'GET, HEAD' }) });

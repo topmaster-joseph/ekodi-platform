@@ -83,7 +83,8 @@ export async function sendWebPush(row, payload, env, transport = fetch) {
   const signed = jwtHeader+'.'+jwtPayload;
   const privateKey = await crypto.subtle.importKey('jwk',privateJwk,{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
   const signature = new Uint8Array(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},privateKey,utf8(signed)));
-  const encrypted = await encryptWebPush(payload,row.p256dh,row.auth_secret);
+  const { urgency = 'normal', ...content } = payload;
+  const encrypted = await encryptWebPush(content,row.p256dh,row.auth_secret);
   const response = await transport(row.endpoint,{
     method:'POST',
     headers:{
@@ -91,7 +92,7 @@ export async function sendWebPush(row, payload, env, transport = fetch) {
       'content-encoding':'aes128gcm',
       'content-type':'application/octet-stream',
       'ttl':'3600',
-      'urgency':'normal'
+      'urgency':urgency==='high'?'high':'normal'
     },
     body:encrypted,
     signal:AbortSignal.timeout(8000)

@@ -393,6 +393,8 @@ const controlApiTouched=changedFiles.some(file=>
   'mokpo-presbytery-roster-api.js',
   // cgmurrc booth shifts API (Control API, D1 ekodi-auth).
   'cgmurrc-booth-api.js','cgmurrc-opinion-api.js',
+  // STORE-ORDER-PUSH-001: 테이블 QR 주문 휴대폰 알림 API(Control API, D1 ekodi-auth).
+  'store-orders-api.js',
   // CGMA e-documents · sequential signing API (Control API, D1 ekodi-auth + private R2).
   'cgma-edoc-api.js','test/cgma-edoc-api.test.mjs',
 

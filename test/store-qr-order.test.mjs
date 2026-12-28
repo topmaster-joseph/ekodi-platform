@@ -56,7 +56,9 @@ test('assets are served with safe headers; the client only talks to the table-or
   for (const res of [storeQrOrderCss(), storeQrOrderScript(), storeQrOrderQrScript()]) assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
   const js = await storeQrOrderScript().text();
   // STORE-TABLE-ORDERS-001 (owner, 2026-12-28): sending an order to the open store board is allowed, payment is not.
-  assert.equal((js.match(/fetch\(/g) || []).length, 1);
+  // STORE-ORDER-PUSH-001: the only other call asks the server to ring the store's phones.
+  assert.equal((js.match(/fetch\(/g) || []).length, 2);
+  assert.match(js, /fetch\('\/api\/store-orders\/notify'/);
   for (const [, name] of js.matchAll(/rpc\('([a-z_]+)'/g)) assert.match(name, /^store_table_order_(open|send|mine)$/);
   assert.doesNotMatch(js, /XMLHttpRequest|sendBeacon|checkout|paymentKey|tosspayments/i);
 });
