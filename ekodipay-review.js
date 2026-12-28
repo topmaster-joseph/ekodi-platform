@@ -9,7 +9,7 @@ const { ORIGIN, clean, esc, nonce, json, html, page, sameOrigin, body, audit } =
 export const TERMS_PATH = `${LINK_BASE}/subscribe/terms`;
 const SETTING = 'review_center_v1';
 export const SELLER = Object.freeze({ name: '에코디비즈(EKODIBIZ)', bizNo: '213-13-01959', mailOrder: '2023-전남무안-0153',
-  address: '전남 무안군 청계면 백련동1길 17-4, 건물 1층', phone: '010-3501-8542', email: 'ekodibiz@gmail.com' });
+  address: '전남광주통합특별시 무안군 청계면 백련동1길 17-4, 건물 1층', phone: '010-3501-8542', email: 'ekodibiz@gmail.com' });
 
 /** 심사 준비 항목. gate: true 는 최고관리자 본인만 할 수 있는 일(Human Gate). url 은 확인용 주소. */
 export const REVIEW_ITEMS = Object.freeze([

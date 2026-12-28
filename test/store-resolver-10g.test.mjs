@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {discoverStores,matchBand,resolveStoreCandidates,scoreStoreCandidate,storeDiscoveryProviderStatus} from '../delivery/store-resolver.js';
 
-const query={name:'자담치킨 목포대점',address:'전남 무안군 청계면 승달산길 37-1',phone:'061-453-8295'};
+const query={name:'자담치킨 목포대점',address:'전남광주통합특별시 무안군 청계면 승달산길 37-1',phone:'061-453-8295'};
 
 test('Store Resolver auto-matches an exact store identity',()=>{
   const scored=scoreStoreCandidate(query,{...query,storeUrl:'https://example.com/store'});

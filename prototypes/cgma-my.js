@@ -190,9 +190,18 @@ function minutesFilesBox(item,{canDelete}){
 }
 // 임원에게 이 회의록을 바로 여는 주소를 보낸다(열려면 임원 로그인이 필요하다).
 export function minutesLink(id,loc=location){const u=new URL(loc.pathname,loc.origin);u.searchParams.set('tab','minutes-admin');u.searchParams.set('minutes',id);return u.href}
-async function shareMinutes(item,msg){
-  const url=minutesLink(item.id),text=`[청계면상인회] ${dateLabel(item.meetingDate)} ${item.title} 회의록`;
-  try{if(navigator.share)await navigator.share({title:text,text,url});else{await navigator.clipboard.writeText(text+'\n'+url);msg.textContent='공유 문구와 주소를 복사했습니다. 단톡방에 붙여 넣으세요.'}}
+const minutesShareTitle=item=>`[청계면상인회] ${dateLabel(item.meetingDate)} ${item.title} 회의록`;
+// 정회원에게(2026-12-28 회장 지시): 마이페이지 「회의록」에 공개되는 내용(공개 요약 · 「결정」 사항)만 글로 담고, 그 회의록이 바로 열리는 주소를 붙인다.
+// 회의 내용·참석자·논의/보류 안건·영수증은 담지 않는다. 승인·공개된 회의록에서만 쓴다(그때 화면의 내용이 곧 공개본이다).
+export function memberMinutesLink(id,loc=location){const u=new URL(loc.pathname,loc.origin);u.searchParams.set('tab','my-minutes');u.searchParams.set('minutes',id);return u.href}
+export function memberShareText(item){
+  const agreed=(item.decisions||[]).filter(d=>d.status==='agreed'&&String(d.text||'').trim()).map((d,i)=>`${i+1}. ${d.text.trim()}`),summary=String(item.summary||'').trim();
+  return [minutesShareTitle(item),summary,agreed.length?'■ 결정 사항\n'+agreed.join('\n'):'','▶ 마이페이지에서 보기 (정회원 로그인)'].filter(Boolean).join('\n\n');
+}
+const shareMinutes=(item,msg)=>shareText(minutesShareTitle(item),minutesShareTitle(item),minutesLink(item.id),msg);
+const shareMemberMinutes=(item,msg)=>shareText(minutesShareTitle(item),memberShareText(item),memberMinutesLink(item.id),msg);
+async function shareText(title,text,url,msg){
+  try{if(navigator.share)await navigator.share({title,text,url});else{await navigator.clipboard.writeText(text+'\n'+url);msg.textContent='공유 문구와 주소를 복사했습니다. 단톡방에 붙여 넣으세요.'}}
   catch(error){if(error?.name!=='AbortError')msg.textContent='공유하지 못했습니다. 주소: '+url}
 }
 function showLocalPanel(kind,box){
@@ -201,7 +210,7 @@ function showLocalPanel(kind,box){
   if(kind==='guide')return done(memberGuide());
   if(kind==='member-status')return memberStatusPanel(box,run);
   if(kind==='newsletter')return memberNewsletter().then(done,error=>done(el('p',{class:'my-min-empty',text:error.status===401?'로그인이 만료되었습니다. 다시 로그인해 주세요.':'소식지 정보를 불러오지 못했습니다. '+error.message})));
-  if(kind==='minutes')return memberMinutes().then(done,error=>done(el('p',{class:'my-min-empty',text:error.status===403?'회의록은 청계면상인회 정회원만 볼 수 있습니다.':'회의록을 불러오지 못했습니다. '+error.message})));
+  if(kind==='minutes')return memberMinutes(params.get('minutes')||'').then(node=>{done(node);node.querySelector?.('.my-min-item[open]')?.scrollIntoView?.({block:'nearest'})},error=>done(el('p',{class:'my-min-empty',text:error.status===403?'회의록은 청계면상인회 정회원만 볼 수 있습니다.':'회의록을 불러오지 못했습니다. '+error.message})));
   if(kind==='minutes-admin')return officerMinutes(box,run,params.get('minutes')||'');
   if(kind==='store')return storePanel(box,run);
   if(kind==='library')return memberLibrary().then(done,error=>done(el('p',{class:'my-min-empty',text:'자료실을 불러오지 못했습니다. '+error.message})));
@@ -580,12 +589,12 @@ function minutesRow(m,badge,fill,pdf=null){
   row.addEventListener('toggle',()=>{if(row.open&&!row.dataset.filled){row.dataset.filled='1';fill(row)}});
   return row;
 }
-async function memberMinutes(){
+async function memberMinutes(openId=''){
   const {items=[]}=await minutesFetch('/published');
   const wrap=el('div',{class:'my-min'},el('h2',{text:'회의록'}),el('p',{class:'my-min-note',text:'임원회의·총회에서 결정된 사항을 최근 회의부터 공개합니다. 「PDF」를 누르면 회의별 요약을 내려받습니다.'}));
   if(!items.length){wrap.append(el('p',{class:'my-min-empty',text:'아직 공개된 회의록이 없습니다.'}));return wrap}
   const list=el('div',{class:'my-min-list'});wrap.append(list);
-  for(const m of items)list.append(minutesRow(m,m.kind,row=>{
+  for(const m of items){list.append(minutesRow(m,m.kind,row=>{
     const card=el('div',{class:'my-min-item-body'});row.append(card);
     if(m.summary)card.append(el('p',{class:'my-min-summary',text:m.summary}));
     if(m.decisions.length){const ol=el('ol',{class:'my-min-decisions','aria-label':'결정 사항'});for(const t of m.decisions)ol.append(el('li',{text:t}));card.append(el('strong',{class:'my-min-label',text:'결정 사항'}),ol)}
@@ -597,6 +606,8 @@ async function memberMinutes(){
     }
     if(!card.children.length)card.append(el('p',{class:'my-min-empty',text:'공개된 결정 사항이 없습니다.'}));
   },{officer:false}));
+    if(m.id===openId)list.lastElementChild.open=true;
+  }
   return wrap;
 }
 function memberGuide(){
@@ -798,6 +809,7 @@ function editor(item,{approver,kinds,statuses,reload,close}){
   if(item?.state==='approved'&&approver)buttons.append(btn('정정',()=>act(()=>minutesFetch('/'+item.id+'/amend',{method:'POST',body:JSON.stringify({version:item.version})}),'정정할 수 있게 열었습니다. 다시 승인할 때까지 정회원에게는 지금 공개본이 보입니다.')));
   if(item&&!item.published&&item.state!=='approved')buttons.append(btn('삭제',()=>{if(confirm('이 작성중 회의록을 삭제할까요?'))act(()=>minutesFetch('/'+item.id+'?version='+item.version,{method:'DELETE'}),'삭제했습니다.')}));
   if(item)buttons.append(btn('임원에게 공유',()=>shareMinutes(item,msg)));
+  if(item?.state==='approved')buttons.append(btn('정회원에게 공유',()=>shareMemberMinutes(item,msg)));
   buttons.append(btn('닫기',close));
   const meta=item?el('p',{class:'my-min-note',text:`${STATE_LABEL[item.state]||item.state} · ${item.revision}번째 고침 · 마지막 수정 ${item.updatedBy}`+(item.published?` · 공개본 ${item.approvedRevision}번째 고침 (${item.approvedAt.slice(0,10)})`:'')}):null;
   return el('form',{class:'my-min-editor',onsubmit:e=>e.preventDefault()},item?null:el('h3',{text:'새 회의록'}),meta,

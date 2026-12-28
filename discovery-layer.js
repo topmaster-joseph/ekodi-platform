@@ -10,8 +10,8 @@ export const DISCOVERY_PUBLIC_ROUTES = Object.freeze([
   { path: '/ekodibiz/refund', asset: null, changefreq: 'yearly', priority: '0.3', label: 'EKODIBIZ Refund Policy', title: '환불정책 | 에코디비즈 EKODIBIZ', description: '에코디비즈 상품·디지털콘텐츠·용역의 청약철회와 환불 기준을 안내합니다.' },
   // The read-only three-store guide is distinct from each store's independently managed public site.
   { path: '/cmpmyi', asset: null, changefreq: 'weekly', priority: '0.5', label: 'Muan Cheonggye Store Guide', title: 'BBQ · 피자마루 | 목포대 후문 매장 안내', description: 'BBQ 무안청계점, 피자마루 목포대점의 독립 매장 홈페이지 안내.' },
-  { path: '/bbqcg', asset: null, changefreq: 'weekly', priority: '0.8', label: 'BBQ Muan Cheonggye', title: 'BBQ 무안청계점 | 메뉴 · 매장안내 · 주문', description: '전남 무안군 청계면 BBQ 무안청계점의 매장정보, 영업시간, 메뉴 안내 및 공식 주문 경로.' },
-  { path: '/pizzamaru', asset: null, changefreq: 'daily', priority: '0.9', label: '피자마루 목포대점 · PizzaMaru', title: '피자마루 목포대점 | 목포대 후문 피자 · 메뉴 · 배달주문', description: '국립목포대학교 후문·전남 무안군 청계면 피자마루 목포대점의 메뉴·가격·전화·영업시간·지도·배달주문 안내.' },
+  { path: '/bbqcg', asset: null, changefreq: 'weekly', priority: '0.8', label: 'BBQ Muan Cheonggye', title: 'BBQ 무안청계점 | 메뉴 · 매장안내 · 주문', description: '전남광주통합특별시 무안군 청계면 BBQ 무안청계점의 매장정보, 영업시간, 메뉴 안내 및 공식 주문 경로.' },
+  { path: '/pizzamaru', asset: null, changefreq: 'daily', priority: '0.9', label: '피자마루 목포대점 · PizzaMaru', title: '피자마루 목포대점 | 목포대 후문 피자 · 메뉴 · 배달주문', description: '국립목포대학교 후문·전남광주통합특별시 무안군 청계면 피자마루 목포대점의 메뉴·가격·전화·영업시간·지도·배달주문 안내.' },
   { path: '/ekodimall', asset: null, changefreq: 'daily', priority: '0.8', label: 'EKODI Mall', title: 'EKODI Mall | 에코디몰', description: 'EKODI 생태계의 상품과 서비스를 만나는 공용 몰입니다.' },
   { path: '/seonammedi', asset: null, changefreq: 'daily', priority: '0.9', label: 'Seonam National Medical School Communication Center', title: '서남권국립의대 | SEONAM MEDI', description: '서남권 국립의대 관련 공식자료, 활동이력, 관련보도, 시민 의견과 공개 정보를 확인할 수 있는 서남권국립의대 공식 사이트입니다.' },
 ]);

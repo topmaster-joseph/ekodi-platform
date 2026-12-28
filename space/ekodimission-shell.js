@@ -266,7 +266,7 @@
       el('p','',church?christmasT('말씀으로 삶을 읽고 함께 살아내는 공동체.','A community living out the Word together.'):christmasT('말씀으로 만나고, 식탁으로 연결하며, 이웃과 함께하는 선교.','Meeting through the Word, connecting at the table, walking with our neighbors.')));
     const info=el('p','mission-footer-info');
     // MISSION-FOOTER-COPY-001 (2026-12-26 소유자 지시): 「항목 이름 + 내용」으로 읽히게 적는다.
-    const place=christmasT('전남 무안군 청계면 백련동1길 17-4, 1층 에코디교회','EKODI Church, 1F, 17-4 Baengnyeondong 1-gil, Cheonggye-myeon, Muan-gun, Jeollanam-do');
+    const place=christmasT('전남광주통합특별시 무안군 청계면 백련동1길 17-4, 1층 에코디교회','EKODI Church, 1F, 17-4 Baengnyeondong 1-gil, Cheonggye-myeon, Muan-gun, Jeonnam-Gwangju Special Metropolitan City');
     const facts=church?[[christmasT('주일모임','Sunday gathering'),christmasT('매주 일요일 오전 11시','Sundays 11:00 AM')],[christmasT('장소','Place'),place],[christmasT('고유번호','Registration No.'),'307-82-82097']]
       :[[christmasT('토요모임','Saturday gathering'),christmasT('매주 토요일 오전 11시 (특별모임은 따로 안내)','Saturdays 11:00 AM (special gatherings announced separately)')],[christmasT('장소','Place'),place],[christmasT('고유번호','Registration No.'),'120-82-72255']];
     for(const [label,value] of facts){const row=el('span');row.append(el('b','',label),' '+value);info.append(row)}

@@ -256,7 +256,7 @@ export function mountStaffPanel(ctx) {
   function newContract(x) {
     let last = {}; try { last = JSON.parse(localStorage.getItem('ekodi-staff-contract-pay') || '{}'); } catch { /* 저장소를 못 쓰면 기본값 */ }
     s.form = { staffId: x.id, employer_key: x.employer_key, pay_day: '10', pay_method: '근로자 명의 계좌로 입금', ...last,
-      worker_name: x.name, duty: x.duty || '', start: x.started_on || today, end: '', place: 'BBQ 무안청계점 · 피자마루 목포대점 (전남 무안군 청계면 승달산길 37-1)', wage: String(pay.wageOn(x, today) || ''), holiday: '일', days: contract.DAYS.map(() => ({})), insurance: [], minor: false };
+      worker_name: x.name, duty: x.duty || '', start: x.started_on || today, end: '', place: 'BBQ 무안청계점 · 피자마루 목포대점 (전남광주통합특별시 무안군 청계면 승달산길 37-1)', wage: String(pay.wageOn(x, today) || ''), holiday: '일', days: contract.DAYS.map(() => ({})), insurance: [], minor: false };
   }
   function contractForm() {
     const c = s.form, f = (l, n, t = 'text', extra = '') => '<label class="site-field"><strong>' + l + '</strong><input name="' + n + '" type="' + t + '" value="' + esc(c[n] || '') + '" ' + extra + '></label>';

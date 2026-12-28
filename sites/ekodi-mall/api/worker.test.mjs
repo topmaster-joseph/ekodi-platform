@@ -49,7 +49,7 @@ test('local geography is separate from category and seller verification cannot b
     seller: { type: 'individual', displayName: '홍길동' },
     product: {
       name: '청계 상품', saleType: 'direct', category: 'local', contact: 'seller@example.com', stockQuantity: 3,
-      region: { primaryRegionId: 'kr-46-muan-cheonggye', regionIds: ['kr-46','kr-46-muan','kr-46-muan-cheonggye'], label: '전라남도 무안군 청계면', relationship: 'seller-declared', verified: true }
+      region: { primaryRegionId: 'kr-46-muan-cheonggye', regionIds: ['kr-46','kr-46-muan','kr-46-muan-cheonggye'], label: '전남광주통합특별시 무안군 청계면', relationship: 'seller-declared', verified: true }
     }
   });
   assert.deepEqual(normalized.errors, []);

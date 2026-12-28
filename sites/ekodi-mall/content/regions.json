@@ -20,8 +20,8 @@
     },
     {
       "id": "kr-46",
-      "label": "전라남도",
-      "fullName": "전라남도",
+      "label": "전남광주통합특별시",
+      "fullName": "전남광주통합특별시",
       "type": "province",
       "parentId": "kr",
       "path": [
@@ -33,7 +33,7 @@
     {
       "id": "kr-46-muan",
       "label": "무안군",
-      "fullName": "전라남도 무안군",
+      "fullName": "전남광주통합특별시 무안군",
       "type": "county",
       "parentId": "kr-46",
       "path": [
@@ -46,7 +46,7 @@
     {
       "id": "kr-46-muan-cheonggye",
       "label": "청계면",
-      "fullName": "전라남도 무안군 청계면",
+      "fullName": "전남광주통합특별시 무안군 청계면",
       "type": "township",
       "parentId": "kr-46-muan",
       "path": [

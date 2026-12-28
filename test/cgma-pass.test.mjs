@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setup, transact, isPass, routePass } from '../cgma-pass.js';
+import { setup, transact, browse, HOLD_MS, isPass, routePass } from '../cgma-pass.js';
 
 function database() {
   const db = new DatabaseSync(':memory:');
@@ -26,21 +26,21 @@ const merchant = { uid: 'store-a', member: true },
 async function fixture() {
   const db = database();
   await setup(db);
-  const send = (u, action, b = {}) => transact(db, u, { action, ...b });
+  const send = (u, action, b = {}, now) => transact(db, u, { action, ...b }, now);
   const { id: store } = await send(merchant, 'apply', { name: '목포대점' });
   await assert.rejects(send({ ...merchant, manager: true }, 'approve', { store, verified: true }));
   await send(admin, 'approve', { store, verified: true });
   const coupon = { store, title: '첫 방문', minimum: 20000, discount: 3000, stock: 1, days: 2 };
   await assert.rejects(send(other, 'publish', coupon));
   const { id: offer } = await send(merchant, 'publish', coupon);
-  return { send, store, order: { offer, gross: 30000, method: '이체' } };
+  return { db, send, store, order: { offer, gross: 30000, method: '이체' } };
 }
 test('직접 결제와 실제 확인을 분리하고 계정·사업장·금액을 확인한다', async () => {
   const { send, order } = await fixture();
   await assert.rejects(send(customer, 'reserve', { ...order, gross: 1000 }));
   const { id } = await send(customer, 'reserve', order);
   const sale = { id, confirm: true, net: 27000 };
-  await assert.rejects(send(merchant, 'complete', sale));
+  await assert.rejects(send(customer, 'complete', sale));
   await assert.rejects(send(other, 'report', { id }));
   await send(customer, 'report', { id });
   await assert.rejects(send(customer, 'release', { id }));
@@ -95,4 +95,51 @@ test('shared site supports the deployed gateway My prefix',async()=>{
     if(p==='pass/app.js')assert.match(r.headers.get('content-type'),/javascript/);
   }
   assert.equal(isPass('/cgma/my/passive'),false);
+});
+
+test('매장은 손님 신고 없이도 실제 수납을 바로 확인할 수 있다',async()=>{
+  const {send,order}=await fixture();
+  const {id}=await send(customer,'reserve',order);
+  assert.equal((await send(merchant,'read')).sales[0].state,'held');
+  await assert.rejects(send(other,'complete',{id,confirm:true,net:27000}));
+  await assert.rejects(send(merchant,'complete',{id,confirm:true,net:30000}));
+  await assert.rejects(send(merchant,'complete',{id,net:27000}));
+  await send(merchant,'complete',{id,confirm:true,net:27000});
+  await assert.rejects(send(customer,'release',{id}));
+  assert.equal((await send(customer,'read')).purchases[0].state,'done');
+});
+test('결제하지 않은 쿠폰은 2시간 뒤 다른 손님에게 돌아가고, 결제를 알린 거래는 남는다',async()=>{
+  const {send,order}=await fixture();const t=Date.now();
+  await send(customer,'reserve',order,t);
+  await assert.rejects(send(other,'reserve',order,t+HOLD_MS-1000));
+  const {id}=await send(other,'reserve',order,t+HOLD_MS+1000);
+  assert.equal((await send(customer,'read',{},t+HOLD_MS+1000)).purchases[0].state,'cancelled');
+  await send(other,'report',{id},t+HOLD_MS+2000);
+  assert.equal((await send(other,'read',{},t+HOLD_MS*5)).purchases[0].state,'reported');
+});
+test('중지된 매장도 남은 거래를 처리하고, 담당자가 이용을 재개한다',async()=>{
+  const {send,store,order}=await fixture();
+  const {id}=await send(customer,'reserve',order);
+  await send(admin,'suspend',{store,verified:true});
+  await assert.rejects(send(other,'reserve',order));
+  await assert.rejects(send(merchant,'publish',{store,title:'중지 중',minimum:20000,discount:1000,stock:1,days:1}));
+  await send(merchant,'complete',{id,confirm:true,net:27000});
+  await assert.rejects(send({...merchant,manager:true},'resume',{store,verified:true}));
+  await assert.rejects(send(merchant,'resume',{store,verified:true}));
+  await send(admin,'resume',{store,verified:true});
+  await send(merchant,'publish',{store,title:'다시 시작',minimum:20000,discount:1000,stock:1,days:1});
+  assert.equal((await send(merchant,'read')).coupons.length,2);
+  assert.deepEqual((await send(customer,'read')).coupons,[]);
+});
+test('로그인 전에는 매장명과 쓸 수 있는 쿠폰만 보인다',async()=>{
+  const {db,send,store,order}=await fixture();
+  const first=await browse(db);
+  assert.deepEqual(Object.keys(first).sort(),['offers','shops']);
+  assert.deepEqual(Object.keys(first.offers[0]).sort(),['discount','expires','id','minimum','name','store','title']);
+  assert.deepEqual(Object.keys(first.shops[0]).sort(),['id','name']);
+  const t=Date.now();await send(customer,'reserve',order,t);
+  assert.equal((await browse(db,t)).offers.length,0);
+  assert.equal((await browse(db,t+HOLD_MS+1000)).offers.length,1);
+  await send(admin,'suspend',{store,verified:true});
+  assert.deepEqual(await browse(db),{offers:[],shops:[]});
 });
