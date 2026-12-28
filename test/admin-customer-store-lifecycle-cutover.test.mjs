@@ -17,7 +17,10 @@ test('2026-11-14 customer store transition uses one active BBQ and preserves his
   assert.equal(row('jadam').visibility,'archive-only');
   const liveStores=sites.existingWorkspaceSites
     .filter(site=>site.ownerKind==='store'&&site.lifecycleState!=='retired');
-  assert.deepEqual(liveStores.map(site=>site.id),['bbqcg','pizzamaru','yogurt']);
+  assert.deepEqual(liveStores.map(site=>site.id),['bbqcg','pizzamaru']);
+  // 2026-12-28 소유자: 요거트퍼플 폐업. 기록은 보존하고 홈페이지만 닫는다.
+  assert.equal(row('yogurt').lifecycleState,'retired');
+  assert.equal(row('yogurt').visibility,'archive-only');
   assert.equal(new Set(sites.existingWorkspaceSites.map(site=>site.canonicalUrl)).size,sites.existingWorkspaceSites.length);
 });
 

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildStoreDiscoveryGraph, renderStoreFaqSection, STORE_DISCOVERY_PROFILES } from '../store-discovery.js';
 import { publicDiscoveryRoute, renderLlmsTxt } from '../discovery-layer.js';
+import { isClosedStorePublicPath } from '../closed-store-hold.js';
 
 const fixtures=[
   ['jadam','자담치킨 목포대점','치킨'],
@@ -40,6 +41,8 @@ for(const [slug,name,category] of fixtures){
   });
 
   test(`${slug} discovery route carries local search context`,()=>{
+    // 문 닫은 매장(CLOSED-STORE-HOLD-001)은 검색 목록에 올리지 않는다.
+    if(isClosedStorePublicPath(`/${slug}`)){assert.ok(!publicDiscoveryRoute(`/${slug}`));return;}
     const route=publicDiscoveryRoute(`/${slug}`);
     assert.ok(route);
     assert.equal(route.priority,'0.9');

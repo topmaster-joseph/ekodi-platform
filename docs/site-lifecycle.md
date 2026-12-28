@@ -29,7 +29,7 @@ URL은 신분증이 아니다. 인증과 권한의 기준은 항상 immutable `w
 | BBQ 무안청계점 | `ekodi.kr/bbqcg` | 기존 고객 소유 점포 Workspace에 자동 프로비저닝되어 운영; 중앙 고객 목록에 활성 표시 |
 | 자담치킨 목포대점 (퇴역 이력) | `ekodi.kr/jadam` | 활성 사이트 목록에서는 제외; 과거 매출·주문·인증·회계 기록 및 독립 관리자 경계 보존. 별도 승인 없이 DB 물리 삭제 금지 |
 | 피자마루 목포대점 | `ekodi.kr/pizzamaru` | 기존 사이트를 Store Workspace에 승격 완료 |
-| 요거트퍼플 목포대점 | `ekodi.kr/yogurt` | 승격 완료, `/yogurtpurple`은 별칭 |
+| 요거트퍼플 목포대점 (퇴역 이력) | `ekodi.kr/yogurt` | 2026-12-28 폐업. 홈페이지는 `closed-store-hold.js`로 비공개(자담치킨도 같음), 기록과 관리자 경계는 보존. 별도 승인 없이 DB 물리 삭제 금지 |
 | 청계면상인회 | `ekodi.kr/cgma`, `cgma.or.kr` | 기존 사이트·고객 소유 도메인 유지 후 Core 연결 |
 | 에코디교회 | `ekodi.kr/ekodichurch` | 공식 경로 단독 사용; 기존 웹 서브도메인은 C3 보호 폐기 대상 |
 | 에코디비즈 | `ekodi.kr/ekodibiz` | 공식 경로 단독 사용; 기존 웹 서브도메인은 C3 보호 폐기 대상 |

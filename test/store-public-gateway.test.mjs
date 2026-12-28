@@ -65,7 +65,7 @@ test('compatibility /stores redirects to guide while old protected admin and ind
     assert.ok(workflow.includes('test/store-public-gateway.test.mjs'));
     assert.ok(workflow.includes('cmpmyi-three-store-guide'));
   }
-  for(const path of ['/cmpmyi','/bbqcg','/pizzamaru','/yogurt'])assert.ok(discovery.includes(`path: '${path}'`),path);
+  for(const path of ['/cmpmyi','/bbqcg','/pizzamaru'])assert.ok(discovery.includes(`path: '${path}'`),path);
   assert.ok(manifest.includes('cmpmyi-three-store-guide'));
   assert.ok(!manifest.includes('bbqcg-former-store-gateway'));
   assert.ok(!discovery.includes("path: '/stores'"));

@@ -11,7 +11,7 @@ test('tenant live production E2E stays bounded and self-cleaning',()=>{
   assert.match(workflow,/acknowledge_public_synthetic_broadcast/);
   assert.match(workflow,/github.actor == 'topmaster-joseph'/);
   assert.match(workflow,/inputs\.acknowledge_public_synthetic_broadcast == 'yes'/);
-  for(const tenant of ['ekodimission','ekodi-biz','ekodi-lab','cgma','mokdaehumun','jadam','pizzamaru','yogurt','ekodimall','ekoditrade']){
+  for(const tenant of ['ekodimission','ekodi-biz','ekodi-lab','cgma','mokdaehumun','pizzamaru','ekodimall','ekoditrade']){
     assert.match(workflow,new RegExp(`^\\s*${tenant}\\|`,'m'),`missing system verification tenant: ${tenant}`);
   }
   assert.match(workflow,/Run dedicated Church Live publish and anonymous viewer pull/);

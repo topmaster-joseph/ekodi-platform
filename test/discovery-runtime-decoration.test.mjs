@@ -6,10 +6,10 @@ import { decorateDiscoveryHtml, decorateDiscoveryResponse } from '../discovery-l
 const shell = '<!doctype html><html><head><title>Store</title><meta name="description" content="old"><meta name="robots" content="noindex"></head><body>public</body></html>';
 
 test('dynamic discovery decoration adds canonical social and JSON-LD metadata', () => {
-  const html = decorateDiscoveryHtml(shell, '/jadam/');
-  assert.match(html, /rel="canonical" href="https:\/\/ekodi\.kr\/jadam"/);
-  assert.match(html, /property="og:url" content="https:\/\/ekodi\.kr\/jadam"/);
-  assert.match(html, /data-ekodi-discovery="v2" data-ekodi-path="\/jadam"/);
+  const html = decorateDiscoveryHtml(shell, '/pizzamaru/');
+  assert.match(html, /rel="canonical" href="https:\/\/ekodi\.kr\/pizzamaru"/);
+  assert.match(html, /property="og:url" content="https:\/\/ekodi\.kr\/pizzamaru"/);
+  assert.match(html, /data-ekodi-discovery="v2" data-ekodi-path="\/pizzamaru"/);
   assert.match(html, /application\/ld\+json/);
   assert.equal((html.match(/name="robots"/g) || []).length, 1);
   assert.equal((html.match(/name="description"/g) || []).length, 1);

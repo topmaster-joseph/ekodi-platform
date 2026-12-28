@@ -107,6 +107,7 @@ import { regionalCommerceProgramFromLocalRoute, regionalCommerceProgramFromPath,
 import { regionalCommerceProgramPublicPage, regionalCommerceProgramAdminPage } from './regional-commerce-program-page.js';
 import { regionTabsScriptResponse } from './region-tabs-ui.js';
 import { CHEONGGYE_PUBLICATION_HOLD, cheonggyePublicHoldResponse } from './region-publication-hold.js';
+import { closedStoreHoldResponse } from './closed-store-hold.js';
 import { cheonggyePassVendorIntakeScript } from './cheonggyepass-vendor-intake-ui.js';
 import { applyPlatformSecurityHeaders, enforcePlatformRequestSecurity } from './platform-security-policy.js';
 import { applyContentProtection, contentProtectionAssetResponse } from './content-protection-policy.js';
@@ -988,6 +989,8 @@ const ekodiSharedSiteEntry=withChapelLive({
     // Owner-directed private freeze takes precedence over publication DB toggles and public routing.
     const regionPrivateHold=cheonggyePublicHoldResponse(request);
     if(regionPrivateHold)return finalize(regionPrivateHold);
+    const closedStoreHold=resolvedHost(request,env)===PUBLIC_HOST?closedStoreHoldResponse(request):null;
+    if(closedStoreHold)return finalize(closedStoreHold);
     if(incomingUrl.pathname===RELEASE_ATTESTATION_PATH&&['GET','HEAD'].includes(request.method)){
       return finalize(releaseAttestationResponse(env));
     }
