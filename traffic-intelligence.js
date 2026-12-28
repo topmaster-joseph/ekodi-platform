@@ -84,7 +84,9 @@ export const ROOT_PATH_SITE_IDS = Object.freeze({
   // 2026-12-13 #12047: 에코디여행 허브(/travel) — 교회·선교회 공동 여행 계획.
   travel:'travel',
   // 2026-12-26: 마을공동체(/village) — 바닥글 방문 통계가 계속 '준비 중'이었다.
-  village:'village'
+  village:'village',
+  // 2026-12-28: 에코디입시(/admission) — 지역 대학 입시 무료 길잡이.
+  admission:'admission'
 });
 const KNOWN_SITE_IDS = new Set(Object.values(ROOT_PATH_SITE_IDS));
 

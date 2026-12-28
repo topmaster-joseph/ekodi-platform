@@ -24,6 +24,7 @@ import { isChurchesPath, routeChurches } from './churches-route.js';
 import { isChurchPreviewPath, routeChurchPreview } from './church-preview-route.js';
 import { isStatsPath, routeStats } from './stats-route.js';
 import { isTrendPath, routeTrend } from './trend-route.js';
+import { isAdmissionPath, routeAdmission } from './admission-route.js';
 import legacyPlatformRouter from './platform-router-worker.js';
 import { canonicalTrackingQueryRedirect } from './canonical-query-policy.js';
 import { captureTrackedLanding, observeAttributedResponse } from './marketing-attribution-capture.js';
@@ -648,6 +649,8 @@ async function routePlatform(request,env,ctx){
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&['/my/photos','/my/photos/'].includes(url.pathname))return new Response(null,{status:308,headers:{location:'https://ekodi.kr/photos'+url.search,'cache-control':'no-store','x-ekodi-route':'photo-canonical'}});
     // 에코디 트렌드(공개 트렌드는 비로그인, 관측·해석·예측 분리, 미연동 출처는 미연동 표시): 공통 헤더·푸터(방문통계 포함)를 입힌다.
     if(host===PUBLIC_HOST&&isTrendPath(url.pathname)){const trend=await routeTrend(request,env,ctx);return injectEkodiShell(trend,'ekodi','public');}
+    // 에코디입시(공개·읽기 전용 대학입시 길잡이, 목포대부터): 공통 푸터(방문통계 포함)와 로그인 표시를 입힌다.
+    if(host===PUBLIC_HOST&&isAdmissionPath(url.pathname)){const admission=await routeAdmission(request);return injectEkodiShell(admission,'ekodi','public');}
     if(host===PUBLIC_HOST&&url.pathname.startsWith(MALL_API_APEX_PREFIX)){const mallApi=await routeMallApiApex(request,env);if(mallApi)return mallApi;}
     if((host===PUBLIC_HOST||SEONAMMEDI_HOSTS.has(host))&&url.pathname.startsWith('/api/seonammedi/')){const seonamApi=await routeSeonamMediApi(request,env,ctx);if(seonamApi)return seonamApi;}
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isDeletedSeonamPath(url.pathname))return deletedSeonamResponse();
