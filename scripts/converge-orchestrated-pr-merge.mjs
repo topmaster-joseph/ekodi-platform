@@ -533,6 +533,8 @@ const credentialBrokerTouched=changedFiles.some(file=>[
 const spaceTouched=changedFiles.some(file=>
   file.startsWith('space/')||
   file==='space-worker.js'||
+  // Guest table-order pages are bundled into the Space Worker.
+  ['store-qr-order.js','store-table-order-guest.js','bbqcg-order-portal.js'].includes(file)||
   file==='deploy/manifests/space.worker.json'||
   file==='wrangler.space.toml'||
   file==='wrangler.space.staging.toml'||

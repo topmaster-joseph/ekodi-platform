@@ -64,3 +64,12 @@ test('wiring: control API route, release lane, page and guest hooks', () => {
   assert.match(STORE_TABLE_ORDERS_JS, /id=>document|pushOn\(true\)/);
   assert.equal((storeTableOrderGuestJs.match(/\bring\(/g) || []).length, 3, 'send, move, cancel');
 });
+
+test('guest order page changes ship with the Space Worker that serves them', () => {
+  const lane = read('.github/workflows/deploy-space.yml'), converge = read('scripts/converge-orchestrated-pr-merge.mjs');
+  const space = converge.slice(converge.indexOf('const spaceTouched='), converge.indexOf('const spaceTouched=') + 900);
+  for (const f of ['store-qr-order.js', 'store-table-order-guest.js', 'bbqcg-order-portal.js']) {
+    assert.equal(lane.split("- '" + f + "'").length - 1, 2, f + ' in push and pull_request paths');
+    assert.ok(space.includes("'" + f + "'"), f + ' in the converge lane');
+  }
+});
