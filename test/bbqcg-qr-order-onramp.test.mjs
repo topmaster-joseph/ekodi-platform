@@ -130,3 +130,13 @@ test('QR order page opens on 추천 · 인기, and a menu listed twice is charge
   assert.equal((html.match(/<output data-qty-for/g)||[]).length,2);
   assert.match(await bbqcgOrderClientScript().text(),/seen\.has\(out\.dataset\.qtyFor\)/);
 });
+
+test('post-deploy smoke in deploy-space.yml looks for wording the order page really renders',async()=>{
+  const workflow=await readFile(new URL('../.github/workflows/deploy-space.yml',import.meta.url),'utf8');
+  const html=await (await renderBbqcgOrderPortal(new Request(url))).text();
+  for(const label of ['customer menu title','checkout button disabled']){
+    const pattern=workflow.match(new RegExp(`check_qr '${label}' '([^']+)'`))?.[1];
+    assert.ok(pattern,label);
+    assert.match(html,new RegExp(pattern),label);
+  }
+});
