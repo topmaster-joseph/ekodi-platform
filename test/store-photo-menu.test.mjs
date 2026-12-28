@@ -151,3 +151,22 @@ test('피자마루 opens on the 인기추천 tab without double counting its row
   const css = await restaurantStorefrontCss().text();
   assert.match(css, /\/\*pm-compact-hero-v1\*\//);
 });
+
+test('추천 · 인기 tab opens first, uses only rows the store sells, and never double counts', async () => {
+  const menu = [
+    { name: '뿜치킹', category: '치킨 · 양념/반반/시즈닝', base_price: 24000, availability: 'available' },
+    { name: '황금올리브치킨', category: '치킨 · 후라이드', base_price: 23000, availability: 'available' },
+    { name: '자메이카 통다리', category: '치킨 · 구이', base_price: 24500, availability: 'hidden' }
+  ];
+  const render = async (rows) => (await renderBbqCheonggyePage(new Request('https://ekodi.kr/bbqcg'), { SUPABASE_URL: 'https://e.supabase.co', SUPABASE_PUBLISHABLE_KEY: 'k' }, {}, async () => new Response(JSON.stringify({ store: {}, menu: rows })))).text();
+  const html = await render(menu);
+  assert.match(html, /id="bbq-menu-r0" checked/);
+  assert.match(html, /<label for="bbq-menu-r0" class="pm-tab-featured">추천 · 인기<small>2<\/small>/);
+  const pick = html.match(/<section class="pm-group pm-featured"[\s\S]*?<\/section>/)[0];
+  assert.ok(pick.indexOf('황금올리브치킨') < pick.indexOf('뿜치킹'));
+  assert.doesNotMatch(html, /자메이카 통다리/);
+  assert.match(html, /전체 보기<small>2<\/small>/);
+  assert.match(html, /우리 매장 판매 메뉴 <small>2개<\/small>/);
+  const plain = await render([{ name: '치킨무', category: '소스·기타', base_price: 1000, availability: 'available' }]);
+  assert.doesNotMatch(plain, /추천 · 인기/, 'no empty tab when nothing matches');
+});
