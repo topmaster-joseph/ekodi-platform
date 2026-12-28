@@ -128,12 +128,12 @@ export async function renderBbqcgOrderPortal(request,env={},fetchImpl=fetch){
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="theme-color" content="#161747">
 <meta name="description" content="BBQ 무안청계점 QR 주문 — 매장 판매 메뉴와 가격을 고르고 주문서를 만들어 전화 또는 카운터에서 주문합니다.">
 <link rel="canonical" href="https://ekodi.kr/bbqcg/order">
-<link rel="stylesheet" href="/bbqcg/assets/order.css?v=20261228qr">
+<link rel="stylesheet" href="/bbqcg/assets/order.css?v=20261228tb">
 <title>QR 주문 | BBQ 무안청계점</title></head><body>
 <a class="skip" href="#main">본문으로 이동</a>${renderBbqcgHeader()}
-<main id="main"><section class="order-hero"><div class="wrap"><p>BBQ MUAN CHEONGGYE · QR ORDER</p><h1 id="catalogTitle">BBQ 무안청계점 QR 주문</h1><p class="lead">메뉴를 담으면 주문서가 만들어집니다. ${table?`<b>테이블 ${esc(table)}</b> 주문서를 카운터에 보여 주시거나`:'주문서를'} 매장 전화로 불러 주세요. 결제는 매장에서 합니다.</p></div></section>
+<main id="main"><section class="order-hero"><div class="wrap"><p>BBQ MUAN CHEONGGYE · QR ORDER</p><h1 id="catalogTitle">BBQ 무안청계점 QR 주문</h1><p class="lead">메뉴를 담으면 주문서가 만들어집니다. ${table?`<b data-qo-table>테이블 ${esc(table)}</b> 주문서를 카운터에 보여 주시거나`:'주문서를'} 매장 전화로 불러 주세요. 결제는 매장에서 합니다.</p></div></section>
 <div class="wrap order-body"><section class="order-menu" aria-labelledby="catalogTitle">${menuMarkup}</section>${depositHtml}<section class="order-notice" role="status"><strong>${BBQCG_ORDER_APPROVAL_NOTE}</strong></section></div></main>
-${renderBbqcgFooter()}${cartHtml}<script defer src="/bbqcg/assets/order-client.js?v=20261228qr"></script></body></html>`;
+${renderBbqcgFooter()}${cartHtml}<script defer src="/bbqcg/assets/order-client.js?v=20261228tb"></script></body></html>`;
   return new Response(request.method==='HEAD'?null:html,{headers:{
     'content-type':'text/html; charset=utf-8','cache-control':'no-store',
     'x-robots-tag':'noindex,nofollow,noarchive','x-ekodi-workspace':'bbqcg','x-ekodi-order-mode':'read-only-until-verified'
