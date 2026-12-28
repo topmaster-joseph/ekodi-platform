@@ -32,7 +32,7 @@ export function homepageSubscriptionProposal() {
     affordable_monthly_price_proposal: plans.map(p => ({ plan: p.id, monthly: p.monthly, setup: p.setup, label: `${p.name} 월 ${won(p.monthly)}` })),
     fair_use_limits_and_rationale: plans.map(p => `${p.id}: 월 ${p.monthlyEdits ?? '확인필요'}회 수정`).concat(HOMEPAGE_MAINTENANCE.rules || []),
     user_impact: '기존 요금 정본을 그대로 등록하는 시범 제안이며 가격·기능 변경 없음',
-    consent_and_cancellation: null,
+    consent_and_cancellation: '마이페이지 「구독 해지 신청」(homepage_owner_cancel_request): 확인 체크·재확인 후 즉시 공개 중단, 자료 보존. 자동결제 중단은 담당자 확인 후 처리(결제 자동 중단 미구현).',
     tests_and_rollback: '요금 정본 변경 없음(읽기 전용 등록). 되돌리기: 이 제안 모듈 제거',
     selected_subscription_kinds_and_periods: {
       kinds: ['light', 'standard', 'pro', 'feature_addon', 'organization', 'public_interest_support'],
