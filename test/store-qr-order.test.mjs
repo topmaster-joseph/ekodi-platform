@@ -114,7 +114,7 @@ test('BBQ QR order page shows the owner-confirmed deposit account at the bottom'
   assert.match(html, /신한은행/);
   assert.match(html, /110-248-100718/);
   assert.match(html, /박은희/);
-  assert.ok(html.indexOf('order-deposit') > html.indexOf('order-steps'));
+  assert.ok(html.indexOf('order-deposit') > html.indexOf('qo-summary'));
   assert.match(await bbqcgOrderClientScript().text(), /bbqcgCopyAccount/);
 });
 

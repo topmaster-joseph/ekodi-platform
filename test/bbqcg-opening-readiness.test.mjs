@@ -20,7 +20,7 @@ test('BBQ opening notice is truthful and offers an immediate verified phone path
   assert.match(html,/11월 24일 개점/);
   assert.match(html,/class="launch-note"/);
   assert.match(html,/href="tel:0614538295">전화 주문하기/);
-  assert.match(html,/href="\/bbqcg\/order">메뉴·주문 방법/);
+  assert.match(html,/href="\/bbqcg\/order">QR 주문하기/);
   assert.match(html,/자체 온라인 결제는 준비 중입니다/);
   assert.match(html,/BBQ 공식 주문/);
   assert.doesNotMatch(html,/지금 바로 온라인 결제|결제가 완료되었습니다|주문이 접수되었습니다/);
