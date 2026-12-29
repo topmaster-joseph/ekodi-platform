@@ -2,6 +2,7 @@
 // 주문(결제) ↔ 공급처 발주(도매꾹) ↔ 송장을 한 줄로 보여준다. 구매자 정보는 목록에서 가리고,
 // 상세 열람은 운영자 감사기록(mall_ops_audit)을 남긴 뒤에만 보여준다.
 import { authorizeVerificationOperations } from './verification.js';
+import { MANUAL_RETRY_MARK } from './domeggook-order.js';
 
 const BASE = '/api/internal/operations/orders';
 const isoNow = () => new Date().toISOString();
@@ -55,8 +56,8 @@ export async function listOrderOps(env, { status = '', limit = 50, source = '' }
     FROM orders o JOIN products p ON p.id=o.product_id GROUP BY k`).all();
   summary.bySource = Object.fromEntries((bySource.results || []).map((r) => [r.k, { orders: Number(r.n || 0), paidAmount: Number(r.amount || 0) }]));
   const probe = await env.DB.prepare("SELECT result_status,metadata_json,checked_at FROM supplier_connector_checks WHERE external_ref='probe:login' ORDER BY checked_at DESC LIMIT 1").first().catch(() => null);
-  let emoney = null; try { emoney = JSON.parse(probe?.metadata_json || '{}').emoney ?? null; } catch {}
-  return { orders, summary, supplier: { domeggookLogin: probe?.result_status || 'unknown', emoney, checkedAt: probe?.checked_at || null } };
+  let emoney = null, emoneyLow = null; try { const m = JSON.parse(probe?.metadata_json || '{}'); emoney = m.emoney ?? null; emoneyLow = typeof m.emoneyLow === 'boolean' ? m.emoneyLow : null; } catch {}
+  return { orders, summary, supplier: { domeggookLogin: probe?.result_status || 'unknown', emoney, emoneyLow, checkedAt: probe?.checked_at || null } };
 }
 
 async function audit(env, actor, action, orderId, meta = {}) {
@@ -83,10 +84,12 @@ export async function handleOrderOpsRequest(request, env) {
   const retry = url.pathname.match(/^\/api\/internal\/operations\/orders\/([A-Za-z0-9_-]{4,80})\/retry-supply$/);
   if (request.method === 'POST' && retry) {
     // 실패(failed)만 재시도한다. 응답불명(unknown)은 이중 발주 위험이 있어 도매꾹 구매내역 확인 후 수동 처리.
-    const row = await env.DB.prepare('SELECT id,status FROM supplier_orders WHERE order_id=?').bind(retry[1]).first();
+    const row = await env.DB.prepare('SELECT s.id,s.status,o.status AS order_status FROM supplier_orders s JOIN orders o ON o.id=s.order_id WHERE s.order_id=?').bind(retry[1]).first();
     if (!row) return { status: 404, body: { error: '발주 기록이 없습니다. 결제완료 주문은 10분 안에 자동 발주됩니다.' } };
     if (row.status !== 'failed') return { status: 409, body: { error: row.status === 'unknown' ? '응답불명 발주는 이중 발주 방지를 위해 도매꾹 구매내역을 먼저 확인해 주세요.' : `재시도할 수 없는 상태입니다(${row.status}).` } };
-    await env.DB.prepare("UPDATE supplier_orders SET last_error='EMONEY_SHORT: manual retry',updated_at=? WHERE id=?").bind(isoNow(), row.id).run();
+    if (row.order_status !== 'paid') return { status: 409, body: { error: '결제완료 상태인 주문만 다시 발주할 수 있습니다.' } };
+    const marked = await env.DB.prepare("UPDATE supplier_orders SET last_error=?,updated_at=? WHERE id=? AND status='failed'").bind(MANUAL_RETRY_MARK, isoNow(), row.id).run();
+    if (marked?.meta && marked.meta.changes === 0) return { status: 409, body: { error: '발주 상태가 방금 바뀌었습니다. 새로고침 후 확인해 주세요.' } };
     await audit(env, auth.actor, 'order.supply.retry_requested', retry[1]);
     return { status: 202, body: { ok: true, message: '다음 자동 실행(10분 이내)에 다시 발주합니다.' } };
   }

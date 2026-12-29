@@ -12,6 +12,9 @@
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   const ORDER = { paid: ['결제완료', ''], payment_pending: ['결제대기', 'wait'], cancelled: ['결제취소', 'mute'], refunded: ['환불완료', 'mute'], partially_refunded: ['부분환불', 'mute'] };
   const SUPPLY = { placing: ['발주중', 'wait'], placed: ['발주완료', ''], shipping: ['배송중', ''], delivered: ['배송완료', ''], cancel_requested: ['구매취소 요청', 'bad'], cancelled: ['공급처 취소', 'bad'], failed: ['발주실패', 'bad'], unknown: ['응답불명·확인필요', 'bad'] };
+  // 원문 오류 코드 옆에 쉬운 설명을 붙인다. 원문은 그대로 보여준다.
+  const HELP = [[/^EMONEY_SHORT: manual retry/, '재발주 대기 중입니다. 10분 안에 자동으로 실행됩니다.'], [/^EMONEY_SHORT/, '도매꾹 이머니를 충전한 뒤 「발주 다시 시도」를 눌러 주세요.'],
+    [/^AUTH_MEMBER_ERROR/, '도매꾹이 주문을 거절했습니다. 발주되지 않았고 이머니도 빠지지 않았습니다. 도매매는 사업자 회원만 주문할 수 있습니다.'], [/^ITEM_ST/, '공급처에서 판매할 수 없는 상태입니다. 고객 환불이 필요합니다.']];
   let session = null;
   const setStatus = (m, bad = false) => { ui.status.textContent = m; ui.status.dataset.state = bad ? 'error' : 'ok'; };
   async function api(path, options = {}) {
@@ -32,7 +35,7 @@
     ui.summary.replaceChildren(...[['결제완료', s.paid], ['발주 대기', s.awaitingSupply], ['발주완료', s.placed], ['배송중', s.shipping], ['발주 문제', s.issues]].map(([k, v]) => {
       const a = el('article', k === '발주 문제' && v ? 'alert' : ''); a.append(el('small', '', k), el('strong', '', String(v || 0))); return a; }));
     const sup = data.supplier || {};
-    ui.supplier.textContent = `도매꾹 자동로그인 ${sup.domeggookLogin === 'ok' ? '정상' : '확인필요'} · 이머니 잔액 ${sup.emoney == null ? '확인필요' : won(sup.emoney)}${sup.checkedAt ? ` (${when(sup.checkedAt)} 확인)` : ''}`;
+    ui.supplier.textContent = `도매꾹 자동로그인 ${sup.domeggookLogin === 'ok' ? '정상' : '확인필요'} · 이머니 잔액 ${sup.emoney != null ? won(sup.emoney) : sup.emoneyLow === true ? '부족(충전 필요)' : sup.emoneyLow === false ? '운영 기준 이상' : '확인필요'}${sup.checkedAt ? ` (${when(sup.checkedAt)} 확인)` : ''}`;
     const names = { domeggook: '도매꾹', ownerclan: '오너클랜', merchant: '상인 위탁', ekodibiz: '에코디비즈 자체', general: '일반 판매' };
     if (ui.bySource) ui.bySource.textContent = '출처별 주문 · ' + (Object.entries(s.bySource || {}).map(([k, v]) => `${names[k] || k} ${v.orders}건(결제 ${won(v.paidAmount)})`).join(' · ') || '아직 없음');
     const orders = data.orders || [];
@@ -47,13 +50,13 @@
         const box = el('div', 'oo-supply');
         if (o.supply) {
           box.append(badge(SUPPLY, o.supply.status), document.createTextNode(`도매꾹 #${o.product.supplierItemNo}${o.supply.orderNo ? ` · 도매꾹 주문 ${o.supply.orderNo}` : ''}${o.supply.supplierStatus ? ` · ${o.supply.supplierStatus}` : ''}${o.supply.trackingCode ? ` · ${o.supply.trackingCompany} ${o.supply.trackingCode}` : ''}${o.supply.expectedCost ? ` · 공급비 ${won(o.supply.expectedCost)}` : ''}`));
-          if (o.supply.error && ['failed', 'unknown', 'cancel_requested', 'cancelled'].includes(o.supply.status)) box.append(el('div', 'oo-err', o.supply.error));
+          if (o.supply.error && ['failed', 'unknown', 'cancel_requested', 'cancelled'].includes(o.supply.status)) { box.append(el('div', 'oo-err', o.supply.error)); const h = HELP.find(([re]) => re.test(o.supply.error)); if (h) box.append(el('div', 'oo-help', h[1])); }
         } else box.append(el('span', 'oo-badge wait', o.status === 'paid' ? '자동발주 대기(10분 이내)' : '발주 없음'), document.createTextNode(`도매꾹 #${o.product.supplierItemNo}`));
         card.append(box);
       }
       const btns = el('div', 'oo-btns');
       if (o.buyer) { const b = el('button', 'smallbtn', '받는 분 보기'); b.type = 'button'; b.addEventListener('click', async () => { try { const r = await api(`/api/internal/operations/orders/${encodeURIComponent(o.id)}/buyer`); const x = r.buyer; const info = el('div', 'oo-buyer', `${x.name} · ${x.phone}${x.email ? ` · ${x.email}` : ''}\n(${x.postcode}) ${x.address1} ${x.address2 || ''}${x.memo ? `\n배송메모: ${x.memo}` : ''}`); b.replaceWith(info); } catch (e) { setStatus(e.message, true); } }); btns.append(b); }
-      if (o.supply?.status === 'failed') { const r = el('button', 'smallbtn', '발주 다시 시도'); r.type = 'button'; r.addEventListener('click', async () => { try { const res = await api(`/api/internal/operations/orders/${encodeURIComponent(o.id)}/retry-supply`, { method: 'POST' }); setStatus(res.message); r.disabled = true; } catch (e) { setStatus(e.message, true); } }); btns.append(r); }
+      if (o.supply?.status === 'failed') { const r = el('button', 'smallbtn', '발주 다시 시도'); r.type = 'button'; r.addEventListener('click', async () => { if (!window.confirm(`도매꾹에 실제로 발주합니다.${o.supply.expectedCost ? ` 이머니 약 ${won(o.supply.expectedCost)}이 빠집니다.` : ' 이머니가 빠집니다.'}\n도매꾹에서 이미 직접 주문한 건이라면 취소를 눌러 주세요.`)) return; try { const res = await api(`/api/internal/operations/orders/${encodeURIComponent(o.id)}/retry-supply`, { method: 'POST' }); setStatus(res.message); r.disabled = true; } catch (e) { setStatus(e.message, true); } }); btns.append(r); }
       if (o.product?.shareCode) { const a = el('a', 'smallbtn', '상품 보기'); a.href = `/ekodimall/p/${o.product.shareCode}`; a.target = '_blank'; a.rel = 'noopener'; btns.append(a); }
       card.append(btns);
       return card;

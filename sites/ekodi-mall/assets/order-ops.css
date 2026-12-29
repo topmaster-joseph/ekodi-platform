@@ -21,3 +21,6 @@
 @media (max-width:720px){.oo-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .oo-bysource{margin:-6px 0 14px;font-size:13px;color:#5b625e}.oo-src{display:inline-block;font-size:12px;font-weight:600;border:1px solid #d9e4dc;border-radius:999px;padding:1px 8px;margin-right:6px;color:#1f3d33;background:#fbfaf6}
 .oo-filter label{margin-right:10px}
+
+.oo-help{margin-top:4px;color:#5b625e}
+.oo-btns .smallbtn{display:inline-flex!important;align-items:center;justify-content:center;text-align:center}
