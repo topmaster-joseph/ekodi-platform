@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import worker from '../bible-worker.js';
 import { BOOKS } from '../bible/books.js';
 import {
-  localDate, planDayIndex, readingsForDate, monthTable, progressSummary, missedReadings, isIsoDate, safeTimezone, validatePlan,
+  PACE_IDS, addDays, buildPace, paceMissed, paceProgress, paceReadingsForDate, localDate, planDayIndex, readingsForDate, monthTable, progressSummary, missedReadings, isIsoDate, safeTimezone, validatePlan,
 } from '../bible/reading-plan.js';
 
 // The EKODI shell injector uses the Workers HTMLRewriter; pass responses through in Node.
@@ -124,7 +124,7 @@ test('/bible/plan and its files are served from the Worker bundle without static
   assert.equal(page.headers.get('x-ekodi-bible-plan'), 'EKODI-BIBLE-READING-PLAN-001');
   assert.match(page.headers.get('content-type'), /text\/html/);
   assert.match(await page.text(), /맥체인 성경읽기표/);
-  for (const [path, type] of [['/bible/plan.js', /javascript/], ['/bible/plan.css', /text\/css/], ['/bible/reading-plan.js', /javascript/]]) {
+  for (const [path, type] of [['/bible/plan.js', /javascript/], ['/bible/plan.css', /text\/css/], ['/bible/reading-plan.js', /javascript/], ['/bible/plan-audio.js', /javascript/], ['/bible/devotion-voice-catalog.js', /javascript/]]) {
     const response = await worker.fetch(new Request('https://ekodi.kr' + path), assetEnv);
     assert.equal(response.status, 200, path);
     assert.match(response.headers.get('content-type'), type, path);
@@ -172,4 +172,44 @@ test('production manifest markers for reading-plan routes match real Worker resp
     for (const marker of check.headerExpect || []) assert.ok(headerText.includes(marker.toLowerCase()), `${check.url} missing header ${marker}`);
     assert.equal(check.rollbackVerify, false, `${check.url} is new and must skip rollback verification`);
   }
+});
+
+const whole = JSON.parse(fs.readFileSync(new URL('../bible/data/plans/whole-bible.json', import.meta.url), 'utf8'));
+
+test('every whole-Bible plan reads each of the 1,189 chapters exactly once, in order', async () => {
+  const expected = BOOKS.flatMap(b => krv(b.id).chapters.map(c => `${b.id}.${c.chapter}`));
+  for (const [id, days] of [['whole-3m', 90], ['whole-6m', 180], ['whole-12m', 365]]) {
+    const pace = buildPace(whole, id);
+    assert.equal(pace.days.length, days);
+    assert.ok(pace.days.every(day => day.length >= 1), `${id} has no empty day`);
+    const read = column => pace.days.flat().filter(r => r.column === column).flatMap(r => r.segments.map(s => `${s.book}.${s.chapter}`));
+    assert.deepEqual([...read('ot'), ...read('nt')], expected, id);
+  }
+  assert.deepEqual(whole.paces.map(p => p.id), [...PACE_IDS]);
+  const { renderPacePlan } = await import('../scripts/build-bible-pace-plan.mjs');
+  assert.equal(fs.readFileSync(new URL('../bible/data/plans/whole-bible.json', import.meta.url), 'utf8'), renderPacePlan(), 'run: node scripts/build-bible-pace-plan.mjs');
+});
+
+test('six-month plan follows its own start date and keeps checks when the start moves', () => {
+  const pace = buildPace(whole, 'whole-6m');
+  const first = paceReadingsForDate(pace, '2026-12-30', '2026-12-30');
+  assert.equal(first.dayNumber, 1);
+  assert.deepEqual(first.readings.map(r => r.label), ['창세기 1-6', '마태복음 1-2']);
+  assert.equal(paceReadingsForDate(pace, '2026-12-30', '2026-12-29').phase, 'before');
+  const end = addDays('2026-12-30', 179);
+  assert.equal(end, '2027-06-27');
+  assert.equal(paceReadingsForDate(pace, '2026-12-30', end).readings.at(-1).label, '요한계시록 21-22');
+  assert.equal(paceReadingsForDate(pace, '2026-12-30', addDays(end, 1)).phase, 'after');
+  assert.equal(addDays('2028-02-28', 1), '2028-02-29');
+  const done = ['1|ot', '1|nt', '999|ot'];
+  assert.equal(paceProgress(pace, done).completed, 2);
+  assert.deepEqual(paceMissed(pace, '2027-01-01', done, '2027-01-03').map(r => `${r.date} ${r.key}`), ['2027-01-02 2|ot', '2027-01-02 2|nt']);
+  assert.deepEqual(paceMissed(pace, '2027-01-05', done, '2027-01-03'), []);
+});
+
+test('plan page offers the whole-Bible paces and the read-aloud controls', () => {
+  const html = fs.readFileSync(new URL('../bible/plan.html', import.meta.url), 'utf8');
+  for (const id of [...PACE_IDS, 'one-year', 'two-year']) assert.ok(html.includes(`value="${id}"`), id);
+  const script = fs.readFileSync(new URL('../bible/plan.js', import.meta.url), 'utf8');
+  for (const [, id] of script.matchAll(/\$\('([A-Za-z]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
 });

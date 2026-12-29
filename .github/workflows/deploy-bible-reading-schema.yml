@@ -3,7 +3,9 @@ on:
   pull_request:
     paths:
       - 'supabase/migrations/20261228010000_bible_reading_progress.sql'
+      - 'supabase/migrations/20261229090000_bible_pace_plans.sql'
       - 'scripts/sql/bible-reading-progress-postflight.sql'
+      - 'scripts/sql/bible-pace-plans-postflight.sql'
       - 'scripts/deploy-bible-reading-schema.sh'
       - '.github/workflows/deploy-bible-reading-schema.yml'
       - 'test/bible-reading-progress-schema.test.mjs'
@@ -51,7 +53,8 @@ jobs:
           set -euo pipefail
           # EKODI-BIBLE-READING-PLAN-001 stage 2: the reviewed blob is pinned exactly.
           test "$(git hash-object supabase/migrations/20261228010000_bible_reading_progress.sql)" = '3afd9f296f6ac49695628172c0a7f8a11401e1cf'
-          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate|drop[[:space:]]+column|delete[[:space:]]+from|to[[:space:]]+anon)' supabase/migrations/20261228010000_bible_reading_progress.sql
+          test "$(git hash-object supabase/migrations/20261229090000_bible_pace_plans.sql)" = '9f6090c175107382e6ebb85bc5df7a0e4f31e9f4'
+          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+table|truncate|drop[[:space:]]+column|delete[[:space:]]+from|to[[:space:]]+anon)' supabase/migrations/20261228010000_bible_reading_progress.sql supabase/migrations/20261229090000_bible_pace_plans.sql
           bash -n scripts/deploy-bible-reading-schema.sh
           node scripts/validate-supabase-public-grants.mjs
       - name: Prove migration and permission scenario on real PostgreSQL

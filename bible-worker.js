@@ -4,6 +4,7 @@ import { resolveDevotion, devotionShareText, isDevotionDate, seoulToday } from '
 import { approvedNarration } from './bible/devotion-ekodi-narration.js';
 import DEVOTION_CARDS from './bible/og/manifest.json' with { type: 'json' };
 import MCCHEYNE_PLAN from './bible/data/plans/mccheyne.json' with { type: 'json' };
+import WHOLE_BIBLE_PLAN from './bible/data/plans/whole-bible.json' with { type: 'json' };
 import { PLAN_BUNDLE } from './bible/plan-bundle.generated.js';
 import { DEFAULT_TIMEZONE, READING_PLAN_POLICY_ID, isIsoDate, localDate, monthTable, readingsForDate, safeTimezone } from './bible/reading-plan.js';
 import { devotionAdminSession, devotionOverride, devotionViewer, saveDevotionOverride } from './devotional-admin-api.js';
@@ -74,6 +75,8 @@ const PLAN_FILES = {
   '/plan.css': ['css', 'text/css; charset=utf-8'],
   '/plan.js': ['js', 'text/javascript; charset=utf-8'],
   '/reading-plan.js': ['engine', 'text/javascript; charset=utf-8'],
+  '/plan-audio.js': ['audio', 'text/javascript; charset=utf-8'],
+  '/devotion-voice-catalog.js': ['voices', 'text/javascript; charset=utf-8'],
 };
 
 function planFileResponse(route) {
@@ -93,6 +96,8 @@ function planDataResponse(plan) {
 }
 
 function handleReadingPlan(url, planId, view) {
+  // 성경 전체 1독 표는 시작일이 사람마다 달라 날짜별 조회 없이 정본 데이터만 제공한다.
+  if (planId === WHOLE_BIBLE_PLAN.id && view === 'data') return planDataResponse(WHOLE_BIBLE_PLAN);
   const plan = READING_PLANS[planId];
   if (!plan) return json({ ok: false, error: 'plan_not_found' }, 404);
   if (view === 'data') return planDataResponse(plan);
