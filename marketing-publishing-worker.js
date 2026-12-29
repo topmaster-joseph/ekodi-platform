@@ -534,7 +534,12 @@ async function listPublicYoutubeImports(request, env) {
   const oauth=await env.DB.prepare(`SELECT subject_type,subject_key,status,substr(COALESCE(last_error,''),1,80) AS last_error,updated_at FROM marketing_oauth_connections WHERE provider='youtube' AND subject_key IN (${marks}) ORDER BY updated_at DESC LIMIT 10`).bind(...subjectKeys).all().catch(()=>({results:[]}));
   const channels=await env.DB.prepare(`SELECT subject_type,subject_key,status,CASE WHEN credential_ref LIKE 'oauth:%' THEN 'publishing' ELSE 'growth' END AS store,updated_at FROM marketing_publish_channels WHERE provider='youtube' AND subject_key IN (${marks}) ORDER BY updated_at DESC LIMIT 10`).bind(...subjectKeys).all().catch(()=>({results:[]}));
   const lastRuns=await env.DB.prepare(`SELECT action,detail,created_at FROM marketing_publication_audit WHERE actor='system:pending-import' ORDER BY id DESC LIMIT 6`).all().catch(()=>({results:[]}));
-  return json(request,env,{ok:true,pending:PENDING_YOUTUBE_IMPORTS.map(i=>i.key),items,diagnostics:{growthConnections:oauth.results||[],publishChannels:channels.results||[],recent:(lastRuns.results||[]).map(r=>({action:r.action,at:r.created_at,error:safeParse(r.detail,{}).error||''}))}});
+  // DEVOTION-SHORTS-001: 매일묵상 쇼츠가 실제로 올라갔는지(상태·공개 링크·오류 코드만).
+  const shorts=await env.DB.prepare(`SELECT j.subject_key AS site,j.status,j.external_post_url AS url,j.last_error,j.scheduled_at,j.next_attempt_at,j.published_at,c.title FROM marketing_publication_jobs j JOIN marketing_content_items c ON c.id=j.content_id
+    WHERE j.subject_type='tenant' AND j.subject_key IN ('ekodi-church','ekodimission') AND c.created_by='ekodi-shorts-factory' ORDER BY j.id DESC LIMIT 8`).all().catch(()=>({results:[]}));
+  const queueFailures=await env.DB.prepare(`SELECT subject_key AS site,detail,created_at AS at FROM marketing_publication_audit WHERE action='owned_tenant_autopost_failed' AND subject_key IN ('ekodi-church','ekodimission') ORDER BY id DESC LIMIT 4`).all().catch(()=>({results:[]}));
+  const codeOnly=value=>(/[A-Z][A-Z0-9_]{4,60}/.exec(String(value||''))||[''])[0];
+  return json(request,env,{ok:true,pending:PENDING_YOUTUBE_IMPORTS.map(i=>i.key),items,diagnostics:{devotionShorts:(shorts.results||[]).map(({last_error,...r})=>({...r,error:codeOnly(last_error)})),queueFailures:(queueFailures.results||[]).map(r=>({site:r.site,at:r.at,error:codeOnly(r.detail)})),growthConnections:oauth.results||[],publishChannels:channels.results||[],recent:(lastRuns.results||[]).map(r=>({action:r.action,at:r.created_at,error:safeParse(r.detail,{}).error||''}))}});
 }
 
 async function listChannels(request, env, subject) {
@@ -937,8 +942,9 @@ async function processJob(env, row) {
   // LIVE-SHORTS-001: 라이브 쇼츠는 매일 쇼츠용 기본 간격(하루 1편·6시간)에 막히지 않는다. 관리자가 직접 정한 한도와 사이트 하루 한도는 지킨다.
   const channelConfigRaw=safeParse(row.config_json,{});
   const liveFirst=safeParse(row.content_json,{}).liveHighlight===true&&channelConfigRaw.autoPublishSource!=='manual';
+  // DEVOTION-SHORTS-001: 라이브 쇼츠를 올린 날에도 매일묵상 한 편은 따로 센다.
   if(!liveFirst&&control.maxPostsPerDay>0){
-    const per=await env.DB.prepare("SELECT count(*) AS n,MIN(published_at) AS first_at FROM marketing_publication_jobs WHERE channel_id=? AND status='published' AND published_at>=?").bind(row.channel_id,cutoff).first();
+    const per=await env.DB.prepare("SELECT count(*) AS n,MIN(published_at) AS first_at FROM marketing_publication_jobs WHERE channel_id=? AND status='published' AND published_at>=? AND content_id NOT IN (SELECT id FROM marketing_content_items WHERE content_json LIKE '%\"liveHighlight\":true%')").bind(row.channel_id,cutoff).first();
     if(Number(per?.n||0)>=control.maxPostsPerDay)return deferJob(env,subject,row,'CHANNEL_DAILY_LIMIT','채널 일일 게시 한도에 도달했습니다.',per?.first_at?new Date(Date.parse(per.first_at)+86400000).toISOString():'');
   }
   if(!liveFirst&&control.minHoursBetweenPosts>0){
