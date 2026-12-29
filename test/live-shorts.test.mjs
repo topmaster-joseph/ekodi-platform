@@ -30,7 +30,7 @@ test('only finished public mission broadcasts are listed, one recording per broa
   const { items } = await (await get(e)).json();
   assert.deepEqual(items.map(i => i.id), ['rec_bbbbbbbb', 'rec_cccccccc']);
   assert.match(e.calls[0].sql, /anonymous_viewers_enabled=1/); assert.match(e.calls[0].sql, /m\.status='ended'/);
-  assert.equal(e.calls[0].args[0], 'ekodimission');
+  assert.equal(e.calls[0].args[0], 'ekodimission'); assert.equal(e.calls[0].args[1], 'ekodichurch');
   assert.equal(await (await get(e, '/rec_cccccccc/media')).text(), 'video:k/rec_cccccccc');
   assert.equal((await get(e, '/rec_dddddddd/media')).status, 404);
 });
@@ -72,4 +72,11 @@ test('workflow keeps recordings private and skips rehearsals', () => {
   const py = readFileSync(new URL('../scripts/ekodi-shorts/live_highlight.py', import.meta.url), 'utf8');
   assert.match(wf, /audience=ekodi-live-shorts/); assert.doesNotMatch(wf, /upload-artifact|CLOUDFLARE_API_TOKEN/);
   assert.match(py, /CLIP, RATE, STEP = 10,/); assert.match(py, /리허설/); assert.match(py, /os\.remove\(raw\)/);
+});
+
+test('church broadcasts join under the church autopost site, prefer speech and mute prayer meetings', async () => {
+  const e = env([{ ...rec('rec_eeeeeeee', 'room_9', 9), tenant_id:'ekodichurch' }, rec('rec_ffffffff', 'room_8', 9)]);
+  assert.deepEqual((await (await get(e)).json()).items.map(i => i.site), ['ekodi-church', 'ekodimission']);
+  const py = readFileSync(new URL('../scripts/ekodi-shorts/live_highlight.py', import.meta.url), 'utf8');
+  assert.match(py, /VOICE_SITES = \{'ekodi-church'\}/); assert.match(py, /PRAYER_TITLE\.search\(title\)/);
 });

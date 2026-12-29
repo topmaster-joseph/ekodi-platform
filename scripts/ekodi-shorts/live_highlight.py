@@ -2,6 +2,7 @@
 사용: python -I live_highlight.py --pending pending.json --manifest manifest.json --packs content-packs.json --font F --out out --api URL
       (녹화본은 GitHub OIDC 토큰으로 받아 임시 폴더에만 두고 바로 지운다)
 장면 고르기: 소리가 10초 내내 이어지고 가장 활기찬 구간 → 검은 화면·멈춘 화면은 건너뛴다.
+교회 예배는 찬양(음원 저작권 신고 우려)보다 말소리 구간을 먼저 고르고, 기도회는 기도 대상자 이름이 나가지 않게 소리를 뺀다.
 시험 방송(5분 미만, 제목에 시험·테스트·리허설)은 만들지 않는다. 공개 로그에는 방송 제목을 남기지 않는다."""
 import argparse, datetime, json, os, re, subprocess, urllib.request
 import numpy as np
@@ -10,6 +11,8 @@ from PIL import Image, ImageDraw, ImageFont
 CLIP, RATE, STEP = 10, 8000, 0.5
 MIN_SECONDS = 300
 TEST_TITLE = re.compile(r'테스트|리허설|시험\s*(방송|송출)|방송\s*연습|\btest\b|rehearsal', re.I)
+VOICE_SITES = {'ekodi-church'}
+PRAYER_TITLE = re.compile(r'기도회|기도\s*모임|중보|철야')
 KST = datetime.timezone(datetime.timedelta(hours=9))
 
 def run(cmd, **kw): return subprocess.run(cmd, check=True, capture_output=True, **kw)
@@ -24,7 +27,19 @@ def loudness(path):
   n = int(RATE * STEP); pcm = pcm[:len(pcm) // n * n]
   return 20 * np.log10(np.sqrt((pcm.reshape(-1, n) ** 2).mean(axis=1)) + 1e-6) if len(pcm) else np.array([])
 
-def candidates(levels, total, limit=8):
+def voice(path):
+  """0.5초 칸마다 말소리다움(0~1). 말은 1초 안에도 짧은 쉼이 있고 음악은 거의 없다."""
+  r = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-vn', '-ac', '1', '-ar', str(RATE), '-f', 's16le', '-'], capture_output=True)
+  pcm = np.frombuffer(r.stdout[:len(r.stdout) // 2 * 2], dtype=np.int16).astype(np.float32) / 32768
+  frame, half = RATE // 50, int(STEP * 50)
+  if len(pcm) < RATE: return np.array([])
+  rms = np.sqrt((pcm[:len(pcm) // frame * frame].reshape(-1, frame) ** 2).mean(axis=1) + 1e-12)
+  out = []
+  for i in range(0, len(rms) // half * half, half):
+    w = rms[i:i + 2 * half]; out.append(min(float((w < 0.5 * w.mean()).mean()) / 0.25, 1.0))
+  return np.array(out)
+
+def candidates(levels, total, limit=8, speech=None):
   """시작·마무리 안내를 뺀 구간에서, 소리가 이어지는 10초를 활기찬 순서로."""
   head, tail = min(120, total * .1), min(60, total * .05)
   first, last = head, total - tail - CLIP
@@ -32,7 +47,11 @@ def candidates(levels, total, limit=8):
   w = int(CLIP / STEP); scored = []
   for i in range(int(first / STEP), int(last / STEP) + 1):
     part = levels[i:i + w]
-    if len(part) == w and part.min() > -50: scored.append((float(np.median(part)), i * STEP))
+    if len(part) != w: continue
+    if speech is not None and len(speech):
+      talk = float(np.sort(speech[i:i + w])[:6].mean())   # 가장 음악 같은 3초로 판단해 찬양이 섞인 구간을 뒤로 미룬다.
+      if np.median(part) > -45: scored.append((round(talk, 1) * 100 + float(np.median(part)), i * STEP))
+    elif part.min() > -50: scored.append((float(np.median(part)), i * STEP))
   picked = []
   for score, at in sorted(scored, reverse=True):
     if all(abs(at - p) >= 30 for p in picked): picked.append(at)
@@ -45,8 +64,8 @@ def picture(path, at):
   if 'black_start' in log or not re.search(r'frame=\s*[1-9]', log): return 'black'
   return 'still' if 'freeze_start' in log else 'ok'
 
-def choose(path, total):
-  spots = candidates(loudness(path), total); still = None
+def choose(path, total, spoken=False):
+  spots = candidates(loudness(path), total, speech=voice(path) if spoken else None); still = None
   for at in spots:
     state = picture(path, at)
     if state == 'ok': return at
@@ -93,14 +112,14 @@ def make(item, raw, pack, font, out):
     run(['ffmpeg', '-v', 'error', '-y', '-i', raw, '-c', 'copy', fixed])
     total = duration(fixed)
     if total < MIN_SECONDS: return 'too_short'
-    at = choose(fixed, total)
+    at = choose(fixed, total, item['site'] in VOICE_SITES)
     if at is None: return 'no_picture'
     when = datetime.datetime.fromisoformat(item['createdAt'].replace('Z', '+00:00')).astimezone(KST)
     title = (item.get('title') or '').strip() or '모임 라이브'
     rel = f"{item['site']}/{when.strftime('%Y-%m-%d-%H%M%S')}.mp4"
     os.makedirs(os.path.join(out, item['site']), exist_ok=True)
     png = raw + '.png'; label(png, title, pack['name'], when, font)
-    sound = bool(run(['ffprobe', '-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', fixed]).stdout.strip())
+    sound = bool(run(['ffprobe', '-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', fixed]).stdout.strip()) and not (item['site'] in VOICE_SITES and PRAYER_TITLE.search(title))
     render(fixed, at, png, os.path.join(out, rel), sound)
     return {'site': item['site'], 'key': item_key(item), 'date': when.strftime('%Y-%m-%d'), 'file': rel, 'live': True,
             'title': f"{title[:50]} 10초 하이라이트 · {'' if pack['name'] in title else pack['name'] + ' '}{when.strftime('%Y.%m.%d')}"[:95],
