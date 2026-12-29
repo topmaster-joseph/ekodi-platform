@@ -50,3 +50,9 @@ test('catch-up and API failures do not manufacture references', async () => {
   await malformed.run();
   assert.equal(malformed.list.hidden, true);
 });
+test('header shows one login entry owned by the page and the shared account in the same slot', () => {
+  const plan = fs.readFileSync(new URL('../bible/plan.html', import.meta.url), 'utf8');
+  assert.match(html, /<div class="identity" data-ekodi-header-actions><button id="authButton"[^>]*data-ekodi-page-login/);
+  assert.doesNotMatch(html, /로그인 전/);
+  assert.match(plan, /<div class="plan-account" data-ekodi-header-actions><\/div>/);
+});

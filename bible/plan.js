@@ -83,7 +83,7 @@ function formatKoDate(iso) {
 
 function renderToday() {
   const date = today();
-  const meta = [formatKoDate(date), state.tz];
+  const meta = [formatKoDate(date)];
   const pace = activePace();
   let readings; let note = '';
   if (pace) {
@@ -124,7 +124,7 @@ function readingItem(reading, large) {
     renderMonth();
   });
   label.append(box, el('span', { class: 'plan-col' }, reading.columnKo), el('strong', {}, reading.label));
-  const open = el('button', { type: 'button', class: 'plan-read' }, '본문 읽기');
+  const open = el('button', { type: 'button', class: 'plan-read', 'aria-label': `${reading.label} 본문 읽기` }, '읽기');
   open.addEventListener('click', () => openReadings([reading], false));
   const actions = el('div', { class: 'plan-actions' });
   actions.append(open);

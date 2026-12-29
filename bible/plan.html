@@ -10,9 +10,10 @@
 </head>
 <body class="plan-page">
   <header class="plan-hero">
-    <div class="plan-wrap">
+    <div class="plan-wrap plan-hero-inner">
       <p class="plan-eyebrow">EKODI BIBLE READING &amp; FELLOWSHIP</p>
       <h1 id="planTitle">맥체인 성경읽기표</h1>
+      <div class="plan-account" data-ekodi-header-actions></div>
       <p class="plan-slogan">다른 장소, 같은 말씀, 하나의 공동체<span lang="en">Different Places, Same Word, One Community.</span></p>
     </div>
   </header>
@@ -22,9 +23,9 @@
       <label>읽기 방식
         <select id="planMode">
           <optgroup label="성경 전체 1독 · 시작일부터">
-            <option value="whole-3m">3개월 1독 (하루 약 13장)</option>
-            <option value="whole-6m">6개월 1독 (하루 약 7장)</option>
-            <option value="whole-12m">1년 1독 (하루 약 3장)</option>
+            <option value="whole-3m">3개월 1독 (하루 13장)</option>
+            <option value="whole-6m">6개월 1독 (하루 7장)</option>
+            <option value="whole-12m">1년 1독 (하루 3장)</option>
           </optgroup>
           <optgroup label="맥체인 읽기표 · 달력 날짜대로">
             <option value="one-year">1년 통독 (하루 4본문)</option>
@@ -51,10 +52,10 @@
     <section class="plan-today" aria-labelledby="todayHeading">
       <div class="plan-section-head">
         <h2 id="todayHeading">오늘의 본문</h2>
+        <button type="button" id="listenToday" class="plan-read" aria-label="오늘 본문 모두 듣기" hidden>모두 듣기</button>
         <p id="todayMeta" class="plan-muted">불러오는 중…</p>
       </div>
       <p id="todayNote" class="plan-note" hidden></p>
-      <button type="button" id="listenToday" class="plan-read plan-listen-all" hidden>오늘 본문 모두 듣기</button>
       <ol id="todayList" class="plan-readings"></ol>
     </section>
 

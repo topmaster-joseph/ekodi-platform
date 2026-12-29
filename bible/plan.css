@@ -28,6 +28,8 @@ a { color: var(--green); }
 .plan-hero { background: linear-gradient(160deg, #1f4d3a 0%, #2c5e48 60%, #6d5536 100%); color: #fbf7ee; padding: 26px 0 22px; }
 .plan-eyebrow { margin: 0; letter-spacing: .14em; font-size: .72em; opacity: .85; }
 .plan-hero h1 { margin: 4px 0 6px; font-size: 1.7em; font-family: "Noto Serif KR", Georgia, serif; }
+.plan-hero-inner { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; }
+.plan-eyebrow, .plan-slogan { grid-column: 1 / -1; }
 .plan-slogan { margin: 0; font-size: .95em; }
 .plan-slogan span { display: block; font-size: .82em; opacity: .8; }
 
@@ -54,7 +56,7 @@ button { min-height: 44px; min-width: 44px; border-radius: 10px; border: 1px sol
 .plan-reading strong { font-size: 1.12em; }
 .plan-read { background: var(--green); color: var(--on-green); border-color: var(--green); white-space: nowrap; }
 .plan-actions { display: flex; gap: 6px; }
-.plan-listen-all { margin-top: 8px; }
+.plan-today .plan-section-head .plan-muted { flex: 1 0 100%; }
 .plan-date { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3.2em; }
 
 .plan-scripture { font-family: "Noto Serif KR", Georgia, serif; font-size: 1.1em; line-height: 1.95; }
@@ -97,9 +99,23 @@ button { min-height: 44px; min-width: 44px; border-radius: 10px; border: 1px sol
   .plan-table td::before { content: attr(data-col); flex: 0 0 3.6em; font-size: .78em; color: var(--wood); }
   .plan-table td input { margin: 0; }
   .plan-link { white-space: normal; flex: 1 1 auto; min-height: 44px; }
-  .plan-reading { flex-direction: column; align-items: stretch; }
-  .plan-actions .plan-read { flex: 1 1 0; }
-  .plan-listen-all { width: 100%; }
+  .plan-hero { padding: 12px 0; }
+  .plan-hero h1 { font-size: 1.3em !important; white-space: nowrap; }
+  .plan-slogan span { display: none; }
+  .plan-controls { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 8px; }
+  .plan-view-tools { grid-column: 1 / -1; }
+  .plan-view-tools button { white-space: nowrap; min-height: 40px; }
+  .plan-controls select, .plan-controls input { width: 100%; padding: 6px 8px; font-size: .95rem; }
+  /* 본문 하나를 한 줄로: 체크 · 구분 · 본문 · 읽기 · 듣기 */
+  .plan-readings, .plan-missed { gap: 4px; }
+  .plan-reading, .plan-reading.compact { gap: 6px; padding: 3px 6px; }
+  .plan-check { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; gap: 6px; }
+  .plan-check input { flex: 0 0 auto; margin: 0; }
+  .plan-check strong { min-width: 0; font-size: 1em; }
+  .plan-col { flex: 0 0 auto; padding: 0 6px; white-space: nowrap; }
+  .plan-reading.compact .plan-col { display: none; }
+  .plan-actions { flex: 0 0 auto; gap: 4px; }
+  .plan-actions button { min-height: 40px; min-width: 44px; padding: 4px 8px; white-space: nowrap; }
   #playerStatus { flex: 1 0 100%; }
   #speedButtons { display: grid; grid-template-columns: repeat(4, 1fr); }
 }
