@@ -1,7 +1,7 @@
 import { evaluateMissionAction } from './ai-governance-runtime.js';
 import { CHANNEL_AUTOMATION_TEMPLATES, channelAutomationEntitlement } from './channel-automation-policy.js';
 import { channelCredentialReady, channelStateHash, decryptChannelCredential, encryptChannelCredential, randomChannelId, randomChannelToken } from './channel-credential-vault.js';
-import { exchangeYoutubeCode, listYoutubeChannels, uploadYoutubeVideo, uploadYoutubeVideoBytes, youtubeAuthorizeUrl, youtubeOAuthConfigured } from './channel-youtube-adapter.js';
+import { exchangeYoutubeCode, listYoutubeChannels, refreshYoutubeAccessToken, uploadYoutubeVideo, uploadYoutubeVideoBytes, youtubeAuthorizeUrl, youtubeOAuthConfigured } from './channel-youtube-adapter.js';
 import { defaultPolicyRow, deleteAutopostContent, listAutopostContents, siteAutopostDefault, updateAutopostContent } from './channel-autopost-manage.js';
 import { channelAutomationActor, resolveChannelAutomationSubject } from './channel-automation-subject.js';
 import { automationEntitlement, listAutomationProfiles, upsertAutomationProfile } from './channel-automation-runtime.js';
@@ -10,7 +10,8 @@ import { channelServiceBridgeReady, channelServiceBridgeSchemaReady, listService
 import { EKODI_SERVICE_MANIFEST } from './ekodi-service-manifest.js';
 import { channelAdminServices, canonicalServiceChannelAdminUrl } from './admin-service-catalog.js';
 import { FB_REELS_DAILY_LIMIT, absoluteFacebookUrl, instagramPermalink, instagramPublishingQuota, instagramQuotaDecision, metaAiLabelFields, publishFacebookReel, publishInstagramReel } from './channel-meta-reels-adapter.js';
-import { abandonIdempotentRequest, assertAiCaptionHonest, beginIdempotentRequest, canonicalPostUrl, completeIdempotentRequest, contentFormat, contentIsAiGenerated, markVariantPublished, recentPublishedReels, resolveYoutubePrivacy, tokenHealthDue } from './channel-publish-hardening.js';
+import { abandonIdempotentRequest, assertAiCaptionHonest, beginIdempotentRequest, canonicalPostUrl, completeIdempotentRequest, contentFormat, contentIsAiGenerated, markVariantPublished, recentPublishedReels, resolveYoutubePrivacy, tokenHealthDue, uploadYoutubeFromRangeSource } from './channel-publish-hardening.js';
+import { EXPECTED_YOUTUBE_CHANNELS } from './channel-expected-accounts.js';
 
 const SUPABASE_URL = 'https://renzehysxirjilvdxacv.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
@@ -424,8 +425,15 @@ async function uploadChannelVideo(request, env, identity, subject, channelId) {
 }
 
 // YOUTUBE-PENDING-IMPORT-003 · 운영자가 맡겨 둔 영상을, 해당 사이트가 유튜브 채널을 연결하면 자동으로 올린다.
-// 원본은 허용된 GitHub 임시 media/ 브랜치(업로드 후 삭제)에서만 가져오고 에코디 저장소에는 남기지 않는다.
+// 원본은 허용된 GitHub 임시 media/ 브랜치(업로드 후 삭제)나 목록에 적은 공개 드라이브 파일에서만 가져오고 에코디 저장소에는 남기지 않는다.
 // 완료 기록은 감사기록(youtube_import_done)에 남기고, 공개 링크만 /v1/public/youtube-imports 로 보여 준다.
+// 청계면상인회 쇼츠영상공모전 입상작(2026-12-29 회장 지시). 원본은 상인회 공유 드라이브의 공개 링크 파일이고,
+// 학생 얼굴이 나오므로 「일부 공개」로 올려 상인회 홈페이지에서 재생한다. 큰 파일(대상작)은 맨 뒤에 둔다.
+const cgmaShort = (key,driveId,award,title,by) => Object.freeze({key:`cgma-shorts-2026-${key}`,subjectType:'tenant',subjectKeys:['cgma','cheonggye'],privacy:'unlisted',
+  chunked:true,expectedChannelId:EXPECTED_YOUTUBE_CHANNELS.cgma.id,
+  sourceUrl:`https://drive.usercontent.google.com/download?id=${driveId}&export=download&confirm=t`,
+  title:`${title} · ${by} | 2026 목포대 후문상권 쇼츠영상공모전 ${award}`,
+  description:`2026 목포대 후문상권 쇼츠영상공모전 ${award} 수상작입니다.\n제작: ${by}\n\n청계면상인회 입상작 모음: https://cgma.or.kr/programs/shorts-2026/\n영상의 저작권은 제작자에게 있습니다.`});
 export const PENDING_YOUTUBE_IMPORTS = Object.freeze([
   {key:'kpmc-2026-12-05-1',subjectType:'tenant',subjectKeys:['ekodichurch','ekodi-church'],privacy:'public',
     sourceUrl:'https://raw.githubusercontent.com/topmaster-joseph/ekodi-church/media/kpmc-2026-12-05/kpmc-2026-12-05-1.mp4',
@@ -435,9 +443,20 @@ export const PENDING_YOUTUBE_IMPORTS = Object.freeze([
     sourceUrl:'https://raw.githubusercontent.com/topmaster-joseph/ekodi-church/media/kpmc-2026-12-05/kpmc-2026-12-05-2.mp4',
     title:'재한 전주 미얀마 유학생 모임(KKBC) 순회 성탄찬양 · 에코디교회 2026.12.05 (2/2)',
     description:'재한 전주 미얀마 유학생 모임(KKBC) 순회 성탄찬양팀이 2026년 12월 5일 에코디교회(전남 무안군 청계면)를 방문해 함께 성탄을 찬양했습니다.\nhttps://ekodi.kr/ekodichurch/'},
+  cgmaShort('kim-yunjin','1rAe0UEwB2S-XUPJHh1gwMVWbiCkop9YS','최우수상','후문의 문을 여는 사람들','김윤진'),
+  cgmaShort('kim-yeongeun','1Hdhy--bhPT1H4zhwKa9UN4Fi7A8m_j4o','최우수상','당신의 취향을 찾을지도','김영은 외'),
+  cgmaShort('gong-uigwon','1qR0E89-7K7U0hOvhgpYZy3Jwd8m1oKoS','우수상','집은 아니어도 집밥은 있으니까','공의권 외'),
+  cgmaShort('kim-hyeonin','1ffEYZHowEWRdi-3fKzk-RCgJWPuTjO9b','우수상','커피에 빠지다','김현인 외'),
+  cgmaShort('jeong-seungwon','1mIMmkUtM-fhb1j9luZTGU3DC_OKnJ7iw','우수상','증기와 정이 피어나는 곳','정승원'),
+  cgmaShort('grand','1HstM_JUwFbFTybWLnA5ZfMnYb6seEOam','대상','새로고침','목포대 문화콘텐츠학과 학생'),
 ]);
 export function pendingImportSourceAllowed(value) {
-  try { const u = new URL(String(value||'')); return u.protocol==='https:' && u.hostname==='raw.githubusercontent.com' && /^\/topmaster-joseph\/[a-z0-9-]+\/media\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\.mp4$/.test(u.pathname); }
+  try {
+    const u = new URL(String(value||''));
+    if (u.protocol!=='https:') return false;
+    if (u.hostname==='drive.usercontent.google.com') return u.pathname==='/download' && /^\?id=[A-Za-z0-9_-]{20,60}&export=download&confirm=t$/.test(u.search);
+    return u.hostname==='raw.githubusercontent.com' && /^\/topmaster-joseph\/[a-z0-9-]+\/media\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\.mp4$/.test(u.pathname);
+  }
   catch { return false; }
 }
 async function importAuditRows(env, key) {
@@ -462,7 +481,9 @@ export async function runPendingYoutubeImports(env, items = PENDING_YOUTUBE_IMPO
       const growthSubject = {type:item.subjectType,key:item.subjectKeys[0],workspaceId:''};
       await audit(env,growthSubject,null,'youtube_import_started',JSON.stringify({key:item.key,via:'growth'}),'system:pending-import');
       try {
-        const viaGrowth = await env.MARKETING_GROWTH.uploadPendingYoutube({subjectKeys:item.subjectKeys,sourceUrl:item.sourceUrl,title:item.title,description:item.description,privacy:item.privacy});
+        // 조각 업로드 영상은 채널 확인이 있는 전용 메서드로만 보낸다. Growth가 옛 버전이면 올리지 않고 다음에 다시 시도한다.
+        const send = item.chunked ? input => env.MARKETING_GROWTH.uploadPendingYoutubeChunked(input) : input => env.MARKETING_GROWTH.uploadPendingYoutube(input);
+        const viaGrowth = await send({subjectKeys:item.subjectKeys,sourceUrl:item.sourceUrl,title:item.title,description:item.description,privacy:item.privacy,...(item.expectedChannelId?{expectedChannelId:item.expectedChannelId}:{})});
         if (viaGrowth?.status === 'uploaded' && viaGrowth.videoId) {
           await audit(env,growthSubject,null,'youtube_import_done',JSON.stringify({key:item.key,videoId:viaGrowth.videoId,url:`https://www.youtube.com/watch?v=${viaGrowth.videoId}`,privacy:item.privacy,via:'growth'}),'system:pending-import');
           results.push({key:item.key,status:'uploaded',videoId:viaGrowth.videoId});
@@ -478,6 +499,14 @@ export async function runPendingYoutubeImports(env, items = PENDING_YOUTUBE_IMPO
     try {
       const secret = await managedCredential(env,channel.credential_ref);
       if (String(secret?.externalAccountId||'') !== String(channel.external_account_id||'')) throw Object.assign(new Error('binding'),{code:'YOUTUBE_CHANNEL_BINDING_MISMATCH'});
+      if (item.expectedChannelId && String(channel.external_account_id||'') !== item.expectedChannelId) throw Object.assign(new Error('channel'),{code:'YOUTUBE_UNEXPECTED_CHANNEL'});
+      if (item.chunked) {
+        const access = await refreshYoutubeAccessToken(env,secret.refreshToken);
+        const large = await uploadYoutubeFromRangeSource({accessToken:String(access.access_token||''),sourceUrl:item.sourceUrl,metadata:{snippet:{title:item.title,description:item.description,categoryId:'22'},status:{privacyStatus:item.privacy,selfDeclaredMadeForKids:false}}});
+        await audit(env,subject,null,'youtube_import_done',JSON.stringify({key:item.key,videoId:large.id,url:`https://www.youtube.com/watch?v=${large.id}`,privacy:item.privacy}),'system:pending-import');
+        results.push({key:item.key,status:'uploaded',videoId:large.id});
+        continue;
+      }
       const source = await fetch(item.sourceUrl,{redirect:'follow'});
       if (!source.ok) throw Object.assign(new Error('source'),{code:`SOURCE_HTTP_${source.status}`});
       const bytes = new Uint8Array(await source.arrayBuffer());
