@@ -203,6 +203,9 @@ async function setRow(env, id, fields) {
 
 /** 결제 완료된 위탁 주문을 발주한다. 한 번의 cron 에서 최대 limit 건. */
 // 상시 자동발주 1건 상한(공급원가+배송비). 없거나 잘못되면 0 → 모든 상시 발주가 멈춘다(fail-closed). 최대 300,000원.
+// EKODI-MALL-ORDER-OPS-MANUAL-RETRY-001: 운영자가 확인 후 직접 누른 재발주 표시. 이 표시가 있는 실패 주문만 기준 시각 이전이어도 1회 발주한다.
+export const MANUAL_RETRY_MARK = 'EMONEY_SHORT: manual retry';
+
 export function autoOrderSince(env) {
   const v = String(env?.DOMEGGOOK_AUTO_ORDER_SINCE || '').trim();
   return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(v) && Number.isFinite(Date.parse(v)) ? v : '';
@@ -226,8 +229,8 @@ export async function placeSupplierOrders(env, fetchImpl = fetch, limit = 3) {
     FROM orders o JOIN products p ON p.id=o.product_id LEFT JOIN supplier_orders s ON s.order_id=o.id
     WHERE o.status='paid' AND p.supply_provider=? AND (s.id IS NULL OR (s.status='failed' AND s.last_error LIKE 'EMONEY_SHORT%'))
     ${pilot.length ? `AND o.id IN (${pilot.map(() => '?').join(',')})` : ''}
-    ${since ? 'AND o.paid_at >= ?' : ''}
-    ORDER BY o.paid_at LIMIT ?`).bind(PROVIDER, ...pilot, ...(since ? [since] : []), limit).all();
+    ${since ? "AND (o.paid_at >= ? OR (s.status='failed' AND s.last_error=?))" : ''}
+    ORDER BY o.paid_at LIMIT ?`).bind(PROVIDER, ...pilot, ...(since ? [since, MANUAL_RETRY_MARK] : []), limit).all();
   const rows = due.results || [];
   if (!rows.length) return { placed: 0 };
   let session;

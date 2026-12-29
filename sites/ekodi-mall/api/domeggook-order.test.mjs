@@ -512,3 +512,20 @@ test('full auto-order only takes orders paid after the enable time and refuses w
   const { readFileSync } = await import('node:fs');
   assert.match(readFileSync(new URL('./wrangler.toml', import.meta.url), 'utf8'), /^DOMEGGOOK_AUTO_ORDER_SINCE = "2026-12-14T11:45:00Z"$/m);
 });
+
+// EKODI-MALL-ORDER-OPS-MANUAL-RETRY-001
+test('an operator-confirmed retry places a pre-cutoff failed order; other pre-cutoff failures stay blocked', async () => {
+  const { MANUAL_RETRY_MARK } = await import('./domeggook-order.js');
+  for (const [mark, status, orderStatus, expected] of [
+    [MANUAL_RETRY_MARK, 'failed', 'paid', 1], ['AUTH_MEMBER_ERROR: 회원오류', 'failed', 'paid', 0],
+    ['EMONEY_SHORT: 잔액 0 < 필요 1500', 'failed', 'paid', 0], [MANUAL_RETRY_MARK, 'unknown', 'paid', 0], [MANUAL_RETRY_MARK, 'failed', 'refunded', 0]
+  ]) {
+    const { db, env } = setup({ DOMEGGOOK_AUTO_ORDER_SINCE: '2999-01-01T00:00:00Z' });
+    db.prepare("INSERT INTO supplier_orders (id,order_id,product_id,provider,item_no,quantity,status,last_error,created_at,updated_at) VALUES ('so1','ord_1','prd_1','domeggook','55501234',2,?,?,'t','t')").run(status, mark);
+    db.prepare("UPDATE orders SET status=?").run(orderStatus);
+    const log = [];
+    await placeSupplierOrders(env, supplier({}, log));
+    await placeSupplierOrders(env, supplier({}, log)); // 두 번째 실행에서 이중 발주가 없어야 한다
+    assert.equal(log.filter((x) => x.mode === 'setOrder').length, expected, `${status}/${orderStatus}/${mark}`);
+  }
+});
