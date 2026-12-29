@@ -104,10 +104,11 @@ import { localRegionModuleAdminScript } from './local-region-module-admin.js';
 import { localRegionAdminAuthScript } from './local-region-admin-auth.js';
 import { localRegionAccessAdminScript } from './local-region-access-admin.js';
 import { localRegionOperationsAdminScript } from './local-region-operations-admin.js';
-import { regionalCommerceProgramFromLocalRoute, regionalCommerceProgramFromPath, legacyCheonggyePassCanonicalPath } from './regional-commerce-program-registry.js';
+import { regionalCommerceProgramFromLocalRoute, regionalCommerceProgramFromPath, legacyCheonggyePassCanonicalPath, legacyCheonggyeCanonicalPath } from './regional-commerce-program-registry.js';
 import { regionalCommerceProgramPublicPage, regionalCommerceProgramAdminPage } from './regional-commerce-program-page.js';
 import { regionTabsScriptResponse } from './region-tabs-ui.js';
 import { cheonggyePublicHoldResponse } from './region-publication-hold.js';
+import { localNewsScript, localNewsAdminScript } from './local-news-ui.js';
 import { cgpassPublicResponse } from './cgpass-public-page.js';
 import { closedStoreHoldResponse } from './closed-store-hold.js';
 import { cheonggyePassVendorIntakeScript } from './cheonggyepass-vendor-intake-ui.js';
@@ -762,7 +763,7 @@ async function routePlatform(request,env,ctx){
     // need the shared authenticated tenant-admin shell. The region/lab public
     // roots and all other dedicated admin pages keep their canonical owners.
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&
-      (url.pathname==='/cheonggye/admin/services'||url.pathname==='/cheonggye/admin/services/'||
+      (url.pathname==='/cgconnect/admin/services'||url.pathname==='/cgconnect/admin/services/'||
        url.pathname==='/ekodilab/admin/services'||url.pathname==='/ekodilab/admin/services/')){
       return injectEkodiShell(workspaceAdminPage(url.pathname),'space','admin');
     }
@@ -800,18 +801,20 @@ async function routePlatform(request,env,ctx){
       const previewResponse=handlePreviewRequest(request);if(previewResponse)return previewResponse;
       if(['GET','HEAD'].includes(request.method)&&isInsurancePublicPath(url.pathname))return routeInsurancePublic(request,env);
       if(request.method==='GET'){
-        if(url.pathname==='/cheonggye/region-tabs-ui.js')return regionTabsScriptResponse();
-        if(url.pathname==='/cheonggye/local-region-admin-auth.js')return localRegionAdminAuthScript();
-        if(url.pathname==='/cheonggye/local-region-access-admin.js')return localRegionAccessAdminScript();
-        if(url.pathname==='/cheonggye/local-region-operations-admin.js')return localRegionOperationsAdminScript();
-        if(url.pathname==='/cheonggye/local-region-forest-public.js')return localRegionForestPublicScript();
-        if(url.pathname==='/cheonggye/local-region-forest-leaflet.js'||url.pathname==='/cheonggye/local-region-forest-leaflet.css')return localRegionForestLeafletAsset(url.pathname.endsWith('.css')?'css':'js');
-        if(url.pathname==='/cheonggye/local-region-forest-admin.js')return localRegionForestAdminScript();
+        if(url.pathname==='/cgconnect/region-tabs-ui.js')return regionTabsScriptResponse();
+        if(url.pathname==='/cgconnect/local-region-admin-auth.js')return localRegionAdminAuthScript();
+        if(url.pathname==='/cgconnect/local-region-access-admin.js')return localRegionAccessAdminScript();
+        if(url.pathname==='/cgconnect/local-region-operations-admin.js')return localRegionOperationsAdminScript();
+        if(url.pathname==='/cgconnect/local-region-forest-public.js')return localRegionForestPublicScript();
+        if(url.pathname==='/cgconnect/local-region-forest-leaflet.js'||url.pathname==='/cgconnect/local-region-forest-leaflet.css')return localRegionForestLeafletAsset(url.pathname.endsWith('.css')?'css':'js');
+        if(url.pathname==='/cgconnect/local-region-forest-admin.js')return localRegionForestAdminScript();
         if(url.pathname===CADASTRE_FRAME_PATH)return localRegionForestCadastreFrame();
         if(url.pathname===CADASTRE_FRAME_SCRIPT_PATH)return localRegionForestCadastreFrameScript();
-        if(url.pathname==='/cheonggye/local-region-module-public.js')return localRegionModulePublicScript();
-        if(url.pathname==='/cheonggye/local-region-module-admin.js')return localRegionModuleAdminScript();
-        if(url.pathname==='/cheonggye/cheonggyepass-vendor-intake-ui.js')return cheonggyePassVendorIntakeScript();
+        if(url.pathname==='/cgconnect/local-news.js')return localNewsScript();
+        if(url.pathname==='/cgconnect/local-news-admin.js')return localNewsAdminScript();
+        if(url.pathname==='/cgconnect/local-region-module-public.js')return localRegionModulePublicScript();
+        if(url.pathname==='/cgconnect/local-region-module-admin.js')return localRegionModuleAdminScript();
+        if(url.pathname==='/cgconnect/cheonggyepass-vendor-intake-ui.js')return cheonggyePassVendorIntakeScript();
         if(url.pathname==='/tenant-admin-command-home.css')return tenantAdminCommandHomeCss();
         if(url.pathname==='/tenant-admin-command-home.js')return tenantAdminCommandHomeScript();
         if(['/store-admin.css','/jadam-admin.css','/pizzamaru-admin.css','/yogurt-admin.css'].includes(url.pathname))return storeAdminCss();
@@ -849,7 +852,7 @@ async function routePlatform(request,env,ctx){
         if(['GET','HEAD'].includes(request.method)&&isEkodiBizRefundPolicyPath(url.pathname))return ekodiBizRefundPolicyResponse({head:request.method==='HEAD'});
         {const homepageRoute=ekodiBizHomepageRoute(request,url);if(homepageRoute)return homepageRoute;}
         {const tradeProduct=tradeProductPublicRoute(url.pathname);if(tradeProduct)return injectEkodiTenantReadability(tradeProductPublicPage(tradeProduct));}
-        if(/^\/cheonggye\/admin\/publishing\/?$/i.test(url.pathname))return injectEkodiShell(workspaceAdminPage(url.pathname),'space','admin');
+        if(/^\/cgconnect\/admin\/publishing\/?$/i.test(url.pathname))return injectEkodiShell(workspaceAdminPage(url.pathname),'space','admin');
         if(url.pathname==='/ekodi-church'||url.pathname.startsWith('/ekodi-church/')){const target=new URL(request.url);target.pathname=url.pathname.replace(/^\/ekodi-church(?=\/|$)/i,'/ekodichurch');return new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'no-store','x-content-type-options':'nosniff'}});}
         if(url.pathname==='/site-admin-bootstrap.js')return siteAdminBootstrapScript();
         if(url.pathname==='/admin/people/script')return personAuthorityScript();
@@ -992,6 +995,11 @@ const ekodiSharedSiteEntry=withChapelLive({
     // Owner-directed private freeze takes precedence over publication DB toggles and public routing.
     const regionPrivateHold=cheonggyePublicHoldResponse(request);
     if(regionPrivateHold)return finalize(regionPrivateHold);
+    const movedRegionPath=resolvedHost(request,env)===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)?legacyCheonggyeCanonicalPath(incomingUrl.pathname):'';
+    if(movedRegionPath){
+      const target=new URL(request.url);target.pathname=movedRegionPath;
+      return finalize(new Response(null,{status:308,headers:{location:target.toString(),'cache-control':'no-store','x-content-type-options':'nosniff','x-ekodi-route':movedRegionPath.startsWith('/cgpass')?'cgpass-legacy-handoff':'cgconnect-legacy-handoff'}}));
+    }
     const closedStoreHold=resolvedHost(request,env)===PUBLIC_HOST?closedStoreHoldResponse(request):null;
     if(closedStoreHold)return finalize(closedStoreHold);
     if(incomingUrl.pathname===RELEASE_ATTESTATION_PATH&&['GET','HEAD'].includes(request.method)){

@@ -13,7 +13,7 @@ test('canonical CGMA path matches only survey subtree',()=>{
   assert.equal(isCgmaAiEducationPath('/cgma/ai-education'),true);
   assert.equal(isCgmaAiEducationPath('/cgma/ai-education/'),true);
   assert.equal(isCgmaAiEducationPath('/cgma/ai-education-other'),false);
-  assert.equal(isCgmaAiEducationPath('/cheonggye/ai-education/'),false);
+  assert.equal(isCgmaAiEducationPath('/cgconnect/ai-education/'),false);
 });
 
 test('Shared Site never serves a survey: every survey path fails closed with no-store',async()=>{

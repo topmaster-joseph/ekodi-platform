@@ -36,18 +36,18 @@ test('마이페이지 대상: 모든 사이트(새 사이트 기본 있음), 사
     'stats', 'trend', 'admission', 'history', 'policy', 'pillars', 'cabinet', 'proposal', 'print', 'mall', 'ekodimall', 'funding', 'experience', 'travel',
     'volunteer', 'developer', 'qtin', 'gongbang']) assert.equal(siteHasMyPage(every), true, every);
   // 남은 제외는 사이트가 아닌 주소(통합 계정 화면·별칭·비공개)뿐.
-  assert.deepEqual(Object.keys(SITE_MYPAGE_EXCLUDED).sort(), ['cheonggye', 'ekodibooks', 'marketing', 'media', 'meet', 'my', 'org', 'pay', 'shop', 'space', 'stores']);
+  assert.deepEqual(Object.keys(SITE_MYPAGE_EXCLUDED).sort(), ['cheonggye', 'cgconnect', 'ekodibooks', 'marketing', 'media', 'meet', 'my', 'org', 'pay', 'shop', 'space', 'stores']);
   for (const no of [...Object.keys(SITE_MYPAGE_EXCLUDED), 'cheonggye-local', '']) assert.equal(siteHasMyPage(no), false, no);
 });
 
 test('로그인 이름이 가는 곳: 그 사이트 마이페이지, 자체 화면이 있으면 그 화면, 사이트가 아닌 주소는 통합 계정 화면(/my/)', () => {
   assert.equal(siteMyPageUrl('hub', '/hub'), '/hub?view=my');
-  assert.equal(siteMyPageUrl('cheonggye-local', '/cheonggye'), '/my/');
+  assert.equal(siteMyPageUrl('cheonggye-local', '/cgconnect'), '/my/');
   assert.equal(siteMyPageUrl('trade', '/trade'), '/trade?view=my');
   assert.equal(siteMyPageUrl('invest', '/invest'), '/invest/my/', '에코디투자 자체 화면');
   assert.equal(siteMyPageUrl('mnubiz', '/mnubiz'), '/mnubiz/?view=my');
   assert.equal(siteMyPageUrl('guro', '/guro'), '/guro/?view=my');
-  for (const no of ['https://ekodi.kr/cheonggye/?view=my', 'https://ekodi.kr/pay/?view=my', 'https://ekodi.kr/my/?view=my']) assert.equal(siteMyPageTabsForUrl(no), false, no);
+  for (const no of ['https://ekodi.kr/cgconnect/?view=my', 'https://ekodi.kr/pay/?view=my', 'https://ekodi.kr/my/?view=my']) assert.equal(siteMyPageTabsForUrl(no), false, no);
   for (const ok of ['https://ekodi.kr/hub?view=my', 'https://ekodi.kr/print/?view=my', 'https://ekodi.kr/invest/my/', 'https://ekodi.kr/bible/?view=my', 'https://ekodi.kr/guro/?view=my', 'https://ekodi.kr/mokpo-presbytery/?view=my', 'https://ekodi.kr/singles/my/']) assert.equal(siteMyPageTabsForUrl(ok), true, ok);
 });
 

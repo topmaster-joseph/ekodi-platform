@@ -19,8 +19,8 @@ test('Cheonggye Pass may use an external provider without provider ownership of 
   assert.equal(contract.credentials,'server-side-vault-only');
   assert.equal(contract.publicPath,'/cgpass');
   assert.equal(contract.adminPath,'/cgpass/admin');
-  assert.equal(raw.regionalEntryPath,'/cheonggye/pass');
-  assert.equal(raw.regionalAdminEntryPath,'/cheonggye/admin/pass');
+  assert.equal(raw.regionalEntryPath,'/cgconnect/pass');
+  assert.equal(raw.regionalAdminEntryPath,'/cgconnect/admin/pass');
   assert.equal(raw.initialOperatorId,'cgma');
   assert.equal(raw.rules.providerMayOwnRegionalIdentity,false);
   assert.equal(raw.rules.financialExecutionEnabledBeforeProviderApproval,false);

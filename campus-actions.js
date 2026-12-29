@@ -583,7 +583,7 @@
     { id: 'ekodimall', publicPath: '/ekodimall', adminPath: '/ekodimall/admin', hubPath: '/ekodimall/?view=my&tab=site', siteType: 'store' },
     { id: 'ekodibooks', publicPath: '/books', adminPath: '/books/admin', siteType: 'brand' },
     { id: 'funding', publicPath: '/funding', adminPath: '/funding/admin', hubPath: '/funding/?view=my&tab=site', siteType: 'org' },
-    { id: 'cheonggye-local', publicPath: '/cheonggye', adminPath: '/cheonggye/admin', hubPath: '/cheonggye/?view=my&tab=site', siteType: 'org' },
+    { id: 'cheonggye-local', publicPath: '/cgconnect', adminPath: '/cgconnect/admin', hubPath: '/cgconnect/?view=my&tab=site', siteType: 'org' },
     { id: 'cgma', publicPath: '/cgma', adminPath: '/cgma/admin', siteType: 'org', hubPath: '/cgma/my/?tab=site' },
     { id: 'cmpmyi', publicPath: '/cmpmyi', adminPath: '/cmpmyi/admin', hubPath: '/cmpmyi/?view=my&tab=site', siteType: 'store' },
     { id: 'jadam', publicPath: '/jadam', adminPath: '/jadam/admin', siteType: 'store' },

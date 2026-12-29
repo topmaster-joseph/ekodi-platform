@@ -6,7 +6,7 @@ export const NOTIFICATION_TOPICS = Object.freeze({
   mall:'에코디몰', seonammedi:'서남권 국립의대'
 });
 export const NOTIFICATION_TOPIC_PATHS = Object.freeze({
-  church:'/ekodichurch', mission:'/ekodimission', community:'/cheonggye',
+  church:'/ekodichurch', mission:'/ekodimission', community:'/cgconnect',
   education:'/edu', books:'/ekodibooks', mall:'/ekodimall',
   seonammedi:'/seonammedi'
 });

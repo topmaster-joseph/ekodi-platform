@@ -1,7 +1,7 @@
 function clientMain(){
   const root=document.documentElement;
   const path=location.pathname.replace(/\/+$/,'');
-  if(root.dataset.ekodiRegionSurface!=='admin'||path!=='/cheonggye/admin')return;
+  if(root.dataset.ekodiRegionSurface!=='admin'||path!=='/cgconnect/admin')return;
   const host=document.querySelector('[data-region-operations-ledger]');
   if(!host)return;
   const token=()=>sessionStorage.getItem('ekodi-auth-token')||(()=>{try{return JSON.parse(sessionStorage.getItem('ekodi-region-admin-session')||'null')?.accessToken||''}catch{return''}})();

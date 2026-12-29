@@ -181,6 +181,7 @@ on:
       - 'scripts/validate-platform-security-policy.mjs'
       - 'test/platform-security-policy.test.mjs'
       - 'local-region-registry.js'
+      - 'local-news-*.js'
       - 'local-region-page.js'
       - 'local-region-access-admin.js'
       - 'local-region-admin-auth.js'

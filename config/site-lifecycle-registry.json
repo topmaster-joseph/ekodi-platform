@@ -93,7 +93,7 @@
       "name": "청계잇다",
       "ownerKind": "region",
       "class": "workspace_user_site",
-      "canonicalUrl": "https://ekodi.kr/cheonggye",
+      "canonicalUrl": "https://ekodi.kr/cgconnect",
       "migrationState": "additive",
       "runtime": "shared-site-local-region",
       "action": "create_region_preserve_connected_organizations",

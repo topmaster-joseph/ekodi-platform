@@ -429,6 +429,22 @@
         "rollbackVerify": false
       },
       {
+        "url": "https://ekodi.kr/api/local-operations/cheonggye/news",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "\"categories\"",
+          "\"items\"",
+          "\"channels\""
+        ],
+        "headerExpect": [
+          "x-content-type-options: nosniff"
+        ],
+        "rollbackVerify": false
+      },
+      {
         "url": "https://ekodi.kr/api/local-operations/cheonggye/modules/events",
         "statuses": [
           200

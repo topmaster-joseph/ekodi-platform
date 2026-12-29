@@ -127,7 +127,7 @@ function safeReturn(raw){
     const checkinReturn=config.kind==='portal'&&target.origin==='https://ekodi.kr'&&(target.pathname==='/checkin'||target.pathname.startsWith('/checkin/'));
     // Regional admin workspaces (청계잇다·청계패스) send site=portal&direct=1 and must come back
     // to the admin page that asked for login, not the EKODI home (owner report 2026-12-08).
-    const regionAdminReturn=config.kind==='portal'&&target.origin==='https://ekodi.kr'&&['/cheonggye/admin','/cgpass/admin'].some(root=>target.pathname===root||target.pathname.startsWith(root+'/'));
+    const regionAdminReturn=config.kind==='portal'&&target.origin==='https://ekodi.kr'&&['/cgconnect/admin','/cgpass/admin'].some(root=>target.pathname===root||target.pathname.startsWith(root+'/'));
     // AUTH-RETURN-PREVIOUS-PAGE-001 (2026-12-19 소유자 지시): 모든 사이트는 로그인 후 에코디 첫화면·마이에코디가 아니라 직전 페이지로 돌아간다.
     // 따로 정해진 영역이 없는 로그인(portal — 경영동문회·목포노회·매장 등 등록되지 않은 사이트, 링크에 site가 없던 로그인)은 같은 출처
     // 에코디 화면이면 그 화면으로 돌아간다. 로그인 화면(/auth)·플랫폼 관리 콘솔(/admin, 자체 관리자 로그인)·내부 주소는 제외.

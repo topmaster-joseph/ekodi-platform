@@ -24,7 +24,7 @@ const TENANT_PATH_ALIASES=Object.freeze({
   ekoditrade:'/ekodibiz/trade',
   'ekodi-cafe':'/cafe',
   cgma:'/cgma',
-  cheonggye:'/cheonggye',
+  cheonggye:'/cgconnect',
   'cheonggye-pass':'/cgpass',
   yogurtpurple:'/yogurt',
 });
@@ -40,7 +40,7 @@ const SPECIAL_SITES=Object.freeze([
   Object.freeze({id:'cheonggye-pass',workspaceId:'cheonggye-pass',name:'청계패스',
     canonicalUrl:'https://ekodi.kr/cgpass/',canonicalPath:'/cgpass',
     adminUrl:'https://ekodi.kr/cgpass/admin/',tenantSlug:'cheonggye-pass',authoritySiteKey:'cheonggye-pass'}),
-  Object.freeze({id:'cheonggye',workspaceId:'cheonggye',name:'청계잇다',canonicalUrl:'https://ekodi.kr/cheonggye/',canonicalPath:'/cheonggye',adminUrl:'https://ekodi.kr/cheonggye/admin/',authoritySiteKey:'cheonggye'}),
+  Object.freeze({id:'cheonggye',workspaceId:'cheonggye',name:'청계잇다',canonicalUrl:'https://ekodi.kr/cgconnect/',canonicalPath:'/cgconnect',adminUrl:'https://ekodi.kr/cgconnect/admin/',authoritySiteKey:'cheonggye'}),
   Object.freeze({id:'cgma',workspaceId:'cgma',name:'청계면상인회',canonicalUrl:'https://ekodi.kr/cgma/',canonicalPath:'/cgma',adminUrl:'https://ekodi.kr/cgma/admin/',aliases:['cgma.or.kr','www.cgma.or.kr'],authoritySiteKey:'cgma',tenantSlug:'cheonggye'}),
 ]);
 

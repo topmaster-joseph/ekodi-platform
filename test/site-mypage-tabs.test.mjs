@@ -155,7 +155,7 @@ test('헤더 확인(view 없음)은 가볍게: 역할·전체관리 메뉴를 �
 
 test('모든 사이트 마이페이지에 탭 스크립트를 붙인다(관리자·인증·API·통합 화면 제외), CSP 는 그 파일만 연다', () => {
   for (const ok of ['https://ekodi.kr/ekodichurch/my/', 'https://ekodi.kr/singles/mypage', 'https://ekodi.kr/singles/?view=my', 'https://ekodi.kr/mnubiz/members?view=my']) assert.equal(siteMyPageTabsForUrl(ok), true, ok);
-  for (const no of ['https://ekodi.kr/cheonggye/?view=my', 'https://ekodi.kr/gongbang/', 'https://ekodi.kr/admin/?view=my', 'https://ekodi.kr/gongbang/admin?view=my', 'https://ekodi.kr/my/?view=my', 'https://ekodi.kr/auth/?view=my', 'https://evil.example/gongbang/?view=my', 'https://ekodi.kr/?view=my']) assert.equal(siteMyPageTabsForUrl(no), false, no);
+  for (const no of ['https://ekodi.kr/cgconnect/?view=my', 'https://ekodi.kr/gongbang/', 'https://ekodi.kr/admin/?view=my', 'https://ekodi.kr/gongbang/admin?view=my', 'https://ekodi.kr/my/?view=my', 'https://ekodi.kr/auth/?view=my', 'https://evil.example/gongbang/?view=my', 'https://ekodi.kr/?view=my']) assert.equal(siteMyPageTabsForUrl(no), false, no);
   const csp = allowScriptInCsp(allowScriptInCsp("default-src 'none'; script-src https://cdn.example"), '/shell/site-mypage.js');
   assert.match(csp, /https:\/\/ekodi\.kr\/shell\/site-member-menu\.js/);
   assert.match(csp, /https:\/\/ekodi\.kr\/shell\/site-mypage\.js/);

@@ -15,10 +15,10 @@ test('registered workspace sites are represented once plus existing independent 
   assert.equal(new Set(entries.map(item=>item.slug)).size,15); // +raonsiuteo (2026-12-13, #10907 revived)
   for(const item of lifecycle.existingWorkspaceSites.filter(site=>site.lifecycleState!=='retired'&&site.visibility!=='archive-only')){
     const canonical=new URL(item.canonicalUrl);
-    const slug=canonical.pathname.slice(1);
+    const segment=canonical.pathname.slice(1),slug=segment==='cgconnect'?'cheonggye':segment;
     const exact=entries.find(entry=>entry.slug===slug);
     assert.ok(exact,'site omitted: '+slug);
-    assert.equal(exact.path,'/'+slug+'/admin/services');
+    assert.equal(exact.path,'/'+segment+'/admin/services');
     assert.ok(isWorkspaceAdminPathShape(exact.path)||['cheonggye','ekodilab','gongbang'].includes(slug),'admin route unsupported: '+slug); // gongbang: /gongbang/admin/* → staff desk /gongbang/my/
   }
   for(const slug of ['ekodimall','ekodimission'])assert.ok(entries.some(s=>s.slug===slug));
@@ -26,13 +26,13 @@ test('registered workspace sites are represented once plus existing independent 
 });
 
 test('dedicated region/lab public owners remain unchanged while only settings pages hand off',()=>{
-  assert.equal(workspaceRouteFromPublicPath('/cheonggye')?.slug,'cheonggye');
+  assert.equal(workspaceRouteFromPublicPath('/cgconnect')?.slug,'cheonggye');
   assert.equal(workspaceRouteFromPublicPath('/ekodilab'),null);
-  assert.equal(isWorkspaceAdminPathShape('/cheonggye/admin/services'),true);
+  assert.equal(isWorkspaceAdminPathShape('/cgconnect/admin/services'),true);
   assert.equal(isWorkspaceAdminPathShape('/ekodilab/admin/services'),false);
   assert.equal(isWorkspaceAdminPathShape('/admin/services'),false);
   assert.match(router,/SITE-AI-TOOLS-ADMIN-ROUTE-001/);
-  for(const slug of ['cheonggye','ekodilab']){
+  for(const slug of ['cgconnect','ekodilab']){
     assert.ok(router.includes("url.pathname==='/"+slug+"/admin/services'"));
   }
   assert.ok(router.indexOf('SITE-AI-TOOLS-ADMIN-ROUTE-001')<router.indexOf('const canonical=await routeCanonicalSurface'));

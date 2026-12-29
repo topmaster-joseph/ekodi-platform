@@ -82,7 +82,7 @@ async function audit(){
     ['cafe','https://ekodi.kr/ekodicafe',true],
     ['bbqcg-registry','https://ekodi.kr/bbqcg',true],
     ['pizzamaru-registry','https://ekodi.kr/pizzamaru',true],
-    ['cheonggye-registry','https://ekodi.kr/cheonggye',true],
+    ['cheonggye-registry','https://ekodi.kr/cgconnect',true],
     ['cgma-registry','https://ekodi.kr/cgma',true],
     ['mnubiz-registry','https://ekodi.kr/mnubiz',true],
     ['raonsiuteo-registry','https://ekodi.kr/raonsiuteo',true],
@@ -122,7 +122,7 @@ async function audit(){
     get('https://ekodi.kr/cgma'),
     get('https://ekodi.kr/cgma/market-ai'),
     get('https://ekodi.kr/cgma/admin'),
-    get('https://ekodi.kr/cheonggye'),
+    get('https://ekodi.kr/cgconnect'),
   ]);
   http(cgmaRoot,'cgma-root',errors);
   need(cgmaRoot,'cgma-root','청계면상인회',errors);

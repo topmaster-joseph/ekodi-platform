@@ -1,4 +1,5 @@
 import { cheonggyePublicApiHoldResponse } from './region-publication-hold.js';
+import { handleLocalNews } from './local-news-api.js';
 import { localRegionBySlug } from './local-region-registry.js';
 import { resolveRegionalAccess } from './regional-access-control.js';
 import { TENANT_ADMIN_CAPABILITIES } from './tenant-admin-policy.js';
@@ -857,6 +858,15 @@ export async function handleLocalRegionOperations(request,env){
   const publicHold=cheonggyePublicApiHoldResponse(request);
   if(publicHold)return publicHold;
   const url=new URL(request.url);
+  const newsMatch=url.pathname.match(/^\/api\/local-operations\/cheonggye\/news(?:\/(submit|admin|actions))?$/);
+  if(newsMatch){
+    if(!env?.DB)return json(request,{error:'잠시 뒤 다시 시도해 주세요.'},503);
+    return handleLocalNews(request,env,newsMatch[1]||'',{json,sameOrigin:sameOriginForWrite,access:async()=>{
+      const access=await resolveRegionalAccess(request,env,'cheonggye-local');
+      if(!access.ok||!canOperateModuleContent(access,'news'))throw Object.assign(new Error('지역소식 관리 권한이 없습니다.'),{status:access.ok?403:access.status||403});
+      return access;
+    }});
+  }
   const moduleMatch=url.pathname.match(/^\/api\/local-operations\/([a-z0-9-]+)\/modules\/([a-z0-9-]+)(?:\/(admin|actions))?$/);
   if(moduleMatch){
     if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{'access-control-allow-origin':'https://ekodi.kr','access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,POST,OPTIONS','cache-control':'no-store'}});

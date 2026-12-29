@@ -51,8 +51,8 @@ test('unrelated Pay legacy stable rollback stays strictly protected; never disab
 test('Cheonggye Pass rollback and script canaries remain intact while Control manifest changes',async()=>{
   const manifest=JSON.parse(await read('deploy/manifests/shared-site.worker.json'));
   for(const url of [
-    'https://ekodi.kr/cheonggye/local-region-admin-auth.js',
-    'https://ekodi.kr/cheonggye/cheonggyepass-vendor-intake-ui.js',
+    'https://ekodi.kr/cgconnect/local-region-admin-auth.js',
+    'https://ekodi.kr/cgconnect/cheonggyepass-vendor-intake-ui.js',
   ]){
     const p=manifest.worker.requests.find(r=>r.url===url);
     assert.ok(p,url);

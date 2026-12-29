@@ -26,8 +26,8 @@ test('Cheonggye forces every registered subservice to declare a complete executi
     assert.ok(module.routeSegment);
     assert.ok(module.label);
     assert.ok(module.summary);
-    assert.equal(module.publicPath,'/cheonggye/'+module.routeSegment);
-    assert.equal(module.adminPath,'/cheonggye/admin/'+module.routeSegment);
+    assert.equal(module.publicPath,'/cgconnect/'+module.routeSegment);
+    assert.equal(module.adminPath,'/cgconnect/admin/'+module.routeSegment);
     assert.equal(module.dataOwner,'regional-platform');
     assert.ok(module.sourcePolicy);
     assert.ok(module.operatorIds.includes(module.leadOperatorId));
@@ -85,7 +85,7 @@ test('generic Cheonggye public subservices stay user-facing while admin retains 
 });
 
 test('unregistered Cheonggye subservice paths fail closed instead of falling back to the regional home',async()=>{
-  const response=localRegionNotFoundPage(region,{path:'/cheonggye/not-registered'});
+  const response=localRegionNotFoundPage(region,{path:'/cgconnect/not-registered'});
   assert.equal(response.status,404);
   assert.equal(response.headers.get('x-ekodi-route'),'local-region-not-found');
   assert.match(await response.text(),/등록되지 않은 지역 경로/);

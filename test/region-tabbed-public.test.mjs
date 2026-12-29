@@ -33,7 +33,7 @@ function simulateTabs(html,prefix,initialHash='',expectedCount=4){
     listeners:{},
     addEventListener(name,fn){this.listeners[name]=fn},
   };
-  assert.match(html,/<script src="\/cheonggye\/region-tabs-ui\.js" defer><\/script>/);
+  assert.match(html,/<script src="\/cgconnect\/region-tabs-ui\.js" defer><\/script>/);
   runInNewContext(regionTabsClientScript(),{document,window});
   return {tabs,panelById,window};
 }
@@ -47,10 +47,10 @@ test('Cheonggye exposes each registered public module and no dangling homepage a
   assert.doesNotMatch(html,/숲 프로젝트|국민의숲/);
   assert.ok(html.includes('href="/cgpass/sponsor"'));
   assert.ok(html.includes('href="/cgma"'));
-  assert.ok(html.includes('href="/cheonggye/directory"'));
+  assert.ok(html.includes('href="/cgconnect/directory"'));
   assert.doesNotMatch(html,/href="#(?:proposal|commerce|events|jobs|neighborhood)"/);
   assert.doesNotMatch(html,/directory#campus/);
-  assert.equal((html.match(/role="tabpanel"/g)||[]).length,4);
+  assert.equal((html.match(/class="region-panel" role="tabpanel"/g)||[]).length,4);
   assert.match(html,/max-width:680px/);
   assert.match(html,/max-width:390px/);
   assert.equal((html.match(/data-region-subnav/g)||[]).length,4);
@@ -80,10 +80,10 @@ test('CGPASS public tabs keep unlaunched benefits honest, and link to real regio
   const html=await regionalCommerceProgramPublicPage(region,pass).text();
   for(const name of ['참여점포','쿠폰·할인','포인트','상품권','이용 안내'])assert.ok(html.includes(name));
   assert.match(html,/서비스 준비 중/);
-  assert.match(html,/href="\/cheonggye\/commerce"/);
-  assert.match(html,/href="\/cheonggye"/);
+  assert.match(html,/href="\/cgconnect\/commerce"/);
+  assert.match(html,/href="\/cgconnect"/);
   assert.match(html,/href="\/cgma"/);
-  assert.doesNotMatch(html,/\/cheonggye\/admin/);
+  assert.doesNotMatch(html,/\/cgconnect\/admin/);
   assert.doesNotMatch(html,/결제하기|포인트 사용하기|쿠폰 발급하기/);
   const {tabs,panelById}=simulateTabs(html,'pass','#pass-tab-guide',5);
   assert.equal(tabs[4].attrs['aria-selected'],'true');

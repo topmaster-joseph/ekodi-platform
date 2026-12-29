@@ -66,8 +66,8 @@ test('shared router serves both regional module content client assets',async()=>
   const router=await read('platform-router-entry-worker.js');
   assert.match(router,/localRegionModulePublicScript/);
   assert.match(router,/localRegionModuleAdminScript/);
-  assert.match(router,/\/cheonggye\/local-region-module-public\.js/);
-  assert.match(router,/\/cheonggye\/local-region-module-admin\.js/);
+  assert.match(router,/\/cgconnect\/local-region-module-public\.js/);
+  assert.match(router,/\/cgconnect\/local-region-module-admin\.js/);
 });
 
 test('deployment manifests probe all generic module pages and content APIs',async()=>{

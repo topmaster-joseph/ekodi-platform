@@ -143,7 +143,7 @@ function clientMain(){
       const frame=document.createElement('iframe');
       frame.setAttribute('sandbox','allow-scripts');frame.setAttribute('aria-hidden','true');frame.title='브이월드 지적 조회';
       frame.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0.01;pointer-events:none';
-      frame.src='/cheonggye/local-region-forest-cadastre-frame';
+      frame.src='/cgconnect/local-region-forest-cadastre-frame';
       const today=new Date().toISOString().slice(0,10);
       let saved=0,skipped=0,failed=0;const pending=[];
       await new Promise(resolve=>{

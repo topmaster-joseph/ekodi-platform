@@ -1,10 +1,12 @@
 import { renderEkodiUserFooter } from './config/user-footer.js';
 import { renderRegionTabsScript } from './region-tabs-ui.js';
+import { newsSection, newsAdminSection, newsCategoryForModule } from './local-news-ui.js';
 import { isCheonggyeUnreleasedPublicPath } from './region-publication-hold.js';
 
 function esc(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}
 
 const MODULE_PRESENTATION=Object.freeze({
+  news:{name:'지역소식',tag:'소식',desc:'대학·공공기관·상가 소식 모아보기',audiences:'resident student merchant organization'},
   directory:{name:'기관·단체',tag:'연결',desc:'지역 기관·단체·대학과 생활정보 찾기',audiences:'resident student merchant organization'},
   commerce:{name:'상권·상점',tag:'상권',desc:'지역 상점과 상권 공개정보',audiences:'resident student merchant'},
   'commerce-pass':{name:'청계패스',tag:'혜택',desc:'청계 매장에서 바로 쓰는 할인쿠폰',audiences:'resident student merchant'},
@@ -17,8 +19,8 @@ const MODULE_PRESENTATION=Object.freeze({
 });
 
 const EXPERIENCE_LINKS=Object.freeze({
-  neighborhood:{id:'neighborhood',name:'우리동네',tag:'생활',desc:'지역 소식과 생활정보',audiences:'resident student merchant organization',href:'/cheonggye/directory'},
-  campus:{id:'campus',name:'목포대 × 청계',tag:'대학',desc:'대학과 지역의 프로그램·상권·일자리 연결',audiences:'student resident merchant organization',href:'/cheonggye/directory'},
+  neighborhood:{id:'neighborhood',name:'우리동네',tag:'생활',desc:'지역 소식과 생활정보',audiences:'resident student merchant organization',href:'/cgconnect/news'},
+  campus:{id:'campus',name:'목포대 × 청계',tag:'대학',desc:'대학과 지역의 프로그램·상권·일자리 연결',audiences:'student resident merchant organization',href:'/cgconnect/news#news-campus'},
 });
 
 function publicLinks(region){
@@ -124,17 +126,17 @@ main{color:var(--ink)}a{color:inherit}
 }
 
 function publicHeader(region){
-  return `<header class="site-header"><div class="site-header__inner"><a class="site-brand" href="/cheonggye" aria-label="${esc(region.brand)} 홈"><span class="site-brand__mark">청계</span><span class="site-brand__text">${esc(region.brand)}</span></a><nav class="site-nav" aria-label="청계잇다 주요 메뉴"><a href="#regional-tabs">지역정보</a><a href="/cgpass">청계패스</a><a href="/cheonggye/proposals">참여·제안</a><a href="/cgpass/sponsor">예산 참여</a></nav></div></header>`;
+  return `<header class="site-header"><div class="site-header__inner"><a class="site-brand" href="/cgconnect" aria-label="${esc(region.brand)} 홈"><span class="site-brand__mark">청계</span><span class="site-brand__text">${esc(region.brand)}</span></a><nav class="site-nav" aria-label="청계잇다 주요 메뉴"><a href="/cgconnect#news">지역소식</a><a href="/cgpass">청계패스</a><a href="/cgconnect/proposals">참여·제안</a><a href="/cgpass/sponsor">예산 참여</a></nav></div></header>`;
 }
 
 function adminHeader(region){
-  return `<header class="site-header admin-header"><div class="site-header__inner"><a class="site-brand" href="/cheonggye/admin" aria-label="${esc(region.brand)} 관리자 홈"><span class="site-brand__mark">관리</span><span class="site-brand__text">${esc(region.brand)} 관리자</span></a><nav class="site-nav" aria-label="청계잇다 관리자 메뉴"><a href="/cheonggye/admin">통합현황</a><a href="/cheonggye/admin#operations" data-region-capability="tenant.operations.manage">운영권</a><a href="/cgpass/admin">청계패스</a><a href="/cheonggye/admin/forest">국민의숲</a><a href="/cheonggye/admin/access" data-region-capability="tenant.access.manage">사용자·권한</a><a href="/cgma/admin">상인회 관리</a><a class="site-nav__public" href="/cheonggye">사용자 화면</a></nav></div></header>`;
+  return `<header class="site-header admin-header"><div class="site-header__inner"><a class="site-brand" href="/cgconnect/admin" aria-label="${esc(region.brand)} 관리자 홈"><span class="site-brand__mark">관리</span><span class="site-brand__text">${esc(region.brand)} 관리자</span></a><nav class="site-nav" aria-label="청계잇다 관리자 메뉴"><a href="/cgconnect/admin">통합현황</a><a href="/cgconnect/admin#operations" data-region-capability="tenant.operations.manage">운영권</a><a href="/cgpass/admin">청계패스</a><a href="/cgconnect/admin/forest">국민의숲</a><a href="/cgconnect/admin/access" data-region-capability="tenant.access.manage">사용자·권한</a><a href="/cgma/admin">상인회 관리</a><a class="site-nav__public" href="/cgconnect">사용자 화면</a></nav></div></header>`;
 }
 
 function document(region,title,body,admin=false,canonicalPath=null){
   const surface=admin?'admin':'public';
   const authAttrs=admin?' data-region-auth-pending="1"':'';
-  const scripts=admin?'<script src="/cheonggye/local-region-admin-auth.js" defer></script>':'';
+  const scripts=admin?'<script src="/cgconnect/local-region-admin-auth.js" defer></script>':'';
   const chrome=admin?adminHeader(region):publicHeader(region);
   const footer=admin?'':renderEkodiUserFooter();
   const path=admin?'':(canonicalPath===null?String(region.publicPath||''):String(canonicalPath||''));
@@ -165,8 +167,9 @@ function publicBody(region){
     +(group.id==='connect'?subLink({id:'sponsor',name:'예산 참여 제안',tag:'참여',desc:'할인과 행사에 예산을 보태는 방법',href:'/cgpass/sponsor',audiences:'resident student merchant organization'})+subLink({id:'cgma',name:'청계면상인회',tag:'단체',desc:'상인회 공개 활동과 소식',href:'/cgma',audiences:'resident student merchant organization'}):'');
   return `<main class="local-page">
   <section class="hero"><div class="eyebrow">청계 지역 공통 플랫폼</div><h1>${esc(region.brand)}</h1><p class="lead">청계의 생활정보와 상점, 혜택, 행사, 일자리, 참여 소식을 분야별로 간편하게 찾아보세요.</p></section>
+  ${newsSection()}
   <section class="region-browse" id="regional-tabs" aria-label="청계 지역정보">
-    <div class="region-browse__head"><h2>지역정보</h2><p>원하는 분야를 선택하면 해당 정보만 표시됩니다.</p></div>
+    <div class="region-browse__head"><h2>서비스 바로가기</h2><p>원하는 분야를 고르면 이용할 수 있는 서비스가 보입니다.</p></div>
     <div class="region-tabs" role="tablist" aria-label="청계 지역정보 분류" data-region-tablist>
       ${groups.map((group,index)=>`<button class="region-tab" type="button" role="tab" id="region-tab-${group.id}" aria-controls="region-panel-${group.id}" aria-selected="${index===0?'true':'false'}" tabindex="${index===0?'0':'-1'}">${esc(group.label)}</button>`).join('')}
     </div>
@@ -191,11 +194,11 @@ function adminBody(region){
   const activeOperators=Object.values(region.operators).filter(operator=>operator.status==='active').length;
   return `<main class="admin-page"><section class="hero"><div class="eyebrow">청계 지역플랫폼 · 관리자</div><h1>${esc(region.brand)} 운영관리</h1><p class="lead">플랫폼 소유권은 청계 지역플랫폼에 유지하고, <strong>청계면상인회가 현재 지역 공통서비스의 주 운영권</strong>을 맡습니다. 운영단체의 고유 회원·회계·문서는 별도 영역에 남겨 지역 공통 데이터와 분리합니다.</p></section>
   <section class="admin-summary" aria-label="관리 현황"><div class="admin-kpi"><span>운영권 보유 단체</span><strong>${activeOperators}</strong><small>현재 청계면상인회</small></div><div class="admin-kpi"><span>지역 공통서비스</span><strong>${region.modules.length}</strong><small>서비스별 운영권 분리 가능</small></div><div class="admin-kpi"><span>운영 모델</span><strong>위임·공동운영</strong><small>운영권 이양 시 감사이력 보존</small></div><div class="admin-kpi"><span>데이터 이양</span><strong>이동 없음</strong><small>운영주체가 바뀌어도 지역 데이터 유지</small></div></section>
-  <section class="section" data-region-capability="tenant.access.manage"><div class="section-head"><div><h2>관리자 목록</h2><p class="section-note">현재 청계잇다 관리 권한이 등록된 계정을 확인합니다. 권한 변경은 역할 계층에 따라 허용됩니다.</p></div><a class="button" href="/cheonggye/admin/access?scope=cheonggye-local">권한 설정</a></div><div data-region-admin-summary-list class="card"><p class="muted">관리자 목록을 확인하고 있습니다.</p></div></section>
+  <section class="section" data-region-capability="tenant.access.manage"><div class="section-head"><div><h2>관리자 목록</h2><p class="section-note">현재 청계잇다 관리 권한이 등록된 계정을 확인합니다. 권한 변경은 역할 계층에 따라 허용됩니다.</p></div><a class="button" href="/cgconnect/admin/access?scope=cheonggye-local">권한 설정</a></div><div data-region-admin-summary-list class="card"><p class="muted">관리자 목록을 확인하고 있습니다.</p></div></section>
   <section class="section" id="operations" data-region-capability="tenant.operations.manage"><div class="section-head"><div><h2>운영권</h2><p class="section-note">현재 등록된 지역 운영단체와 실제 운영범위를 확인합니다.</p></div></div><table class="operator-table"><thead><tr><th>운영단체</th><th>역할</th><th>운영범위</th><th>상태</th><th>관리</th></tr></thead><tbody>${operatorRows}</tbody></table><div class="operator-note"><strong>청계면상인회 운영권 적용:</strong> 상인회 책임관리자·관리자·운영책임자는 청계잇다 운영화면에 위임된 운영권으로 접근할 수 있습니다. 사용자·권한 관리와 플랫폼 소유권 변경은 별도 명시 권한이 있어야 합니다.</div></section>
   <section class="section" data-region-capability="tenant.operations.manage"><div class="section-head"><div><h2>서비스별 운영주체</h2><p class="section-note">청계면상인회가 현재 모든 지역 공통서비스의 주 운영단체로 등록되어 있습니다.</p></div></div><table><thead><tr><th>지역서비스</th><th>주 운영단체</th><th>공동운영</th><th>상태</th></tr></thead><tbody>${rows}</tbody></table></section>
   <section class="section" id="operations-history" data-region-capability="tenant.operations.manage"><div class="section-head"><div><h2>운영권 이력</h2><p class="section-note">현재 운영권과 변경 기록을 실제 운영 데이터 기준으로 확인합니다. 이후 공동운영·이양이 발생해도 기록은 삭제하지 않습니다.</p></div></div><div data-region-operations-ledger><p class="muted">운영권 현황을 확인하고 있습니다.</p></div></section>
-  <section class="section"><div class="section-head"><div><h2>관리 바로가기</h2><p class="section-note">권한에 맞는 관리화면으로 이동합니다.</p></div></div><div class="admin-actions"><a class="admin-action" href="/cheonggye/admin/forest"><strong>국민의숲 프로젝트</strong><span>추진이력·현재단계·근거자료 공개상태를 관리합니다.</span></a><a class="admin-action" href="/cgpass/admin"><strong>청계패스 운영</strong><span>지역상품권·쿠폰·포인트와 외부 연동 상태를 관리합니다.</span></a><a class="admin-action" href="/cheonggye/admin/access" data-region-capability="tenant.access.manage"><strong>사용자·권한</strong><span>Google 이메일 사전등록, 역할, 만료일과 권한 회수를 관리합니다.</span></a><a class="admin-action" href="/cgma/admin"><strong>청계면상인회 관리</strong><span>회원·회비·회의·문서·회계 등 상인회 고유업무를 관리합니다.</span></a></div></section>
+  <section class="section"><div class="section-head"><div><h2>관리 바로가기</h2><p class="section-note">권한에 맞는 관리화면으로 이동합니다.</p></div></div><div class="admin-actions"><a class="admin-action" href="/cgconnect/admin/news"><strong>지역소식 검토</strong><span>누구나 등록한 소식과 채널을 검토하고 공개합니다.</span></a><a class="admin-action" href="/cgconnect/admin/forest"><strong>국민의숲 프로젝트</strong><span>추진이력·현재단계·근거자료 공개상태를 관리합니다.</span></a><a class="admin-action" href="/cgpass/admin"><strong>청계패스 운영</strong><span>지역상품권·쿠폰·포인트와 외부 연동 상태를 관리합니다.</span></a><a class="admin-action" href="/cgconnect/admin/access" data-region-capability="tenant.access.manage"><strong>사용자·권한</strong><span>Google 이메일 사전등록, 역할, 만료일과 권한 회수를 관리합니다.</span></a><a class="admin-action" href="/cgma/admin"><strong>청계면상인회 관리</strong><span>회원·회비·회의·문서·회계 등 상인회 고유업무를 관리합니다.</span></a></div></section>
   <section class="section"><h2>권한 이양 원칙</h2><div class="policy">새 운영주체 등록 → 서비스별 공동운영 기간 → 책임권한 이양 → 기존 운영자 권한 축소의 순서로 처리합니다. 이양 시 지역 데이터는 이동·복사하지 않고 그대로 유지하며, 변경 전후 운영자와 감사이력을 보존합니다. 상인회 자체 데이터는 <strong>/cgma</strong> 소유로 남습니다.</div></section>
   <div class="auth-meta"><span class="auth-chip">로그인 <span data-region-auth-email></span></span><span class="auth-chip">권한 <span data-region-auth-role></span></span></div>
   </main>`;
@@ -204,8 +207,9 @@ function adminBody(region){
 
 function modulePublicBody(region,module){
   const sourceLink=module.sourceWorkspace?'<a class="button" href="'+esc(module.sourceWorkspace)+'">관련 조직 보기</a>':'';
-  return `<main class="local-page" data-ekodi-local-module="${esc(module.id)}"><section class="hero"><div class="eyebrow">청계잇다 · 지역서비스</div><h1>${esc(module.label)}</h1><p class="lead">${esc(module.summary)}</p><div class="hero-actions"><a href="/cheonggye">청계잇다 홈</a><a href="#service-info">이용 안내</a></div></section>
+  return `<main class="local-page" data-ekodi-local-module="${esc(module.id)}"><section class="hero"><div class="eyebrow">청계잇다 · 지역서비스</div><h1>${esc(module.label)}</h1><p class="lead">${esc(module.summary)}</p><div class="hero-actions"><a href="/cgconnect">청계잇다 홈</a><a href="#service-info">이용 안내</a></div></section>
   ${module.contentMode==='regional-ledger'?'<section class="section" data-local-region-content-root><div class="section-head"><div><h2>지역 공개정보</h2><p class="section-note">공개된 최신 정보를 확인할 수 있습니다.</p></div><span class="status" data-local-region-content-count>확인 중</span></div><div class="content-list" data-local-region-content-list><div class="content-empty">공개정보를 불러오고 있습니다.</div></div></section>':''}
+  ${newsCategoryForModule(module.id)?newsSection(newsCategoryForModule(module.id)):''}
   <section class="section" id="service-info"><div class="section-head"><div><h2>이용 안내</h2><p class="section-note">이 페이지에는 지역에서 함께 볼 수 있는 공개정보만 표시합니다.</p></div></div><div class="grid">
     <article class="card"><span class="card__tag">정보</span><div><strong>공개 정보 중심</strong><span>지역에서 함께 확인할 수 있는 내용을 우선 보여줍니다.</span></div><span class="card__arrow">필요한 내용부터 간단하게</span></article>
     <article class="card"><span class="card__tag">연결</span><div><strong>청계잇다와 연계</strong><span>상점·행사·일자리·나눔 등 다른 지역서비스로 이어집니다.</span></div><span class="card__arrow">관련 서비스 함께 보기</span></article>
@@ -218,34 +222,35 @@ function modulePublicBody(region,module){
 
 function moduleAdminBody(region,module){
   const lead=region.operators?.[module.leadOperatorId]||null;
-  const adminListSection=module.id==='commerce-pass'?'<section class="section" data-region-capability="tenant.access.manage"><div class="section-head"><div><h2>관리자 목록</h2><p class="section-note">청계패스 운영 권한이 등록된 관리자를 확인합니다.</p></div><a class="button" href="/cheonggye/admin/access?scope=cheonggye-pass">권한 설정</a></div><div data-region-admin-summary-list class="card"><p class="muted">관리자 목록을 확인하고 있습니다.</p></div></section>':'';
+  const adminListSection=module.id==='commerce-pass'?'<section class="section" data-region-capability="tenant.access.manage"><div class="section-head"><div><h2>관리자 목록</h2><p class="section-note">청계패스 운영 권한이 등록된 관리자를 확인합니다.</p></div><a class="button" href="/cgconnect/admin/access?scope=cheonggye-pass">권한 설정</a></div><div data-region-admin-summary-list class="card"><p class="muted">관리자 목록을 확인하고 있습니다.</p></div></section>':'';
   return `<main class="admin-page" data-ekodi-local-module="${esc(module.id)}"><section class="hero"><div class="eyebrow">청계잇다 · 하위서비스 관리자</div><h1>${esc(module.label)} 운영관리</h1><p class="lead">${esc(module.summary)} 공개 지역데이터는 청계 지역플랫폼에 남고, 현재 운영권은 ${esc(lead?.name||module.leadOperatorId)}에 위임되어 있습니다.</p></section>
   <section class="admin-summary" aria-label="하위서비스 운영계약"><div class="admin-kpi"><span>주 운영단체</span><strong>${esc(lead?.name||module.leadOperatorId)}</strong><small>${esc(module.leadOperatorId)}</small></div><div class="admin-kpi"><span>데이터 소유</span><strong>지역플랫폼</strong><small>${esc(module.dataOwner)}</small></div><div class="admin-kpi"><span>소스정책</span><strong>분리·투영</strong><small>${esc(module.sourcePolicy)}</small></div><div class="admin-kpi"><span>공개범위</span><strong>${esc(module.publishScope)}</strong><small>공개 경로 ${esc(module.publicPath)}</small></div></section>
-  ${adminListSection}
+  ${adminListSection}${module.contentMode==='local-news'?newsAdminSection():''}
   <section class="section"><div class="section-head"><div><h2>강제 실행 계약</h2><p class="section-note">이 서비스는 등록 경로·운영주체·데이터 소유경계·소스정책이 모두 유효해야 라우팅됩니다.</p></div></div><div class="policy"><strong>공개:</strong> ${esc(module.publicPath)}<br><strong>관리:</strong> ${esc(module.adminPath)}<br><strong>운영주체:</strong> ${esc(lead?.name||module.leadOperatorId)}<br><strong>데이터 원칙:</strong> 조직 내부 원본은 복제하지 않고 승인된 공개 투영만 지역플랫폼에 연결합니다.</div></section>
-  ${module.contentMode==='regional-ledger'?'<section class="section" data-local-region-content-admin hidden><div class="section-head"><div><h2>운영정보 등록·수정</h2><p class="section-note">공개할 지역정보만 등록합니다. 상인회 내부자료는 이 원장에 저장하지 않습니다.</p></div></div><form class="access-form module-form" data-content-form><input type="hidden" name="itemId"><label>종류<input name="kind" maxlength="64" value="item" placeholder="event, job, shop 등"></label><label>상태<select name="status"><option value="active">활성</option><option value="planned">예정</option><option value="completed">완료</option><option value="closed">종료</option><option value="filled">마감</option></select></label><label class="wide">제목<input name="title" maxlength="180" required></label><label class="wide">설명<textarea name="summary" maxlength="1800"></textarea></label><label>시작일<input name="startsOn" type="date"></label><label>종료일<input name="endsOn" type="date"></label><label>장소<input name="location" maxlength="240"></label><label>연락·문의<input name="contactText" maxlength="240"></label><label class="wide">연결주소<input name="targetUrl" maxlength="600" placeholder="/cheonggye/... 또는 https://..."></label><label>공개상태<select name="visibility"><option value="public">공개</option><option value="private">비공개</option><option value="archived">보관</option></select></label><label>정렬순서<input name="sortOrder" type="number" min="-1000" max="1000" value="0"></label><div class="wide access-actions"><button class="button" type="submit">저장</button><button class="mini" type="button" data-content-reset>새 항목</button><span class="access-result" data-content-result></span></div></form><div class="section" style="margin-top:18px"><div class="content-list" data-content-admin-list><div class="content-empty">운영정보를 불러오고 있습니다.</div></div></div></section>':''}
-  <section class="section"><div class="admin-actions"><a class="admin-action" href="${esc(module.publicPath)}"><strong>사용자 화면</strong><span>공개 하위서비스를 확인합니다.</span></a><a class="admin-action" href="/cheonggye/admin"><strong>청계잇다 통합관리</strong><span>전체 서비스 운영권과 이력을 확인합니다.</span></a><a class="admin-action" href="${esc(lead?.adminPath||'/cgma/admin')}"><strong>운영단체 관리</strong><span>회원·회비·내부문서 등 조직 고유업무로 이동합니다.</span></a></div></section>
+  ${module.contentMode==='regional-ledger'?'<section class="section" data-local-region-content-admin hidden><div class="section-head"><div><h2>운영정보 등록·수정</h2><p class="section-note">공개할 지역정보만 등록합니다. 상인회 내부자료는 이 원장에 저장하지 않습니다.</p></div></div><form class="access-form module-form" data-content-form><input type="hidden" name="itemId"><label>종류<input name="kind" maxlength="64" value="item" placeholder="event, job, shop 등"></label><label>상태<select name="status"><option value="active">활성</option><option value="planned">예정</option><option value="completed">완료</option><option value="closed">종료</option><option value="filled">마감</option></select></label><label class="wide">제목<input name="title" maxlength="180" required></label><label class="wide">설명<textarea name="summary" maxlength="1800"></textarea></label><label>시작일<input name="startsOn" type="date"></label><label>종료일<input name="endsOn" type="date"></label><label>장소<input name="location" maxlength="240"></label><label>연락·문의<input name="contactText" maxlength="240"></label><label class="wide">연결주소<input name="targetUrl" maxlength="600" placeholder="/cgconnect/... 또는 https://..."></label><label>공개상태<select name="visibility"><option value="public">공개</option><option value="private">비공개</option><option value="archived">보관</option></select></label><label>정렬순서<input name="sortOrder" type="number" min="-1000" max="1000" value="0"></label><div class="wide access-actions"><button class="button" type="submit">저장</button><button class="mini" type="button" data-content-reset>새 항목</button><span class="access-result" data-content-result></span></div></form><div class="section" style="margin-top:18px"><div class="content-list" data-content-admin-list><div class="content-empty">운영정보를 불러오고 있습니다.</div></div></div></section>':''}
+  <section class="section"><div class="admin-actions"><a class="admin-action" href="${esc(module.publicPath)}"><strong>사용자 화면</strong><span>공개 하위서비스를 확인합니다.</span></a><a class="admin-action" href="/cgconnect/admin"><strong>청계잇다 통합관리</strong><span>전체 서비스 운영권과 이력을 확인합니다.</span></a><a class="admin-action" href="${esc(lead?.adminPath||'/cgma/admin')}"><strong>운영단체 관리</strong><span>회원·회비·내부문서 등 조직 고유업무로 이동합니다.</span></a></div></section>
   <div class="auth-meta"><span class="auth-chip">로그인 <span data-region-auth-email></span></span><span class="auth-chip">권한 <span data-region-auth-role></span></span></div></main>`;
 }
 
 export function localRegionModulePublicPage(region,module){
   if(!region||!module)return localRegionNotFoundPage(region,{path:'unknown'});
   let response=document(region,`${module.label} | ${region.brand}`,modulePublicBody(region,module),false,module.publicPath);
-  if(module.contentMode==='regional-ledger')response=response.replace('</body>','<script src="/cheonggye/local-region-module-public.js" defer></script></body>');
+  if(module.contentMode==='regional-ledger')response=response.replace('</body>','<script src="/cgconnect/local-region-module-public.js" defer></script></body>');
   return new Response(response,{status:200,headers:headers('local-region-module-public',{userChrome:true})});
 }
 
 export function localRegionModuleAdminPage(region,module){
   if(!region||!module)return localRegionNotFoundPage(region,{admin:true,path:'unknown'});
   let response=document(region,`${module.label} 운영관리 | ${region.brand}`,moduleAdminBody(region,module),true);
-  if(module.contentMode==='regional-ledger')response=response.replace('</body>','<script src="/cheonggye/local-region-module-admin.js" defer></script></body>');
-  response=response.replace('</body>','<script src="/cheonggye/local-region-access-admin.js" defer></script></body>');
+  if(module.contentMode==='regional-ledger')response=response.replace('</body>','<script src="/cgconnect/local-region-module-admin.js" defer></script></body>');
+  if(module.contentMode==='local-news')response=response.replace('</body>','<script src="/cgconnect/local-news-admin.js" defer></script></body>');
+  response=response.replace('</body>','<script src="/cgconnect/local-region-access-admin.js" defer></script></body>');
   return new Response(response,{status:200,headers:headers('local-region-module-admin')});
 }
 
 export function localRegionNotFoundPage(region,{admin=false,path=''}={}){
   const brand=region?.brand||'청계잇다';
-  const home=admin?'/cheonggye/admin':'/cheonggye';
+  const home=admin?'/cgconnect/admin':'/cgconnect';
   const body=`<main><section class="hero"><div class="eyebrow">등록되지 않은 지역 경로</div><h1>페이지를 찾을 수 없습니다</h1><p class="lead">${esc(path||'요청한 경로')}는 ${esc(brand)}에 등록된 하위서비스가 아닙니다. 등록된 서비스만 운영 규칙에 따라 연결됩니다.</p><div class="hero-actions"><a href="${home}">돌아가기</a></div></section></main>`;
   return new Response(document(region||{brand,siteSubject:'local-cheonggye',id:'local:cheonggye'},`페이지 없음 | ${brand}`,body,admin,''),{status:404,headers:headers('local-region-not-found',{userChrome:!admin})});
 }
@@ -280,11 +285,11 @@ function accessAdminBody(region){
 
 export function localRegionAdminPage(region){
   const response=document(region,`${region.brand} 운영관리`,adminBody(region),true)
-    .replace('</body>','<script src="/cheonggye/local-region-operations-admin.js" defer></script><script src="/cheonggye/local-region-access-admin.js" defer></script></body>');
+    .replace('</body>','<script src="/cgconnect/local-region-operations-admin.js" defer></script><script src="/cgconnect/local-region-access-admin.js" defer></script></body>');
   return new Response(response,{status:200,headers:headers('local-region-admin')});
 }
 
 export function localRegionAccessAdminPage(region){
-  const response=document(region,`${region.brand} 사용자·권한`,accessAdminBody(region),true).replace('</body>','<script src="/cheonggye/local-region-access-admin.js" defer></script></body>');
+  const response=document(region,`${region.brand} 사용자·권한`,accessAdminBody(region),true).replace('</body>','<script src="/cgconnect/local-region-access-admin.js" defer></script></body>');
   return new Response(response,{status:200,headers:headers('local-region-access-admin')});
 }

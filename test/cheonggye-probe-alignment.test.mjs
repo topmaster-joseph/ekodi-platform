@@ -10,7 +10,7 @@ import {regionTabsScriptResponse} from '../region-tabs-ui.js';
 
 test('private forest production canary enforces the owner hold',async()=>{
   const manifest=JSON.parse(await fs.readFile(new URL('../deploy/manifests/shared-site.worker.json',import.meta.url),'utf8'));
-  for(const url of ['https://ekodi.kr/cheonggye/forest']){
+  for(const url of ['https://ekodi.kr/cgconnect/forest']){
     const probe=manifest.worker.requests.find(item=>item.url===url);
     assert.ok(probe,'missing real-production private canary '+url);
     const response=cheonggyePublicHoldResponse(new Request(url));
@@ -34,8 +34,8 @@ test('public Cheonggye and Pass canaries match the pages this release renders',a
   const manifest=JSON.parse(await fs.readFile(new URL('../deploy/manifests/shared-site.worker.json',import.meta.url),'utf8'));
   const region=localRegionBySlug('cheonggye');
   for(const [url,response] of [
-    ['https://ekodi.kr/cheonggye',localRegionPublicPage(region)],
-    ['https://ekodi.kr/cheonggye/region-tabs-ui.js',regionTabsScriptResponse(new Request('https://ekodi.kr/cheonggye/region-tabs-ui.js'))],
+    ['https://ekodi.kr/cgconnect',localRegionPublicPage(region)],
+    ['https://ekodi.kr/cgconnect/region-tabs-ui.js',regionTabsScriptResponse(new Request('https://ekodi.kr/cgconnect/region-tabs-ui.js'))],
     ['https://ekodi.kr/cgpass',cgpassPublicResponse(new Request('https://ekodi.kr/cgpass'))],
     ['https://ekodi.kr/cgpass/sponsor',cgpassPublicResponse(new Request('https://ekodi.kr/cgpass/sponsor'))],
   ]){

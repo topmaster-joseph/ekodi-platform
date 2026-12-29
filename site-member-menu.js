@@ -202,7 +202,7 @@ export const SITE_MYPAGE_EXCLUDED = Object.freeze({
   // 통합 계정 화면 자신과, 다른 주소로 넘어가는 옛 주소·별칭(space→/my/, stores→/cmpmyi, pay→/ekodipay/, ekodibooks→/books/)
   my: 'hub', space: 'alias', stores: 'alias', pay: 'alias', ekodibooks: 'alias',
   // 공개된 사이트 화면이 없는 곳(비공개·404, meet 첫 화면은 관리자 화면으로 이동) — 2026-12-25 실주소 확인
-  cheonggye: 'closed', org: 'closed', media: 'closed', marketing: 'closed', meet: 'closed',
+  cheonggye: 'closed', cgconnect: 'closed', org: 'closed', media: 'closed', marketing: 'closed', meet: 'closed',
   // 여러 매장의 운영 작업 화면(열 때마다 고른 매장이 달라진다) — 각 매장 사이트에 마이페이지가 있다.
   shop: 'operator',
 });

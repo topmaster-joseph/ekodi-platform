@@ -2362,6 +2362,73 @@
       {
         "url": "https://ekodi.kr/cheonggye",
         "statuses": [
+          308
+        ],
+        "redirect": "manual",
+        "headerExpect": [
+          "location: https://ekodi.kr/cgconnect",
+          "x-ekodi-route: cgconnect-legacy-handoff"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/cgconnect/admin/pass",
+        "statuses": [
+          308
+        ],
+        "redirect": "manual",
+        "headerExpect": [
+          "location: https://ekodi.kr/cgpass/admin",
+          "x-ekodi-route: cgpass-legacy-handoff"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/cgconnect/pass",
+        "statuses": [
+          308
+        ],
+        "redirect": "manual",
+        "headerExpect": [
+          "location: https://ekodi.kr/cgpass",
+          "x-ekodi-route: cgpass-legacy-handoff"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/cgconnect/news",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "청계 지역소식",
+          "소식이나 우리 가게 채널 등록하기",
+          "/cgconnect/local-news.js"
+        ],
+        "headerExpect": [
+          "x-ekodi-route: local-region-module-public"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/cgconnect/admin/news",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "지역소식 검토",
+          "/cgconnect/local-news-admin.js"
+        ],
+        "headerExpect": [
+          "x-ekodi-route: local-region-module-admin"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/cgconnect",
+        "statuses": [
           200
         ],
         "redirect": "manual",
@@ -2372,7 +2439,7 @@
         ],
         "forbid": [
           "서비스 비공개",
-          "/cheonggye/forest",
+          "/cgconnect/forest",
           "운영공간",
           "data-ekodi-operating-space-label"
         ],
@@ -2382,7 +2449,7 @@
         "rollbackVerify": false
       },
       {
-        "url": "https://ekodi.kr/cheonggye/region-tabs-ui.js",
+        "url": "https://ekodi.kr/cgconnect/region-tabs-ui.js",
         "statuses": [
           200
         ],
@@ -2396,7 +2463,7 @@
         "rollbackVerify": false
       },
       {
-        "url": "https://ekodi.kr/cheonggye/admin",
+        "url": "https://ekodi.kr/cgconnect/admin",
         "statuses": [
           200
         ],
@@ -2418,7 +2485,7 @@
         "rollbackVerify": false
       },
       {
-        "url": "https://ekodi.kr/cheonggye/local-region-operations-admin.js",
+        "url": "https://ekodi.kr/cgconnect/local-region-operations-admin.js",
         "statuses": [
           200
         ],
@@ -2534,7 +2601,7 @@
         "rollbackVerify": false
       },
       {
-        "url": "https://ekodi.kr/cheonggye/local-region-admin-auth.js",
+        "url": "https://ekodi.kr/cgconnect/local-region-admin-auth.js",
         "statuses": [
           200
         ],
@@ -2567,7 +2634,7 @@
         "rollbackVerify": false
       },
       {
-        "url": "https://ekodi.kr/cheonggye/admin/access",
+        "url": "https://ekodi.kr/cgconnect/admin/access",
         "statuses": [
           200
         ],
@@ -2676,7 +2743,7 @@
         "rollbackVerify": false
       },
       {
-        "url": "https://ekodi.kr/cheonggye/directory",
+        "url": "https://ekodi.kr/cgconnect/directory",
         "statuses": [
           200
         ],
@@ -2694,7 +2761,7 @@
         "rollbackVerify": false
       },
       {
-        "url": "https://ekodi.kr/cheonggye/admin/directory",
+        "url": "https://ekodi.kr/cgconnect/admin/directory",
         "statuses": [
           200
         ],
@@ -2715,7 +2782,7 @@
         "rollbackVerify": false
       },
       {
-        "url": "https://ekodi.kr/cheonggye/commerce",
+        "url": "https://ekodi.kr/cgconnect/commerce",
         "statuses": [
           200
         ],
@@ -2733,7 +2800,7 @@
         "rollbackVerify": false
       },
       {
-        "url": "https://ekodi.kr/cheonggye/admin/commerce",
+        "url": "https://ekodi.kr/cgconnect/admin/commerce",
         "statuses": [
           200
         ],
@@ -2754,7 +2821,7 @@
         "rollbackVerify": false
       },
       {
-        "url": "https://ekodi.kr/cheonggye/events",
+        "url": "https://ekodi.kr/cgconnect/events",
         "statuses": [
           200
         ],
@@ -2772,7 +2839,7 @@
         "rollbackVerify": false
       },
       {
-        "url": "https://ekodi.kr/cheonggye/admin/events",
+        "url": "https://ekodi.kr/cgconnect/admin/events",
         "statuses": [
           200
         ],
@@ -2793,7 +2860,7 @@
         "rollbackVerify": false
       },
       {
-        "url": "https://ekodi.kr/cheonggye/jobs",
+        "url": "https://ekodi.kr/cgconnect/jobs",
         "statuses": [
           200
         ],
@@ -2811,7 +2878,7 @@
         "rollbackVerify": false
       },
       {
-        "url": "https://ekodi.kr/cheonggye/admin/jobs",
+        "url": "https://ekodi.kr/cgconnect/admin/jobs",
         "statuses": [
           200
         ],
@@ -2832,7 +2899,7 @@
         "rollbackVerify": false
       },
       {
-        "url": "https://ekodi.kr/cheonggye/sharing",
+        "url": "https://ekodi.kr/cgconnect/sharing",
         "statuses": [
           200
         ],
@@ -2850,7 +2917,7 @@
         "rollbackVerify": false
       },
       {
-        "url": "https://ekodi.kr/cheonggye/admin/sharing",
+        "url": "https://ekodi.kr/cgconnect/admin/sharing",
         "statuses": [
           200
         ],
@@ -2871,7 +2938,7 @@
         "rollbackVerify": false
       },
       {
-        "url": "https://ekodi.kr/cheonggye/broadcast",
+        "url": "https://ekodi.kr/cgconnect/broadcast",
         "statuses": [
           200
         ],
@@ -2889,7 +2956,7 @@
         "rollbackVerify": false
       },
       {
-        "url": "https://ekodi.kr/cheonggye/admin/broadcast",
+        "url": "https://ekodi.kr/cgconnect/admin/broadcast",
         "statuses": [
           200
         ],
@@ -2910,7 +2977,7 @@
         "rollbackVerify": false
       },
       {
-        "url": "https://ekodi.kr/cheonggye/proposals",
+        "url": "https://ekodi.kr/cgconnect/proposals",
         "statuses": [
           200
         ],
@@ -2928,7 +2995,7 @@
         "rollbackVerify": false
       },
       {
-        "url": "https://ekodi.kr/cheonggye/admin/proposals",
+        "url": "https://ekodi.kr/cgconnect/admin/proposals",
         "statuses": [
           200
         ],
@@ -2949,7 +3016,7 @@
         "rollbackVerify": false
       },
       {
-        "url": "https://ekodi.kr/cheonggye/forest",
+        "url": "https://ekodi.kr/cgconnect/forest",
         "statuses": [
           404
         ],
@@ -2974,7 +3041,7 @@
         "rollbackVerify": false
       },
       {
-        "url": "https://ekodi.kr/cheonggye/admin/forest",
+        "url": "https://ekodi.kr/cgconnect/admin/forest",
         "statuses": [
           200
         ],
@@ -3812,7 +3879,7 @@
         "rollbackVerify": false
       },
       {
-        "url": "https://ekodi.kr/cheonggye/cheonggyepass-vendor-intake-ui.js",
+        "url": "https://ekodi.kr/cgconnect/cheonggyepass-vendor-intake-ui.js",
         "statuses": [
           200
         ],

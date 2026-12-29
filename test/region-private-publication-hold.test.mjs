@@ -13,9 +13,9 @@ import {
 
 const root='https://ekodi.kr';
 // 2026-12-29 owner decision: Cheonggye and Cheonggye Pass are public. 국민의숲 keeps its own 2026-12-28 private decision.
-const heldPaths=['/cheonggye/forest','/cheonggye/forest/map','/cheonggye/forest/parcels','/cheonggye/local-region-forest-public.js','/cheonggye/local-region-forest-leaflet.js','/cheonggye/local-region-forest-leaflet.css'];
-const publicPaths=['/cheonggye','/cheonggye/','/cgpass','/cgpass/sponsor','/cheonggyepass','/cheonggye/pass','/cheonggye/region-tabs-ui.js','/cheonggye/local-region-module-public.js',...localRegionBySlug('cheonggye').modules.filter(x=>x.id!=='forest').map(x=>x.publicPath)];
-const adminPaths=['/cgma','/cgma/','/cgma/admin','/cheonggye/admin','/cheonggye/admin/access','/cheonggye/admin/directory','/cheonggye/admin/pass','/cgpass/admin','/cgpass/admin/vendors','/cheonggyepass/admin','/cheonggye/local-region-admin-auth.js','/cheonggye/local-region-module-admin.js','/cheonggye/local-region-operations-admin.js','/cheonggye/local-region-forest-admin.js','/cheonggye/cheonggyepass-vendor-intake-ui.js'];
+const heldPaths=['/cgconnect/forest','/cgconnect/forest/map','/cgconnect/forest/parcels','/cgconnect/local-region-forest-public.js','/cgconnect/local-region-forest-leaflet.js','/cgconnect/local-region-forest-leaflet.css'];
+const publicPaths=['/cgconnect','/cgconnect/','/cgpass','/cgpass/sponsor','/cheonggyepass','/cheonggye/pass','/cgconnect/region-tabs-ui.js','/cgconnect/local-region-module-public.js',...localRegionBySlug('cheonggye').modules.filter(x=>x.id!=='forest').map(x=>x.publicPath)];
+const adminPaths=['/cgma','/cgma/','/cgma/admin','/cgconnect/admin','/cgconnect/admin/access','/cgconnect/admin/directory','/cheonggye/admin/pass','/cgpass/admin','/cgpass/admin/vendors','/cheonggyepass/admin','/cgconnect/local-region-admin-auth.js','/cgconnect/local-region-module-admin.js','/cgconnect/local-region-operations-admin.js','/cgconnect/local-region-forest-admin.js','/cgconnect/cheonggyepass-vendor-intake-ui.js'];
 
 test('only the forest project stays withheld; released regional pages are open',async()=>{
   assert.equal(CHEONGGYE_PUBLICATION_HOLD,false);
@@ -85,14 +85,14 @@ test('router enforces hold before site publication, redirects, and regional page
 test('deploy canaries enforce a noindex private hold on the forest route',async()=>{
   const manifest=JSON.parse(await readFile(new URL('../deploy/manifests/shared-site.worker.json',import.meta.url),'utf8'));
   const byUrl=new Map(manifest.worker.requests.map(x=>[x.url,x]));
-  for(const path of ['/cheonggye/forest']){
+  for(const path of ['/cgconnect/forest']){
     const probe=byUrl.get(root+path);
     assert.ok(probe,path);
     assert.deepEqual(probe.statuses,[404],path);
     assert.ok(probe.headerExpect.includes('x-ekodi-route: regional-private-hold'),path);
     assert.ok(probe.headerExpect.includes('x-robots-tag: noindex'),path);
   }
-  for(const path of ['/cgpass/admin','/cheonggye/admin','/cheonggye/admin/directory']){
+  for(const path of ['/cgpass/admin','/cgconnect/admin','/cgconnect/admin/directory']){
     assert.deepEqual(byUrl.get(root+path)?.statuses,[200]);
   }
 });
@@ -123,7 +123,7 @@ test('protected release probes require the exact private no-store hold headers',
       assert.ok(probe.headerExpect.includes('x-content-type-options: nosniff'),probe.url);
     }
   }
-  const heldPage=cheonggyePublicHoldResponse(new Request(root+'/cheonggye/forest'));
+  const heldPage=cheonggyePublicHoldResponse(new Request(root+'/cgconnect/forest'));
   const heldApi=cheonggyePublicApiHoldResponse(new Request(root+'/api/local-operations/cheonggye/projects/forest'));
   for(const response of [heldPage,heldApi]){
     assert.equal(response.status,404);

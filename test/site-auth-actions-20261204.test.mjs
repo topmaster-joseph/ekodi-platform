@@ -167,14 +167,14 @@ test('BBQ 무안청계점: 최고관리자는 사이트관리와 전체관리, �
 });
 
 test('구로·인쇄·청계잇다: 사이트관리는 각 사이트 자체 관리로 (ADMIN-SITE-SCOPED-001, 2026-12-12)', async () => {
-  for (const [subject, url] of [['guro', '/guro/?view=my&tab=site'], ['print', '/print/?view=my&tab=site'], ['cheonggye-local', '/cheonggye/?view=my&tab=site']]) {
+  for (const [subject, url] of [['guro', '/guro/?view=my&tab=site'], ['print', '/print/?view=my&tab=site'], ['cheonggye-local', '/cgconnect/?view=my&tab=site']]) {
     const sup = await access({ subject, platformAdmin: true });
     assert.deepEqual([sup.body.canManage, sup.body.adminUrl], [true, url], subject);
   }
   const guroAdmin = await access({ subject: 'guro', contexts: [{ tenant: 'guro', authorization_role: 'tenant_admin' }] });
   assert.deepEqual([guroAdmin.body.canManage, guroAdmin.body.adminUrl, guroAdmin.body.platformAdmin], [true, '/guro/?view=my&tab=site', false]);
   const auth = read('shell/unified-user-auth.js');
-  assert.match(auth, /cheonggye:'cheonggye-local'/, '청계잇다(/cheonggye)는 상인회(cgma)가 아닌 자체 관리로');
+  assert.match(auth, /cgconnect:'cheonggye-local'/, '청계잇다(/cgconnect)는 상인회(cgma)가 아닌 자체 관리로');
   const { routeGuroApex } = await import('../guro-petition-apex-gateway.js');
   const r = await routeGuroApex(new Request('https://ekodi.kr/guro/admin'), {});
   assert.equal(r.status, 307); assert.equal(r.headers.get('location'), '/guro/manage');

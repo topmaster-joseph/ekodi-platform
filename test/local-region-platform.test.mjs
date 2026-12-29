@@ -7,8 +7,8 @@ import {localRegionPublicPage,localRegionAdminPage} from '../local-region-page.j
 test('Cheonggye is an independent regional identity and keeps CGMA as delegated operator',()=>{
   const region=localRegionBySlug('cheonggye');
   assert.equal(region.id,'local:cheonggye');
-  assert.equal(region.publicPath,'/cheonggye');
-  assert.equal(region.adminPath,'/cheonggye/admin');
+  assert.equal(region.publicPath,'/cgconnect');
+  assert.equal(region.adminPath,'/cgconnect/admin');
   assert.equal(region.siteSubject,'local-cheonggye');
   assert.equal(region.initialOperatorId,'cgma');
   assert.equal(region.operators.cgma.publicPath,'/cgma');
@@ -26,9 +26,9 @@ test('Cheonggye is an independent regional identity and keeps CGMA as delegated 
 });
 
 test('regional path resolver claims public and admin surfaces without changing CGMA route',()=>{
-  assert.equal(localRegionFromPath('/cheonggye')?.admin,false);
-  assert.equal(localRegionFromPath('/cheonggye/events')?.region.id,'local:cheonggye');
-  assert.equal(localRegionFromPath('/cheonggye/admin')?.admin,true);
+  assert.equal(localRegionFromPath('/cgconnect')?.admin,false);
+  assert.equal(localRegionFromPath('/cgconnect/events')?.region.id,'local:cheonggye');
+  assert.equal(localRegionFromPath('/cgconnect/admin')?.admin,true);
   assert.equal(localRegionFromPath('/cgma'),null);
 });
 
@@ -38,8 +38,8 @@ test('regional pages declare separate chrome subject and operating boundary',asy
   const adminHtml=await localRegionAdminPage(region).text();
   assert.match(publicHtml,/data-ekodi-site-subject="local-cheonggye"/);
   assert.match(publicHtml,/청계잇다/);
-  assert.match(publicHtml,/<link rel="canonical" href="https:\/\/ekodi\.kr\/cheonggye">/);
-  assert.match(publicHtml,/<meta property="og:url" content="https:\/\/ekodi\.kr\/cheonggye">/);
+  assert.match(publicHtml,/<link rel="canonical" href="https:\/\/ekodi\.kr\/cgconnect">/);
+  assert.match(publicHtml,/<meta property="og:url" content="https:\/\/ekodi\.kr\/cgconnect">/);
   assert.match(publicHtml,/href="\/cgma"/);
   assert.match(publicHtml,/href="\/cgpass"/);
   assert.doesNotMatch(publicHtml,/href="\/my\//);
@@ -50,7 +50,7 @@ test('regional pages declare separate chrome subject and operating boundary',asy
   assert.match(adminHtml,/서비스별 운영주체/);
   assert.match(adminHtml,/청계면상인회 운영권 적용/);
   assert.match(adminHtml,/href="\/cgpass\/admin"/);
-  assert.match(adminHtml,/href="\/cheonggye\/admin\/access"/);
+  assert.match(adminHtml,/href="\/cgconnect\/admin\/access"/);
   assert.match(adminHtml,/청계면상인회/);
   assert.match(adminHtml,/데이터는 이동·복사하지 않고/);
   assert.match(adminHtml,/href="\/cgma\/admin"/);
@@ -89,8 +89,8 @@ test('Cheonggye public experience is compact, accessible and information-first',
   assert.match(html,/청계 지역 공통 플랫폼/);
   assert.match(html,/지역정보/);
   assert.match(html,/role="tablist"/);
-  assert.equal((html.match(/role="tab"/g)||[]).length,4);
-  assert.equal((html.match(/role="tabpanel"/g)||[]).length,4);
+  assert.equal((html.match(/class="region-tab" type="button" role="tab"/g)||[]).length,4);
+  assert.equal((html.match(/class="region-panel" role="tabpanel"/g)||[]).length,4);
   for(const id of ['life','shops','events','connect']){
     assert.match(html,new RegExp('id="region-tab-'+id+'" aria-controls="region-panel-'+id+'"'));
   }
@@ -98,7 +98,7 @@ test('Cheonggye public experience is compact, accessible and information-first',
   assert.match(html,/id="region-panel-shops"[^>]+ hidden/);
   assert.match(html,/href="\/cgma"/);
   assert.match(html,/href="\/cgpass"/);
-  assert.match(html,/href="\/cheonggye\/proposals"/);
+  assert.match(html,/href="\/cgconnect\/proposals"/);
   assert.doesNotMatch(html,/href="#proposal"/);
   assert.doesNotMatch(html,/directory#campus/);
   assert.doesNotMatch(html,/href="\/my\//);

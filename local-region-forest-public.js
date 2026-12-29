@@ -63,7 +63,7 @@ function clientMain(){
     .then(data=>{render(data);renderSchedule(Array.isArray(data.records)?data.records:[])})
     .catch(error=>{history.replaceChildren(el('div','loading',error.message));phase.textContent='확인필요';status.textContent='추진현황을 불러오지 못했습니다.';latest.textContent='확인필요';next.textContent='확인필요'});
 
-  // ── 탭: 선택한 내용만 표시, 주소(/cheonggye/forest/<tab>)와 동기화
+  // ── 탭: 선택한 내용만 표시, 주소(/cgconnect/forest/<tab>)와 동기화
   const tabLinks=[...root.querySelectorAll('[data-forest-tab]')];
   const panels=[...root.querySelectorAll('[data-forest-tab-panel]')];
   function activate(key,push){
@@ -71,7 +71,7 @@ function clientMain(){
     for(const link of tabLinks){const on=link.dataset.forestTab===key;link.setAttribute('aria-selected',String(on));if(on)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')}
     for(const panel of panels)panel.hidden=panel.dataset.forestTabPanel!==key;
     root.dataset.forestActiveTab=key;
-    if(push)history_.pushState({tab:key},'',key==='overview'?'/cheonggye/forest':'/cheonggye/forest/'+key);
+    if(push)history_.pushState({tab:key},'',key==='overview'?'/cgconnect/forest':'/cgconnect/forest/'+key);
     if(key==='map')ensureMap();
   }
   const history_=window.history;
@@ -151,8 +151,8 @@ function clientMain(){
     if(window.L)return Promise.resolve(window.L);
     if(loading)return loading;
     loading=new Promise((resolve,reject)=>{
-      const css=document.createElement('link');css.rel='stylesheet';css.href='/cheonggye/local-region-forest-leaflet.css?v=1.9.4';
-      const js=document.createElement('script');js.src='/cheonggye/local-region-forest-leaflet.js?v=1.9.4';
+      const css=document.createElement('link');css.rel='stylesheet';css.href='/cgconnect/local-region-forest-leaflet.css?v=1.9.4';
+      const js=document.createElement('script');js.src='/cgconnect/local-region-forest-leaflet.js?v=1.9.4';
       js.onload=()=>resolve(window.L);js.onerror=()=>reject(new Error('지도 라이브러리를 불러오지 못했습니다.'));
       document.head.append(css,js);
     });

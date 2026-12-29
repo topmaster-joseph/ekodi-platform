@@ -13,7 +13,7 @@ const SITES_EXTRA=[
   {id:'ekodi-root',name:'EKODI 플랫폼',url:'https://ekodi.kr/',status:'등록부 기준 확인 필요',category:'master'},
   {id:'bbqcg',name:'BBQ 무안청계점',url:'https://ekodi.kr/bbqcg',status:'사이트 운영상태 확인 필요',category:'partner'},
   {id:'cgma',name:'청계면상인회',url:'https://ekodi.kr/cgma',status:'사이트 운영상태 확인 필요',category:'partner'},
-  {id:'cheonggye',name:'청계잇다',url:'https://ekodi.kr/cheonggye',status:'사이트 운영상태 확인 필요',category:'partner'},
+  {id:'cheonggye',name:'청계잇다',url:'https://ekodi.kr/cgconnect',status:'사이트 운영상태 확인 필요',category:'partner'},
   {id:'seonammedi',name:'서남권국립의대 시민소통센터',url:'https://ekodi.kr/seonammedi',status:'사이트 운영상태 확인 필요',category:'partner'}
 ];
 const MARKS=Object.freeze([

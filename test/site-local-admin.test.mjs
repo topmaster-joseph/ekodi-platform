@@ -18,7 +18,7 @@ test('site admins use each managed site canonical path plus /admin', async () =>
   const js = await workspaceAdminScript().text();
   assert.match(js, /const standaloneMall=clean\.match/);
   assert.match(js,/const publicWorkspace=/);
-  assert.match(js,/const workspace=publicWorkspace==='mission'\?'ekodimission':publicWorkspace/);
+  assert.match(js,/const workspace=\(\{mission:'ekodimission',cgconnect:'cheonggye'\}\)\[publicWorkspace\]\|\|publicWorkspace/);
   assert.match(js, /const base=HOST_ALIAS_PREFIX&&HOST_ALIAS_PREFIX===`\/\$\{publicWorkspace\}`\?'':`\/\$\{publicWorkspace\}`/);
   assert.equal(isWorkspaceAdminPath('/mission/admin/'), true);
   assert.match(js, /adminBase=standaloneMall\?'\/ekodimall\/admin':service==='mall'\?'\/ekodimall\/admin'/);
