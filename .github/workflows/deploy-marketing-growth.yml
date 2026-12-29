@@ -39,6 +39,7 @@ on:
       - 'migrations/0064_marketing_channel_settings.sql'
       - 'migrations/0079_channel_tenant_split.sql'
       - 'migrations/0093_owned_tenant_autopost_rollout.sql'
+      - 'migrations/202612300100_devotion_shorts_entitlement.sql'
       - 'migrations/0085_ekodimall_canonical_path.sql'
       - 'migrations/0103_ekodimall_root_canonical_path.sql'
       - 'test/ekodi-mall-promotion-automation.test.mjs'

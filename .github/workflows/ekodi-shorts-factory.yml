@@ -1,11 +1,12 @@
 name: EKODI Shorts Factory
 
 # OWNED-SHORTS-AUTOPILOT-009 · 직영 사이트(교회·선교회·상인회)의 특성별 쇼츠를 매일 만든다.
+# DEVOTION-SHORTS-001 · 교회·선교회는 그날의 에코디 매일묵상 30초 영상(시작·끝에 목사님 사진)으로 만든다.
 # 영상은 에코디 서버에 저장하지 않고 공개 저장소의 media/shorts 브랜치에 14일만 두며,
 # marketing-growth 자동게시 루프가 채널이 연결된 사이트에만 등록·업로드한다.
 on:
   schedule:
-    - cron: '17 21 * * *'   # 매일 06:17 KST
+    - cron: '17 15 * * *'   # 매일 00:17 KST
   workflow_dispatch:
     inputs:
       date:
@@ -26,7 +27,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          sparse-checkout: scripts/ekodi-shorts
+          sparse-checkout: |
+            scripts/ekodi-shorts
+            config/common-scripture
+            config/devotional-activities
+            education/study/live/img
       - name: Install ffmpeg and Korean font
         run: |
           sudo apt-get update -q
@@ -41,7 +46,8 @@ jobs:
           [[ "$DAY" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "bad date"; exit 1; }
           echo "DAY=$DAY" >> "$GITHUB_ENV"
           python3 -I scripts/ekodi-shorts/render_shorts.py --packs scripts/ekodi-shorts/content-packs.json \
-            --font /usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc --out "$RUNNER_TEMP/shorts" --date "$DAY"
+            --font /usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc --serif /usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc \
+            --root . --portrait education/study/live/img/instructor.jpg --out "$RUNNER_TEMP/shorts" --date "$DAY"
       - name: Publish to media/shorts branch (keep 14 days)
         run: |
           set -euo pipefail

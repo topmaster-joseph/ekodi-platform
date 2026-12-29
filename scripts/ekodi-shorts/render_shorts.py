@@ -1,7 +1,8 @@
 """EKODI 쇼츠 공장 · 사이트 특성별 세로 영상(1080x1920, 약 20초) 렌더러.
 사용: python -I render_shorts.py --packs content-packs.json --font NotoSansKR.ttf --out out --date 2026-12-11
+--root·--serif·--portrait를 주면 교회·선교회는 그날의 매일묵상 30초 영상(render_devotion.py)으로 만들고, 승인된 본문이 없는 날만 문구 카드를 쓴다.
 문구 카드 4장을 테마 색으로 그리고 ffmpeg로 잇는다. 외부 사진·음원은 쓰지 않는다(저작권·초상권 안전)."""
-import argparse, json, os, subprocess, datetime
+import argparse, json, os, subprocess, sys, datetime
 from PIL import Image, ImageDraw, ImageFont
 
 THEMES = {
@@ -30,10 +31,16 @@ def card(text, theme, font_path, index, total, site_name, small=False):
 
 def main():
   ap = argparse.ArgumentParser(); ap.add_argument('--packs'); ap.add_argument('--font'); ap.add_argument('--out'); ap.add_argument('--date')
+  ap.add_argument('--root'); ap.add_argument('--serif'); ap.add_argument('--portrait')
   a = ap.parse_args(); packs = json.load(open(a.packs, encoding='utf-8'))
   day = datetime.date.fromisoformat(a.date); ordinal = day.toordinal(); made = []
+  if a.root and a.serif and a.portrait:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I에서는 스크립트 폴더가 빠진다
+    import render_devotion
+    made = render_devotion.make(a.root, a.out, day, a.font, a.serif, a.portrait)
+  done = {m['site'] for m in made}
   for site, pack in packs.items():
-    if site.startswith('_'): continue
+    if site.startswith('_') or site in done: continue
     s = pack['sets'][ordinal % len(pack['sets'])]; theme = THEMES[pack['theme']]
     work = os.path.join(a.out, site, 'frames'); os.makedirs(work, exist_ok=True)
     frames = []
