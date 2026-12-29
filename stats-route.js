@@ -6,7 +6,7 @@
 // are not connected are labelled as such, never shown as connected.
 import { sources, indicators, countries, regionPath, worldBankRequest, normalizeWorldBank, comparability } from './stats-foundry/public-statistics.mjs';
 import { analyze, ENGINE_VERSION, LIMITS } from './stats-foundry/analysis-engine.mjs';
-import { ASOS_STATIONS, storeBoundaryUrl, storeListUrl, asosUrl, datagokrCacheId, parseStoreText, parseAsosText, normalizeAsos, summarizeStores } from './stats-foundry/datagokr.mjs';
+import { ASOS_STATIONS, storeBoundaryUrl, storeListUrl, asosUrl, datagokrCacheId, parseStoreText, parseAsosText, normalizeAsos, summarizeStores, listStores } from './stats-foundry/datagokr.mjs';
 import { SGIS_PROVINCE_NAMES, sgisAuthUrl, sgisStatsUrl, sgisCacheId, parseSgisAuth, parseSgisStats, normalizeSgisRows, findByName } from './stats-foundry/sgis.mjs';
 import { ECOS_SERIES, ecosUrl, ecosCacheId, parseEcos, normalizeEcos, ym as ecosYm } from './stats-foundry/ecos.mjs';
 import { SITE_TOPICS, resolveSiteTopic, kosisSearchUrl, kosisSearchCacheId, parseKosisSearch } from './stats-foundry/site-topics.mjs';
@@ -184,7 +184,7 @@ export async function loadEcosIndicators(env,{months=24,fetchImpl=globalThis.fet
 // ---------- 공공데이터포털: 상가(상권)정보·기상청 ASOS (2026-12-11) ----------
 export const datagokrConnected=env=>Boolean(env&&typeof env.DATA_GO_KR_SERVICE_KEY==='string'&&env.DATA_GO_KR_SERVICE_KEY.trim());
 const DG_PROVINCES=['전남광주통합특별시','전라남도'];
-export async function loadLocalStores(env,{sigungu='무안군',highlight='청계면',fetchImpl=globalThis.fetch,ctx,now=()=>Date.now()}={}){
+export async function loadLocalStores(env,{sigungu='무안군',highlight='청계면',list=false,fetchImpl=globalThis.fetch,ctx,now=()=>Date.now()}={}){
   if(!datagokrConnected(env))throw Object.assign(new Error('datagokr_not_connected'),{status:503});
   const key=env.DATA_GO_KR_SERVICE_KEY.trim(),opt={fetchImpl,ctx,now,text:true,cacheId:datagokrCacheId};
   const cty=(await sourceFetch('datagokr',storeBoundaryUrl(key,'cty'),7*86400,{...opt,parse:parseStoreText})).data.items;
@@ -198,7 +198,7 @@ export async function loadLocalStores(env,{sigungu='무안군',highlight='청계
   }
   const sum=summarizeStores(all,{highlight});
   return {source:'datagokr-store',publisher:'소상공인시장진흥공단 상가(상권)정보 (공공데이터포털)',sourceUrl:'https://www.data.go.kr/data/15012005/openapi.do',
-    retrievedAt:new Date(now()).toISOString(),sigungu,highlight,complete:all.length>=total,reportedTotal:total,stale,...sum};
+    retrievedAt:new Date(now()).toISOString(),sigungu,highlight,complete:all.length>=total,reportedTotal:total,stale,...sum,...(list?{stores:listStores(all,{dong:highlight})}:{})};
 }
 const kstDate=(ms,days)=>{const d=new Date(ms+9*3600e3-days*86400e3);return d.toISOString().slice(0,10).replace(/-/g,'')};
 export async function loadWeather(env,{station='mokpo',days=30,fetchImpl=globalThis.fetch,ctx,now=()=>Date.now()}={}){
@@ -361,7 +361,7 @@ export async function routeStats(request,env,ctx,{fetchImpl=globalThis.fetch}={}
     return json({ok:true,...body},200,{'cache-control':'public, max-age=1800','access-control-allow-origin':'*','vary':'Origin'});
   }
   if(path===PREFIX+'/api/stores/local'){
-    try{return json({ok:true,...await loadLocalStores(env,{fetchImpl,ctx})},200,{'cache-control':'public, max-age=3600'})}
+    try{return json({ok:true,...await loadLocalStores(env,{fetchImpl,ctx,list:url.searchParams.get('list')==='1'})},200,{'cache-control':'public, max-age=3600'})}
     catch(error){return json({ok:false,error:String(error?.message||'stores_failed').slice(0,60),source:'datagokr'},error.status||502,{'retry-after':'60'})}
   }
   if(path===PREFIX+'/api/weather/daily'){
