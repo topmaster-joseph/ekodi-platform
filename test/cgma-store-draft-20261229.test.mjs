@@ -30,3 +30,9 @@ test('자세한 내용은 주제 앞에 붙고, 직접 입력은 적은 그대�
   assert.equal(draftFocus('custom', ''), '');
   assert.match(buildDraft('caption', 'A가게', '할인', 'none'), /A가게/);
 });
+test('말투를 직접 적으면 첫인사로 그대로 쓰고, 비우면 기본 말투로 쓴다', () => {
+  const text = buildDraft('caption', 'A가게', '휴무 안내', 'custom', 'closed', ' 오메,  반갑소잉! ');
+  assert.ok(text.startsWith('오메, 반갑소잉!\nA가게에서 휴무 안내를 전합니다.'));
+  assert.match(buildDraft('shorts', 'A가게', '할인', 'custom', '', '오메!'), /첫 3초: 오메! \(A가게 · 할인\)/);
+  assert.equal(buildDraft('caption', 'A가게', '할인', 'custom', '', ' '), buildDraft('caption', 'A가게', '할인', 'warm'));
+});

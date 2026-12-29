@@ -485,9 +485,11 @@ export function draftFocus(topicKey,detail=''){
 }
 // 「감사 인사 소식을」처럼 겹치는 말을 다듬는다.
 const smooth=text=>text.replace(/소식 소식/g,'소식').replace(/(인사|안내|이야기) 소식(을|이|은)?/g,(_,w,p)=>w+({을:'를',이:'가',은:'는'}[p]||''));
-export function buildDraft(kind,name,focus,tone,topicKey=''){
+// 말투 직접 입력: AI가 없으므로 적은 말을 첫인사(쇼츠는 첫 3초)로 그대로 쓴다.
+export function customTone(text){const t=String(text||'').trim().replace(/\s+/g,' ');return t?{say:(n,f)=>`${t}\n${n}에서 ${f} 소식을 전합니다.`,hook:(n,f)=>`${t} (${n} · ${f})`}:null}
+export function buildDraft(kind,name,focus,tone,topicKey='',toneText=''){
   const tag=v=>'#'+String(v).replace(/[^0-9A-Za-z가-힣]+/g,'');
-  const voice=DRAFT_TONES[tone]||DRAFT_TONES.warm,topic=DRAFT_TOPIC.get(topicKey);
+  const voice=(tone==='custom'&&customTone(toneText))||DRAFT_TONES[tone]||DRAFT_TONES.warm,topic=DRAFT_TOPIC.get(topicKey);
   const base=smooth(voice.say(name,focus))+(topic?'\n'+topic.line:'');
   const tags=[tag(name),tag(focus),...(kind==='shorts'?['#쇼츠','#Shorts']:['#오늘의소식','#동네가게'])].filter((x,i,a)=>x.length>1&&a.indexOf(x)===i).join(' ');
   if(kind==='shorts')return `1) 첫 3초: ${smooth(voice.hook(name,focus))}\n2) 핵심 장면: ${topic?topic.scene:`${name}에서 가장 보여주고 싶은 한 가지`}\n3) 마무리: ${topic?topic.line:'지금 확인하거나 방문해 주세요.'}\n\n${tags}`;
@@ -499,11 +501,15 @@ function storeDraft(st,useDraft){
   const usage=()=>{try{return JSON.parse(localStorage.getItem(store)||'{}')||{}}catch{return {}}};
   const left=kind=>Math.max(0,DRAFT_KINDS[kind].free-Number(usage()[kind]||0));
   const kind=el('select',{},...Object.entries(DRAFT_KINDS).map(([value,x])=>el('option',{value,text:x.label})));
-  const tone=el('select',{},...Object.entries(DRAFT_TONES).map(([value,x])=>el('option',{value,text:x.label})));
-  const topic=el('select',{},...DRAFT_TOPICS.map(g=>el('optgroup',{label:g.group},...g.items.map(t=>el('option',{value:t.key,text:t.label})))),el('option',{value:'custom',text:'직접 입력'}));
+  const tone=el('select',{},el('option',{value:'custom',text:'✏️ 직접 입력'}),...Object.entries(DRAFT_TONES).map(([value,x])=>el('option',{value,text:x.label})));
+  const topic=el('select',{},el('option',{value:'custom',text:'✏️ 직접 입력'}),...DRAFT_TOPICS.map(g=>el('optgroup',{label:g.group},...g.items.map(t=>el('option',{value:t.key,text:t.label})))));
+  tone.value='warm';topic.value='new-menu';
+  const toneText=el('input',{type:'text',maxlength:60,placeholder:'예: 오메, 반갑소잉! 어서 오시오'}),toneField=storeField('첫인사로 쓸 내 말투',toneText);
+  const syncTone=()=>{const own=tone.value==='custom';toneField.hidden=!own;toneText.required=own};
+  tone.addEventListener('change',()=>{syncTone();if(tone.value==='custom')toneText.focus()});syncTone();
   const focus=el('input',{type:'text',maxlength:70});
   const syncTopic=()=>{const t=DRAFT_TOPIC.get(topic.value);focus.required=!t;focus.placeholder=t?`예: ${t.hint} (비워 둬도 됩니다)`:'예: 겨울방학 세트메뉴 할인'};
-  topic.addEventListener('change',syncTopic);syncTopic();
+  topic.addEventListener('change',()=>{syncTopic();if(topic.value==='custom')focus.focus()});syncTopic();
   const out=el('textarea',{rows:7,'aria-label':'만든 초안(고쳐 쓸 수 있습니다)'}),msg=el('p',{class:'my-min-msg',role:'status'});
   const make=el('button',{type:'submit',class:'my-tab my-min-primary',text:'초안 만들기'});
   const actions=el('div',{class:'my-min-actions'},el('button',{type:'button',class:'my-tab',text:'복사',onclick:async()=>{try{await navigator.clipboard.writeText(out.value);msg.textContent='복사했습니다. 원하는 곳에 붙여 넣으세요.'}catch{out.select();msg.textContent='글을 선택했습니다. 복사해 주세요.'}}}),
@@ -513,8 +519,8 @@ function storeDraft(st,useDraft){
   kind.addEventListener('change',sync);
   const form=el('form',{onsubmit:e=>{e.preventDefault();const text=draftFocus(topic.value,focus.value);if(!text||(free&&left(kind.value)<=0))return;
     if(free){const u=usage();u[kind.value]=Number(u[kind.value]||0)+1;try{localStorage.setItem(store,JSON.stringify(u))}catch{}}
-    out.value=buildDraft(kind.value,st.name,text,tone.value,topic.value);result.hidden=false;sync()}},
-    el('div',{class:'my-min-grid'},storeField('만들 글',kind),storeField('말투',tone),storeField('알리고 싶은 내용',topic),storeField('자세한 내용',focus)),make);
+    out.value=buildDraft(kind.value,st.name,text,tone.value,topic.value,toneText.value);result.hidden=false;sync()}},
+    el('div',{class:'my-min-grid'},storeField('만들 글',kind),storeField('말투',tone),toneField,storeField('알리고 싶은 내용',topic),storeField('자세한 내용',focus)),make);
   sync();
   return el('section',{class:'my-min-card'},el('h3',{text:'가게 소식·홍보글 초안 만들기'}),form,msg,result);
 }
