@@ -53,9 +53,9 @@ export function normalizeAsos(rows){
 }
 // 영업 중 상가업소 목록(공개 데이터 항목만: 상호·지점·업종·주소). 한 행정동으로 한정한다.
 export function listStores(items,{dong}){
-  const seen=new Set(),t=v=>String(v??'').trim();
+  const seen=new Set(),t=v=>String(v??'').trim(),deg=(v,lo,hi)=>{const n=Number(v);return n>lo&&n<hi?Math.round(n*1e6)/1e6:null};
   return items.filter(s=>{const id=t(s.bizesId);if(t(s.adongNm)!==dong||!t(s.bizesNm)||(id&&seen.has(id)))return false;if(id)seen.add(id);return true;})
-    .map(s=>({name:t(s.bizesNm),branch:t(s.brchNm),group:t(s.indsLclsNm),industry:t(s.indsSclsNm)||t(s.indsMclsNm),legalDong:t(s.ldongNm),road:t(s.rdnmAdr),lot:t(s.lnoAdr)}))
+    .map(s=>({name:t(s.bizesNm),branch:t(s.brchNm),group:t(s.indsLclsNm),industry:t(s.indsSclsNm)||t(s.indsMclsNm),legalDong:t(s.ldongNm),road:t(s.rdnmAdr),lot:t(s.lnoAdr),lat:deg(s.lat,33,39),lng:deg(s.lon,124,132)}))
     .sort((a,b)=>a.road.localeCompare(b.road,'ko')||a.name.localeCompare(b.name,'ko'));
 }
 export function summarizeStores(items,{highlight}){
