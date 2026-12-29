@@ -14,7 +14,7 @@ import { channelAutomationActor, resolveChannelAutomationSubject } from './chann
 import { selectAuthorizedYouTubeChannels } from './youtube-brand-channel-verification.js';
 import { youtubeDataApiDisabledProject } from './youtube-data-api-readiness.js';
 import { FB_REELS_DAILY_LIMIT, absoluteFacebookUrl, instagramPermalink, instagramPublishingQuota, instagramQuotaDecision, metaAiLabelFields, publishFacebookReel, publishInstagramReel } from './channel-meta-reels-adapter.js';
-import { abandonIdempotentRequest, assertAiCaptionHonest, beginIdempotentRequest, canonicalPostUrl, completeIdempotentRequest, recentPublishedReels, resolveYoutubePrivacy, runOAuthTokenHealth } from './channel-publish-hardening.js';
+import { abandonIdempotentRequest, assertAiCaptionHonest, beginIdempotentRequest, canonicalPostUrl, completeIdempotentRequest, recentPublishedReels, resolveYoutubePrivacy, runOAuthTokenHealth, uploadYoutubeFromRangeSource } from './channel-publish-hardening.js';
 const SUPABASE_URL = 'https://renzehysxirjilvdxacv.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 const WRITE_ROLES = new Set(['tenant_admin','admin','workspace_admin','store_owner','hq_manager','client_admin','client_editor','marketing_manager','marketer','manager','owner']);
@@ -1057,8 +1057,23 @@ export class MarketingGrowthPublisher extends WorkerEntrypoint {
     if (!row) return { ok:false, status:'waiting_channel' };
     const connection = await connectionWithToken(env,{type:row.subject_type,key:row.subject_key},row.id);
     if (!connection) return { ok:false, status:'waiting_channel' };
+    // 받을 채널이 정해진 영상은 그 채널일 때만 올린다 — 다른 단체 채널에 잘못 올라가지 않게.
+    if (input.expectedChannelId && String(connection.external_id) !== String(input.expectedChannelId)) return { ok:false, status:'wrong_channel' };
+    if (input.chunked === true) {
+      const accessToken = await youtubeAccessToken(env,connection);
+      const uploaded = await uploadYoutubeFromRangeSource({accessToken,sourceUrl:safeUrl(input.sourceUrl),metadata:{
+        snippet:{title:clean(input.title,100),description:clean(input.description,4800),categoryId:'22'},
+        status:{privacyStatus:['public','unlisted','private'].includes(input.privacy) ? input.privacy : 'unlisted',selfDeclaredMadeForKids:false}}});
+      return { ok:true, status:'uploaded', videoId:uploaded.id, url:`https://www.youtube.com/watch?v=${encodeURIComponent(uploaded.id)}`, privacyStatus:uploaded.privacyStatus, connectionId:row.id };
+    }
     const result = await publishYouTube(env,connection,{videoUrl:input.sourceUrl,title:clean(input.title,100),caption:clean(input.description,4800),privacyStatus:clean(input.privacy,20)||'unlisted'});
     return { ok:true, status:'uploaded', videoId:result.id, url:result.url, privacyStatus:result.privacyStatus, connectionId:row.id };
+  }
+
+  // YOUTUBE-CHUNKED-IMPORT-001 · 받을 채널을 확인하고 조각으로 올린다(대기 목록 전용).
+  async uploadPendingYoutubeChunked(input = {}) {
+    if (!input.expectedChannelId) return { ok:false, status:'invalid_input' };
+    return this.uploadPendingYoutube({ ...input, chunked:true });
   }
 
   // 하루 한 번(marketing-publishing 크론) OAuth 토큰 상태 점검: Threads 갱신, Meta 만료 임박·무효 표시.
