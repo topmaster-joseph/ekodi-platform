@@ -673,7 +673,7 @@ ${ekodiBizFooterHtml('homepage')}
 // 홈페이지 사이트 마이페이지 「사이트관리」로 이관했다. 같은 화면이 ?embed=my 로 마이페이지 안에 열린다.
 // 권한은 화면이 아니라 DB 함수(homepage_subscription_admin_list 등, is_platform_admin)가 다시 확인한다.
 export const HOMEPAGE_ADMIN_FILTERS = Object.freeze(['sales', 'all', 'waiting', 'published', 'consult']);
-export const HOMEPAGE_ADMIN_VIEWS = Object.freeze(['requests', 'churches']);
+export const HOMEPAGE_ADMIN_VIEWS = Object.freeze(['requests', 'churches', 'work']);
 export function homepageAdminViewOptions(url) {
   const q = url?.searchParams;
   const filter = q?.get('f'), view = q?.get('view');
@@ -706,8 +706,10 @@ export function ekodiBizHomepageAdminHtml({ embed = false, filter = 'all', view 
 ${embed ? '' : ekodiBizHeaderHtml('homepage')}
 <main data-ekodibiz-homepage-admin="${EKODIBIZ_HOMEPAGE_SERVICE_VERSION}" data-view="${view}">
   ${embed ? '' : `<h1>홈페이지 사이트관리</h1>
-  <nav class="filters" aria-label="사이트관리 화면"><a class="tab" href="?view=requests" aria-current="${view === 'requests' ? 'page' : 'false'}">구독 신청</a><a class="tab" href="?view=churches" aria-current="${view === 'churches' ? 'page' : 'false'}">교회 사전 구축</a></nav>`}
-  ${view === 'churches'
+  <nav class="filters" aria-label="사이트관리 화면"><a class="tab" href="?view=requests" aria-current="${view === 'requests' ? 'page' : 'false'}">구독 신청</a><a class="tab" href="?view=churches" aria-current="${view === 'churches' ? 'page' : 'false'}">교회 사전 구축</a><a class="tab" href="?view=work" aria-current="${view === 'work' ? 'page' : 'false'}">제작 요청</a></nav>`}
+  ${view === 'work'
+    ? '<p class="note">고객이 자료등록 화면에서 제출한 맞춤 제작 자료와 운영관리 화면에서 보낸 수정 요청입니다. 처리 상태를 바꾸면 고객 운영관리 화면에 바로 보입니다.</p><div id="workRoot" aria-live="polite"><p class="note">불러오는 중입니다.</p></div>'
+    : view === 'churches'
     ? '<p class="note">비공개로 미리 만든 교회 홈페이지의 미리보기 링크(7일)를 만들거나 취소합니다. 교회에 보낼 때만 링크를 만드세요.</p><div id="churchRoot" aria-live="polite"><p class="note">불러오는 중입니다.</p></div>'
     : '<p class="note">상담·바로 구독 신청 목록입니다. 바로 구독 신청은 주소가 자동으로 만들어져 비공개로 기다리며, 첫 결제를 확인한 뒤 [공개]를 누르면 열립니다. 일상적인 내용 수정은 <a href="/homepage#mine">내 홈페이지</a>에서 합니다.</p><div id="adminRoot" aria-live="polite"><p class="note">불러오는 중입니다.</p></div>'}
 </main>
@@ -725,6 +727,17 @@ ${embed ? '' : ekodiBizFooterHtml()}
         (own?(c.existing_homepage?'<a href="'+hpEsc(c.existing_homepage)+'" target="_blank" rel="noopener">기존 홈페이지</a>':''):'<button type="button" class="primary" data-ch-issue="'+hpEsc(c.id)+'">미리보기 링크 만들기</button><button type="button" class="ghost" data-ch-revoke="'+hpEsc(c.id)+'">링크 모두 취소</button>')+'</div></article>';}).join('');}
   async function loadChurches(){try{var d=await hpRpc('church_service_registry_list',{});churches=Array.isArray(d.churches)?d.churches:[];renderChurches();}
     catch(e){churchRoot.innerHTML=e.code==='login_required'?'<p>관리자 계정으로 로그인해 주세요.</p><a class="cta" href="'+hpLogin(location.href)+'" target="_top">로그인</a>':'<p class="status error">교회 목록을 불러오지 못했습니다: '+hpEsc(e.message)+'</p>';}}
+  var workRoot=document.getElementById('workRoot');
+  if(workRoot){var WST={received:'접수',in_progress:'처리 중',done:'완료',declined:'반려'};
+    function renderWork(d){var ms=d.materials||[],cs=d.changes||[],open=cs.filter(function(c){return c.status==='received'||c.status==='in_progress';}).length,fresh=ms.filter(function(m){return m.submitted_at&&(!m.reviewed_at||m.reviewed_at<m.updated_at);}).length;
+      workRoot.innerHTML='<div class="cards"><div>처리할 수정 요청<b>'+open+'</b></div><div>확인할 제출 자료<b>'+fresh+'</b></div><div>자료 등록 사이트<b>'+ms.length+'</b></div><div>전체 수정 요청<b>'+cs.length+'</b></div></div>'+
+        '<h2>수정 요청</h2>'+(cs.length?cs.map(function(c){return '<article class="hp-row" data-work-change="'+hpEsc(c.id)+'"><div><strong>'+hpEsc(c.title)+'</strong><p class="note">'+hpEsc(c.display_name)+' · '+hpEsc(c.plan)+' · '+hpEsc(when(c.created_at))+' · <a href="https://ekodi.kr/'+hpEsc(c.slug)+'" target="_blank" rel="noopener">사이트</a> · <a href="/homepage/my/'+hpEsc(c.slug)+'/manage">운영관리</a></p>'+(c.body?'<p>'+hpEsc(c.body)+'</p>':'')+'</div><div class="hp-side"><label class="note">상태 <select data-work-status="'+hpEsc(c.id)+'">'+Object.keys(WST).map(function(k){return '<option value="'+k+'"'+(k===c.status?' selected':'')+'>'+WST[k]+'</option>';}).join('')+'</select></label></div></article>';}).join(''):'<p class="note">받은 수정 요청이 없습니다.</p>')+
+        '<h2>제출 자료</h2>'+(ms.length?ms.map(function(m){var isNew=m.submitted_at&&(!m.reviewed_at||m.reviewed_at<m.updated_at);return '<article class="hp-row"><div><strong>'+hpEsc(m.display_name)+'</strong> '+(m.submitted_at?(isNew?'<span class="badge">새 제출</span>':'<span class="note">확인함</span>'):'<span class="note">임시 저장</span>')+'<p class="note">'+hpEsc(m.plan)+' · 최근 수정 '+hpEsc(when(m.updated_at))+' · 로고 '+(m.has_logo?'있음':'없음')+' · 메뉴 '+Number(m.menus||0)+'개 · 원고 '+Number(m.copy_chars||0)+'자 · AI 반영 '+(m.ai_applied_at?hpEsc(when(m.ai_applied_at)):'아직')+'</p>'+(m.notes?'<p>요청: '+hpEsc(m.notes)+'</p>':'')+'</div><div class="hp-side"><a href="/homepage/my/'+hpEsc(m.slug)+'/materials">자료 보기</a>'+(isNew?'<button type="button" class="ghost" data-work-reviewed="'+hpEsc(m.slug)+'">확인 완료</button>':'')+'</div></article>';}).join(''):'<p class="note">등록된 자료가 없습니다.</p>');}
+    async function loadWork(){try{renderWork(await hpRpc('homepage_admin_work_queue',{p_limit:200}));}
+      catch(e){workRoot.innerHTML=e.code==='login_required'?'<p>관리자 계정으로 로그인해 주세요.</p><a class="cta" href="'+hpLogin(location.href)+'" target="_top">로그인</a>':(e.code==='forbidden'?'<p class="status error">플랫폼 관리자 계정이 아닙니다.</p>':'<p class="status error">불러오지 못했습니다: '+hpEsc(e.message)+'</p>');}}
+    workRoot.addEventListener('change',async function(e){var sel=e.target.closest('[data-work-status]');if(!sel)return;sel.disabled=true;try{await hpRpc('homepage_change_request_set_status',{p_id:sel.getAttribute('data-work-status'),p_status:sel.value});await loadWork();}catch(er){sel.disabled=false;window.alert('바꾸지 못했습니다: '+er.message);}});
+    workRoot.addEventListener('click',async function(e){var b=e.target.closest('[data-work-reviewed]');if(!b)return;b.disabled=true;try{await hpRpc('homepage_materials_mark_reviewed',{p_slug:b.getAttribute('data-work-reviewed')});await loadWork();}catch(er){b.disabled=false;window.alert('처리하지 못했습니다: '+er.message);}});
+    loadWork();return;}
   if(churchRoot){churchRoot.addEventListener('click',async function(e){var f=e.target.closest('[data-ch-link]');if(f){f.select();return;}
     var b=e.target.closest('[data-ch-issue],[data-ch-revoke]');if(!b)return;var id=b.getAttribute('data-ch-issue')||b.getAttribute('data-ch-revoke'),revoke=b.hasAttribute('data-ch-revoke');
     var name=(churches.find(function(c){return String(c.id)===String(id);})||{}).name||'';if(revoke&&!window.confirm(name+'의 미리보기 링크를 모두 취소할까요?'))return;b.disabled=true;

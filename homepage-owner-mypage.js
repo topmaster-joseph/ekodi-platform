@@ -7,7 +7,7 @@
 // 권한은 DB 함수(homepage_can_manage: 신청 이메일 본인 또는 플랫폼 관리자)가 매번 다시 확인한다. 화면은 개인 정보라 noindex·no-store.
 import { HOMEPAGE_PRO_SUITES } from './homepage-pro-suites.js';
 
-export const HOMEPAGE_OWNER_MYPAGE_VERSION = '2026-12-26.v1';
+export const HOMEPAGE_OWNER_MYPAGE_VERSION = '2026-12-29.v2';
 const SLUG = /^hp-[a-z0-9]{8}$/;
 
 export function homepageOwnerMypagePath(pathname) {
@@ -66,6 +66,25 @@ function clientScript({ slug, view, clientHelpers }) {
   function loginBox(){root.innerHTML='<div class="card"><h2>로그인이 필요합니다</h2><p>홈페이지를 신청할 때 쓴 이메일 계정으로 로그인해 주세요.</p><a class="btn primary" href="'+hpLogin(location.href)+'">로그인</a></div>';}
   function fail(e){if(e.code==='login_required')return loginBox();root.innerHTML='<div class="card"><p class="status error">'+(e.code==='forbidden'?'이 홈페이지를 관리할 권한이 없습니다. 신청할 때 쓴 이메일 계정으로 로그인했는지 확인해 주세요.':'불러오지 못했습니다: '+hpEsc(e.message))+'</p><p><a href="/homepage/my">내 홈페이지 목록</a></p></div>';}
 
+  // ---------- 홈페이지구독AI(2026-12-29) ----------
+  var AI=null;
+  function renderAi(st){var c=(st&&st.ai_content)||{},has=!!(c.about||c.services||c.faq||c.tagline);
+    return '<section class="card" data-my-section="ai"><h2>홈페이지구독AI 자동 업데이트</h2>'+
+      '<p class="note">자료를 저장하면 AI가 원고·분위기·메뉴를 읽고 홈페이지의 소개 글, 메뉴 설명, 자주 묻는 질문을 자동으로 고쳐 씁니다. 직접 쓴 제목·소개·연락처는 바꾸지 않습니다.</p>'+
+      (has?'<p><span class="badge">반영됨</span> '+hpEsc(kdate(st.applied_at))+' · <a href="https://ekodi.kr/'+hpEsc(SLUG)+'" target="_blank" rel="noopener">홈페이지에서 보기</a></p>'+
+        (c.tagline?'<p><b>한 줄 소개</b> '+hpEsc(c.tagline)+'</p>':'')+(c.about?'<p><b>'+hpEsc(c.about.title||'소개')+'</b><br>'+hpEsc(c.about.body)+'</p>':'')+
+        (c.services&&c.services.length?'<p><b>안내</b> '+c.services.map(function(x){return hpEsc(x.title);}).join(' · ')+'</p>':'')+(c.faq&&c.faq.length?'<p><b>자주 묻는 질문</b> '+c.faq.length+'개</p>':'')
+        :'<p class="note">아직 만든 글이 없습니다. 맞춤 제작 자료를 저장하면 자동으로 시작합니다.</p>')+
+      '<div class="actions"><button type="button" class="primary" data-ai-run>지금 다시 만들기</button>'+(st&&st.can_revert?'<button type="button" class="ghost" data-ai-revert>직전 글로 되돌리기</button>':'')+
+      '<span class="status" role="status" data-ai-status></span></div><p class="note">오늘 '+((st&&st.runs_today)||0)+' / '+((st&&st.daily_limit)||10)+'회 사용</p></section>';}
+  async function aiStatus(){try{AI=await hpRpc('homepage_ai_status',{p_slug:SLUG});}catch(e){AI=null;}return AI;}
+  async function aiRefresh(){var el=root.querySelector('[data-ai-status]');say(el,'홈페이지구독AI가 홈페이지 글을 고치는 중입니다. 20~40초 걸립니다.',true);
+    var t=await hpToken();if(!t){say(el,'로그인이 필요합니다.');return false;}
+    var r=await fetch('/'+SLUG+'/ai-refresh',{method:'POST',headers:{authorization:'Bearer '+t}});var d=await r.json().catch(function(){return {};});
+    if(!r.ok||!d.ok){var why={ai_daily_limit:'오늘 자동 업데이트 횟수(10회)를 모두 썼습니다. 내일 다시 시도해 주세요.',materials_required:'원고·분위기·메뉴 중 하나 이상을 먼저 저장해 주세요.',ai_unavailable:'AI가 잠시 응답하지 않습니다. 잠시 뒤 「지금 다시 만들기」를 눌러 주세요.',login_required:'로그인이 필요합니다.'}[d.error];
+      say(root.querySelector('[data-ai-status]'),why||('자동 업데이트에 실패했습니다 ('+(d.error||r.status)+')'));return false;}
+    await reload();say(root.querySelector('[data-ai-status]'),'홈페이지에 반영했습니다.',true);return true;}
+
   // ---------- 목록 ----------
   async function list(){try{var d=await hpRpc('homepage_my_requests',{});var rows=(d.requests||[]).filter(function(r){return r.site_slug;});
     var h='<p class="note">로그인 계정: '+hpEsc(d.email)+'</p>';
@@ -100,7 +119,7 @@ function clientScript({ slug, view, clientHelpers }) {
       '<div class="actions"><button type="submit" class="ghost" data-submit="0">임시 저장</button><button type="submit" class="primary" data-submit="1">자료 제출 완료</button><span class="status" role="status"></span></div></form></section>';
     root.innerHTML=h;}
   function briefPayload(f){return {brand_colors:f.brand_colors.value,target:f.target.value,mood:f.mood.value,menus:lines(f.menus.value),references:lines(f.references.value),copy_text:f.copy_text.value,notes:f.notes.value,logo_path:(M&&M.brief&&M.brief.logo_path)||''};}
-  async function loadMaterials(){try{var d=await hpRpc('homepage_materials_get',{p_slug:SLUG});var mg=await hpRpc('homepage_site_manage',{p_slug:SLUG});setTitle(d.display_name);renderMaterials(d,mg);}catch(e){fail(e);}}
+  async function loadMaterials(){try{var d=await hpRpc('homepage_materials_get',{p_slug:SLUG});var mg=await hpRpc('homepage_site_manage',{p_slug:SLUG});await aiStatus();setTitle(d.display_name);renderMaterials(d,mg);root.insertAdjacentHTML('beforeend',renderAi(AI));}catch(e){fail(e);}}
 
   // ---------- 운영관리 ----------
   var STAGES=[['opened','신청·개설'],['materials','자료 등록'],['building','맞춤 제작'],['published','공개·운영']];
@@ -125,7 +144,7 @@ function clientScript({ slug, view, clientHelpers }) {
     h+='<section class="card" data-my-section="pro"><h2>'+hpEsc(suite.name)+' 전문 기능 <span class="note">('+hpEsc(o.plan)+' 요금제)</span></h2><div>'+suite.rows.map(function(r){var v=r.values[o.plan];var next=null;for(var i=planIdx+1;i<4;i++){var p=['S1','S2','S3','S4'][i];if(r.values[p]!=null&&r.values[p]!==v){next=p+': '+r.values[p];break;}}
       return '<div class="item"><span>'+hpEsc(r.label)+(v!=null?' <span class="badge'+(r.status==='planned'?' warn':'')+'">'+hpEsc(ST[r.status]||r.status)+'</span>':'')+'</span><span>'+(v!=null?'<b>'+hpEsc(v)+'</b>':'<span class="note">'+(next?hpEsc(next):'—')+'</span>')+'</span></div>';}).join('')+'</div><p class="note">「개설 후 설정」 기능은 담당자가 연결해 드립니다. 「준비 중」 기능은 제공 전까지 요금을 받지 않습니다.</p></section>';
     root.innerHTML=h;}
-  async function loadManage(){try{var o=await hpRpc('homepage_site_operations',{p_slug:SLUG});var mg=await hpRpc('homepage_site_manage',{p_slug:SLUG});setTitle(o.display_name);renderManage(o,mg);}catch(e){fail(e);}}
+  async function loadManage(){try{var o=await hpRpc('homepage_site_operations',{p_slug:SLUG});var mg=await hpRpc('homepage_site_manage',{p_slug:SLUG});await aiStatus();setTitle(o.display_name);renderManage(o,mg);var stage=root.querySelector('[data-my-section="stage"]');if(stage)stage.insertAdjacentHTML('afterend',renderAi(AI));}catch(e){fail(e);}}
 
   function setTitle(n){var t=document.getElementById('siteName');if(t&&n)t.textContent=n;}
   function reload(){return VIEW==='manage'?loadManage():loadMaterials();}
@@ -137,7 +156,7 @@ function clientScript({ slug, view, clientHelpers }) {
       else if(kind==='event')await hpRpc('homepage_event_save',{p_slug:SLUG,p_id:null,p:{title:f.title.value,event_date:f.event_date.value,event_time:f.event_time.value,place:f.place.value}});
       else if(kind==='change')await hpRpc('homepage_change_request_add',{p_slug:SLUG,p_title:f.title.value,p_body:f.body.value});
       else if(kind==='cancel'){if(!f.agree.checked||!window.confirm('정말 해지를 신청할까요? 홈페이지 공개가 바로 멈춥니다.')){if(btn)btn.disabled=false;say(st,'해지 신청을 취소했습니다.',true);return;}await hpRpc('homepage_owner_cancel_request',{p_slug:SLUG,p_reason:f.reason.value});}
-      await reload();var again=root.querySelector('form[data-form="'+kind+'"] .status');say(again,kind==='brief'&&btn&&btn.getAttribute('data-submit')==='1'?'자료를 제출했습니다. 담당자가 확인 후 연락드립니다.':(kind==='change'?'수정 요청을 보냈습니다.':(kind==='cancel'?'해지 신청을 접수했습니다.':'저장했습니다.')),true);}
+      await reload();if(kind==='brief'){aiRefresh();}var again=root.querySelector('form[data-form="'+kind+'"] .status');say(again,kind==='brief'&&btn&&btn.getAttribute('data-submit')==='1'?'자료를 제출했습니다. 담당자가 확인 후 연락드립니다.':(kind==='change'?'수정 요청을 보냈습니다.':(kind==='cancel'?'해지 신청을 접수했습니다.':'저장했습니다.')),true);}
     catch(err){if(btn)btn.disabled=false;say(st,err.message);}});
   root.addEventListener('change',async function(e){var inp=e.target.closest('input[data-up]');if(!inp||!inp.files||!inp.files.length)return;var kind=inp.getAttribute('data-up'),st=root.querySelector('[data-photo-status]')||inp.closest('form')&&inp.closest('form').querySelector('.status');inp.disabled=true;say(st,'올리는 중입니다.',true);
     try{if(kind==='logo'){var type=inp.files[0].type==='image/png'?'image/png':'image/jpeg',name=SLUG+'/logo-'+rid()+(type==='image/png'?'.png':'.jpg');await storageCall('POST',name,await shrink(inp.files[0],type),type);
@@ -145,6 +164,9 @@ function clientScript({ slug, view, clientHelpers }) {
       else{for(var i=0;i<inp.files.length;i++){var nm=SLUG+'/'+rid()+'.jpg';await storageCall('POST',nm,await shrink(inp.files[i]));
         try{var r=await hpRpc('homepage_media_add',{p_slug:SLUG,p_kind:kind,p_path:nm,p_caption:null});if(r.replaced_path)await storageCall('DELETE',r.replaced_path);}catch(err){await storageCall('DELETE',nm);throw err;}}}
       await reload();say(root.querySelector('[data-photo-status]'),'올렸습니다.',true);}catch(err){inp.disabled=false;say(st,err.message);}});
+  root.addEventListener('click',async function(e){var a=e.target.closest('[data-ai-run],[data-ai-revert]');if(!a)return;a.disabled=true;
+    try{if(a.hasAttribute('data-ai-run'))await aiRefresh();else{if(!window.confirm('직전 AI 글로 되돌릴까요?')){a.disabled=false;return;}await hpRpc('homepage_ai_revert',{p_slug:SLUG});await reload();say(root.querySelector('[data-ai-status]'),'되돌렸습니다.',true);}}
+    catch(err){say(root.querySelector('[data-ai-status]'),err.message);}finally{var again=root.querySelector('[data-ai-run]');if(again)again.disabled=false;}});
   root.addEventListener('click',async function(e){var b=e.target.closest('[data-del-media],[data-del-post],[data-del-event]');if(!b)return;if(!window.confirm('삭제할까요?'))return;b.disabled=true;
     try{if(b.hasAttribute('data-del-media')){var r=await hpRpc('homepage_media_delete',{p_id:b.getAttribute('data-del-media')});if(r.path)await storageCall('DELETE',r.path);}
       else if(b.hasAttribute('data-del-post'))await hpRpc('homepage_post_delete',{p_id:b.getAttribute('data-del-post')});

@@ -15,6 +15,7 @@ import { isPublicWorkspacePath, workspaceRouteFromPublicPath, workspaceSlugFromP
 import { renderStorefrontPage, storefrontCss } from './storefront-page.js';
 import { isHomepageSubscriptionSlug, renderHomepageSubscriptionSite, fetchHomepageSite } from './homepage-subscription-site.js';
 import { serveHomepagePhoto } from './homepage-photo.js';
+import { HOMEPAGE_AI_ROUTE, serveHomepageAiRefresh } from './homepage-ai-update.js';
 const HOMEPAGE_PHOTO_ROUTE=/^\/(hp-[a-z0-9]{8})\/photo\/(hero|g1|g2)$/;
 import { renderBbqCheonggyePage, bbqCheonggyeCss, bbqCheonggyeQrScript } from './bbq-cheonggye-site.js';
 import { renderBbqcgOrderPortal, bbqcgOrderPortalCss, bbqcgOrderClientScript } from './bbqcg-order-portal.js';
@@ -716,11 +717,14 @@ async function appShell(request,env,route='space-home',profile=DEFAULT_PAGE_PROF
 }
 
 export default{
-  async fetch(request,env){
+  async fetch(request,env,ctx){
     const url=new URL(request.url);
     // 홈페이지 구독 사이트의 맞춤 실사 연출 사진(공개 사이트·3자리만, 엣지 캐시 1년).
     const hpPhoto=url.pathname.match(HOMEPAGE_PHOTO_ROUTE);
     if(hpPhoto)return serveHomepagePhoto(request,env,hpPhoto[1],hpPhoto[2],{fetchSite:fetchHomepageSite});
+    // 홈페이지구독AI: 자료등록 저장 후 고객 본인 토큰으로 글 자동 업데이트(2026-12-29).
+    const hpAi=url.pathname.match(HOMEPAGE_AI_ROUTE);
+    if(hpAi)return serveHomepageAiRefresh(request,env,hpAi[1],{waitUntil:ctx?.waitUntil?.bind(ctx)});
     // BBQ 무안청계점 menu thumbnails: HQ official photos stored same-origin (owner-approved 2026-12-12).
     if(BBQCG_MENU_PHOTO.test(url.pathname)&&['GET','HEAD'].includes(request.method)){
       const file=url.pathname.replace('/bbqcg/assets/menu/','/store-menu/bbqcg/');
