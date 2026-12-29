@@ -85,8 +85,8 @@ test('Cheonggye public experience is compact, accessible and information-first',
   const html=await response.text();
   assert.equal(response.headers.get('x-ekodi-user-chrome'),'v1');
   assert.equal(response.headers.get('x-ekodi-site-experience'),'local-conversational-adaptive-v1');
-  assert.match(html,/class="site-header"/);
-  assert.match(html,/청계 지역 공통 플랫폼/);
+  assert.match(html,/class="cg-head"/);
+  assert.match(html,/연출 이미지/);
   assert.match(html,/지역정보/);
   assert.match(html,/role="tablist"/);
   assert.equal((html.match(/class="region-tab" type="button" role="tab"/g)||[]).length,4);

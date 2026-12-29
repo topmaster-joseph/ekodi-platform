@@ -1,4 +1,4 @@
-import { NEWS_CATEGORIES, NEWS_SOURCES, isNewsCategory, ensureNewsTables, feedFor, findLink, isRelayLink, newsLink, plain } from './local-news-core.js';
+import { detailOf, detailOrder, NEWS_CATEGORIES, NEWS_SOURCES, isNewsCategory, ensureNewsTables, feedFor, findLink, isRelayLink, newsLink, plain } from './local-news-core.js';
 const DAILY = 5, WAITING = 300;
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 const need = (ok, message, status) => { if (!ok) throw fail(message, status); };
@@ -15,22 +15,23 @@ async function sender(request, now) {
   const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('local-news|' + day + '|' + ip)));
   return [...h.slice(0, 6)].map((x) => x.toString(16).padStart(2, '0')).join('');
 }
-export async function readNews(db) {
+const koreaDay = (now) => new Date(now + 9 * 3600000).toISOString().slice(0, 10);
+export async function readNews(db, now = Date.now()) {
   await ensureNewsTables(db);
-  const all = async (q) => (await db.prepare(q).all()).results || [];
+  const all = async (q, ...a) => (await db.prepare(q).bind(...a).all()).results || [], today = koreaDay(now);
   // 한 분야가 목록을 채우지 않도록 분야마다 최근 40건씩 읽는다.
-  const rows = await all("SELECT category,title,summary,link,source_name,published FROM (SELECT *,row_number() OVER (PARTITION BY category ORDER BY published DESC,created DESC) n FROM local_news_items WHERE state='public') WHERE n<=40 ORDER BY published DESC");
+  const rows = await all("SELECT category,title,summary,link,source_name,published,event_date FROM (SELECT *,row_number() OVER (PARTITION BY category ORDER BY published DESC,created DESC) n FROM local_news_items WHERE state='public') WHERE n<=40 OR event_date>=? ORDER BY published DESC", today);
   const seen = new Set();
   // 같은 글이 원문 주소로도 있으면 그쪽을 남긴다.
   const direct = new Set(rows.filter((x) => !isRelayLink(x.link)).map((x) => titleKey(x.title)));
-  const items = rows.filter((x) => !isRelayLink(x.link) || !direct.has(titleKey(x.title))).filter((x) => { const k = titleKey(x.title); return !seen.has(k) && seen.add(k); }).map((x) => ({ category: x.category, title: x.title, summary: x.summary, link: isRelayLink(x.link) ? findLink(x.title, x.source_name) : x.link, find: isRelayLink(x.link), source: x.source_name, date: x.published }));
+  const items = rows.filter((x) => !isRelayLink(x.link) || !direct.has(titleKey(x.title))).filter((x) => { const k = titleKey(x.title); return !seen.has(k) && seen.add(k); }).map((x) => ({ category: x.category, title: x.title, summary: x.summary, link: isRelayLink(x.link) ? findLink(x.title, x.source_name) : x.link, find: isRelayLink(x.link), source: x.source_name, date: x.published, detail: detailOf(x.category, x.title), event: x.event_date >= today ? x.event_date : '' }));
   const added = await all("SELECT name,category,summary,link FROM local_news_channels WHERE state='public' ORDER BY created DESC LIMIT 200");
   const channels = [...NEWS_SOURCES.filter((s) => s.page).map((s) => ({ name: s.name, category: s.category, summary: '', link: s.page })), ...added];
   // 「전체」는 분야마다 새 글을 하나씩 돌아가며 보여 한 기관이 화면을 채우지 않게 한다.
   const turn = new Map();
   for (const x of items) { turn.set(x.category, (turn.get(x.category) || 0) + 1); x.turn = turn.get(x.category); }
   const [run] = await all('SELECT max(checked) checked FROM local_news_runs');
-  return { categories: NEWS_CATEGORIES, items, channels, checked: run?.checked || '' };
+  return { categories: NEWS_CATEGORIES.map((c) => ({ ...c, details: detailOrder(c.id) })), items, channels, checked: run?.checked || '' };
 }
 export async function submitNews(db, request, body, now = Date.now()) {
   await ensureNewsTables(db);
@@ -49,16 +50,18 @@ export async function submitNews(db, request, body, now = Date.now()) {
   need(waiting < WAITING, '검토할 등록이 많아 잠시 받지 않습니다. 며칠 뒤 다시 등록해 주세요.', 429);
   const table = channel ? 'local_news_channels' : 'local_news_items';
   need(!(await count('SELECT count(*) n FROM ' + table + ' WHERE link=?', link)) && !(channel && NEWS_SOURCES.some((s) => s.page === link)), '이미 등록된 주소입니다.', 409);
+  const event = channel ? '' : String(body.event || '').trim();
+  need(!event || (/^20\d\d-\d\d-\d\d$/.test(event) && !Number.isNaN(Date.parse(event)) && event >= koreaDay(now)), '행사·일정 날짜는 오늘 이후로 적어 주세요.');
   const id = crypto.randomUUID();
   if (channel) await db.prepare("INSERT INTO local_news_channels(id,link,name,category,summary,feed,state,sender,created) VALUES(?,?,?,?,?,?,'pending',?,?)").bind(id, link, title, body.category, summary, feedFor(link), from, at).run();
-  else await db.prepare("INSERT INTO local_news_items(id,link,source,source_name,category,title,summary,published,state,origin,sender,created) VALUES(?,?,'submit',?,?,?,?,?,'pending','submit',?,?)")
-    .bind(id, link, text(body.source, 40, '출처 이름'), body.category, title, summary, new Date(now + 9 * 3600000).toISOString().slice(0, 10), from, at).run();
+  else await db.prepare("INSERT INTO local_news_items(id,link,source,source_name,category,title,summary,published,state,origin,sender,created,event_date) VALUES(?,?,'submit',?,?,?,?,?,'pending','submit',?,?,?)")
+    .bind(id, link, text(body.source, 40, '출처 이름'), body.category, title, summary, koreaDay(now), from, at, event).run();
   return { ok: true };
 }
 export async function readNewsAdmin(db) {
   await ensureNewsTables(db);
   const all = async (q) => (await db.prepare(q).all()).results || [];
-  const item = 'id,link,source_name source,category,title,summary,published date,state,origin';
+  const item = "id,link,source_name source,category,title,summary,published date,state,origin,event_date event,(event_date!='' AND julianday(event_date)-julianday(date(created,'+9 hours'))>=7) early";
   const chan = "id,link,name title,category,summary,state,(feed!='') collects";
   const names = new Map(NEWS_SOURCES.map((s) => [s.id, s.name]));
   const channels = await all('SELECT ' + chan + " FROM local_news_channels ORDER BY state!='pending',created DESC LIMIT 300");

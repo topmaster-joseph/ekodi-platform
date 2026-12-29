@@ -1,4 +1,5 @@
 import { renderEkodiUserFooter } from './config/user-footer.js';
+import { cheonggyeHeader, cheonggyeHero, cheonggyeStyle } from './cheonggye-chrome.js';
 import { renderRegionTabsScript } from './region-tabs-ui.js';
 import { newsSection, newsAdminSection, newsCategoryForModule } from './local-news-ui.js';
 import { isCheonggyeUnreleasedPublicPath } from './region-publication-hold.js';
@@ -125,8 +126,8 @@ main{color:var(--ink)}a{color:inherit}
   </style>`;
 }
 
-function publicHeader(region){
-  return `<header class="site-header"><div class="site-header__inner"><a class="site-brand" href="/cgconnect" aria-label="${esc(region.brand)} 홈"><span class="site-brand__mark">청계</span><span class="site-brand__text">${esc(region.brand)}</span></a><nav class="site-nav" aria-label="청계잇다 주요 메뉴"><a href="/cgconnect#news">지역소식</a><a href="/cgpass">청계패스</a><a href="/cgconnect/proposals">참여·제안</a><a href="/cgpass/sponsor">예산 참여</a></nav></div></header>`;
+function publicHeader(path){
+  return cheonggyeStyle+cheonggyeHeader('connect',path);
 }
 
 function adminHeader(region){
@@ -137,7 +138,7 @@ function document(region,title,body,admin=false,canonicalPath=null){
   const surface=admin?'admin':'public';
   const authAttrs=admin?' data-region-auth-pending="1"':'';
   const scripts=admin?'<script src="/cgconnect/local-region-admin-auth.js" defer></script>':'';
-  const chrome=admin?adminHeader(region):publicHeader(region);
+  const chrome=admin?adminHeader(region):publicHeader(canonicalPath||'');
   const footer=admin?'':renderEkodiUserFooter();
   const path=admin?'':(canonicalPath===null?String(region.publicPath||''):String(canonicalPath||''));
   const canonical=path?`<link rel="canonical" href="https://ekodi.kr${esc(path)}"><meta property="og:url" content="https://ekodi.kr${esc(path)}">`:'';
@@ -166,7 +167,7 @@ function publicBody(region){
   const subMenu=group=>group.ids.map(id=>linkById.get(id)).filter(Boolean).map(subLink).join('')
     +(group.id==='connect'?subLink({id:'sponsor',name:'예산 참여 제안',tag:'참여',desc:'할인과 행사에 예산을 보태는 방법',href:'/cgpass/sponsor',audiences:'resident student merchant organization'})+subLink({id:'cgma',name:'청계면상인회',tag:'단체',desc:'상인회 공개 활동과 소식',href:'/cgma',audiences:'resident student merchant organization'}):'');
   return `<main class="local-page">
-  <section class="hero"><div class="eyebrow">청계 지역 공통 플랫폼</div><h1>${esc(region.brand)}</h1><p class="lead">청계의 생활정보와 상점, 혜택, 행사, 일자리, 참여 소식을 분야별로 간편하게 찾아보세요.</p></section>
+  ${cheonggyeHero('street','<h1>청계의 오늘을 한곳에서</h1><p>대학, 공공기관, 상가의 소식과 행사, 일자리, 할인을 모아 보여 드립니다.</p><div class="cg-hero__go"><a href="#news">지역소식 보기</a><a href="/cgpass">청계패스 할인</a></div>')}
   ${newsSection()}
   <section class="region-browse" id="regional-tabs" aria-label="청계 지역정보">
     <div class="region-browse__head"><h2>서비스 바로가기</h2><p>원하는 분야를 고르면 이용할 수 있는 서비스가 보입니다.</p></div>
