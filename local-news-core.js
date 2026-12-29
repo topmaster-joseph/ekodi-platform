@@ -83,7 +83,8 @@ export function snippet(v) {
   return s.length > 90 ? s.slice(0, 90).replace(/\s+\S*$/, '') + '…' : s;
 }
 export function newsDate(v) {
-  const s = plain(v, 60), m = s.match(/(20\d\d)[-./]\s?(\d{1,2})[-./]\s?(\d{1,2})/);
+  // 목포대 피드는 20261229처럼 구분 없이 적는다.
+  const s = plain(v, 60), m = s.match(/(20\d\d)[-./]\s?(\d{1,2})[-./]\s?(\d{1,2})/) || s.match(/^(20\d\d)([01]\d)([0-3]\d)$/);
   if (m) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
   const t = Date.parse(s);
   return Number.isFinite(t) ? new Date(t + 9 * 3600000).toISOString().slice(0, 10) : '';
@@ -109,13 +110,13 @@ const RULES = [
 ];
 /** 대학 글은 대학 탭에 두되 채용만 일자리로 보낸다. 그 밖의 글은 제목으로 분야를 정한다. */
 export function classify(title, source) {
-  if (['jobs', 'shops'].includes(source.category) || source.kind === 'json') return source.category;
+  if (['jobs', 'shops'].includes(source.category)) return source.category;
   const hit = RULES.find(([, re]) => re.test(title))?.[0];
   return hit && (source.category !== 'campus' || hit === 'jobs') ? hit : source.category;
 }
 // 검색으로 모은 공공기관 글에는 메뉴 화면이나 서식 파일이 섞여 있어 소식 제목만 고른다.
 const REAL_NOTICE = /공고|모집|신청|안내|개최|접수|선정|지급|할인|축제|행사|특강|박람회|점검|지원사업|시행|운영|추진|열린다|연다/;
-const NOT_NOTICE = /별지|서식|양식|^사진|평가 결과|기획서|\.(hwpx?|pdf|xlsx?)/i;
+const NOT_NOTICE = /부서안내|직원안내|결과보고|수질현황|별지|서식|양식|^사진|평가 결과|기획서|\.(hwpx?|pdf|xlsx?)/i;
 // 개인을 지목하는 공고와 사건·정치 기사는 자동으로 싣지 않는다.
 const SKIP_NOTICE = /공시송달|개인정보|처리명령|체납|압류|반송|과태료|합격자|면접 대상|징계|입찰결과|통지서/;
 const SKIP_NEWS = /사망|숨진|숨져|시신|살해|살인|성폭|성추행|추행|음주운전|구속|피의자|체포|자살|극단적|마약|폭행|횡령|참사|추락|탄핵|후보|선거|공천|정당|고소|고발|기소|혐의/;
@@ -140,7 +141,7 @@ export function parseFeed(xml, source) {
 /** 상인회 소식 자료(JSON). 기관 안내 첫 화면으로 가는 대체 항목은 날짜가 없어 뒤에서 걸러진다. */
 export function parseItems(body, source) {
   return (JSON.parse(body).items || []).map((x) => ({
-    title: plain(x.title, 160).replace(/\s*\(상세화면\).*$/, '').replace(/\s[|｜]\s.*$/, ''),
+    title: plain(x.title, 160).replace(/\s*\(상세화면\).*$/, '').replace(/\s[|｜](\s.*)?$/, ''),
     link: newsLink(x.url, source.feed), summary: '', published: newsDate(x.publishedAt), sourceName: plain(x.source, 40) || source.name,
   }));
 }
@@ -155,15 +156,16 @@ export function parseTable(html, source) {
     return [{ title, link: newsLink(a.href, source.feed), summary: '', published: dates.at(-1), sourceName: source.name }];
   });
 }
+/** 제목만으로 싣지 않을 글을 가린다. 규칙이 바뀌면 이미 모은 글에도 다시 적용한다. */
+export const unwanted = (title, kind) => title.length < 4 || SKIP_NOTICE.test(title)
+  || (kind === 'json' && (title.length < 10 || !REAL_NOTICE.test(title) || NOT_NOTICE.test(title)))
+  || (kind === 'news' && (SKIP_NEWS.test(title) || !HERE.test(title)));
 /** 싣지 않을 것을 거르고 분야를 정한다. */
 export function selectItems(items, source, now = Date.now()) {
   const oldest = new Date(now - NEWS_KEEP_DAYS * 86400000).toISOString().slice(0, 10), newest = new Date(now + 2 * 86400000).toISOString().slice(0, 10);
   const seen = new Set();
   return items.filter((x) => {
-    if (x.title.length < 4 || !x.link || !x.published || x.published < oldest || x.published > newest || seen.has(x.link)) return false;
-    if (SKIP_NOTICE.test(x.title)) return false;
-    if (source.kind === 'json' && (x.title.length < 10 || !REAL_NOTICE.test(x.title) || NOT_NOTICE.test(x.title))) return false;
-    if (source.kind === 'news' && (SKIP_NEWS.test(x.title) || !HERE.test(x.title))) return false;
+    if (unwanted(x.title, source.kind) || !x.link || !x.published || x.published < oldest || x.published > newest || seen.has(x.link)) return false;
     seen.add(x.link);
     return true;
   }).slice(0, 40).map((x) => ({

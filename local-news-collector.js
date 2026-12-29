@@ -1,5 +1,5 @@
 // 지역소식 수집. 각 사이트의 robots.txt를 먼저 확인하고, 막혀 있거나 확인할 수 없으면 가져오지 않는다.
-import { NEWS_SOURCES, NEWS_KEEP_DAYS, ensureNewsTables, parseFeed, parseItems, parseTable, selectItems } from './local-news-core.js';
+import { NEWS_SOURCES, NEWS_KEEP_DAYS, ensureNewsTables, parseFeed, parseItems, parseTable, selectItems, classify, unwanted } from './local-news-core.js';
 const AGENT = 'EKODI-LocalNews', HEADERS = { 'user-agent': AGENT + '/1.0 (+https://ekodi.kr/cgconnect)', accept: 'application/rss+xml,application/atom+xml,application/xml,text/html;q=0.8' };
 const MAX_BYTES = 3000000;
 
@@ -64,6 +64,15 @@ export async function collectNews(db, { fetchImpl = fetch, now = Date.now() } = 
     } catch (e) { note = String(e?.message || e).slice(0, 120); }
     await db.prepare('INSERT INTO local_news_runs VALUES(?,?,?,?,?) ON CONFLICT(source) DO UPDATE SET checked=excluded.checked,found=excluded.found,added=excluded.added,note=excluded.note').bind(source.id, at, found, added, note).run();
     report.push({ source: source.id, found, added, note });
+  }
+  // 담당자가 손대지 않은 수집 글은 지금의 분류 규칙으로 다시 맞춘다.
+  const byId = new Map([...NEWS_SOURCES, ...channels].map((s) => [s.id, s]));
+  for (const x of await all("SELECT id,source,title,category FROM local_news_items WHERE origin='collect' AND reviewer='' AND state='public'")) {
+    const source = byId.get(x.source);
+    if (!source) continue;
+    const category = classify(x.title, source);
+    if (unwanted(x.title, source.kind)) await db.prepare('DELETE FROM local_news_items WHERE id=?').bind(x.id).run();
+    else if (category !== x.category) await db.prepare('UPDATE local_news_items SET category=? WHERE id=?').bind(category, x.id).run();
   }
   // 오래된 수집 글은 지우고, 도배 방지용 발신 표시는 하루 뒤 지운다.
   await db.prepare("DELETE FROM local_news_items WHERE origin='collect' AND state='public' AND published<?").bind(new Date(now - NEWS_KEEP_DAYS * 86400000).toISOString().slice(0, 10)).run();
