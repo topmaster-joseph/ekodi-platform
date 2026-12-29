@@ -49,22 +49,14 @@ async function handoff() {
 
 function renderIdentity() {
   const button = $('#authButton');
-  const name = $('#identityName');
   if (!enabled) {
     button.textContent = '격리 스테이징';
     button.disabled = true;
-    name.textContent = '데이터 격리 모드';
     return;
   }
   button.disabled = false;
-  if (session) {
-    const meta = session.user.user_metadata || {};
-    button.textContent = '로그아웃';
-    name.textContent = meta.full_name || meta.name || session.user.email?.split('@')[0] || 'EKODI Member';
-  } else {
-    button.textContent = '로그인';
-    name.textContent = '로그인 전';
-  }
+  // 이름은 공통 머리글이 한 번만 보여 준다.
+  button.textContent = session ? '로그아웃' : '로그인';
 }
 
 async function authAction() {
