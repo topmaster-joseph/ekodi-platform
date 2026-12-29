@@ -29,7 +29,7 @@ test('상가명부: 읽기·수정·추가는 상가명부 탭 B~L(수정)·A~L(
   const added = await cheonggyeStoreAppend('tok', normalizeStoreRecord({ status:'가입대상', store:'새가게' }));
   assert.deepEqual(added, { row:4, no:3 }); assert.equal(rows[2][2], '새가게');
   assert.equal(normalizeStoreRecord({ status:'모름', store:'x' }), null); assert.equal(normalizeStoreRecord({ status:'정회원', store:'' }), null);
-  assert.deepEqual(CHEONGGYE_STORE_STATUSES, ['정회원','미가입(설문응답)','가입대상','가입거절','빈점포','폐업']);
+  assert.deepEqual(CHEONGGYE_STORE_STATUSES, ['정회원','준회원','빈점포','폐업','미가입(설문응답)','가입대상','가입거절']);
 });
 
 test('상가명부 경로는 상인회 관리자 인증 뒤에 있고 감사 기록을 남긴다', () => {
@@ -75,4 +75,11 @@ test('2026-12-20 상가명부 목록: 가로 스크롤 없이 핵심 칸만(구�
   assert.match(js, /<input name="\$\{k\}"/, '수정 카드에는 모든 칸');
   assert.match(css, /\.cgma-store \.table-wrap\{overflow-x:visible\}/);
   assert.match(css, /\.cgma-store-table\.compact\{table-layout:fixed;width:100%\}/);
+});
+
+test('준회원 상가를 수정·추가해도 구분이 그대로 저장된다(정회원으로 바뀌지 않음)', async () => {
+  assert.equal(normalizeStoreRecord({ status:'준회원', store:'가게' }).status, '준회원');
+  const { readFile } = await import('node:fs/promises');
+  const ui = await readFile(new URL('../cgma-member-admin.js', import.meta.url), 'utf8');
+  assert.match(ui, /const STORE_STATUSES=\['정회원','준회원','빈점포','폐업'\]/);
 });

@@ -559,7 +559,7 @@ function normalizeMember(body = {}) {
 // 열: A 번호 · B 구분 · C 상호 · D 대표자 · E 연락처 · F 주소 · G 사업자번호 · H 업종 · I 위치 · J 정회원번호 · K 최초접수 · L 메모
 const CHEONGGYE_STORES_SHEET = '상가명부';
 const CHEONGGYE_STORES_LAST_ROW = 1000;
-export const CHEONGGYE_STORE_STATUSES = Object.freeze(['정회원','미가입(설문응답)','가입대상','가입거절','빈점포','폐업']);
+export const CHEONGGYE_STORE_STATUSES = Object.freeze(['정회원','준회원','빈점포','폐업','미가입(설문응답)','가입대상','가입거절']);
 const CHEONGGYE_STORE_FIELDS = Object.freeze(['status','store','rep','phone','address','bizNo','category','area','memberNo','firstAt','memo']);
 const storeText = (value, max) => String(value ?? '').replace(/[<>]/g,'').replace(/\s+/g,' ').trim().slice(0,max);
 export function normalizeStoreRecord(body = {}) {
