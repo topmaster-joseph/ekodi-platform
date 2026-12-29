@@ -1,4 +1,5 @@
 import { DEFAULT_TIMEZONE, PACE_IDS, addDays, buildPace, daysInMonth, isIsoDate, isPaceId, localDate, missedReadings, monthTable, paceMissed, paceProgress, paceReadingsForDate, progressSummary, readingsForDate, safeTimezone } from '/bible/reading-plan.js';
+import { anchorFrom, saveTalk } from '/bible/reading-talk.js';
 import { SPEEDS, createBiblePlayer, listeningMinutes, safeSpeed } from '/bible/plan-audio.js';
 
 const API = '/bible/api/bible';
@@ -101,6 +102,7 @@ function renderToday() {
     if (day.dayNumber) meta.push(`${day.dayNumber}일째`);
     if (day.planYear) meta.push(`2년 통독 ${day.planYear}년차`);
   }
+  todays = readings;
   $('planTitle').textContent = pace ? `성경 ${pace.plan.nameKo}` : '맥체인 성경읽기표';
   $('todayMeta').textContent = meta.join(' · ');
   $('todayNote').hidden = !note;
@@ -153,6 +155,8 @@ async function fetchSegment(seg) {
 const speech = { nodes: [], characters: 0, last: -1 };
 const player = createBiblePlayer(window, { speed: state.speed, voiceURI: state.voice, onChange: renderPlayer });
 let openToken = 0;
+let todays = []; // 오늘의 본문 (다음 본문 안내용)
+const opened = { readings: [], verse: null, node: null };
 
 async function openReadings(readings, listen) {
   const token = ++openToken;
@@ -160,7 +164,9 @@ async function openReadings(readings, listen) {
   const body = $('readerBody');
   if (listen) player.unlock();
   setSpeech([], []);
+  Object.assign(opened, { readings, verse: null, node: null });
   section.hidden = false;
+  $('readerAfter').hidden = true;
   $('player').hidden = true;
   $('playerUnsupported').hidden = player.supported;
   $('readerHeading').textContent = readings.map(r => r.label).join(' · ');
@@ -180,8 +186,11 @@ async function openReadings(readings, listen) {
         const span = el('span', { class: 'plan-verse' });
         span.append(el('sup', {}, String(verse.verse)), document.createTextNode(`${verse.text} `));
         const at = texts.length;
-        // 낭독을 시작한 뒤에는 절을 눌러 그 자리부터 들을 수 있다.
-        span.addEventListener('click', () => { if (player.status === 'playing' || player.status === 'paused') player.playFrom(at); });
+        // 낭독 중에는 누른 절부터 듣고, 조용히 읽을 때는 대화할 구절로 고른다.
+        span.addEventListener('click', () => {
+          if (player.status === 'playing' || player.status === 'paused') player.playFrom(at);
+          else pickVerse(span, { book: part.book.id, chapter: part.chapter, verse: verse.verse, label: `${part.book.name} ${part.chapter}:${verse.verse}` });
+        });
         texts.push(verse.text); nodes.push(span);
         p.append(span);
       }
@@ -191,11 +200,58 @@ async function openReadings(readings, listen) {
     setSpeech(texts, nodes);
     $('player').hidden = !player.supported;
     renderVoices();
+    renderAfter();
+    $('readerAfter').hidden = false;
     if (listen) player.play();
   } catch {
     if (token !== openToken) return;
     body.replaceChildren(el('p', { class: 'plan-note' }, '본문을 불러오지 못했습니다. 잠시 후 다시 시도하거나 대한성서공회 공식 본문을 이용해 주세요.'));
   }
+}
+
+// ---- 읽은 뒤: 대화 · 읽음 · 다음 본문 ----
+function nextReadings() {
+  const last = Math.max(...opened.readings.map(r => todays.findIndex(t => t.key === r.key)));
+  return last < 0 ? [] : todays.slice(last + 1);
+}
+function pickVerse(node, verse) {
+  opened.node?.classList.remove('is-picked');
+  const same = opened.node === node;
+  opened.node = same ? null : node;
+  opened.verse = same ? null : verse;
+  opened.node?.classList.add('is-picked');
+  renderAfter();
+}
+function renderAfter() {
+  const done = opened.readings.every(r => isDone(r.key));
+  $('afterTalk').textContent = opened.verse ? `${opened.verse.label} 말씀으로 대화하기` : '이 말씀으로 대화하기';
+  $('afterDone').textContent = done ? '읽음 표시됨' : '읽음으로 표시';
+  $('afterDone').setAttribute('aria-pressed', String(done));
+  const [next] = nextReadings();
+  $('afterNext').hidden = !next;
+  $('afterNext').textContent = next ? `다음 본문 · ${next.label}` : '';
+}
+function markOpened(done) {
+  for (const reading of opened.readings) setDone(reading.key, done);
+  renderAll();
+  renderAfter();
+}
+function bindAfter() {
+  $('afterTalk').addEventListener('click', () => {
+    player.stop();
+    saveTalk(sessionStorage, { anchor: anchorFrom(opened.readings, { paceId: state.paceId, next: nextReadings(), verse: opened.verse }) });
+    location.assign('/bible/conversation');
+  });
+  $('afterDone').addEventListener('click', () => markOpened($('afterDone').getAttribute('aria-pressed') !== 'true'));
+  $('afterNext').addEventListener('click', () => { const [next] = nextReadings(); if (next) openReadings([next], false); });
+}
+// 첫 화면·대화 화면에서 '읽기'를 누르고 온 경우 그 본문을 바로 연다.
+function openRequested() {
+  const wanted = new URLSearchParams(location.hash.slice(1)).get('read');
+  const reading = wanted && todays.find(r => r.column === wanted);
+  if (!reading) return;
+  history.replaceState({}, '', location.pathname);
+  openReadings([reading], false);
 }
 
 // '창세기 1'은 '창세기 1장', 시편은 '편'으로 읽는다.
@@ -388,6 +444,7 @@ function bindControls() {
   $('monthNext').addEventListener('click', () => shiftMonth(1));
   $('readerClose').addEventListener('click', () => { openToken += 1; player.stop(); $('readerSection').hidden = true; });
   bindPlayer();
+  bindAfter();
 }
 
 function showMode() {
@@ -572,6 +629,7 @@ async function boot() {
     const p = state.plan.provenance;
     $('provenanceText').textContent = `읽기표 데이터: ${p.dataset} (${p.license}), 날짜별 표본을 BibleGateway 맥체인 표와 교차 확인 · 변환 ${p.convertedAt}`;
     renderAll();
+    openRequested();
     await startSync();
   } catch {
     $('todayMeta').textContent = '읽기표를 불러오지 못했습니다. 새로고침해 주세요.';

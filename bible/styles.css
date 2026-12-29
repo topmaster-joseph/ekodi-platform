@@ -14,3 +14,20 @@
 
 .devotion-entry ul{margin:8px 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}.devotion-entry ul[hidden]{display:none}.devotion-entry li{padding:3px 10px;border:1px solid #ded8ca;border-radius:999px;background:white;font-weight:700}
 @media(min-width:761px){.hero-inner>p,.center>p,.center>.ekodi-mission-statement{margin-inline:auto}}
+
+/* 읽기와 대화를 잇는 화면 */
+.today-word h2{margin:0;font-size:1.35rem}.today-word p{margin:2px 0 8px;color:#647269}
+.word-list{margin:0;padding:0;list-style:none;display:grid;gap:6px}.word-list[hidden]{display:none}
+.word-list li{display:flex;align-items:center;gap:8px;padding:5px 6px 5px 12px;border:1px solid #dde4de;border-radius:12px}
+.word-list li>span{flex:0 0 auto;font-size:.78rem;color:#8a6a45}.word-list li>strong{flex:1 1 auto;min-width:0}.word-list li.is-read>strong{color:#748078}.word-list li.is-read>span::after{content:" · 읽음"}
+.word-list a,.word-list button{flex:0 0 auto;min-height:40px;padding:7px 12px;border-radius:10px;font-weight:700;text-decoration:none;white-space:nowrap}
+.word-list a{background:#234b38;color:white;border:1px solid #234b38}.word-list button{background:white;color:#304a3c;border:1px solid #cfd9d1}
+.word-plan{display:inline-block;margin-top:10px;color:#315e48}
+.talk-passage{background:#fffdf8;border:1px solid #ded8ca;border-radius:18px;padding:12px 14px;margin-bottom:12px}
+.talk-head{display:flex;align-items:center;gap:8px}.talk-head strong{flex:1 1 auto;min-width:0;color:#315e48;font-size:1.08rem}.talk-head .ghost{padding:6px 12px;min-height:40px}
+.talk-verses{max-height:42vh;overflow:auto;gap:2px;margin:8px 0;overscroll-behavior:contain}.talk-verses p{cursor:pointer;padding:3px 6px;border-radius:8px}.talk-verses p.is-picked{background:#e3ece4;outline:2px solid #315e48;outline-offset:-2px}.talk-verses p.is-reading{background:#eef2ee}
+.talk-chapters,.talk-starters,.talk-after{display:flex;flex-wrap:wrap;gap:6px}.talk-chapters{margin-top:8px}.talk-chapters[hidden]{display:none}.talk-starters{margin-top:10px}.talk-after{margin-top:10px}.talk-after button{flex:1 1 auto}
+.talk-chapters button,.talk-starters button{min-height:38px;padding:6px 12px;border:1px solid #cfd9d1;border-radius:999px;background:white;color:#304a3c}.talk-chapters button[aria-pressed="true"]{background:#234b38;color:white;border-color:#234b38}
+#view-conversation .chat{min-height:0;max-height:none;overflow:visible;padding:14px}
+#authButton[hidden]{display:none}.talk-verses p{margin:0!important}.talk-starters button{font-size:.88rem}
+@media(max-width:760px){.hero,.tabs{position:static}#view-conversation .section-head{flex-direction:row;align-items:center;margin-bottom:8px}#view-conversation .section-head h2{font-size:1.2rem}.today-word{padding:14px}.talk-verses{max-height:38vh}}

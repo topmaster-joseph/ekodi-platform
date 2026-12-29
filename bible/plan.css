@@ -72,6 +72,15 @@ button { min-height: 44px; min-width: 44px; border-radius: 10px; border: 1px sol
 .plan-player label { font-size: .85em; color: var(--muted); }
 .plan-player button[aria-pressed="true"] { background: var(--green); color: var(--on-green); border-color: var(--green); }
 
+.plan-verse.is-picked { background: var(--green-soft); outline: 2px solid var(--green); }
+.plan-after { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; padding: 12px; background: var(--green-soft); border-radius: 12px; }
+.plan-after p { flex: 1 0 100%; margin: 0; }
+.plan-after button { flex: 1 1 auto; }
+
+.plan-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 8px 12px; }
+.plan-tabs a { padding: 8px 14px; border-radius: 999px; color: var(--ink); text-decoration: none; }
+.plan-tabs a.active { background: var(--green); color: var(--on-green); }
+
 .plan-rights { font-size: .8em; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 8px; }
 
 .plan-meter { height: 12px; background: var(--green-soft); border-radius: 999px; overflow: hidden; margin: 8px 0 4px; }
@@ -100,6 +109,7 @@ button { min-height: 44px; min-width: 44px; border-radius: 10px; border: 1px sol
   .plan-table td input { margin: 0; }
   .plan-link { white-space: normal; flex: 1 1 auto; min-height: 44px; }
   .plan-hero { padding: 12px 0; }
+  .plan-tabs > a { flex: 1 1 30% !important; }
   .plan-hero h1 { font-size: 1.3em !important; white-space: nowrap; }
   .plan-slogan span { display: none; }
   .plan-controls { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 8px; }
