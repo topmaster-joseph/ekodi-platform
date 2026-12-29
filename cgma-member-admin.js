@@ -10,7 +10,7 @@ const ACCESS=`${SUPABASE_URL}/functions/v1/access-api`;
 const MEMBERSHIP=`${SUPABASE_URL}/functions/v1/membership-api`;
 const TENANT='cheonggye',SITE='cgma';
 const won=value=>value===''||value==null?'':Number(value).toLocaleString('ko-KR');
-const STYLE='/cgma/admin/assets/cgma-member-admin.css?v=member-20261229-paid-date';
+const STYLE='/cgma/admin/assets/cgma-member-admin.css?v=member-20261229-associate';
 const POLL_MS=60_000;
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const text=value=>String(value??'').trim();
@@ -116,11 +116,12 @@ export async function mountCgmaMemberAdmin({root,summaryRoot,getToken,state,work
 // 이 화면은 그 탭을 읽고 고친다(저장소 API /cheonggye-members/stores, 상인회 관리자만). 보증금·월세·건의사항(비밀보장)은 옮기지 않았다.
 // 정회원 명단(26년 장부)과 맞춰 보고, 명단에는 있는데 명부에 없는 정회원은 한 번에 추가할 수 있다.
 const STORE_SHEET_URL=`${SHEET_URL}#gid=292952829`;
-const STORE_STATUSES=['정회원','미가입(설문응답)','가입대상','가입거절','빈점포','폐업'];
+// 2026-12-29 회장 지시: 정회원이 아니면 준회원 — 원본 시트의 구분(정회원·준회원·빈점포·폐업)과 같게 맞춘다.
+const STORE_STATUSES=['정회원','준회원','빈점포','폐업'];
 const STORE_COLS=[['status','구분'],['store','상호'],['rep','대표자'],['phone','연락처'],['address','주소'],['bizNo','사업자번호'],['category','업종'],['area','위치'],['memberNo','정회원'],['firstAt','최초접수'],['memo','메모']];
 // 2026-12-20 회장 요청: 목록은 가로 스크롤 없이 핵심 칸만 — 주소·사업자번호·위치·정회원번호·최초접수·메모는 수정(✎) 카드에서 자세히.
 const STORE_LIST_COLS=['status','store','rep','phone','category'];
-const storeStatusClass=s=>({'정회원':'member','미가입(설문응답)':'survey','가입대상':'target','가입거절':'refused','빈점포':'empty','폐업':'closed'}[s]||'');
+const storeStatusClass=s=>({'정회원':'member','준회원':'survey','미가입(설문응답)':'survey','가입대상':'target','가입거절':'refused','빈점포':'empty','폐업':'closed'}[s]||'');
 const storeKey=v=>String(v||'').replace(/\s+/g,'').toLowerCase();
 const phoneLink=v=>String(v||'').replace(/[^0-9]/g,'').length>=9?`<a class="tel" href="tel:${esc(String(v).split('/')[0].replace(/[^0-9+]/g,''))}">${esc(v)}</a>`:esc(v);
 export async function mountCgmaStoreRegistry({root,summaryRoot,getToken,state}){
@@ -139,13 +140,13 @@ export async function mountCgmaStoreRegistry({root,summaryRoot,getToken,state}){
     const counts=Object.fromEntries(STORE_STATUSES.map(x=>[x,stores.filter(s=>s.status===x).length]));
     const miss=missingMembers();
     summaryRoot.innerHTML='';
-    root.innerHTML=`<div class="cgma-member cgma-store"><div class="cgma-member-head"><h2>전체 상가상인명단 <small>${stores.length}곳 · 정회원 ${counts['정회원']||0} · 미가입 ${stores.length-(counts['정회원']||0)}</small></h2><div class="actions"><a class="button" href="${STORE_SHEET_URL}" target="_blank" rel="noopener">원본 시트</a><button type="button" class="primary" data-store-add>+ 상가 추가</button><button type="button" data-store-reload>새로고침</button></div></div>
+    root.innerHTML=`<div class="cgma-member cgma-store"><div class="cgma-member-head"><h2>전체 상가상인명단 <small>${stores.length}곳 · 정회원 ${counts['정회원']||0} · 준회원 ${counts['준회원']||0}</small></h2><div class="actions"><a class="button" href="${STORE_SHEET_URL}" target="_blank" rel="noopener">원본 시트</a><button type="button" class="primary" data-store-add>+ 상가 추가</button><button type="button" data-store-reload>새로고침</button></div></div>
 <p class="cgma-member-message" id="cgmaStoreMessage" hidden></p>
 ${miss.length?`<div class="cgma-member-pending-wrap"><h3>정회원 명단에 있지만 명부에 없는 곳 <b>${miss.length}</b> <button type="button" data-store-sync>명부에 모두 추가</button></h3><p class="hint">${miss.map(m=>esc(`${m.no} ${m.store} · ${m.name}`)).join(', ')}</p></div>`:''}
 <div class="cgma-store-tools"><div class="chips">${[['all','전체',stores.length],...STORE_STATUSES.map(x=>[x,x,counts[x]||0])].map(([k,l,n])=>`<button type="button" class="chip ${k==='all'?'':storeStatusClass(k)}${filter===k?' active':''}" data-store-filter="${esc(k)}">${esc(l)} <b>${n}</b></button>`).join('')}</div><input type="search" id="cgmaStoreSearch" placeholder="상호·대표자·연락처·주소 검색" value="${esc(query)}" aria-label="상가명부 검색"></div>
 <div class="table-wrap"><table class="cgma-store-table compact"><colgroup><col class="c-no"><col class="c-status"><col class="c-store"><col class="c-rep"><col class="c-phone"><col class="c-category"><col class="c-manage"></colgroup><thead><tr><th class="no">번호</th>${STORE_COLS.filter(([k])=>STORE_LIST_COLS.includes(k)).map(([k,l])=>`<th class="c-${k}">${esc(l)}</th>`).join('')}<th class="manage"></th></tr></thead><tbody>
-${editing==='new'?editRow({status:'가입대상'},true):''}${view().map(s=>editing===s.row?editRow(s):`<tr data-store-open="${esc(s.row)}" title="${esc([s.address,s.bizNo&&`사업자 ${s.bizNo}`,s.memo].filter(Boolean).join(' · ')||'눌러서 자세히 보기·수정')}"><td class="no">${esc(s.no||'')}</td><td class="c-status"><span class="st ${storeStatusClass(s.status)}">${esc(s.status)}</span>${s.memberNo?` <small class="mno">${esc(s.memberNo)}${memberByNo.size&&!memberByNo.has(String(s.memberNo))?'<span class="warn" title="정회원 명단에 없는 번호">?</span>':''}</small>`:''}</td><td class="strong c-store">${esc(s.store)}${s.memo?' <span class="memo-dot" aria-label="메모 있음">•</span>':''}${s.rep?`<small class="rep-m">${esc(s.rep)}</small>`:''}</td><td class="c-rep">${esc(s.rep)}</td><td class="c-phone">${phoneLink(s.phone)}</td><td class="c-category">${esc(s.category)}</td><td class="manage"><button type="button" data-store-edit="${esc(s.row)}" aria-label="${esc(s.store)} 수정">✎</button><button type="button" class="danger" data-store-delete="${esc(s.row)}" aria-label="${esc(s.store)} 삭제" title="두 번 누르면 삭제">🗑</button></td></tr>`).join('')||`<tr><td colspan="${STORE_LIST_COLS.length+2}" class="empty">해당하는 상가가 없습니다.</td></tr>`}
-</tbody></table></div><p class="hint">원본: 정회원 명단 스프레드시트의 「상가명부」 탭(2023~24 가입신청 설문 응답과 가입대상 목록을 정리). 보증금·월세·건의사항은 개인정보 보호를 위해 옮기지 않았고 원래 설문 시트에만 있습니다.</p></div>`;
+${editing==='new'?editRow({status:'준회원'},true):''}${view().map(s=>editing===s.row?editRow(s):`<tr data-store-open="${esc(s.row)}" title="${esc([s.address,s.bizNo&&`사업자 ${s.bizNo}`,s.memo].filter(Boolean).join(' · ')||'눌러서 자세히 보기·수정')}"><td class="no">${esc(s.no||'')}</td><td class="c-status"><span class="st ${storeStatusClass(s.status)}">${esc(s.status)}</span>${s.memberNo?` <small class="mno">${esc(s.memberNo)}${memberByNo.size&&!memberByNo.has(String(s.memberNo))?'<span class="warn" title="정회원 명단에 없는 번호">?</span>':''}</small>`:''}</td><td class="strong c-store">${esc(s.store)}${s.memo?' <span class="memo-dot" aria-label="메모 있음">•</span>':''}${s.rep?`<small class="rep-m">${esc(s.rep)}</small>`:''}</td><td class="c-rep">${esc(s.rep)}</td><td class="c-phone">${phoneLink(s.phone)}</td><td class="c-category">${esc(s.category)}</td><td class="manage"><button type="button" data-store-edit="${esc(s.row)}" aria-label="${esc(s.store)} 수정">✎</button><button type="button" class="danger" data-store-delete="${esc(s.row)}" aria-label="${esc(s.store)} 삭제" title="두 번 누르면 삭제">🗑</button></td></tr>`).join('')||`<tr><td colspan="${STORE_LIST_COLS.length+2}" class="empty">해당하는 상가가 없습니다.</td></tr>`}
+</tbody></table></div><p class="hint">원본: 정회원 명단 스프레드시트의 「상가명부」 탭(2023~24 가입신청 설문 응답·가입대상 목록과 공공데이터 상가정보를 정리). 보증금·월세·건의사항은 개인정보 보호를 위해 옮기지 않았고 원래 설문 시트에만 있습니다.</p></div>`;
     root.querySelectorAll('[data-store-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.storeFilter;render()});
     const search=byId('cgmaStoreSearch');if(search)search.oninput=()=>{query=search.value;const pos=search.selectionStart;render();const again=byId('cgmaStoreSearch');again.focus();again.setSelectionRange(pos,pos)};
     root.querySelectorAll('[data-store-open]').forEach(tr=>tr.onclick=e=>{if(e.target.closest('a,button'))return;editing=Number(tr.dataset.storeOpen);render();root.querySelector('tr.edit input')?.focus()});
