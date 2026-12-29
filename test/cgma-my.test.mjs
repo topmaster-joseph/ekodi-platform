@@ -91,7 +91,7 @@ test('2026-12-19 마이페이지 통일: [마이페이지] 첫 화면은 상인�
   // 2026-12-23 회장 지시: 첫 화면은 「회원 공지」, 이어 회의록·수입·지출 총괄표. 「내 가게」는 맨 위 구분(마이페이지와 사이트관리 사이)으로.
   // 2026-12-23(02:03) 회장 지시: 첫 화면(기본)은 「회원상태」, 이어 회원공지 · 정관 · 예산안 · 회의록 · 소식지 · 자료실.
   assert.match(js, /items:Object\.freeze\(\[\{key:'my-member',label:'회원상태',localPanel:'member-status',always:true\},\{key:'my-guide',label:'회원공지',localPanel:'guide'\},\{key:'my-bylaws',label:'정관',localBylaws:true\}/, '첫 화면 = 회원상태');
-  assert.match(js, /tab\('my','마이페이지'\);\n  tab\('store','내 가게AI'\);\n  if\(sections\.site\.length\)tab\('site','사이트관리'\)/);
+  assert.match(js, /tab\('my','마이페이지'\);\n  tab\('pass','청계패스'\);\n  tab\('store','내 가게AI'\);\n  if\(sections\.site\.length\)tab\('site','사이트관리'\)/);
   assert.doesNotMatch(js, /회원·내 가게/);
   assert.match(js, /tab\('my','마이페이지'\);/, '2026-12-19: 마이페이지 버튼에 등급 문구 없음');
   assert.match(html, /\.my-top-link\{background:#f4f7f5\}/, '2026-12-19: 플랫폼관리는 왼쪽(다른 버튼 옆)');
