@@ -147,3 +147,7 @@ test('예전 /cheonggye 주소는 /cgconnect로 옮기고 게시판은 그대로
   assert.equal(localRegionFromPath('/cgconnect/events').region.publicSlug, 'cheonggye');
   assert.equal(localRegionFromPath('/cheonggye'), null);
 });
+test('숨긴 단추와 입력칸은 모양 지정과 겹쳐도 보이지 않는다', async () => {
+  const { newsSection } = await import('../local-news-ui.js');
+  assert.match(newsSection(), /\.news-page \[hidden\]\{display:none!important\}/);
+});
