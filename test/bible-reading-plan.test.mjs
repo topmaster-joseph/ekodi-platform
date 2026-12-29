@@ -102,7 +102,9 @@ const env = { DATA_ENABLED: 'false', DATA_MODE: 'test' };
 test('reading plan API answers beneath /bible', async () => {
   const list = await worker.fetch(new Request('https://ekodi.kr/bible/api/bible/plans'), env);
   assert.equal(list.status, 200);
-  assert.equal((await list.json()).plans[0].id, 'mccheyne');
+  const { plans } = await list.json();
+  assert.equal(plans[0].id, 'mccheyne');
+  assert.deepEqual(plans[1].modes.map(mode => mode.days), [90, 180, 365]);
   const day = await worker.fetch(new Request('https://ekodi.kr/bible/api/bible/plans/mccheyne/day?date=2019-11-17'), env);
   const body = await day.json();
   assert.equal(day.status, 200);
