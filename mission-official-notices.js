@@ -2,6 +2,7 @@
 // (MISSION-OFFICIAL-NOTICE-001). Same contract as church-monthly-official-news.js:
 // one post per source key, no HTTP write route, and a human edit or deletion on the
 // board is final. Texts must hold no private contacts, health details or bank data.
+import { ensureShareSchema } from './board-post-share.js';
 export const MISSION_NOTICE_PUBLISHER='system:mission-official-notice';
 export const MISSION_NOTICE_CATEGORY='mission-notice';
 
@@ -9,6 +10,12 @@ export const MISSION_OFFICIAL_NOTICES=Object.freeze([
   // 2026-12-29 소유자 지시: 한국외국인선교회 본부에 보낸 1~2월 기도편지를 선교회 사이트에 등록한다.
   Object.freeze({key:'prayer-letter-2027-01-02',publishedAt:'2026-12-29T14:07:00+09:00',
     title:'2027년 1~2월 기도편지',
+    // 소유자 지시(2026-12-29): 성탄사진을 더하고 공유할 수 있게 한다. 두 사진은 /mission/christmas/2026 에 이미 공개된 것이다.
+    shareToken:'prayer-letter-2027-01-02',
+    photos:Object.freeze([
+      Object.freeze({name:'12월 25일 성탄 축하모임을 마치고 함께',url:'https://ekodi.kr/mission/assets/christmas-2026-prep-26.jpg',size:226538}),
+      Object.freeze({name:'12월 25일 성탄 기념식사',url:'https://ekodi.kr/mission/assets/christmas-2026-prep-34.jpg',size:223506})
+    ]),
     body:`한국외국인선교회 무안지부 · 에코디선교회 정찬균 목사
 
 주님의 이름으로 문안드립니다. 한 해를 지켜 주신 하나님께 감사드리며, 새해에도 본부와 모든 지부 위에 주님의 은혜가 가득하기를 기도합니다.
@@ -83,6 +90,20 @@ export async function syncMissionOfficialNotices(env,instance,at=new Date(),noti
     if(post.status==='published')await DB.prepare(`INSERT INTO ekodi_board_post_categories(board_id,post_id,category_id)
       SELECT ?,?,? WHERE NOT EXISTS(SELECT 1 FROM ekodi_board_post_categories WHERE board_id=? AND post_id=?)`)
       .bind(boardId,post.id,MISSION_NOTICE_CATEGORY,boardId,post.id).run();
+    if(post.status==='published'){
+      // Photos and the share link are each added once: a removed photo or a stopped link stays that way.
+      const stamp=at.toISOString();
+      for(const photo of item.photos||[])await DB.prepare(`INSERT INTO ekodi_board_attachments
+        (board_id,post_id,uploader_person_id,name,url,mime_type,size_bytes,status,created_at,updated_at)
+        SELECT ?,?,?,?,?,'image/jpeg',?,'active',?,?
+        WHERE NOT EXISTS(SELECT 1 FROM ekodi_board_attachments WHERE board_id=? AND post_id=? AND url=?)`)
+        .bind(boardId,post.id,author,photo.name,photo.url,photo.size,stamp,stamp,boardId,post.id,photo.url).run();
+      if(item.shareToken){
+        await ensureShareSchema(DB);
+        await DB.prepare(`INSERT OR IGNORE INTO ekodi_board_post_shares(board_id,post_id,token,status,created_by,created_at,updated_at)
+          VALUES (?,?,?,'active',?,?,?)`).bind(boardId,post.id,item.shareToken,author,stamp,stamp).run();
+      }
+    }
     done.add(item.key);
   }
   return {published};
