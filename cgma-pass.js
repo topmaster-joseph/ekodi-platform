@@ -5,6 +5,7 @@ import { fundTables, FUND_JOIN, FUND_OPEN, FUND_PERSON, FUND_ELIGIBLE, domainKey
 import { sponsorTables, isSponsorAction, sponsorAction, readSponsors, linkSponsor } from './cgma-pass-sponsors.js';
 import { pointTables, isPointAction, pointAction, readPoints, earn, reverse, checkUse, hold, confirmUse, undoUse } from './cgma-pass-points.js';
 import { rewardTables, isRewardAction, rewardAction, readRewards } from './news-rewards.js';
+import { ownStoreRows } from './cgma-my-store-api.js';
 export const passRoot = '/cgma/pass';
 // 확보만 하고 결제하지 않은 쿠폰을 다른 손님에게 돌려주기까지의 시간.
 export const HOLD_MS = 2 * 60 * 60 * 1000;
@@ -18,6 +19,8 @@ export function isPass(path) {
 }
 const tables = [
   "CREATE TABLE IF NOT EXISTS cp_stores(id TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'pending', reviewer TEXT, changed INTEGER, UNIQUE(owner,name))",
+  // 신청한 매장이 상가명단에서 골랐는지(list) 새로 추가 신청했는지(new). 승인 담당자가 대조할 때 본다.
+  'CREATE TABLE IF NOT EXISTS cp_store_info(store TEXT PRIMARY KEY, source TEXT NOT NULL, address TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS cp_offers(id TEXT PRIMARY KEY, store TEXT NOT NULL, title TEXT NOT NULL, minimum INTEGER NOT NULL, discount INTEGER NOT NULL, stock INTEGER NOT NULL, expires INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1)',
   'CREATE TABLE IF NOT EXISTS cp_orders(id TEXT PRIMARY KEY, buyer TEXT NOT NULL, offer TEXT NOT NULL, gross INTEGER NOT NULL, method TEXT NOT NULL, state TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL, actor TEXT NOT NULL)',
   "CREATE UNIQUE INDEX IF NOT EXISTS cp_once ON cp_orders(buyer,offer) WHERE state!='cancelled'",
@@ -131,7 +134,7 @@ export async function transact(db, user, b, now = Date.now()) {
           )
         : [],
       review: manager
-        ? await all('SELECT id,name,state,owner FROM cp_stores ORDER BY changed DESC')
+        ? await all('SELECT s.id,s.name,s.state,s.owner,i.source,i.address FROM cp_stores s LEFT JOIN cp_store_info i ON i.store=s.id ORDER BY s.changed DESC')
         : [],
       purchases: await all(
         list +
@@ -156,6 +159,7 @@ export async function transact(db, user, b, now = Date.now()) {
       word(b.name),
       now,
     );
+    if (b.source) await sql('INSERT OR REPLACE INTO cp_store_info(store,source,address) VALUES(?,?,?)', id, b.source === 'new' ? 'new' : 'list', String(b.address || '').replace(/[<>\x00-\x1f]/g, '').slice(0, 80)).run();
   } else if (['approve', 'suspend', 'resume'].includes(action)) {
     check(manager && b.verified === true, '담당자 확인이 필요합니다.', 403);
     await one(
@@ -264,6 +268,78 @@ export async function transact(db, user, b, now = Date.now()) {
   }
   return { ok: true, id };
 }
+// 매장 연결에서 고를 목록: 내 계정에 연결된 가게 + 상인회 누리집에 공개된 상가명단(상호·주소·업종만).
+export const DIRECTORY_URL = 'https://cgma.or.kr/api/merchants';
+const sameName = (v) => String(v || '').replace(/\s+/g, '').toLowerCase();
+export async function directory(req, env, get = fetch) {
+  const json = async (url, init) => {
+    const r = await get(url, { ...init, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error('directory ' + r.status);
+    return r.json();
+  };
+  const [own, list] = await Promise.allSettled([
+    json(env.SUPABASE_URL + '/rest/v1/rpc/current_site_workspaces', {
+      method: 'POST',
+      headers: { authorization: req.headers.get('authorization'), apikey: env.SUPABASE_PUBLISHABLE_KEY, 'content-type': 'application/json' },
+      body: JSON.stringify({ p_site_key: 'marketing' }),
+    }),
+    json(DIRECTORY_URL, { headers: { accept: 'application/json' } }).then((d) => {
+      if (!Array.isArray(d?.items) || !d.items.length) throw new Error('directory empty');
+      return d;
+    }).catch(async () => {
+      // 누리집 명단을 못 읽으면 회원가입 화면이 쓰는 점포 명단으로 대신한다.
+      const d = await json(env.SUPABASE_URL + '/functions/v1/core-api/public/stores?tenant=cheonggye', { headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY } });
+      return { items: (d.stores || []).map((x) => ({ name: x.name, address: x.public_address })) };
+    }),
+  ]);
+  const items = [], seen = new Set();
+  const add = (name, address, kind, mine) => {
+    const clean = String(name || '').trim();
+    if (!clean || clean.length > 35 || /[<>\x00-\x1f]/.test(clean) || seen.has(sameName(clean))) return;
+    seen.add(sameName(clean));
+    items.push({ name: clean, address: String(address || '').slice(0, 80), kind: String(kind || '').slice(0, 30), mine });
+  };
+  if (own.status === 'fulfilled') for (const x of ownStoreRows(own.value)) add(x.store_name || x.workspace_name, '', '', true);
+  const mine = items.length;
+  if (list.status === 'fulfilled') for (const x of list.value?.items || []) {
+    const hit = items.slice(0, mine).find((i) => sameName(i.name) === sameName(x.name));
+    if (hit) { hit.address = String(x.address || '').slice(0, 80); hit.kind = String(x.industry || '').slice(0, 30); }
+    else add(x.name, x.address, x.industry, false);
+  }
+  items.sort((a, b) => b.mine - a.mine || a.name.localeCompare(b.name, 'ko'));
+  return { items, failed: list.status !== 'fulfilled' };
+}
+// 명단에 없는 가게: 상인회의 기존 「신규 점포」 접수(access-api)로 보낸다. 사업자번호·연락처는 청계패스에 저장하지 않는다.
+export function newStoreRequest(b) {
+  const text = (v, n) => String(v || '').replace(/[<>\x00-\x1f]/g, ' ').trim().slice(0, n), digits = (v) => String(v || '').replace(/\D/g, '');
+  const d = { store: word(b.name), bizNo: text(b.biz, 20), storePhone: text(b.phone, 20), type: text(b.kind, 30), address: text(b.address, 80), owner: text(b.boss, 30), ownerPhone: text(b.bossPhone, 20) };
+  check(digits(d.bizNo).length === 10, '사업자등록번호 10자리를 확인해 주세요.');
+  check(digits(d.storePhone).length >= 8 && digits(d.storePhone).length <= 11, '매장 전화번호를 확인해 주세요.');
+  check(d.address, '매장 주소를 적어 주세요.');
+  check(d.owner, '대표자 이름을 적어 주세요.');
+  check(digits(d.ownerPhone).length >= 10 && digits(d.ownerPhone).length <= 11, '대표자 연락처를 확인해 주세요.');
+  check(b.agree === true, '개인정보 수집·이용에 동의해 주세요.');
+  const note = ['[청계면상인회 신규 점포 가입신청]', '접수 경로: 청계패스 매장 연결', '점포 명단 상태: 명단에 없는 신규 점포', `운영 상가명: ${d.store}`, `사업자등록번호: ${d.bizNo}`, `매장 전화: ${d.storePhone}`, `업종: ${d.type || '미입력'}`, `상가 주소: ${d.address}`, `대표자명: ${d.owner}`, `대표자 연락처: ${d.ownerPhone}`, '개인정보 수집·이용: 동의'].join('\n');
+  return { site: 'cgma', tenant: 'cheonggye', role: 'store_owner', note, business_name: d.store, contact_phone: d.ownerPhone, business_number: d.bizNo };
+}
+async function prepareApply(req, env, body) {
+  if (body.fresh === true) {
+    const payload = newStoreRequest(body);
+    const known = await directory(req, env);
+    check(!known.items.some((i) => sameName(i.name) === sameName(payload.business_name)), '이미 상가목록에 있는 이름입니다. 목록에서 골라 주세요.', 409);
+    const r = await fetch(env.SUPABASE_URL + '/functions/v1/access-api/request', {
+      method: 'POST',
+      headers: { authorization: req.headers.get('authorization'), apikey: env.SUPABASE_PUBLISHABLE_KEY, 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const v = await r.json().catch(() => ({}));
+    check(r.ok && (v.request || v.already_pending), '추가등록 신청을 접수하지 못했습니다. 잠시 후 다시 시도해 주세요.', 502);
+    return { action: 'apply', name: payload.business_name, source: 'new', address: body.address };
+  }
+  const known = await directory(req, env), hit = known.items.find((i) => i.name === String(body.name || '').trim());
+  check(hit, known.failed ? '상가목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.' : '목록에서 매장을 골라 주세요.', known.failed ? 503 : 400);
+  return { action: 'apply', name: hit.name, source: 'list', address: hit.address };
+}
 async function identity(req, env) {
   const token = req.headers.get('authorization') || '';
   check(/^Bearer [\w.-]+$/.test(token), '로그인이 필요합니다.', 401);
@@ -329,6 +405,9 @@ export async function routePass(req, env) {
         body = {};
       }
       const user = await identity(req, env);
+      if (['directory', 'apply'].includes(body.action)) check(user.member, '상인회 회원 권한이 필요합니다.', 403);
+      if (body.action === 'directory') return reply(await directory(req, env));
+      if (body.action === 'apply') body = await prepareApply(req, env, body);
       await setup(env.DB);
       return reply(await transact(env.DB, user, body));
     } catch (e) {
@@ -362,6 +441,7 @@ h1,h2,h3,p{margin:0 0 8px}h1{font-size:23px}h2{font-size:18px}h3{font-size:17px}
 input[type=checkbox]{display:inline-block;width:20px;min-height:20px;margin:0 6px 0 0;vertical-align:middle}.need{border:2px solid #b7791f}#sheet td{white-space:pre-line;vertical-align:top}#sheet.paper td,#sheet.paper th{text-align:left;padding:8px 6px}#sheet.paper td:first-child{width:86px;font-weight:700}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px solid #dbe5e0;padding:5px 3px;text-align:right}td:first-child,th:first-child{text-align:left}
 #msg:not(:empty){background:#fff1c8;padding:10px;border-radius:10px;position:sticky;top:5px;z-index:2}
+.shops{max-height:300px;overflow:auto;border:1px solid #dbe5e0;border-radius:12px;margin:0 0 10px}.shops label{display:flex;gap:10px;align-items:center;min-height:48px;padding:7px 10px;border-bottom:1px solid #e8efec;cursor:pointer}.shops label:has(:checked){background:#e4f1ec}.shops input{width:20px;min-height:20px;margin:0;flex:none}.agree{display:flex;align-items:flex-start;margin:6px 0 12px}.agree input{flex:none;margin:2px 8px 0 0}[hidden]{display:none!important}
 #qr img,#qr canvas{max-width:100%;height:auto;margin:auto}#qr{padding:16px;background:white}
 @media print{body{background:white}body>*:not(main),main>*:not(.qrbox):not(#sheet),.qrbox>*:not(.print),#sheet .row{display:none!important}.qrbox{border:0;text-align:center}.print h2{font-size:34px}.print p{font-size:20px}}
 </style><header><b>청계패스</b><a href="/cgma/my/">상인회 마이페이지</a></header>
@@ -469,6 +549,24 @@ const clientScript = String.raw`(function client(){
     return '<div class="row">'+presets.map(([m,d])=>button((m/10000)+'만원 이상 '+(d/1000)+'천원','preset',m+'-'+d)).join('')+'</div><p></p><form id="publish"><label>쿠폰 이름<input name="title" maxlength="35" value="청계패스 할인" required></label>'+
       [['minimum','최소 주문액 (원)',20000],['discount','할인액 (원)',2000],['stock','발행 매수',20],['days','유효 일수',30]].map(([n,l,v])=>'<label>'+l+'<input type="number" inputmode="numeric" min="1" name="'+n+'" value="'+v+'" required></label>').join('')+'<p id="burden">매장 부담 최대 '+digits(40000)+'</p><button class="primary wide">쿠폰 발행</button></form>';
   }
+  // 매장 연결: 등록된 상가목록에서 고르고, 없으면 추가등록을 함께 신청한다.
+  let shopsAll=null,loadingShops=false;
+  async function loadShops(){
+    if((shopsAll&&!shopsAll.failed)||loadingShops)return;loadingShops=true;
+    try{shopsAll=await api('directory')}catch{shopsAll={items:[],failed:true}}
+    loadingShops=false;const box=$('connect');if(box)box.innerHTML=connectBody();
+  }
+  const consent='<label class="agree"><input type="checkbox" required> 본인 사업장이며 매장명과 쿠폰 공개에 동의합니다.</label>';
+  function connectForm(){return '<div id="connect">'+(shopsAll?connectBody():'<p>상가목록을 불러오는 중입니다.</p>')+'</div>'}
+  function connectBody(){
+    const used=new Set(data.stores.map(x=>x.name)),items=shopsAll.items.filter(x=>!used.has(x.name));
+    return (items.length?'<form id="apply"><label>내 매장 찾기<input id="shopFind" type="search" autocomplete="off" placeholder="상호 또는 주소"></label><div class="shops" role="radiogroup" aria-label="등록된 상가목록">'+items.map(x=>'<label data-find="'+esc((x.name+' '+x.address+' '+x.kind).replace(/\s+/g,'').toLowerCase())+'"><input type="radio" name="name" required value="'+esc(x.name)+'"><span><b>'+esc(x.name)+'</b>'+(x.mine?' <span class="tag">내 가게</span>':'')+'<br><small>'+esc([x.kind,x.address].filter(Boolean).join(' · ')||(x.mine?'내 계정에 연결된 가게':'주소 확인 중'))+'</small></span></label>').join('')+'</div><p id="shopNone" hidden>찾는 매장이 목록에 없습니다. 아래에서 추가등록을 신청해 주세요.</p>'+consent+'<button class="primary wide">고른 매장 연결 신청</button></form>':'<p>'+(shopsAll.failed?'상가목록을 불러오지 못했습니다. 잠시 후 다시 열어 주세요.':'고를 수 있는 매장이 없습니다.')+'</p>')+
+      '<p></p>'+button('목록에 없어요 · 추가등록 신청','shop_new','','wide')+
+      '<form id="applyNew" hidden><p></p><h3>추가등록 신청</h3><p><small>상인회가 확인하면 상가목록에 등록되고 청계패스를 쓸 수 있습니다.</small></p>'+
+      [['name','매장 이름','maxlength="35" required'],['biz','사업자등록번호','inputmode="numeric" maxlength="12" placeholder="000-00-00000" required'],['address','매장 주소','maxlength="80" placeholder="청계면 승달산길 00" required'],['kind','업종','maxlength="30" placeholder="예: 음식점"'],['phone','매장 전화','type="tel" maxlength="14" required'],['boss','대표자 이름','maxlength="30" autocomplete="name" required'],['bossPhone','대표자 연락처','type="tel" maxlength="14" autocomplete="tel" required']].map(([n,l,a])=>'<label>'+l+'<input name="'+n+'" '+a+'></label>').join('')+
+      consent+'<label class="agree"><input type="checkbox" required> 등록 확인을 위한 개인정보(사업자번호·이름·연락처) 수집·이용에 동의합니다.</label><button class="primary wide">추가등록하고 연결 신청</button></form>';
+  }
+  function findShop(q){let n=0;q=q.replace(/\s+/g,'').toLowerCase();for(const l of document.querySelectorAll('.shops label')){const on=l.dataset.find.includes(q);l.hidden=!on;if(on)n++;else l.querySelector('input').checked=false}$('shopNone').hidden=n>0}
   function storeView(){
     const {stores,sales,coupons}=data,usable=stores.filter(s=>s.state!=='pending');
     if(!usable.some(s=>s.id===own))own=(usable.find(s=>s.state==='active')||usable[0])?.id||'';
@@ -498,7 +596,7 @@ const clientScript = String.raw`(function client(){
       const past=mine.filter(o=>['done','cancelled'].includes(o.state));
       if(past.length)out+='<details><summary>지난 거래 '+past.length+'건</summary>'+past.map(sale).join('')+'<small>최근 200건까지 보입니다.</small></details>';
     }
-    out+='<details'+(stores.length?'':' open')+'><summary>매장 연결</summary>'+stores.map(s=>'<p>'+esc(s.name)+' · '+({pending:'상인회 확인 중',active:'이용 중',paused:'중지됨'})[s.state]+'</p>').join('')+'<form id="apply"><label>매장 이름<input required name="name" maxlength="35"></label><label><input style="width:auto;min-height:0;display:inline" type="checkbox" required> 본인 사업장이며 매장명과 쿠폰 공개에 동의합니다.</label><button class="primary wide">연결 신청</button></form></details>';
+    out+='<details'+(stores.length?'':' open')+'><summary>매장 연결</summary>'+stores.map(s=>'<p>'+esc(s.name)+' · '+({pending:'상인회 확인 중',active:'이용 중',paused:'중지됨'})[s.state]+'</p>').join('')+connectForm()+'</details>';
     return out;
   }
   // 정산서 한 장. 금액이 0보다 작으면 이미 지급한 뒤 환불된 거래를 돌려받는 정산이다.
@@ -580,7 +678,7 @@ const clientScript = String.raw`(function client(){
     if(data.manager)out+='<details id="fundbox"'+(edit||!f.length?' open':'')+'><summary>'+(edit?.id?'지원사업 고치기':'지원사업 등록')+'</summary>'+fundForm(edit)+'</details>';
     if(past.length)out+='<details><summary>지급한 정산서 '+past.length+'건</summary>'+past.map(t=>bill(t,true)).join('')+'</details>';
     if(!data.manager)return out;
-    return out+'<details><summary>매장 확인 (대기 '+data.review.filter(s=>s.state==='pending').length+'건)</summary>'+'<p><small>정회원 명부와 계정, 사업장 소유를 대조한 뒤 승인하세요. 본인 매장은 다른 담당자가 승인해야 합니다.</small></p>'+data.review.map(s=>card('<b>'+esc(s.name)+'</b> · '+({pending:'확인 대기',active:'이용 중',paused:'중지됨'})[s.state]+'<br><small>'+esc(s.owner)+'</small><br>'+(s.state==='pending'?button('확인 후 승인','approve',s.id,'primary'):s.state==='active'?button('이용 중지','suspend',s.id):button('이용 재개','resume',s.id)))).join('')+'</details>';
+    return out+'<details><summary>매장 확인 (대기 '+data.review.filter(s=>s.state==='pending').length+'건)</summary>'+'<p><small>정회원 명부와 계정, 사업장 소유를 대조한 뒤 승인하세요. 본인 매장은 다른 담당자가 승인해야 합니다.</small></p>'+data.review.map(s=>card('<b>'+esc(s.name)+'</b> · '+({pending:'확인 대기',active:'이용 중',paused:'중지됨'})[s.state]+(s.source==='new'?' <span class="tag">추가등록 신청</span>':s.source==='list'?' <span class="tag">상가목록</span>':'')+'<br><small>'+(s.address?esc(s.address)+'<br>':'')+esc(s.owner)+'</small>'+(s.source==='new'&&s.state==='pending'?'<br><small>상가목록 등록은 상인회 사이트관리의 회원 승인 목록 「신규 점포」에서 따로 승인합니다.</small>':'')+'<br>'+(s.state==='pending'?button('확인 후 승인','approve',s.id,'primary'):s.state==='active'?button('이용 중지','suspend',s.id):button('이용 재개','resume',s.id)))).join('')+'</details>';
   }
   function sheetView(){
     const rows=sheet.rows,sum=rows.reduce((a,o)=>a+o.support,0),names=[...new Set(rows.map(o=>o.name))];
@@ -620,7 +718,7 @@ const clientScript = String.raw`(function client(){
         (rows.map(o=>selected===o.id?card(offerText(o)+(o.locked?'<form id="redeem"><label>확인 코드<input name="code" autocomplete="off" autocapitalize="characters" maxlength="20" placeholder="ABCDE-23456" required></label><p><small>'+esc(o.payer)+'에서 받은 코드를 한 번만 입력하면 됩니다. 코드는 한 사람만 쓸 수 있습니다.</small></p><button class="primary wide">확인</button></form>':useForm(o))):card(offerText(o)+(o.locked?button('대상 확인','unlock',o.id):held?'':button('쓰기','choose',o.id,'primary')),'offer')).join('')||card('지금 쓸 수 있는 쿠폰이 없습니다.'));return;
     }
     if(tab==='관리'){main.innerHTML=data.manager||data.funds.length?manageView():card('권한이 없습니다.');if($('share'))share();return}
-    main.innerHTML=storeView();
+    main.innerHTML=storeView();if(data.member)loadShops();
     if($('qr')){const url=location.origin+(location.hostname==='cgma.or.kr'?'/pass':'/cgma/my/pass')+'?store='+own;$('link').href=url;if(window.QRCode)new window.QRCode($('qr'),{text:url,width:224,height:224})}
   }
   async function run(action,fields={},quiet=false){
@@ -644,7 +742,7 @@ const clientScript = String.raw`(function client(){
     if($('points'))$('points').max=String(pmax(o,n));
     $('net').textContent=n<o.minimum?digits(o.minimum)+' 이상부터 쓸 수 있습니다.':pt>pmax(o,n)?'적립금은 '+digits(pmax(o,n))+'까지 쓸 수 있습니다.':'결제할 금액 '+digits(n-o.discount-pt)}
   document.onchange=e=>{if(e.target.name==='kind'&&e.target.form.id==='fund'){const c=e.target.value==='cgma',o=$('officer');o.hidden=c;o.querySelector('input').required=!c}if(e.target.id==='shop'){shop=e.target.value;selected='';render()}if(e.target.id==='own'){own=e.target.value;render()}};
-  document.oninput=e=>{if(e.target.id==='gross'||e.target.id==='points')net();if(e.target.closest?.('#publish'))burden();if(e.target.closest?.('#fund'))share()};
+  document.oninput=e=>{if(e.target.id==='shopFind'){findShop(e.target.value);return}if(e.target.id==='gross'||e.target.id==='points')net();if(e.target.closest?.('#publish'))burden();if(e.target.closest?.('#fund'))share()};
   document.onsubmit=e=>{
     e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
     for(const k of ['gross','minimum','discount','stock','days','support','budget','per_person','points'])if(k in f)f[k]=Number(f[k]);
@@ -654,6 +752,7 @@ const clientScript = String.raw`(function client(){
       if(!confirm(f.payer+' 부담\n예산 '+digits(f.budget)+' · 쿠폰 1장 지원금 '+digits(f.support)+'\n근거: '+f.basis+'\n등록할까요?'))return;
       run('fund',{...f,...(edit?.id?{id:edit.id}:{}),...(edit?.request?{request:edit.request}:{}),verified:true});return;
     }
+    if(e.target.id==='applyNew'){run('apply',{...f,fresh:true,agree:true});return}
     if(e.target.id==='sponsor'){run('sponsor',{...f,agree:true});return}
     if(e.target.id==='redeem'){run('redeem',{code:f.code});return}
     if(e.target.id==='newsReward'){run('news_reward',{code:f.code});return}
@@ -682,6 +781,7 @@ const clientScript = String.raw`(function client(){
       const note=window.prompt(act==='sponsor_talk'?'신청자에게 보일 답변을 적어 주세요.':'진행하지 않는 이유를 적어 주세요. 신청자에게 보입니다.');
       if(note&&note.trim())run('sponsor_reply',{id,state:act==='sponsor_talk'?'talking':'declined',note:note.trim().slice(0,200),verified:true});return;
     }
+    if(act==='shop_new'){const n=$('applyNew'),q=$('shopFind')?.value.trim();n.hidden=!n.hidden;if(!n.hidden){const i=n.querySelector('[name=name]');if(q&&!i.value)i.value=q.slice(0,35);i.focus()}return}
     if(act==='edit_cancel'){edit=null;render();return}
     if(act==='fund_note'){const note=window.prompt('상인회에 고쳐 달라고 할 내용을 적어 주세요.');if(note&&note.trim())run(act,{id,note:note.trim().slice(0,200)});return}
     if(act==='invite'){
