@@ -4,3 +4,4 @@
 2026-12-13 live verification: accept canonical service hosts, report missing markers; ship jadam-maru#54
 2026-12-13 plan reads canonical (live) deployment; ship jadam-maru#54
 2026-12-29 jadam-maru#55 marketing-ai photo header, tab menu, free limits 5/3/1
+2026-12-29 jadam-maru#56 marketing-ai first paint without layout shift
