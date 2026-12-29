@@ -4,6 +4,9 @@ export const EKODI_COMPLETION_OIDC_AUDIENCE='ekodi-orchestrator-completion';
 const REPOSITORY='topmaster-joseph/ekodi-platform';
 const WORKFLOW_REF_PREFIX=`${REPOSITORY}/.github/workflows/reconcile-orchestrator-completions.yml@`;
 
+// LIVE-SHORTS-001: 라이브 녹화본에서 쇼츠를 만드는 작업만 쓰는 별도 대상(audience). 기본값(완료 보고)과 서로 바꿔 쓸 수 없다.
+export const EKODI_LIVE_SHORTS_OIDC=Object.freeze({audience:'ekodi-live-shorts',workflowRefPrefix:`${REPOSITORY}/.github/workflows/ekodi-live-shorts.yml@`});
+
 function text(value,max=500){return String(value??'').trim().slice(0,max)}
 function decodeBase64Url(value){
   const normalized=String(value||'').replace(/-/g,'+').replace(/_/g,'/');
@@ -23,7 +26,7 @@ async function jsonFetch(url,fetchImpl){
   return response.json();
 }
 
-export async function verifyGitHubActionsOidc(token,{fetchImpl=fetch,nowMs=Date.now()}={}){
+export async function verifyGitHubActionsOidc(token,{fetchImpl=fetch,nowMs=Date.now(),audience=EKODI_COMPLETION_OIDC_AUDIENCE,workflowRefPrefix=WORKFLOW_REF_PREFIX}={}){
   const compact=text(token,12000);
   const parts=compact.split('.');
   if(parts.length!==3)return Object.freeze({ok:false,reason:'malformed_token'});
@@ -51,11 +54,11 @@ export async function verifyGitHubActionsOidc(token,{fetchImpl=fetch,nowMs=Date.
   if(!exp||exp<nowSeconds-30)return Object.freeze({ok:false,reason:'token_expired'});
   if(nbf&&nbf>nowSeconds+30)return Object.freeze({ok:false,reason:'token_not_yet_valid'});
   if(claims.iss!==ISSUER)return Object.freeze({ok:false,reason:'issuer_mismatch'});
-  if(!audienceIncludes(claims.aud,EKODI_COMPLETION_OIDC_AUDIENCE))return Object.freeze({ok:false,reason:'audience_mismatch'});
+  if(!audienceIncludes(claims.aud,audience))return Object.freeze({ok:false,reason:'audience_mismatch'});
   if(claims.repository!==REPOSITORY)return Object.freeze({ok:false,reason:'repository_mismatch'});
   if(claims.ref!=='refs/heads/main')return Object.freeze({ok:false,reason:'main_ref_required'});
   if(!['workflow_run','workflow_dispatch','schedule'].includes(text(claims.event_name,40)))return Object.freeze({ok:false,reason:'event_not_allowed'});
-  if(!text(claims.workflow_ref,500).startsWith(WORKFLOW_REF_PREFIX))return Object.freeze({ok:false,reason:'workflow_not_allowed'});
+  if(!text(claims.workflow_ref,500).startsWith(workflowRefPrefix))return Object.freeze({ok:false,reason:'workflow_not_allowed'});
 
   return Object.freeze({
     ok:true,
