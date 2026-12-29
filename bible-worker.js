@@ -7,6 +7,7 @@ import MCCHEYNE_PLAN from './bible/data/plans/mccheyne.json' with { type: 'json'
 import WHOLE_BIBLE_PLAN from './bible/data/plans/whole-bible.json' with { type: 'json' };
 import { PLAN_BUNDLE } from './bible/plan-bundle.generated.js';
 import { DEFAULT_TIMEZONE, READING_PLAN_POLICY_ID, isIsoDate, localDate, monthTable, readingsForDate, safeTimezone } from './bible/reading-plan.js';
+import { runDevotionAutoAuthor } from './devotion-auto-author.js';
 import { devotionAdminSession, devotionOverride, devotionViewer, saveDevotionOverride } from './devotional-admin-api.js';
 
 const MAX_MESSAGE = 4000;
@@ -502,6 +503,13 @@ export async function publicDevotionNarration(request,env,internalPath) {
 }
 
 export default {
+  // DEVOTION-AUTO-AUTHOR-001: 공통본문이 등록된 날짜 가운데 묵상 원고가 없는 날을 미리 써 둔다.
+  async scheduled(controller, env, ctx) {
+    const job = runDevotionAutoAuthor(env, { now: new Date(Number(controller?.scheduledTime || Date.now())), waitUntil: promise => ctx?.waitUntil?.(promise) })
+      .then(result => console.log('devotion auto author', JSON.stringify(result)))
+      .catch(error => console.error('devotion auto author failed', String(error?.message || error).slice(0, 200)));
+    if (ctx?.waitUntil) ctx.waitUntil(job); else await job;
+  },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const legacyRedirect = legacyCanonicalRedirect(url);

@@ -4,9 +4,9 @@
 > 자동 점검: `test/scheduled-jobs-registry.test.mjs` — 저장소의 모든 예약작업이 레지스트리에 있고, 목적·이유가 적혀 있으며, 이 문서가 최신인지 확인합니다.
 
 - 기준일: 2026-12-06
-- 전체 예약작업: **84건** (GitHub Actions 64 · Cloudflare Worker 16 · Supabase 4)
+- 전체 예약작업: **85건** (GitHub Actions 64 · Cloudflare Worker 17 · Supabase 4)
 - 이유가 아직 확인되지 않은 항목: **36건** (`확인필요`) — 알게 되는 대로 레지스트리의 `reason`을 채웁니다.
-- 하루 실행 횟수(대략): GitHub Actions **763회**, Cloudflare Worker·Supabase **1232회**
+- 하루 실행 횟수(대략): GitHub Actions **763회**, Cloudflare Worker·Supabase **1240회**
 - 자주 도는 작업(하루 96회 이상): Admin Availability Watch(96회/일), Reconcile EKODI Orchestrator Completions(96회/일), Watch EKODI Church Source(96회/일), ekodi-mall-api(144회/일), ekodi-auth-api-development(144회/일), ekodi-auth-api(144회/일), ekodi-marketing-domain-api-development(144회/일), ekodi-marketing-domain-api(144회/일), ekodi-marketing-publishing-api(288회/일) — Cloudflare 크론 실행이 무료 요금제 요청 한도에 얼마나 잡히는지는 공식 문서 확인필요
 - 시간은 모두 UTC로 설정되어 있고, 표의 "한국시간" 열은 +9시간으로 환산한 값입니다.
 
@@ -84,6 +84,7 @@
 | Cloudflare Worker | `wrangler.ai.toml` | ekodi-ai-control | `5 * * * *` | 매시 05분 | 24 | AI 관제(ekodi-ai-control) 매시 작업 | 확인필요 |
 | Cloudflare Worker | `wrangler.api.development.toml` | ekodi-auth-api-development | `*/10 * * * *` | 10분마다 | 144 | 인증 API 개발환경 10분 주기 작업 | 개발 계정 — 운영 한도와 분리 (주기 근거 확인필요) |
 | Cloudflare Worker | `wrangler.api.toml` | ekodi-auth-api | `*/10 * * * *` | 10분마다 | 144 | 인증 API(ekodi-auth) 10분 주기 작업(알림·정리 등) | 확인필요 |
+| Cloudflare Worker | `wrangler.bible.toml` | ekodi-bible-conversation | `25 */3 * * *` | 3시간마다 25분 (매일) | 8 | 매일묵상 원고 자동 작성 — 공통본문은 등록됐지만 원고가 없는 날을 하루치씩 미리 작성 | 무료 AI 한도를 나눠 쓰려고 3시간마다 한 편(하루 8편, 한 달치 약 4일). 쓸 날이 없으면 AI를 부르지 않음 |
 | Cloudflare Worker | `wrangler.marketing-domains.development.toml` | ekodi-marketing-domain-api-development | `*/10 * * * *` | 10분마다 | 144 | 마케팅 도메인 API 개발환경 10분 주기 작업 | 개발 계정 — 운영 한도와 분리 (주기 근거 확인필요) |
 | Cloudflare Worker | `wrangler.marketing-domains.toml` | ekodi-marketing-domain-api | `*/10 * * * *` | 10분마다 | 144 | 마케팅 도메인 API 10분 주기 작업 | 확인필요 |
 | Cloudflare Worker | `wrangler.marketing-publishing.toml` | ekodi-marketing-publishing-api | `*/5 * * * *` | 5분마다 | 288 | 마케팅 예약 게시 실행 | 2026-12-12 최고관리자: 예약 게시 정확도는 5분 이내면 충분하고 이 기능을 거의 사용하지 않는다. 1분 주기는 하루 1,440회로 전체 예약 실행의 절반이었다. |

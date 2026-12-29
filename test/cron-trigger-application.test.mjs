@@ -241,6 +241,12 @@ const APPLIER_LANES = Object.freeze([
     worker: 'ekodi-marketing-domain-api',
     verifiesProduction: true,
   }),
+  Object.freeze({
+    config: 'wrangler.bible.toml',
+    lane: '.github/workflows/deploy-bible.yml',
+    worker: 'ekodi-bible-conversation',
+    verifiesProduction: true,
+  }),
   // 아래 둘은 처음부터 triggers deploy 를 하고 있었다. 다만 반영 뒤 운영에
   // 직접 묻지는 않는다 — "배포 성공" 과 "트리거 반영" 이 다르다는 것을 오늘
   // 확인했으므로 이것도 빈 자리다. 숨기지 않고 적어 둔다.
@@ -287,7 +293,7 @@ test('a lane that claims to verify production really asks Cloudflare, and fails 
     assert.ok(!read(entry.lane).includes('workers/scripts/' + entry.worker + '/schedules'),
       entry.lane + ': 이제 운영을 되묻는다 — verifiesProduction 을 true 로 바꾸라');
   }
-  assert.equal(APPLIER_LANES.filter(row => row.verifiesProduction).length, 3,
+  assert.equal(APPLIER_LANES.filter(row => row.verifiesProduction).length, 4,
     '운영을 되묻는 레인의 수가 바뀌었다. 늘었으면 이 숫자를 늘려라 — 그것이 좁혀지는 길이다.');
 });
 
