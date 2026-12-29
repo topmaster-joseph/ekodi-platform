@@ -17,3 +17,17 @@ export async function completePullFiles(firstPage, getPage) {
   }
   return files;
 }
+
+// EMPTY-DIFF-LANDED-001: the squash commit of a PR whose merge landed although GitHub kept it open.
+// The converger always squashes with the PR title as the subject, optionally followed by "(#number)".
+/** commits: newest-first `GET /commits` list of main. Returns the matching commit or null. */
+export function landedSquashCommit(commits, pr) {
+  const title = String(pr?.title || '').trim();
+  const opened = Date.parse(pr?.created_at || '');
+  if (!title || !Number.isFinite(opened) || !Array.isArray(commits)) return null;
+  return commits.find(item => {
+    const subject = String(item?.commit?.message || '').split('\n')[0].trim();
+    return (subject === title || subject === `${title} (#${pr.number})`)
+      && Date.parse(item?.commit?.committer?.date || '') >= opened;
+  }) || null;
+}
