@@ -124,7 +124,7 @@ test('/bible/plan and its files are served from the Worker bundle without static
   assert.equal(page.headers.get('x-ekodi-bible-plan'), 'EKODI-BIBLE-READING-PLAN-001');
   assert.match(page.headers.get('content-type'), /text\/html/);
   assert.match(await page.text(), /맥체인 성경읽기표/);
-  for (const [path, type] of [['/bible/plan.js', /javascript/], ['/bible/plan.css', /text\/css/], ['/bible/reading-plan.js', /javascript/], ['/bible/plan-audio.js', /javascript/], ['/bible/devotion-voice-catalog.js', /javascript/]]) {
+  for (const [path, type] of [['/bible/plan.js', /javascript/], ['/bible/plan.css', /text\/css/], ['/bible/reading-plan.js', /javascript/], ['/bible/plan-audio.js', /javascript/], ['/bible/reading-talk.js', /javascript/], ['/bible/devotion-voice-catalog.js', /javascript/]]) {
     const response = await worker.fetch(new Request('https://ekodi.kr' + path), assetEnv);
     assert.equal(response.status, 200, path);
     assert.match(response.headers.get('content-type'), type, path);

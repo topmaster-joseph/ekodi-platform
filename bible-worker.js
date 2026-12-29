@@ -76,6 +76,7 @@ const PLAN_FILES = {
   '/plan.js': ['js', 'text/javascript; charset=utf-8'],
   '/reading-plan.js': ['engine', 'text/javascript; charset=utf-8'],
   '/plan-audio.js': ['audio', 'text/javascript; charset=utf-8'],
+  '/reading-talk.js': ['talk', 'text/javascript; charset=utf-8'],
   '/devotion-voice-catalog.js': ['voices', 'text/javascript; charset=utf-8'],
 };
 
@@ -172,11 +173,21 @@ async function verifyUser(request, env) {
   }
 }
 
-function buildBiblePrompt({ topic, scriptureRef, scriptureText, history, message }) {
-  const recent = (Array.isArray(history) ? history : [])
-    .slice(-MAX_HISTORY)
-    .map(item => `${item?.role === 'assistant' ? '말씀대화' : '사용자'}: ${clean(item?.content || item?.text, 900)}`)
-    .join('\n');
+// 읽던 본문에서 고른 절이 잘리지 않도록, 그 절을 가운데 두고 앞뒤 절을 넓혀 간다.
+export function scriptureWindow(verses, focusVerse, max = 1500) {
+  const lines = (verses || []).map(verse => `${verse.verse} ${verse.text}`);
+  let from = Math.max(0, (verses || []).findIndex(verse => verse.verse === focusVerse));
+  let to = from;
+  let size = lines[from]?.length || 0;
+  for (let grew = true; grew;) {
+    grew = false;
+    if (to + 1 < lines.length && size + lines[to + 1].length < max) { to += 1; size += lines[to].length + 1; grew = true; }
+    if (from > 0 && size + lines[from - 1].length < max) { from -= 1; size += lines[from].length + 1; grew = true; }
+  }
+  return lines.slice(from, to + 1).join('\n');
+}
+
+export function buildBiblePrompt({ topic, scriptureRef, scriptureText, history, message, reading = false }) {
   const instructions = [
     '역할: EKODI 말씀대화의 성경 묵상 대화 도우미. 목회자나 교회를 대체하지 않는다.',
     '한국어로 따뜻하고 간결하게 답한다. 설교문처럼 길게 설명하지 말고 사용자의 말을 먼저 듣는다.',
@@ -184,10 +195,22 @@ function buildBiblePrompt({ topic, scriptureRef, scriptureText, history, message
     '성경본문은 별도 scripture 필드로 표시되므로 답변에서는 본문 전체를 재출력하지 않는다. 필요한 경우 짧은 표현만 인용하고 반드시 해석임을 분명히 한다.',
     '하나님이 사용자에게 직접 특정 내용을 말씀하셨다고 선언하거나 예언하지 않는다.',
     '가능하면 연결된 본문을 근거로 3~7문장 안에서 답하고 마지막에는 사용자가 답할 수 있는 질문 하나를 둔다.',
+    ...(reading ? ['사용자는 이 본문을 읽고 대화하러 왔다. 뜻이나 배경을 물으면 본문 안에서 먼저 답하고, 확실하지 않은 역사·배경은 모른다고 말한다. 답을 마치면 본문으로 다시 돌아가게 돕는다.'] : []),
     '개인정보 공개를 권하지 않는다. 공동체 공유는 사용자의 명시적 선택이 있을 때만 권한다.',
     '자해·타해·학대·폭력·즉각적 위험이 드러나면 영적 조언만 하지 말고 지역 응급지원, 신뢰할 수 있는 사람, 전문기관의 도움을 함께 권한다.',
   ].join('\n');
-  return clean(`${instructions}\n\n주제: ${clean(topic, 60)}\n연결 본문: ${clean(scriptureRef, 120)}\n검증된 성경본문(KRV1961, 원문 그대로):\n${clean(scriptureText, 1600) || '(본문 조회 실패, 참조만 사용)'}\n최근 대화:\n${recent || '(없음)'}\n\n현재 사용자 이야기: ${clean(message, 1400)}`, 3900);
+  const head = `${instructions}\n\n주제: ${clean(topic, 60)}\n연결 본문: ${clean(scriptureRef, 120)}\n검증된 성경본문(KRV1961, 원문 그대로):\n${clean(scriptureText, 1500) || '(본문 조회 실패, 참조만 사용)'}\n최근 대화:\n`;
+  const tail = `\n\n현재 사용자 이야기: ${clean(message, 1200)}`;
+  // 전체 한도 안에서 현재 이야기를 먼저 확보하고, 남는 자리에 최근 대화부터 채운다.
+  let room = 3900 - head.length - tail.length;
+  const recent = [];
+  for (const item of (Array.isArray(history) ? history : []).slice(-MAX_HISTORY).reverse()) {
+    const line = `${item?.role === 'assistant' ? '말씀대화' : '사용자'}: ${clean(item?.content || item?.text, 600)}`;
+    if (line.length + 1 > room) break;
+    recent.unshift(line);
+    room -= line.length + 1;
+  }
+  return `${head}${recent.join('\n') || '(없음)'}${tail}`;
 }
 
 async function centralAiReply(request, context) {
@@ -217,6 +240,28 @@ async function centralAiReply(request, context) {
   };
 }
 
+// 화면이 보낸 본문 위치는 참조로만 쓰고, 본문은 항상 서버가 개역한글 원문에서 다시 읽는다.
+async function readingPassage(request, env, input) {
+  if (!input || typeof input !== 'object') return null;
+  const result = await readBiblePassage(request, env, {
+    provider: 'KRV1961', book: clean(input.book, 20), chapter: input.chapter, verseStart: input.verseStart, verseEnd: input.verseEnd,
+  }).catch(() => null);
+  if (!result?.ok) return null;
+  const focus = result.verses.find(verse => verse.verse === Number(input.verse));
+  return {
+    ref: focus ? `${result.book.name} ${result.chapter}:${focus.verse}` : result.citation,
+    text: scriptureWindow(result.verses, focus?.verse),
+    reading: input.reading === true,
+  };
+}
+
+function readingFallbackReply(scriptureRef) {
+  return {
+    reply: `지금은 기본 말씀대화로 이어갑니다. ${scriptureRef}을 천천히 다시 읽어 보세요. 반복되는 말, 놀라운 장면, 마음이 멈추는 곳은 어디인가요? 떠오르는 그대로 적어 두셔도 좋습니다.`,
+    scriptureRef,
+  };
+}
+
 async function handleAssist(request, env) {
   let body = null;
   try { body = await request.json(); } catch { return json({ error: 'INVALID_JSON' }, 400); }
@@ -234,16 +279,19 @@ async function handleAssist(request, env) {
     }, 401);
   }
 
-  const [scriptureRef] = topicGuide(topic);
-  const fallback = fallbackReply(topic, message);
-  const scripture = await readBibleReference(request, env, scriptureRef, 'KRV1961').catch(() => null);
-  const scriptureText = scripture?.ok ? scripture.verses.map(verse => `${verse.verse} ${verse.text}`).join('\n') : '';
+  const passage = await readingPassage(request, env, body?.passage);
+  const [guideRef] = topicGuide(topic);
+  const scriptureRef = passage?.ref || guideRef;
+  const fallback = passage ? readingFallbackReply(passage.ref) : fallbackReply(topic, message);
+  const scripture = passage ? null : await readBibleReference(request, env, scriptureRef, 'KRV1961').catch(() => null);
+  const scriptureText = passage ? passage.text : (scripture?.ok ? scriptureWindow(scripture.verses) : '');
   try {
     const ai = await centralAiReply(request, {
       message,
       topic,
       scriptureRef,
       scriptureText,
+      reading: Boolean(passage?.reading),
       history: Array.isArray(body?.history) ? body.history : [],
     });
     if (ai) {

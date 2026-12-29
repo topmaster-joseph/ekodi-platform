@@ -53,7 +53,9 @@ async function assetJson(request, env, pathname) {
   const url = new URL(request.url);
   url.pathname = pathname;
   url.search = '';
-  const response = await env.ASSETS.fetch(new Request(url, request));  if (!response.ok) throw new Error(`asset_not_found:${pathname}:${response.status}`);
+  // 대화(POST) 처리 중에도 본문을 읽는다. 이미 읽은 요청 본문을 다시 쓰면 오류가 나므로 새 GET으로 요청한다.
+  const response = await env.ASSETS.fetch(new Request(url));
+  if (!response.ok) throw new Error(`asset_not_found:${pathname}:${response.status}`);
   return response.json();
 }
 
