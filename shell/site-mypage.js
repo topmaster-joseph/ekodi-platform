@@ -22,8 +22,8 @@ const PROJECT='renzehysxirjilvdxacv';
 const TOKEN_KEY=new RegExp('^sb-'+PROJECT+'-auth-token(?:\\.\\d+)?$');
 const SITE_ACCESS='/workspace-api/v1/site-chrome/access';
 const RESERVED=new Set(['my','auth','admin','api','shell','workspace-api','privacy','terms','checkin']);
-const ALIASES={ekodichurch:'ekodi-church',church:'ekodi-church',ekodimission:'ekodimission',mission:'ekodimission',ekodibiz:'ekodi-biz',biz:'ekodi-biz',ekodilab:'ekodi-lab',cafe:'ekodi-cafe',lab:'ekodi-lab',cheonggye:'cheonggye-local','cheonggye-merchants':'cgma','cheonggye-merchant-association':'cgma'};
-const NO_MYPAGE=new Set(['my','space','cheonggye','stores','org','media','marketing','meet','pay','ekodibooks','shop']);
+const ALIASES={ekodichurch:'ekodi-church',church:'ekodi-church',ekodimission:'ekodimission',mission:'ekodimission',ekodibiz:'ekodi-biz',biz:'ekodi-biz',ekodilab:'ekodi-lab',cafe:'ekodi-cafe',lab:'ekodi-lab',cheonggye:'cheonggye-local',cgconnect:'cheonggye-local','cheonggye-merchants':'cgma','cheonggye-merchant-association':'cgma'};
+const NO_MYPAGE=new Set(['my','space','cheonggye','cgconnect','stores','org','media','marketing','meet','pay','ekodibooks','shop']);
 const TAB_ALIASES={my:'my',site:'site',admin:'site',platform:'platform'};
 
 const parts=location.pathname.split('/').filter(Boolean).map(p=>p.toLowerCase());

@@ -41,7 +41,7 @@ export const SERVICE_SITE_ADMIN_PATHS=Object.freeze({
   cheonggyepass:'/cgpass/admin','ai-agency':'/ai-agency/admin',ekodimall:'/ekodimall/admin',mall:'/ekodimall/admin',
   funding:'/funding/admin',homepage:'/homepage/admin',hammu:'/hammu/admin',sosik:'/sosik/admin',qtin:'/qtin/admin',
   publishing:'/publishing/admin',ekodimission:'/ekodimission/admin',mission:'/mission/admin','business-coop':'/business-coop/admin',
-  bnslove:'/bnslove/admin',guro:'/guro/admin',print:'/print/admin','cheonggye-local':'/cheonggye/admin',mnubiz:'/mnubiz/admin',jubilee:'/jubilee/admin',open:'/open/admin',cmpmyi:'/cmpmyi/admin',
+  bnslove:'/bnslove/admin',guro:'/guro/admin',print:'/print/admin','cheonggye-local':'/cgconnect/admin',mnubiz:'/mnubiz/admin',jubilee:'/jubilee/admin',open:'/open/admin',cmpmyi:'/cmpmyi/admin',
   bbqcg:'/bbqcg/admin',jadam:'/jadam/admin',pizzamaru:'/pizzamaru/admin',yogurt:'/yogurt/admin',
   invest:'/invest/admin',ekodipay:'/ekodipay/admin',books:'/books/admin',edu:'/edu/admin',
 });

@@ -6,8 +6,8 @@ export const MINUTES_STATES = Object.freeze({ draft: '작성 중', review: '검�
 export const MINUTES_DECISION_STATES = Object.freeze({ agreed: '결정', deferred: '보류', check: '확인필요' });
 
 // 사이트 경로·별칭 → 사이트 구분값(정본 slug).
-const ALIASES = Object.freeze({ church: 'ekodi-church', ekodichurch: 'ekodi-church', mission: 'ekodimission', biz: 'ekodi-biz', ekodibiz: 'ekodi-biz', lab: 'ekodi-lab', ekodilab: 'ekodi-lab', jubilee: 'jubilee-distribution', open: 'open-distribution', cheonggye: 'cheonggye-local' });
-const SITE_PATHS = Object.freeze({ 'ekodi-church': 'ekodichurch', 'ekodi-biz': 'ekodibiz', 'ekodi-lab': 'ekodilab', 'jubilee-distribution': 'jubilee', 'open-distribution': 'open', 'cheonggye-local': 'cheonggye' });
+const ALIASES = Object.freeze({ church: 'ekodi-church', ekodichurch: 'ekodi-church', mission: 'ekodimission', biz: 'ekodi-biz', ekodibiz: 'ekodi-biz', lab: 'ekodi-lab', ekodilab: 'ekodi-lab', jubilee: 'jubilee-distribution', open: 'open-distribution', cheonggye: 'cheonggye-local', cgconnect: 'cheonggye-local' });
+const SITE_PATHS = Object.freeze({ 'ekodi-church': 'ekodichurch', 'ekodi-biz': 'ekodibiz', 'ekodi-lab': 'ekodilab', 'jubilee-distribution': 'jubilee', 'open-distribution': 'open', 'cheonggye-local': 'cgconnect' });
 const SITE_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 // 자체 회의록 화면이 따로 있는 사이트(내부 회의록을 공통모듈로 옮기지 않는다).
 export const MINUTES_EXCLUDED_SITES = Object.freeze(['seonammedi']);

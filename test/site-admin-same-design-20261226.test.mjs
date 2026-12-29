@@ -28,7 +28,7 @@ test('같은 화면이 없거나, 권한이 없거나, 인증에서 돌아오는
   const m = access('ekodimission');
   assert.equal(hook.pick(m, at('/ekodimission/admin/unknown')), '');
   assert.equal(hook.pick(m, at('/ekodimission/admin/publishing?connected=youtube')), '');
-  assert.equal(hook.pick(m, at('/cheonggye/admin/publishing')), '');
+  assert.equal(hook.pick(m, at('/cgconnect/admin/publishing')), '');
   assert.equal(hook.pick({ ...m, canManage: false }, at('/ekodimission/admin/publishing')), '');
   assert.equal(hook.pick({ ...m, adminUrl: 'https://evil.example/?tab=site' }, at('/ekodimission/admin/publishing')), '');
   assert.equal(hook.pick(null, at('/ekodimission/admin')), '');

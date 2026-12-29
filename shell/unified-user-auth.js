@@ -87,7 +87,7 @@ function siteSubject(){
   const explicit=String(document.documentElement.dataset.ekodiSiteSubject||document.body?.dataset?.ekodiSiteSubject||'').trim().toLowerCase();
   if(explicit)return explicit;
   const first=(location.pathname.split('/').filter(Boolean)[0]||'').toLowerCase();
-  const aliases={ekodibiz:'ekodi-biz',biz:'ekodi-biz',ekodichurch:'ekodi-church',church:'ekodi-church',ekodilab:'ekodi-lab',lab:'ekodi-lab',cheonggye:'cheonggye-local','cheonggye-merchants':'cgma','cheonggye-merchant-association':'cgma'};
+  const aliases={ekodibiz:'ekodi-biz',biz:'ekodi-biz',ekodichurch:'ekodi-church',church:'ekodi-church',ekodilab:'ekodi-lab',lab:'ekodi-lab',cheonggye:'cheonggye-local',cgconnect:'cheonggye-local','cheonggye-merchants':'cgma','cheonggye-merchant-association':'cgma'};
   if(!first||['my','auth','admin','api','shell','privacy','terms'].includes(first))return '';
   return /^[a-z0-9][a-z0-9-]{0,60}$/.test(aliases[first]||first)?aliases[first]||first:'';
 }
@@ -127,7 +127,7 @@ function isSiteAdminPath(pathname){
 const OWN_MY={ekodichurch:'/ekodichurch/my/',church:'/ekodichurch/my/',ekodimission:'/ekodimission/my/',mission:'/ekodimission/my/',cgma:'/cgma/my/',invest:'/invest/my/',singles:'/singles/my/',gongbang:'/gongbang/my/',mokdaehumun:'/mokdaehumun/my'};
 // SITE-MYPAGE-EVERY-SITE-001 (2026-12-25): 모든 사이트에 마이페이지가 있다. 사이트가 아닌 주소(별칭·비공개)만 통합 계정 화면(/my/)으로.
 // 서버 목록(site-member-menu.js SITE_MYPAGE_EXCLUDED)의 사본이며 test/site-mypage-personal.test.mjs 가 같은지 확인한다.
-const NO_MYPAGE=new Set(['my','space','cheonggye','stores','org','media','marketing','meet','pay','ekodibooks','shop']);
+const NO_MYPAGE=new Set(['my','space','cheonggye','cgconnect','stores','org','media','marketing','meet','pay','ekodibooks','shop']);
 function siteMyHref(access){
   const first=(location.pathname.split('/').filter(Boolean)[0]||'').toLowerCase();
   if(!siteSubject())return '/my/';

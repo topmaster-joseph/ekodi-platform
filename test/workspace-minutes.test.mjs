@@ -154,7 +154,7 @@ test('상인회 keeps its own minutes: the common module links to it and never o
 
 test('cooperatives and 청계잇다 use their public path but the registered workspace slug, and are routed before the cooperative site', async () => {
   assert.equal(minutesSite('jubilee'), 'jubilee-distribution'); assert.equal(minutesAdminPath('open-distribution'), '/open/admin/minutes');
-  assert.equal(minutesSiteFromPath('/cheonggye/admin/minutes'), 'cheonggye-local');
+  assert.equal(minutesSiteFromPath('/cgconnect/admin/minutes'), 'cheonggye-local');
   const env = { DB: d1() }, call = client(env);
   assert.equal((await call('root', 'PUT', '/sites/jubilee', { enabled: true })).data.site, 'jubilee-distribution');
   const row = (await call('root', 'GET', '/overview')).data.sites.filter((s) => s.name === '희년세상협동조합');

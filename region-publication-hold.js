@@ -1,7 +1,7 @@
 /**
  * Cheonggye regional publication policy.
  *
- * 2026-12-29 owner decision: 청계잇다(/cheonggye) and 청계패스(/cgpass) are public.
+ * 2026-12-29 owner decision: 청계잇다(/cgconnect) and 청계패스(/cgpass) are public.
  * This replaces the region-wide hold kept until then. 국민의숲(가칭) stays private
  * under the owner's separate decision of 2026-12-28: its page, public scripts and
  * anonymous read APIs answer 404 while admin access and records are unchanged.
@@ -10,18 +10,18 @@
  * A database/publication-dashboard toggle cannot open what is listed here.
  */
 export const CHEONGGYE_PUBLICATION_HOLD=false;
-export const CHEONGGYE_PRIVATE_ROOTS=Object.freeze(['/cheonggye/forest']);
-const PRIVATE_ASSETS=new Set(['/cheonggye/local-region-forest-public.js','/cheonggye/local-region-forest-leaflet.js','/cheonggye/local-region-forest-leaflet.css']);
+export const CHEONGGYE_PRIVATE_ROOTS=Object.freeze(['/cgconnect/forest','/cheonggye/forest']);
+const PRIVATE_ASSETS=new Set(['/cgconnect/local-region-forest-public.js','/cgconnect/local-region-forest-leaflet.js','/cgconnect/local-region-forest-leaflet.css']);
 
 const ADMIN_CLIENT_ASSETS=new Set([
-  '/cheonggye/local-region-admin-auth.js',
-  '/cheonggye/local-region-access-admin.js',
-  '/cheonggye/local-region-operations-admin.js',
-  '/cheonggye/local-region-module-admin.js',
-  '/cheonggye/local-region-forest-admin.js',
-  '/cheonggye/local-region-forest-cadastre-frame',
-  '/cheonggye/local-region-forest-cadastre-frame.js',
-  '/cheonggye/cheonggyepass-vendor-intake-ui.js',
+  '/cgconnect/local-region-admin-auth.js',
+  '/cgconnect/local-region-access-admin.js',
+  '/cgconnect/local-region-operations-admin.js',
+  '/cgconnect/local-region-module-admin.js',
+  '/cgconnect/local-region-forest-admin.js',
+  '/cgconnect/local-region-forest-cadastre-frame',
+  '/cgconnect/local-region-forest-cadastre-frame.js',
+  '/cgconnect/cheonggyepass-vendor-intake-ui.js',
 ]);
 
 function cleanPath(pathname){
@@ -35,8 +35,8 @@ export function isCheonggyeUnreleasedPublicPath(pathname){
   if(ADMIN_CLIENT_ASSETS.has(path))return false;
   if(PRIVATE_ASSETS.has(path)||CHEONGGYE_PRIVATE_ROOTS.some(root=>under(path,root)))return true;
   if(!CHEONGGYE_PUBLICATION_HOLD)return false;
-  if(under(path,'/cheonggye/admin')||under(path,'/cgpass/admin')||under(path,'/cheonggyepass/admin'))return false;
-  return under(path,'/cheonggye')||under(path,'/cgpass')||under(path,'/cheonggyepass');
+  if(under(path,'/cgconnect/admin')||under(path,'/cgpass/admin')||under(path,'/cheonggyepass/admin'))return false;
+  return under(path,'/cgconnect')||under(path,'/cgpass')||under(path,'/cheonggyepass');
 }
 
 /** Only previously anonymous, public-read ledger endpoints are withheld.

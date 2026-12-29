@@ -39,7 +39,7 @@ test('Cheonggye admin exposes live operating-rights history and guarded manageme
   assert.match(client,/canManageOperatingRights/);
   assert.match(client,/tenant\.operations\.manage/);
   assert.match(router,/localRegionOperationsAdminScript/);
-  assert.match(router,/\/cheonggye\/local-region-operations-admin\.js/);
+  assert.match(router,/\/cgconnect\/local-region-operations-admin\.js/);
 });
 
 test('regional governance API separates read operations from high-authority writes',async()=>{
@@ -102,9 +102,9 @@ test('release ownership and production manifests include governance controls',as
   assert.equal(writeProbe.method,'POST');
   assert.deepEqual(writeProbe.statuses,[401]);
   const siteManifest=JSON.parse(siteManifestText);
-  const adminProbe=siteManifest.worker.requests.find(item=>item.url==='https://ekodi.kr/cheonggye/admin');
+  const adminProbe=siteManifest.worker.requests.find(item=>item.url==='https://ekodi.kr/cgconnect/admin');
   assert.ok(adminProbe?.expect?.includes('운영권 이력'));
-  const assetProbe=siteManifest.worker.requests.find(item=>item.url==='https://ekodi.kr/cheonggye/local-region-operations-admin.js');
+  const assetProbe=siteManifest.worker.requests.find(item=>item.url==='https://ekodi.kr/cgconnect/local-region-operations-admin.js');
   assert.ok(assetProbe);
   assert.ok(assetProbe.expect.includes('register_operator'));
   assert.ok(assetProbe.expect.includes('complete_transfer'));

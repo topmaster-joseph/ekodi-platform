@@ -4,8 +4,8 @@
 //   실행한다. 프레임은 쿠키·세션·관리자 DOM에 접근할 수 없고, 결과는 postMessage로만 부모에 넘긴다.
 // - 부모 화면이 지번 일치·경계 형식을 다시 검증한 뒤 기존 감사 API(upsert_parcel)로 저장한다.
 
-export const CADASTRE_FRAME_PATH='/cheonggye/local-region-forest-cadastre-frame';
-export const CADASTRE_FRAME_SCRIPT_PATH='/cheonggye/local-region-forest-cadastre-frame.js';
+export const CADASTRE_FRAME_PATH='/cgconnect/local-region-forest-cadastre-frame';
+export const CADASTRE_FRAME_SCRIPT_PATH='/cgconnect/local-region-forest-cadastre-frame.js';
 
 export const CADASTRE_FRAME_CSP="default-src 'none'; script-src https://ekodi.kr https://api.vworld.kr; base-uri 'none'; form-action 'none'; frame-ancestors https://ekodi.kr";
 

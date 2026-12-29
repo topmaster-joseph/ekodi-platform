@@ -116,7 +116,7 @@ test('Control API, router and storage remain isolated from public and financial 
   assert.match(entry,/handleCheonggyePassVendorIntake/);
   assert.match(entry,/path\.startsWith\('\/api\/cheonggyepass\/vendor-intake'\)/);
   assert.match(router,/cheonggyePassVendorIntakeScript\(\)/);
-  assert.match(router,/\/cheonggye\/cheonggyepass-vendor-intake-ui\.js/);
+  assert.match(router,/\/cgconnect\/cheonggyepass-vendor-intake-ui\.js/);
   assert.match(config,/binding = "PASS_VENDOR_QUARANTINE"/);
   assert.match(config,/bucket_name = "ekodi-pass-vendor-quarantine"/);
   assert.match(sql,/CREATE TABLE IF NOT EXISTS cheonggyepass_vendor_submissions/);

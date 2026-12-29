@@ -83,7 +83,7 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
   const root=clean.match(/^\/([^/]+)\/admin(?:\/([^/]+)(?:\/[^/]+)*)?$/i);
   const mall=Boolean(standaloneMall);
   const publicWorkspace=(standaloneMall?'ekodibiz':genericService?.[1]||root?.[1]||'ekodibiz').toLowerCase();
-  const workspace=publicWorkspace==='mission'?'ekodimission':publicWorkspace;
+  const workspace=({mission:'ekodimission',cgconnect:'cheonggye'})[publicWorkspace]||publicWorkspace;
   const service=mall?'mall':(genericService?.[2]?.toLowerCase()||null);
   const MISSION_DEFAULT_ACTIVITY='260926-chuseok-open-table';
   const MISSION_ACTIVITY_PUBLIC_PATHS=Object.freeze({

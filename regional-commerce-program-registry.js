@@ -11,8 +11,8 @@ const PROGRAMS=Object.freeze({
     adapterVersion:'v1',
     publicPath:'/cgpass',
     adminPath:'/cgpass/admin',
-    regionalEntryPath:'/cheonggye/pass',
-    regionalAdminEntryPath:'/cheonggye/admin/pass',
+    regionalEntryPath:'/cgconnect/pass',
+    regionalAdminEntryPath:'/cgconnect/admin/pass',
     capabilities:[
       'catalog',
       'merchant-enrollment',
@@ -42,14 +42,24 @@ export function regionalCommerceProgramFromPath(pathname){
   return null;
 }
 
+// 2026-12-29 회장 지시: 청계잇다 주소는 /cgconnect. 예전 /cheonggye 주소는 같은 화면으로 옮겨 준다.
+// 독립 게시판(/cheonggye/board)은 자체 주소 계약이 있어 그대로 둔다.
+export function legacyCheonggyeCanonicalPath(pathname){
+  const path=String(pathname||'').split(/[?#]/)[0];
+  if(!/^\/cheonggye(?:\/|$)/i.test(path)||/^\/cheonggye\/board(?:\/|$)/i.test(path))return '';
+  return (legacyCheonggyePassCanonicalPath(path)||'/cgconnect'+path.slice('/cheonggye'.length)).replace(/(.)\/$/,'$1');
+}
+
 // Keep legacy entry points as 308 aliases without changing the immutable program ID.
 export function legacyCheonggyePassCanonicalPath(pathname){
   const path=String(pathname||'').split(/[?#]/)[0].replace(/\/+$/,'')||'/';
   const aliases=[
     ['/cheonggyepass/admin','/cgpass/admin'],
     ['/cheonggye/admin/pass','/cgpass/admin'],
+    ['/cgconnect/admin/pass','/cgpass/admin'],
     ['/cheonggyepass','/cgpass'],
     ['/cheonggye/pass','/cgpass'],
+    ['/cgconnect/pass','/cgpass'],
   ];
   for(const [legacy,canonical] of aliases){
     if(path===legacy||path.startsWith(legacy+'/'))return canonical+path.slice(legacy.length);

@@ -6,7 +6,7 @@ import { tenantAdminCapabilitiesForRole, TENANT_ADMIN_CAPABILITIES } from './ten
 import { localRegionBySlug } from './local-region-registry.js';
 
 const SCOPES=Object.freeze({
-  'cheonggye-local':Object.freeze({slug:'cheonggye-local',regionId:'local:cheonggye',label:'청계잇다 지역플랫폼',publicPath:'/cheonggye',adminPath:'/cheonggye/admin',service:'region'}),
+  'cheonggye-local':Object.freeze({slug:'cheonggye-local',regionId:'local:cheonggye',label:'청계잇다 지역플랫폼',publicPath:'/cgconnect',adminPath:'/cgconnect/admin',service:'region'}),
   'cheonggye-pass':Object.freeze({slug:'cheonggye-pass',regionId:'local:cheonggye',label:'청계패스',publicPath:'/cgpass',adminPath:'/cgpass/admin',service:'commerce-pass'}),
 });
 const clean=value=>String(value||'').trim().toLowerCase();

@@ -42,7 +42,7 @@ test('regional admin pages are auth-pending and access manager is separate',asyn
   const access=await localRegionAccessAdminPage(region).text();
   assert.match(admin,/data-region-auth-pending="1"/);
   assert.match(admin,/local-region-admin-auth\.js/);
-  assert.match(admin,/\/cheonggye\/admin\/access/);
+  assert.match(admin,/\/cgconnect\/admin\/access/);
   assert.match(admin,/data-region-capability="tenant\.access\.manage"/);
   assert.match(access,/Google 이메일/);
   assert.match(access,/regionAccessForm/);
@@ -59,14 +59,14 @@ test('Cheonggye Pass public remains public while admin is scoped by auth',async(
   assert.match(publicHtml,/<meta property="og:url" content="https:\/\/ekodi\.kr\/cgpass">/);
   assert.match(publicHtml,/서비스 준비 중/);
   assert.doesNotMatch(publicHtml,/외부 연동 준비|공급자 미선정|표준 어댑터|직접 DB 접근|운영관리/);
-  assert.doesNotMatch(publicHtml,/\/cheonggye\/admin/);
-  assert.match(publicHtml,/href="\/cheonggye"/);
+  assert.doesNotMatch(publicHtml,/\/cgconnect\/admin/);
+  assert.match(publicHtml,/href="\/cgconnect"/);
   assert.match(publicHtml,/href="\/cgma"/);
   assert.doesNotMatch(adminHtml,/rel="canonical"/);
   assert.match(adminHtml,/data-region-auth-pending="1"/);
   assert.match(adminHtml,/local-region-admin-auth\.js/);
   assert.match(adminHtml,/data-region-capability="tenant\.integration\.inspect"/);
-  assert.match(adminHtml,/href="\/cheonggye\/admin\/access"/);
+  assert.match(adminHtml,/href="\/cgconnect\/admin\/access"/);
   assert.match(adminHtml,/외부업체·권한관리/);
   assert.match(adminHtml,/data-region-capability="tenant\.access\.manage"/);
   assert.match(adminHtml,/회원명부·재무·비밀키·권한관리·운영배포/);
@@ -88,7 +88,7 @@ test('regional client scripts are served as CSP-compatible external JavaScript',
 test('regional access scopes are registered without changing CGMA',async()=>{
   const prereg=await fs.readFile(new URL('../customer-google-prereg.js',import.meta.url),'utf8');
   assert.match(prereg,/slug: 'cheonggye-local'/);
-  assert.match(prereg,/domain: 'ekodi\.kr\/cheonggye'/);
+  assert.match(prereg,/domain: 'ekodi\.kr\/cgconnect'/);
   assert.match(prereg,/slug: 'cheonggye-pass'/);
   assert.match(prereg,/external_vendor: '외부업체'/);
   assert.match(prereg,/slug: 'cgma'/);
@@ -117,8 +117,8 @@ test('router exposes auth assets and regional access page before generic workspa
   assert.ok(regional>0&&generic>regional);
   const wrangler=await fs.readFile(new URL('../wrangler.site.toml',import.meta.url),'utf8');
   assert.match(wrangler,/\/cheonggye\*/);
-  assert.match(router,/\/cheonggye\/local-region-admin-auth\.js/);
-  assert.match(router,/\/cheonggye\/local-region-access-admin\.js/);
+  assert.match(router,/\/cgconnect\/local-region-admin-auth\.js/);
+  assert.match(router,/\/cgconnect\/local-region-access-admin\.js/);
 });
 
 test('customer API routes local access resolver before generic customer access',async()=>{

@@ -413,6 +413,17 @@
       "decided": "확인필요"
     },
     {
+      "id": "gha:local-news-collect.yml:50 */4 * * *",
+      "platform": "GitHub Actions",
+      "source": ".github/workflows/local-news-collect.yml",
+      "name": "Cheonggye Local News Collect",
+      "cron": "50 */4 * * *",
+      "timezone": "UTC",
+      "purpose": "청계잇다 지역소식 수집(제목·짧은 설명·출처 링크)",
+      "reason": "대학·공공기관·상가의 새 소식을 하루 여섯 번 반영. 일부 사이트가 Workers 접속을 거절해 GitHub 러너에서 수집",
+      "decided": "2026-12-29 회장 지시"
+    },
+    {
       "id": "gha:source-integrity-audit.yml:37 18 * * *",
       "platform": "GitHub Actions",
       "source": ".github/workflows/source-integrity-audit.yml",

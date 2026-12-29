@@ -70,7 +70,8 @@ function publicPathSegments(pathname){
 export function workspaceRouteFromPublicPath(pathname){
   const segments=publicPathSegments(pathname);
   if(!segments?.length||!isWorkspaceSlug(segments[0]))return null;
-  const slug=normalizeWorkspaceSlug(segments[0]);
+  // 청계잇다의 공개 주소는 /cgconnect 이고 작업공간 식별자는 cheonggye 그대로다(2026-12-29).
+  const slug=({cgconnect:'cheonggye'})[normalizeWorkspaceSlug(segments[0])]||normalizeWorkspaceSlug(segments[0]);
   const serviceSegments=segments.slice(1);
   const legacyAdmin=serviceSegments.some(part=>part.toLowerCase()==='admin');
   return Object.freeze({

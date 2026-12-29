@@ -31,7 +31,7 @@ export const ADMIN_SERVICE_CATALOG = Object.freeze([
   { id:'cmpmyi', name:'통합 매장 운영', basePath:'/cmpmyi', group:'sites', kind:'site', siteRelation:'user', channelAdminSection:'publishing', channelAdminPath:'/cmpmyi/admin/panel/publishing', channelAggregate:true, channelSubjectKey:'' },
   { id:'developer', name:'개발자 서비스', basePath:'/developer', group:'professional' },
   { id:'tax', name:'세금·증빙', basePath:'/tax', group:'professional' },
-  { id:'cheonggye-local', name:'청계잇다', basePath:'/cheonggye', group:'sites', kind:'site', siteRelation:'user', channelAdminSection:'publishing', channelSubjectKey:'cheonggye-local' },
+  { id:'cheonggye-local', name:'청계잇다', basePath:'/cgconnect', group:'sites', kind:'site', siteRelation:'user', channelAdminSection:'publishing', channelSubjectKey:'cheonggye-local' },
   { id:'cgma', name:'청계면상인회', basePath:'/cgma', group:'sites', kind:'site', siteRelation:'customer-partner', channelAdminSection:'publishing', channelSubjectKey:'cgma' },
   { id:'bbqcg', name:'BBQ 무안청계점', basePath:'/bbqcg', group:'sites', kind:'site', siteRelation:'customer-partner', channelAdminSection:'publishing', channelSubjectKey:'bbqcg' },
   // Historical record only: retain the unique admin data/identity for audit, never a live customer handoff.

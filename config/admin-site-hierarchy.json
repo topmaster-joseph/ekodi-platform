@@ -72,8 +72,8 @@
     },
     {
       "id": "cheonggye-local",
-      "publicPath": "/cheonggye",
-      "adminPath": "/cheonggye/admin",
+      "publicPath": "/cgconnect",
+      "adminPath": "/cgconnect/admin",
       "parentId": "platform",
       "navigationProfile": "role-projected-site-admin"
     },

@@ -10,7 +10,7 @@ window.__EKODI_SITE_MYPAGE_ENTRY=true;
 if(location.origin!=='https://ekodi.kr')return;
 const TOKEN_KEY=/^sb-renzehysxirjilvdxacv-auth-token(?:\.\d+)?$/;
 const OWN_MY={ekodichurch:'/ekodichurch/my/',church:'/ekodichurch/my/',ekodimission:'/ekodimission/my/',mission:'/ekodimission/my/',cgma:'/cgma/my/',invest:'/invest/my/',singles:'/singles/my/',gongbang:'/gongbang/my/',mokdaehumun:'/mokdaehumun/my'};
-const NO_MYPAGE=new Set(['my','space','cheonggye','stores','org','media','marketing','meet','pay','ekodibooks','shop']);
+const NO_MYPAGE=new Set(['my','space','cheonggye','cgconnect','stores','org','media','marketing','meet','pay','ekodibooks','shop']);
 const RESERVED=new Set(['auth','admin','api','shell','workspace-api','privacy','terms','checkin']);
 const parts=location.pathname.split('/').filter(Boolean).map(p=>p.toLowerCase());
 const first=parts[0]||'';

@@ -28,8 +28,8 @@ test('Shared Site Core guarded deploy is retriggered by every standalone regiona
 test('production canary inspects both independently served Cheonggye Pass scripts for name shim',async()=>{
   const manifest=JSON.parse(await read('deploy/manifests/shared-site.worker.json'));
   for(const [url,make] of [
-    ['https://ekodi.kr/cheonggye/local-region-admin-auth.js',localRegionAdminAuthScript],
-    ['https://ekodi.kr/cheonggye/cheonggyepass-vendor-intake-ui.js',cheonggyePassVendorIntakeScript],
+    ['https://ekodi.kr/cgconnect/local-region-admin-auth.js',localRegionAdminAuthScript],
+    ['https://ekodi.kr/cgconnect/cheonggyepass-vendor-intake-ui.js',cheonggyePassVendorIntakeScript],
   ]){
     const probes=manifest.worker.requests.filter(x=>x.url===url);
     assert.equal(probes.length,1,url);

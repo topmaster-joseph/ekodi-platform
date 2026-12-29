@@ -152,7 +152,7 @@
       "regionalProjection": "publish-selected-public-records-only"
     },
     "local-cheonggye": {
-      "adminRoot": "/cheonggye/admin",
+      "adminRoot": "/cgconnect/admin",
       "owns": [
         "regional-directory",
         "regional-commerce-projection",

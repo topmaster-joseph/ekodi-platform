@@ -19,9 +19,9 @@ test('forest public and admin pages expose project-first surfaces',async()=>{
   assert.match(publicHtml,/청계면 국민의숲/);
   assert.match(publicHtml,/data-forest-history/);
   assert.match(publicHtml,/local-region-forest-public\.js/);
-  assert.match(publicHtml,/href="\/cheonggye\/forest\/history"/);
-  assert.match(publicHtml,/<link rel="canonical" href="https:\/\/ekodi\.kr\/cheonggye\/forest\/history">/);
-  assert.match(publicHtml,/<meta property="og:url" content="https:\/\/ekodi\.kr\/cheonggye\/forest\/history">/);
+  assert.match(publicHtml,/href="\/cgconnect\/forest\/history"/);
+  assert.match(publicHtml,/<link rel="canonical" href="https:\/\/ekodi\.kr\/cgconnect\/forest\/history">/);
+  assert.match(publicHtml,/<meta property="og:url" content="https:\/\/ekodi\.kr\/cgconnect\/forest\/history">/);
   assert.doesNotMatch(adminHtml,/rel="canonical"/);
   assert.match(adminHtml,/국민의숲 이력관리/);
   assert.match(adminHtml,/data-forest-record-form/);
@@ -35,8 +35,8 @@ test('regional router gives forest routes priority over generic Cheonggye page',
   assert.match(router,/forestAdmin/);
   assert.match(router,/localRegionForestPublicPage/);
   assert.match(router,/localRegionForestAdminPage/);
-  assert.match(router,/\/cheonggye\/local-region-forest-public\.js/);
-  assert.match(router,/\/cheonggye\/local-region-forest-admin\.js/);
+  assert.match(router,/\/cgconnect\/local-region-forest-public\.js/);
+  assert.match(router,/\/cgconnect\/local-region-forest-admin\.js/);
 });
 
 test('forest project API preserves public read, authenticated admin and archive semantics',async()=>{

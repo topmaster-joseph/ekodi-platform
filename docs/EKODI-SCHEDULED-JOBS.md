@@ -4,9 +4,9 @@
 > 자동 점검: `test/scheduled-jobs-registry.test.mjs` — 저장소의 모든 예약작업이 레지스트리에 있고, 목적·이유가 적혀 있으며, 이 문서가 최신인지 확인합니다.
 
 - 기준일: 2026-12-06
-- 전체 예약작업: **82건** (GitHub Actions 62 · Cloudflare Worker 16 · Supabase 4)
+- 전체 예약작업: **83건** (GitHub Actions 63 · Cloudflare Worker 16 · Supabase 4)
 - 이유가 아직 확인되지 않은 항목: **36건** (`확인필요`) — 알게 되는 대로 레지스트리의 `reason`을 채웁니다.
-- 하루 실행 횟수(대략): GitHub Actions **740회**, Cloudflare Worker·Supabase **1232회**
+- 하루 실행 횟수(대략): GitHub Actions **746회**, Cloudflare Worker·Supabase **1232회**
 - 자주 도는 작업(하루 96회 이상): Admin Availability Watch(96회/일), Reconcile EKODI Orchestrator Completions(96회/일), Watch EKODI Church Source(96회/일), ekodi-mall-api(144회/일), ekodi-auth-api-development(144회/일), ekodi-auth-api(144회/일), ekodi-marketing-domain-api-development(144회/일), ekodi-marketing-domain-api(144회/일), ekodi-marketing-publishing-api(288회/일) — Cloudflare 크론 실행이 무료 요금제 요청 한도에 얼마나 잡히는지는 공식 문서 확인필요
 - 시간은 모두 UTC로 설정되어 있고, 표의 "한국시간" 열은 +9시간으로 환산한 값입니다.
 
@@ -59,6 +59,7 @@
 | GitHub Actions | `.github/workflows/schedule-governor.yml` | EKODI Schedule Governor | `53 0 * * *` | 매일 09:53 | 1 | 예약주기 자동 조절 — 사용량·실패 신호를 보고 정해진 범위 안에서 주기 완화·복귀 (EKODI-SCHED-GOVERNOR-001) | Cloudflare 일일 한도 초기화(09:00 KST)와 Free Tier Governor(09:45) 다음인 09:53 KST에 하루 1회 판단 — 최고관리자 지시(2026-12-04) |
 | GitHub Actions | `.github/workflows/seonammedi-crawl-alert.yml` | SeonamMedi Crawl Self-Watch | `45 */2 * * *` | 2시간마다 45분 (매일) | 12 | 서남권국립의대 뉴스 수집 자체 감시 — 이상 시 최고관리자 알림 | 수집이 멈추면 GitHub 이슈로 휴대폰 알림 (파일 주석) |
 | GitHub Actions | `.github/workflows/seonammedi-news-monitor-runner.yml` | SeonamMedi News Monitor (Runner Egress) | `25 * * * *` | 매시 25분 | 24 | 서남권국립의대 뉴스 수집(GitHub 러너 경유) | Google News·Bing이 Cloudflare Workers 접속을 거부(503)해 GitHub 러너에서 매시 수집 (파일 주석) |
+| GitHub Actions | `.github/workflows/local-news-collect.yml` | Cheonggye Local News Collect | `50 */4 * * *` | 4시간마다 50분 (매일) | 6 | 청계잇다 지역소식 수집(제목·짧은 설명·출처 링크) | 대학·공공기관·상가의 새 소식을 하루 여섯 번 반영. 일부 사이트가 Workers 접속을 거절해 GitHub 러너에서 수집 |
 | GitHub Actions | `.github/workflows/source-integrity-audit.yml` | Low-load Source Integrity Audit | `37 18 * * *` | 매일 03:37 | 1 | 소스 무결성 감사(저부하) | 03:37 KST 저부하 시간, 운영 점검은 상한·압력 제한 (파일 주석) |
 | GitHub Actions | `.github/workflows/submit-seonammedi-indexnow.yml` | Submit SeonamMedi Search IndexNow | `31 0 * * *` | 매일 09:31 | 1 | 서남권국립의대 검색엔진 색인 요청(IndexNow) | 배포 없이 바뀐 주소도 포함하려고 매일 실행, 1회 3건 이내 (파일 주석) |
 | GitHub Actions | `.github/workflows/supabase-free-plan-liveness.yml` | Supabase Free Plan Liveness | `17 */8 * * *` | 8시간마다 17분 (매일) | 3 | Supabase 무료 프로젝트 활성 유지 | 무료 프로젝트는 일정 기간 미사용 시 일시중지되므로 하루 3번 작은 읽기 요청 (파일 주석, 중지 기준은 공식 문서 확인필요) |

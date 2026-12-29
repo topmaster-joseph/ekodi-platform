@@ -41,7 +41,7 @@ test('legacy public and admin aliases point to cgpass, never touch vendor APIs o
   for(const [oldPath,newPath] of Object.entries(cases)){
     assert.equal(legacyCheonggyePassCanonicalPath(oldPath),newPath,oldPath);
   }
-  for(const other of ['/cgpass','/cgpass/admin','/cheonggye/passive','/cheonggyepassion','/api/cheonggyepass/vendor-intake','/cgma']){
+  for(const other of ['/cgpass','/cgpass/admin','/cgconnect/passive','/cheonggyepassion','/api/cheonggyepass/vendor-intake','/cgma']){
     assert.equal(legacyCheonggyePassCanonicalPath(other),'',other);
   }
   const router=read('platform-router-entry-worker.js');
@@ -59,7 +59,7 @@ test('existing site/grant identity is preserved while publishing only the new ca
   assert.equal(sites[0].workspaceId,'cheonggye-pass');
   assert.equal(sites[0].authoritySiteKey,'cheonggye-pass');
   assert.equal(registeredTenantPath('cheonggye-pass','ekodi.kr/cheonggye/pass'),'/cgpass');
-  assert.equal(registeredTenantPath('cheonggye-local','ekodi.kr/cheonggye'),'/cheonggye');
+  assert.equal(registeredTenantPath('cheonggye-local','ekodi.kr/cgconnect'),'/cgconnect');
   assert.equal(isPublicDiscoveryPath('/cgpass'),true); // 2026-12-29 owner decision: public
   // No legacy alias is advertised as a canonical discovery route.
   for(const oldPath of ['/cheonggye/pass','/cheonggyepass']){
@@ -70,7 +70,7 @@ test('existing site/grant identity is preserved while publishing only the new ca
   const pass=scopes.find(x=>x.slug==='cheonggye-pass');
   assert.equal(pass.adminPath,'/cgpass/admin');
   assert.equal(pass.publicPath,'/cgpass');
-  assert.equal(scopes.find(x=>x.slug==='cheonggye-local').publicPath,'/cheonggye');
+  assert.equal(scopes.find(x=>x.slug==='cheonggye-local').publicPath,'/cgconnect');
   assert.match(read('wrangler.site.toml'),/"\/cg\*"/);
   const matches=path=>path.startsWith('/cg');
   assert.equal(matches('/cgpass'),true);

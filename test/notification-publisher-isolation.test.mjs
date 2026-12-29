@@ -41,7 +41,7 @@ test('global event secret cannot authorize any topic without explicit isolated k
   const db=database();
   for(const topic of Object.keys(NOTIFICATION_TOPICS)){
     const payload={...event,topic,serviceId:topic,
-      targetPath:({mission:'/ekodimission/',church:'/ekodichurch/',community:'/cheonggye/',
+      targetPath:({mission:'/ekodimission/',church:'/ekodichurch/',community:'/cgconnect/',
         education:'/edu/',books:'/ekodibooks/',mall:'/ekodimall/',seonammedi:'/seonammedi/'})[topic]};
     const response=await handleNotificationApi(sender(payload,globalSecret),{...db,
       NOTIFICATION_EVENT_SECRET:globalSecret});

@@ -80,9 +80,9 @@ test('parcel input sanitizer rejects personal data, unsourced or malformed bound
 
 test('2026-12-28 owner decision: the forest project stays private while the rest of Cheonggye is public (2026-12-29)',()=>{
   assert.equal(CHEONGGYE_PUBLICATION_HOLD,false);
-  for(const path of ['/cheonggye/forest','/cheonggye/forest/map','/cheonggye/forest/parcels','/cheonggye/local-region-forest-public.js'])assert.equal(isCheonggyeUnreleasedPublicPath(path),true,path);
-  for(const path of ['/cheonggye/admin/forest','/cheonggye/local-region-forest-admin.js'])assert.equal(isCheonggyeUnreleasedPublicPath(path),false,path);
-  for(const path of ['/cheonggye','/cheonggye/','/cheonggye/forestry','/cheonggye/market','/cgpass','/cheonggyepass/x'])assert.equal(isCheonggyeUnreleasedPublicPath(path),false,path);
+  for(const path of ['/cgconnect/forest','/cgconnect/forest/map','/cgconnect/forest/parcels','/cgconnect/local-region-forest-public.js'])assert.equal(isCheonggyeUnreleasedPublicPath(path),true,path);
+  for(const path of ['/cgconnect/admin/forest','/cgconnect/local-region-forest-admin.js'])assert.equal(isCheonggyeUnreleasedPublicPath(path),false,path);
+  for(const path of ['/cgconnect','/cgconnect/','/cgconnect/forestry','/cgconnect/market','/cgpass','/cheonggyepass/x'])assert.equal(isCheonggyeUnreleasedPublicPath(path),false,path);
   assert.equal(isCheonggyeUnreleasedPublicApi('/api/local-operations/cheonggye/projects/forest','GET'),true);
   assert.equal(isCheonggyeUnreleasedPublicApi('/api/local-operations/cheonggye/projects/forest/parcels','GET'),true);
   assert.equal(isCheonggyeUnreleasedPublicApi('/api/local-operations/cheonggye/projects/other','GET'),false);
@@ -92,8 +92,8 @@ test('2026-12-28 owner decision: the forest project stays private while the rest
 
 test('forest page links to the current participation page, not a removed anchor',async()=>{
   const html=await localRegionForestPublicPage(region,['opinions']).text();
-  assert.doesNotMatch(html,/href="\/cheonggye#proposal"/);
-  assert.match(html,/href="\/cheonggye\/proposals"/);
+  assert.doesNotMatch(html,/href="\/cgconnect#proposal"/);
+  assert.match(html,/href="\/cgconnect\/proposals"/);
 });
 
 test('parcel store falls back to code seed before migration and merges verified rows after',async()=>{
@@ -117,7 +117,7 @@ test('public page shows 14 tabs, only the selected panel, and a provisional proj
   assert.match(html,/국민의숲\(가칭\)/);
   assert.match(html,/공식 경계 확보 0 \/ 24필지/);
   assert.match(html,/법적 경계측량을 대체하지 않습니다/);
-  assert.match(html,/<link rel="canonical" href="https:\/\/ekodi\.kr\/cheonggye\/forest\/map">/);
+  assert.match(html,/<link rel="canonical" href="https:\/\/ekodi\.kr\/cgconnect\/forest\/map">/);
   const data=JSON.parse(html.match(/id="forest-parcels-data">([\s\S]*?)<\/script>/)[1]);
   assert.equal(data.parcels.length,24);assert.ok(data.parcels.every(p=>p.geometry===null&&p.evaluation.status==='pending'));
   const home=await localRegionForestPublicPage(region,[]).text();
@@ -142,9 +142,9 @@ test('map library is served same-origin so the platform CSP (script-src self) al
   const css=localRegionForestLeafletAsset('css');
   assert.match(css.headers.get('content-type'),/text\/css/);assert.match(await css.text(),/\.leaflet-container/);
   const client=await localRegionForestPublicScript().text();
-  assert.match(client,/\/cheonggye\/local-region-forest-leaflet\.js/);
+  assert.match(client,/\/cgconnect\/local-region-forest-leaflet\.js/);
   assert.doesNotMatch(client,/cdnjs|unpkg|jsdelivr/);
-  for(const path of ['/cheonggye/local-region-forest-leaflet.js','/cheonggye/local-region-forest-leaflet.css'])assert.equal(isCheonggyeUnreleasedPublicPath(path),true,path);
+  for(const path of ['/cgconnect/local-region-forest-leaflet.js','/cgconnect/local-region-forest-leaflet.css'])assert.equal(isCheonggyeUnreleasedPublicPath(path),true,path);
 });
 
 test('addresses follow the 2026-07-01 Jeonnam-Gwangju merger while keeping the notice-era form',()=>{
@@ -169,5 +169,5 @@ test('linked programs tab separates sourced facts from AI suggestions and links 
   assert.match(html,/data-forest-tab-panel="programs">/);
   assert.match(html,/에코디 AI 제안/);
   assert.match(html,/조사 기준일 \d{4}-\d{2}-\d{2}/);
-  assert.match(html,/<link rel="canonical" href="https:\/\/ekodi\.kr\/cheonggye\/forest\/programs">/);
+  assert.match(html,/<link rel="canonical" href="https:\/\/ekodi\.kr\/cgconnect\/forest\/programs">/);
 });

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-// Owner report 2026-12-10: 403 on /cheonggye/admin/forest, "다른 Google 계정으로 로그인" signed
+// Owner report 2026-12-10: 403 on /cgconnect/admin/forest, "다른 Google 계정으로 로그인" signed
 // straight back in with the same account, and the title was unreadable.
 test('switch-account link asks for an account instead of reusing the session', () => {
   const s=readFileSync('local-region-admin-auth.js','utf8');

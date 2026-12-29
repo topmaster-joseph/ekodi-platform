@@ -51,7 +51,7 @@ export function trafficSiteIdForHost(value) {
 export const ROOT_PATH_SITE_IDS = Object.freeze({
   ai:'ai', bible:'bible', books:'books', ekodibooks:'books', community:'community',
   ekodichurch:'church', church:'church', ekodimission:'mission', mission:'mission', ekodibiz:'biz',
-  ekodimall:'mall', ekodilab:'lab', cgma:'cgma', cheonggye:'cheonggye',
+  ekodimall:'mall', ekodilab:'lab', cgma:'cgma', cheonggye:'cheonggye',cgconnect:'cheonggye',
   seonammedi:'seonammedi', pgm:'pgm', jadam:'jadam', bbqcg:'bbqcg',
   pizzamaru:'pizzamaru', yogurt:'yogurt', cmpmyi:'cmpmyi',
   joseph:'joseph', live:'live', trade:'trade', journal:'journal',
