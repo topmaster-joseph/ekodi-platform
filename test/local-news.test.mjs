@@ -163,3 +163,19 @@ test('구글 중계 주소는 내보내지 않고, 원문이 있으면 원문만
   const s = NEWS_SOURCES.find((x) => x.id === 'mss-notice');
   assert.equal(selectItems(parseFeed(rss([{ t: '스마트공장 구축지원사업 모집', l: 'https://www.mss.go.kr/v?2', d: '20261224091552' }]), s), s, NOW)[0].published, '2026-12-24');
 });
+test('세부 분류는 제목으로 정하고, 다가오는 일정은 날짜가 지나면 빠진다', async () => {
+  const { detailOf } = await import('../local-news-core.js');
+  assert.deepEqual([['support', '소상공인 경영안정 바우처 지원사업'], ['support', '중소기업 정책자금 융자계획'], ['jobs', '2027년 공개채용(정규직)'], ['jobs', 'H1 INTERNSHIP PROGRAM'], ['campus', '청렴도 평가 결과'], ['town', '무엇이든']].map(([c, t]) => detailOf(c, t)), ['지원금·바우처', '대출·융자', '정규직', '인턴·계약직', '대학 소식', '동네 뉴스']);
+  const db = database();
+  await assert.rejects(send(db, { ...item, event: '2026-12-28' }, '1.1.1.1', NOW), /오늘 이후/);
+  await assert.rejects(send(db, { ...item, event: '내일' }, '1.1.1.1', NOW), /날짜/);
+  await send(db, { ...item, event: '2027-01-15' }, '1.1.1.1', NOW);
+  const { pending: [p] } = await readNewsAdmin(db);
+  assert.equal(p.event, '2027-01-15');
+  assert.equal(p.early, 1);
+  await send(db, { ...item, link: 'https://example.com/soon', event: '2027-01-02' }, '1.1.1.1', NOW);
+  assert.equal((await readNewsAdmin(db)).pending.find((x) => x.event === '2027-01-02').early, 0);
+  await reviewNews(db, { type: 'item', id: p.id, state: 'public' }, 'boss@ekodi.kr');
+  assert.equal((await readNews(db, NOW)).items[0].event, '2027-01-15');
+  assert.equal((await readNews(db, Date.parse('2027-01-16T00:00:00Z'))).items[0].event, '');
+});
