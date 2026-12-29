@@ -1,23 +1,31 @@
 // TAX-FILING-001 (2026-12-29 소유자 지시): 사이트관리 「세금신고」의 자료 목록·기간·기한·묶음 파일 규칙(순수 함수).
-// 자담치킨·피자마루 목포대점은 같은 자료함을 함께 쓰고, 에코디비즈는 따로 쓴다.
+// 자담치킨·피자마루 목포대점은 같은 자료함을 함께 쓰고, 비비큐 무안청계점과 에코디비즈는 각각 따로 쓴다.
 const slot = (key, label, hint, extra = {}) => Object.freeze({ key, label, hint, kind: 'file', ...extra });
 const CONSENT = slot('consent', '홈택스 수임동의', '세무사님이 홈택스에서 수임 요청을 보내면, 사업자 계정으로 로그인해 동의합니다. 동의하면 홈택스 자료는 세무사님이 직접 조회합니다.',
   { kind: 'task', link: 'https://www.hometax.go.kr', linkLabel: '홈택스 열기' });
 const REGISTRATION = slot('registration', '사업자등록증', '문서함에 올려 둔 사업자등록증 파일이 있으면 자동으로 함께 전달됩니다.');
 const ETC = slot('etc', '기타 자료', '세무사님이 따로 요청한 자료를 올립니다. 신분증 사본은 여기에 올리지 말고 세무사님께 직접 보여 주세요.', { optional: true });
 
+// 매장 공통 자료 칸(자담치킨·피자마루 자료함과 비비큐 자료함이 같은 칸을 쓴다).
+const STORE_SLOTS = Object.freeze([
+  slot('pos', '포스 매출자료', '포스에서 신고 기간 매출을 엑셀이나 PDF로 저장해 올립니다.'),
+  slot('baemin', '배달의민족 신고자료', '사장님 사이트 → 부가세 신고자료. 「만나서결제」도 함께 보이게 켜고 받으세요.', { link: 'https://ceo.baemin.com', linkLabel: '배민 사장님 사이트' }),
+  slot('coupangeats', '쿠팡이츠 신고자료', '사장님 사이트 → 부가세 신고자료에서 기간을 골라 받습니다.', { link: 'https://store.coupangeats.com', linkLabel: '쿠팡이츠 사장님 사이트' }),
+  slot('yogiyo', '요기요 신고자료', '사장님 사이트 → 부가가치세 신고자료에서 받습니다.', { link: 'https://owner.yogiyo.co.kr/owner/', linkLabel: '요기요 사장님 사이트' }),
+  slot('ddangyo', '땡겨요 신고자료', '사장님 사이트의 정산 메뉴에서 신고 기간 매출을 받습니다.', { link: 'https://boss.ddangyo.com', linkLabel: '땡겨요 사장님 사이트' }),
+  slot('cash', '현금 · 계좌이체 매출', '현금영수증을 끊지 않은 현금과 계좌이체 매출을 정리해 올립니다.'),
+  slot('purchase', '매입 자료', '종이 세금계산서·계산서, 홈택스에 등록하지 않은 카드 사용내역처럼 홈택스에 없는 매입만 올립니다.'),
+  slot('payroll', '인건비 자료', '직원별·월별 지급액입니다. 주민등록번호는 올리지 말고 세무사님께 직접 전달하세요.')]);
+
 export const TAX_FILING_SETS = Object.freeze({
   jamaru: Object.freeze({ key: 'jamaru', name: '자담치킨 · 피자마루', tenant: 'pizzamaru', boxTenants: Object.freeze(['pizzamaru', 'jadam']), payroll: 'pizzamaru',
     note: '두 매장이 함께 쓰는 자료함입니다. 매장별 파일은 같은 칸에 각각 올려 주세요.',
     slots: Object.freeze([CONSENT, REGISTRATION,
-      slot('pos', '포스 매출자료', '포스에서 신고 기간 매출을 엑셀이나 PDF로 저장해 올립니다.'),
-      slot('baemin', '배달의민족 신고자료', '사장님 사이트 → 부가세 신고자료. 「만나서결제」도 함께 보이게 켜고 받으세요.', { link: 'https://ceo.baemin.com', linkLabel: '배민 사장님 사이트' }),
-      slot('coupangeats', '쿠팡이츠 신고자료', '사장님 사이트 → 부가세 신고자료에서 기간을 골라 받습니다.', { link: 'https://store.coupangeats.com', linkLabel: '쿠팡이츠 사장님 사이트' }),
-      slot('yogiyo', '요기요 신고자료', '사장님 사이트 → 부가가치세 신고자료에서 받습니다.', { link: 'https://owner.yogiyo.co.kr/owner/', linkLabel: '요기요 사장님 사이트' }),
-      slot('ddangyo', '땡겨요 신고자료', '사장님 사이트의 정산 메뉴에서 신고 기간 매출을 받습니다.', { link: 'https://boss.ddangyo.com', linkLabel: '땡겨요 사장님 사이트' }),
-      slot('cash', '현금 · 계좌이체 매출', '현금영수증을 끊지 않은 현금과 계좌이체 매출을 정리해 올립니다.'),
-      slot('purchase', '매입 자료', '종이 세금계산서·계산서, 홈택스에 등록하지 않은 카드 사용내역처럼 홈택스에 없는 매입만 올립니다.'),
-      slot('payroll', '인건비 자료', '직원별·월별 지급액입니다. 주민등록번호는 올리지 말고 세무사님께 직접 전달하세요.'), ETC]) }),
+      ...STORE_SLOTS, ETC]) }),
+  // 비비큐 무안청계점은 사업자번호가 달라 따로 신고한다(2026-12-29 소유자 지시).
+  bbqcg: Object.freeze({ key: 'bbqcg', name: '비비큐 무안청계점', tenant: 'bbqcg', boxTenants: Object.freeze(['bbqcg']), payroll: 'bbqcg',
+    note: '비비큐 전용 자료함입니다. 사업자번호가 다른 피자마루 자료와 섞이지 않습니다.',
+    slots: Object.freeze([CONSENT, REGISTRATION, ...STORE_SLOTS, ETC]) }),
   ekodibiz: Object.freeze({ key: 'ekodibiz', name: '에코디비즈', tenant: 'ekodi-biz', boxTenants: Object.freeze(['ekodi-biz']), payroll: '',
     note: '에코디비즈 전용 자료함입니다. 매장 자료와 섞이지 않습니다.',
     slots: Object.freeze([CONSENT, REGISTRATION,
@@ -28,7 +36,7 @@ export const TAX_FILING_SETS = Object.freeze({
       slot('purchase', '매입 자료', '종이 세금계산서·계산서, 해외 결제(광고·서버·AI), 홈택스에 등록하지 않은 카드 사용내역입니다.'),
       slot('payroll', '인건비 · 외주비', '직원 급여와 외주·강사료 지급내역입니다. 주민등록번호는 올리지 말고 세무사님께 직접 전달하세요.'), ETC]) }),
 });
-const SITE_SET = Object.freeze({ pizzamaru: 'jamaru', jadam: 'jamaru', ekodibiz: 'ekodibiz', 'ekodi-biz': 'ekodibiz' });
+const SITE_SET = Object.freeze({ pizzamaru: 'jamaru', jadam: 'jamaru', bbqcg: 'bbqcg', ekodibiz: 'ekodibiz', 'ekodi-biz': 'ekodibiz' });
 export const taxFilingSet = (site) => { const key = String(site || '').toLowerCase(); return Object.hasOwn(SITE_SET, key) ? TAX_FILING_SETS[SITE_SET[key]] : null; };
 
 const PERIOD_RE = /^(20\d{2})-([12])$/;

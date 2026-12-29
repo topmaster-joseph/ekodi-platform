@@ -30,8 +30,8 @@ test('store controls match the store engine and never cross sites',()=>{
     const list=items(key,base,'store_owner').filter(i=>i.key!=='sosik');
     // STORE-STAFF-PAYROLL-001: 「직원 · 급여」는 비비큐·피자마루 공동 근무표다.
     // BBQCG-ADMIN-TABS-001: 비비큐는 원장이 없거나 겹치는 화면을 메뉴에서 뺀다.
-    // TAX-FILING-001: 「세금신고」는 자담치킨·피자마루 공통 자료함이라 피자마루에만 있다.
-    const dropped=key==='bbqcg'?['tax-filing','sales','customers','reviews','inventory','finance','connections','chrome']:key==='yogurt'?['staff','tax-filing']:[];
+    // TAX-FILING-001: 「세금신고」는 자담치킨·피자마루 공통 자료함과 비비큐 전용 자료함이 있다.
+    const dropped=key==='bbqcg'?['sales','customers','reviews','inventory','finance','connections','chrome']:key==='yogurt'?['staff','tax-filing']:[];
     assert.deepEqual(list.map(i=>i.key).sort(),sections.filter(k=>!dropped.includes(k)));
     for(const i of list)assert.equal(i.href,base+'/'+i.key+'?embed=my');
   }

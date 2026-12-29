@@ -188,6 +188,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     {id:'catalog',label:'메뉴',items:[['menu','메뉴 · 가격']]},
     {id:'marketing',label:'마케팅 AI',items:[['marketing','이번 주 홍보'],['publishing','채널관리']]},
     {id:'staff',label:'직원 · 급여',items:[['staff','직원 · 급여']]},
+    {id:'tax-filing',label:'세금신고',items:[['tax-filing','세금신고']]},
     {id:'work',label:'매장업무',items:[['work','매장업무']]},
     {id:'settings',label:'설정',items:[['site','매장 정보'],['members','사용자 · 권한']]});
   const NAV=DELEGATED_GROUPS.flatMap(group=>group.items);
@@ -208,7 +209,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     marketing:['마케팅 AI','이 점포 전용 Marketing AI 운영공간으로 연결합니다.'],
     publishing:['채널관리','이 점포의 SNS 게시계정을 등록하고 계정별 OAuth 인증·예약게시·자동게시 상태를 관리합니다.'],
     work:['매장업무','점포 운영업무와 승인 필요 행동을 관리합니다.'],
-    'tax-filing':['세금신고','자담치킨·피자마루 공통 세금신고 자료를 모아 내려받거나 세무사에게 전달합니다.'],
+    'tax-filing':['세금신고','세금신고 자료를 모아 내려받거나 세무사에게 전달합니다.'],
     staff:['직원 · 급여','근무시간·시급·월 급여·인건비율을 관리합니다. 매장 관리자만 볼 수 있습니다.'],
     finance:['비용 · 정산','비용·광고비·마진 집계 연결 상태를 확인합니다.'],
     connections:['연결관리','POS·배달플랫폼·EKODI Orders 연결 상태를 관리합니다.']
@@ -1270,7 +1271,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     document.documentElement.dataset.storeId=STORE_ID;const storeNameEl=$('storeName'),scopeStoreNameEl=$('scopeStoreName');if(storeNameEl)storeNameEl.textContent=STORE_NAME;if(scopeStoreNameEl)scopeStoreNameEl.textContent=STORE_NAME;document.title=page[0]+' \u00B7 '+STORE_NAME;publishTenantContext(role);
     state.menu=menu;if(!canSection(section,role))return permissionPanel();
     if(section==='members')return memberAccessPanel();
-    if(section==='tax-filing'&&['jadam','pizzamaru'].includes(SLUG)&&!IS_PORTFOLIO){$('summaryCards').hidden=true;setState('자료 확인 중');const {mountTaxFiling}=await import(location.origin+'/api/tax-filing/app.js?v=20261229');return mountTaxFiling({root:$('mainPanel'),site:SLUG,accessToken,setState,rpc,pay:STAFF_PAYROLL})}
+    if(section==='tax-filing'&&['bbqcg','jadam','pizzamaru'].includes(SLUG)&&!IS_PORTFOLIO){$('summaryCards').hidden=true;setState('자료 확인 중');const {mountTaxFiling}=await import(location.origin+'/api/tax-filing/app.js?v=20261229');return mountTaxFiling({root:$('mainPanel'),site:SLUG,accessToken,setState,rpc,pay:STAFF_PAYROLL})}
     if(section==='staff'&&['bbqcg','pizzamaru'].includes(SLUG)&&!IS_PORTFOLIO){$('summaryCards').hidden=true;return STAFF_PANEL({root:$('mainPanel'),rpc,esc,setState,slug:SLUG,storeName:'BBQ 무안청계점 · 피자마루 목포대점',pay:STAFF_PAYROLL,contract:STAFF_CONTRACT(STAFF_PAYROLL.MIN_WAGE),accessToken,shared:true})}
     if(section==='site'){setState('\uC0AC\uC6A9\uC790 \uC0AC\uC774\uD2B8 \uD655\uC778 \uC911');state.site=await rpc('store_user_site_admin_snapshot_v3',{p_slug:workspaceSlug});return render()}
     if(section==='publishing')return publishingPanel();
@@ -1430,7 +1431,7 @@ export function storeAdminPage(profile){const p=profile||{slug:'store',name:'점
   marketing:['마케팅 AI','이 점포 전용 Marketing AI 운영공간으로 연결합니다.'],
   publishing:['채널관리','이 점포의 SNS 게시계정을 등록하고 계정별 OAuth 인증·예약게시·자동게시 상태를 관리합니다.'],
   work:['매장업무','점포 운영업무와 승인 필요 행동을 관리합니다.'],
-  'tax-filing':['세금신고','자담치킨·피자마루 공통 세금신고 자료를 모아 내려받거나 세무사에게 전달합니다.'],
+  'tax-filing':['세금신고','세금신고 자료를 모아 내려받거나 세무사에게 전달합니다.'],
   staff:['직원 · 급여','근무시간·시급·월 급여·인건비율을 관리합니다. 매장 관리자만 볼 수 있습니다.'],
   finance:['비용 · 정산','비용·광고비·마진 집계 연결 상태를 확인합니다.'],
   connections:['연결관리','POS·배달플랫폼·EKODI Orders 연결 상태를 관리합니다.'],

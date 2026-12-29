@@ -62,6 +62,7 @@ export function mountTaxFiling({ root, site, accessToken, setState = () => {}, r
       try { await call('/files', { method: 'POST', body: form }); } catch (e) { if (i) await load(); throw new Error('「' + file.name + '」 ' + e.message); }
     }
   }
+  const payrollName = () => (s.data.set.payroll === 'bbqcg' ? '비비큐' : '피자마루');
   async function payrollFile() {
     const snap = await rpc('store_staff_year_snapshot', { p_slug: s.data.set.payroll, p_year: s.data.year });
     const rows = [], missing = [];
@@ -69,11 +70,11 @@ export function mountTaxFiling({ root, site, accessToken, setState = () => {}, r
       const v = pay.month(x, s.data.year, m); if (!v.totalHours && !v.gross) continue; if (v.noWage) missing.push(x.name + ' ' + m + '월');
       rows.push([x.name, s.data.year + '-' + String(m).padStart(2, '0'), v.totalHours, v.wage, v.basePay, v.holidayPay, v.adjustPay, v.gross, v.deduction, v.net, v.paidOn, v.paidOn ? v.paidAmount : '']);
     }
-    if (!rows.length) throw new Error('이 기간에 피자마루 소속으로 적힌 근무시간이 없습니다. 「직원 · 급여」에서 근무시간을 먼저 넣어 주세요.');
+    if (!rows.length) throw new Error('이 기간에 ' + payrollName() + ' 소속으로 적힌 근무시간이 없습니다. 「직원 · 급여」에서 근무시간을 먼저 넣어 주세요.');
     if (missing.length) throw new Error('시급이 없는 근무가 있어 만들지 않았습니다: ' + missing.join(', '));
     const cell = (v) => { const t = String(v ?? ''); return '"' + (typeof v === 'string' && /^[=+\-@]/.test(t) ? "'" + t : t).replace(/"/g, '""') + '"'; };
     const head = ['이름', '귀속월', '근무시간', '시급', '기본급', '주휴수당(예상)', '조정', '지급총액(계산)', '공제(계산)', '실지급(계산)', '지급일', '지급완료 금액'];
-    return new File(['\ufeff' + [head, ...rows].map((r) => r.map(cell).join(',')).join('\r\n')], '피자마루_인건비_' + s.data.label.replace(' ', '_') + '_' + s.data.today + '.csv', { type: 'text/csv' });
+    return new File(['\ufeff' + [head, ...rows].map((r) => r.map(cell).join(',')).join('\r\n')], payrollName() + '_인건비_' + s.data.label.replace(' ', '_') + '_' + s.data.today + '.csv', { type: 'text/csv' });
   }
   root.onchange = (e) => {
     const t = e.target;
@@ -86,7 +87,7 @@ export function mountTaxFiling({ root, site, accessToken, setState = () => {}, r
     if (d.get) return act(b, () => save('/files/' + d.get, d.name), false);
     if (d.remove) { if (confirm('이 파일을 자료 목록에서 뺄까요? 이미 보낸 링크에서도 바로 사라집니다.')) act(b, () => call('/files/' + d.remove + '/remove', { method: 'POST' }), '목록에서 뺐습니다.'); return; }
     if ('mark' in d) return act(b, () => post('/marks', { period: s.period, slot, mark: d.mark }), '표시를 바꿨습니다.');
-    if ('payroll' in d) return act(b, async () => { const old = s.data.slots.find((x) => x.key === 'payroll').files.filter((f) => f.name.startsWith('피자마루_인건비_')); await put('payroll', [await payrollFile()]); for (const f of old) await call('/files/' + f.id + '/remove', { method: 'POST' }); }, '인건비 자료를 넣었습니다. 계산값이니 실제 지급액과 맞는지 확인해 주세요.');
+    if ('payroll' in d) return act(b, async () => { const old = s.data.slots.find((x) => x.key === 'payroll').files.filter((f) => f.name.startsWith(payrollName() + '_인건비_')); await put('payroll', [await payrollFile()]); for (const f of old) await call('/files/' + f.id + '/remove', { method: 'POST' }); }, '인건비 자료를 넣었습니다. 계산값이니 실제 지급액과 맞는지 확인해 주세요.');
     if ('zip' in d) return act(b, () => save('/zip?period=' + s.period, '세금신고자료_' + s.data.set.name.replace(/ · /g, '_') + '_' + s.data.label.replace(' ', '_') + '.zip'), false);
     if ('share' in d) return act(b, async () => { s.link = await post('/shares', { period: s.period, days: s.days }); }, '');
     if ('revoke' in d) { if (confirm('보낸 링크를 모두 끌까요? 세무사님도 더 이상 열 수 없습니다.')) act(b, () => post('/shares/revoke', { period: s.period }), '전달 링크를 모두 껐습니다.'); return; }
