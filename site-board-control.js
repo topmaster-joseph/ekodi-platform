@@ -1,6 +1,7 @@
 import { principalFromSupabaseRequest } from './ekodi-principal.js';
 import { isChristmasMessagePath, handleChristmasMessages } from './christmas-2026-message-board.js';
 import { syncApprovedChurchWeeklyNotices } from './church-monthly-official-news.js';
+import { mergeBulletinSchedule, readBulletinWeeks } from './church-bulletin-schedule.js';
 import { syncMissionOfficialNotices } from './mission-official-notices.js';
 import { isShareableSite,setPostShare,sharedPost,sharedPostPage,withShareInfo } from './board-post-share.js';
 import { MISSION_YEAREND_SATURDAY, handleMissionSaturdayEvent, isMissionSaturdayEventPath, missionSaturdayGuestJoin, purgeMissionEventRsvps } from './mission-saturday-event.js';
@@ -813,7 +814,7 @@ async function readSharedPublicSchedules(env,instance,{includeMission=true}={}){
     'ORDER BY p.updated_at DESC,p.id DESC LIMIT 200'
   ].join(' ');
   const rows=await env.DB.prepare(sql).bind(missionId,churchId).all();
-  const items=(rows.results||[]).map(row=>parseEkodiPublicSchedule(row,today)).filter(Boolean);
+  let items=(rows.results||[]).map(row=>parseEkodiPublicSchedule(row,today)).filter(Boolean);
   await missionEnsureWeeklyDates(env,missionId,today,missionSaturdayFor(today));
   const weekly=await env.DB.prepare(
     "SELECT meeting_date,starts_at,venue,title,status FROM ekodi_mission_saturday_events WHERE board_id=? AND meeting_date>=? AND status='scheduled' ORDER BY meeting_date LIMIT 4"
@@ -826,7 +827,8 @@ async function readSharedPublicSchedules(env,instance,{includeMission=true}={}){
       title:String(event.title||'토요 성경토론과 식사'),
       url:date===MISSION_YEAREND_SATURDAY.date?'/ekodimission/saturday/'+date:'/ekodimission?meeting='+encodeURIComponent(date)+'#saturday',kind:'recurring-meeting'});
   }
-  const [churchAdminEvents,christmasEvents]=await Promise.all([readChurchAdminEvents(),readChristmasPublicSchedules(today)]);
+  const [churchAdminEvents,christmasEvents,bulletinWeeks]=await Promise.all([readChurchAdminEvents(),readChristmasPublicSchedules(today),
+    readBulletinWeeks(env,{url:CENTRAL_SUPABASE_URL,apikey:CENTRAL_PUBLISHABLE_KEY,today})]);
   for(const event of [...churchAdminEvents,...churchKeyEvents(today)]){
     if(!items.some(item=>item.source==='ekodichurch'&&item.date===event.date&&item.title===event.title))items.push(event);
   }
@@ -837,6 +839,8 @@ async function readSharedPublicSchedules(env,instance,{includeMission=true}={}){
   for(const event of churchMidnightPrayerEvents(today)){
     if(!items.some(item=>item.source==='ekodichurch'&&item.date===event.date&&/심야기도/.test(item.title)))items.push(event);
   }
+  // 주보 교회소식의 행사·일정 자동 등록.
+  items=mergeBulletinSchedule(items,bulletinWeeks,today);
   const bySchedule=(a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.source.localeCompare(b.source);
   items.sort(bySchedule);
   // Preserve the established ordinary schedule window, and do not truncate any
