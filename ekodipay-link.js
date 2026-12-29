@@ -661,7 +661,7 @@ ${sellerBlock()}`;
 export function renderResult(r) {
   const n = nonce();
   const inner = r.ok
-    ? `<h1>결제가 완료되었습니다</h1><div class="card"><p><b>${esc(r.payment.order_name)}</b></p><div class="row"><span>결제 금액</span><b>${won(r.payment.amount)}</b></div><div class="row"><span>결제 수단</span><b>${esc(r.payment.payment_method || '')}</b></div><div class="row"><span>주문번호</span><b>${esc(r.payment.id)}</b></div>${r.payment.receipt_url ? `<p><a href="${esc(r.payment.receipt_url)}" rel="noopener" target="_blank">결제 영수증 보기</a></p>` : ''}<p>판매자에게 결제 완료가 바로 전달되었습니다. 감사합니다.</p></div>${sellerBlock()}`
+    ? `<h1>결제가 완료되었습니다</h1><div class="card"><p><b>${esc(r.payment.order_name)}</b></p><div class="row"><span>결제 금액</span><b>${won(r.payment.amount)}</b></div><div class="row"><span>결제 수단</span><b>${esc(r.payment.payment_method || '')}</b></div><div class="row"><span>주문번호</span><b>${esc(r.payment.id)}</b></div>${r.payment.receipt_url ? `<p><a href="${esc(r.payment.receipt_url)}" rel="noopener" target="_blank">결제 영수증 보기</a></p>` : ''}<p>판매자에게 결제 완료가 바로 전달되었습니다. 감사합니다.</p></div><div class="card"><p><b>청계면 동네 매장 할인·적립</b></p><p class="muted">청계면상인회 매장에서 쓰는 할인 쿠폰과 적립금을 청계패스에서 볼 수 있습니다.</p><p><a href="https://ekodi.kr/cgma/my/pass">청계패스 쿠폰 보기 →</a></p></div>${sellerBlock()}`
     : `<h1>결제를 완료하지 못했습니다</h1><div class="card"><p class="msg">${esc(r.message)}</p><p>카드 승인이 되지 않았다면 비용은 청구되지 않습니다. 받은 결제 링크에서 다시 시도해 주세요.</p></div>${sellerBlock()}`;
   return html(page(r.ok ? '결제 완료' : '결제 확인 필요', inner, n), n, r.ok ? 200 : 409);
 }

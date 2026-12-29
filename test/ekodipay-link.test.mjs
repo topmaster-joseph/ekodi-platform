@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import {
   parseWon, createLink, listLinks, closeLink, cancelLinkPayment, saveSettlement, reconcileLinkPayments, monthlySummary, monthKst, startCheckout, confirmLinkPayment, handleEkodiPayLink, linkState, sellerProfile, linkReadiness, LINK_BASE,
-  savePayer, cleanPayer, maskPayerName, renderPayPage,
+  savePayer, cleanPayer, maskPayerName, renderPayPage, renderResult,
 } from '../ekodipay-link.js';
 // operator-notify.js imports cloudflare:workers; its source allow-list and PII guard are checked from the file text.
 const notifySrc = readFileSync(new URL('../operator-notify.js', import.meta.url), 'utf8');
@@ -549,4 +549,12 @@ test('payer info (EKODIPAY-LINK-012): opt-in per link, required before confirm, 
   assert.deepEqual(row.payments[0].payer, { name: '홍길동', phone: '010-1234-5678', memo: '청년부' });
   assert.equal(list.links.find(l => l.id === plain.id).askPayer, false);
   assert.equal((await handleEkodiPayLink(req(`${LINK_BASE}/api/payer`, { method: 'POST', body: { orderId: 'bad' }, token: '' }), env)).status, 400);
+});
+
+test('paid result page recommends 청계패스 (stage 1 cross link) only on success', () => {
+  const okPage = renderResult({ ok: true, payment: { order_name: 'x', amount: 1000, payment_method: '카드', id: 'PL-20261229-abcdefgh' } });
+  return okPage.text().then(async t => {
+    assert.match(t, /href="https:\/\/ekodi\.kr\/cgma\/my\/pass"/);
+    assert.doesNotMatch(await renderResult({ ok: false, message: 'no' }).text(), /cgma\/my\/pass/);
+  });
 });

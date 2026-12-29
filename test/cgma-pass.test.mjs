@@ -144,3 +144,43 @@ test('로그인 전에는 매장명과 쓸 수 있는 쿠폰만 보인다',async
   await send(admin,'suspend',{store,verified:true});
   assert.deepEqual(await browse(db),{offers:[],shops:[]});
 });
+
+test('적립금(2026-12-29): 꺼짐으로 시작, 상인회·매장 부담을 나눠 적립하고 환불 시 되돌린다', async () => {
+  const { send, order, store } = await fixture();
+  // 꺼져 있으면 완료해도 적립 없음
+  const first = await send(customer, 'reserve', order);
+  await send(merchant, 'complete', { id: first.id, confirm: true, net: 27000 });
+  let me = await send(customer, 'read');
+  assert.equal(me.points.enabled, false); assert.equal(me.points.balance, 0);
+  // 권한: 일반 회원·고객은 프로그램을 켤 수 없고, 남의 매장 비율을 바꿀 수 없다
+  await assert.rejects(send(merchant, 'points_program', { enabled: true, cgma_rate: 5, store_default: 5, verified: true }));
+  await assert.rejects(send(admin, 'points_program', { enabled: true, cgma_rate: 11, store_default: 5, verified: true }));
+  await assert.rejects(send(other, 'points_store', { store, rate: 5 }));
+  await assert.rejects(send(customer, 'points_store', { store, rate: 5 }));
+  await send(admin, 'points_program', { enabled: true, cgma_rate: 5, store_default: 5, verified: true });
+  await send(merchant, 'points_store', { store, rate: 5 });
+  // 새 쿠폰으로 두 번째 거래(같은 쿠폰은 한 사람 한 번)
+  const { id: offer2 } = await send(merchant, 'publish', { store, title: '재방문', minimum: 10000, discount: 1000, stock: 5, days: 2 });
+  const second = await send(customer, 'reserve', { offer: offer2, gross: 21000, method: '카드' });
+  await send(merchant, 'complete', { id: second.id, confirm: true, net: 20000 });
+  me = await send(customer, 'read');
+  assert.equal(me.points.balance, 2000, '결제액 20,000원의 5%+5%');
+  assert.equal(me.points.fromStores, 1000); assert.equal(me.points.fromCgma, 1000);
+  const shop = await send(merchant, 'read');
+  assert.equal(shop.points.stores[0].rate, 5); assert.equal(shop.points.stores[0].given, 1000);
+  assert.equal(shop.points.ledger, undefined, '매장에는 상인회 장부를 보이지 않는다');
+  const boss = await send(admin, 'read');
+  assert.equal(boss.points.ledger[0].cgma_part, 1000);
+  // 환불 기록 → 되돌림, 두 번 되돌리지 않음
+  await send(merchant, 'refund', { id: second.id, confirm: true, net: 20000 });
+  me = await send(customer, 'read');
+  assert.equal(me.points.balance, 0);
+  assert.equal(me.points.history.filter(x => x.kind === 'reverse').length, 1);
+  // 매장이 참여하지 않으면 상인회 몫만
+  await send(merchant, 'points_store', { store, rate: 0 });
+  const { id: offer3 } = await send(merchant, 'publish', { store, title: '세 번째', minimum: 10000, discount: 1000, stock: 5, days: 2 });
+  const third = await send(customer, 'reserve', { offer: offer3, gross: 11000, method: '현금' });
+  await send(merchant, 'complete', { id: third.id, confirm: true, net: 10000 });
+  me = await send(customer, 'read');
+  assert.equal(me.points.balance, 500); assert.equal(me.points.fromStores, 0);
+});
