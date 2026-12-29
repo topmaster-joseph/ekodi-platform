@@ -184,3 +184,44 @@ test('적립금(2026-12-29): 꺼짐으로 시작, 상인회·매장 부담을 �
   me = await send(customer, 'read');
   assert.equal(me.points.balance, 500); assert.equal(me.points.fromStores, 0);
 });
+
+test('적립금 사용(3단계): 상인회분은 어느 매장이나, 매장분은 그 매장만, 결제액의 50%·1년, 환불 시 복원', async () => {
+  const { send, order, store } = await fixture();
+  const DAY = 86400000, t0 = Date.now();
+  // 두 번째 매장(B)
+  const mB = { uid: 'store-b2', member: true };
+  const { id: storeB } = await send(mB, 'apply', { name: 'B상가' });
+  await send(admin, 'approve', { store: storeB, verified: true });
+  await send(admin, 'points_program', { enabled: true, cgma_rate: 5, store_default: 5, verified: true });
+  await send(merchant, 'points_store', { store, rate: 5 });
+  // A상가에서 20,000원 결제 → 상인회 1,000 + A 1,000
+  const a1 = await send(customer, 'reserve', order, t0);
+  await send(merchant, 'complete', { id: a1.id, confirm: true, net: 27000 }, t0);
+  let me = await send(customer, 'read', {}, t0 + 1000);
+  assert.equal(me.points.fromCgma, 1350); assert.equal(me.points.fromStores, 1350);
+  assert.equal(me.points.storeWallets[0].name, '목포대점');
+  // B상가: 상인회분만(1,350), 50% 상한
+  const { id: offB } = await send(mB, 'publish', { store: storeB, title: 'B', minimum: 2000, discount: 500, stock: 5, days: 30 }, t0);
+  await assert.rejects(send(customer, 'reserve', { offer: offB, gross: 10000, method: '카드', points: 1400 }, t0 + 2000), /1,350원/);
+  await assert.rejects(send(customer, 'reserve', { offer: offB, gross: 2500, method: '카드', points: 1100 }, t0 + 2000), /1,000원/, '50% of 2,000');
+  const b1 = await send(customer, 'reserve', { offer: offB, gross: 10000, method: '카드', points: 1350 }, t0 + 2000);
+  me = await send(customer, 'read', {}, t0 + 3000);
+  assert.equal(me.points.fromCgma, 0, '잡아 둔 사용분은 바로 빠진다');
+  const sale = (await send(mB, 'read', {}, t0 + 3000)).sales[0];
+  assert.equal(sale.points, 1350); assert.equal(sale.points_cgma, 1350);
+  await assert.rejects(send(mB, 'complete', { id: b1.id, confirm: true, net: 9500 }, t0 + 4000), '적립금을 뺀 금액으로만 완료');
+  await send(mB, 'complete', { id: b1.id, confirm: true, net: 8150 }, t0 + 4000);
+  const bOwner = await send(mB, 'read', {}, t0 + 5000);
+  assert.equal(bOwner.points.stores[0].cgma_used, 1350, 'B상가가 상인회에서 정산받을 금액');
+  const boss = await send(admin, 'read', {}, t0 + 5000);
+  assert.equal(boss.points.ledger.find(x => x.name === 'B상가').cgma_used, 1350);
+  me = await send(customer, 'read', {}, t0 + 5000);
+  assert.equal(me.points.fromCgma, 407, 'B 결제 중 적립금 뺀 8,150원의 상인회 5%만 새로 적립'); assert.equal(me.points.fromStores, 1350);
+  // B상가 환불 → 상인회 적립금 복원
+  await send(mB, 'refund', { id: b1.id, confirm: true, net: 8150 }, t0 + 6000);
+  me = await send(customer, 'read', {}, t0 + 7000);
+  assert.equal(me.points.fromCgma, 1350);
+  // 1년 뒤: A 적립분은 사라지고, 복원분(새 1년)은 남는다
+  me = await send(customer, 'read', {}, t0 + 365 * DAY + 3000);
+  assert.equal(me.points.fromStores, 0); assert.equal(me.points.fromCgma, 1350);
+});
