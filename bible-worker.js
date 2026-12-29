@@ -67,6 +67,10 @@ function planSummary(plan) {
   return { id: plan.id, nameKo: plan.nameKo, nameEn: plan.nameEn, author: plan.author, columns: plan.columns, leapDay: plan.leapDay, modes: ['one-year', 'two-year'], provenance: plan.provenance };
 }
 
+function wholeBibleSummary(plan) {
+  return { id: plan.id, nameKo: plan.nameKo, columns: plan.columns, modes: plan.paces.map(({ id, nameKo, days }) => ({ id, nameKo, days })), provenance: plan.provenance };
+}
+
 // The plan page and its files are served from the Worker bundle (not static assets), so a
 // release never depends on new asset files propagating before the first production request.
 const PLAN_FILES = {
@@ -335,7 +339,7 @@ async function handleBibleApi(request, env, url, ctx) {
     return json({ ok:true, ...viewer, canEditDevotion:viewer.superAdmin });
   }
   if (url.pathname === '/api/bible/plans') {
-    return json({ ok: true, policy: READING_PLAN_POLICY_ID, plans: [planSummary(MCCHEYNE_PLAN)] });
+    return json({ ok: true, policy: READING_PLAN_POLICY_ID, plans: [planSummary(MCCHEYNE_PLAN), wholeBibleSummary(WHOLE_BIBLE_PLAN)] });
   }
   const planMatch = url.pathname.match(/^\/api\/bible\/plans\/([a-z0-9-]+)\/(today|day|month|data)$/);
   if (planMatch) return handleReadingPlan(url, planMatch[1], planMatch[2]);
