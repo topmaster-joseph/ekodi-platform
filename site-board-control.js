@@ -2,6 +2,7 @@ import { principalFromSupabaseRequest } from './ekodi-principal.js';
 import { isChristmasMessagePath, handleChristmasMessages } from './christmas-2026-message-board.js';
 import { syncApprovedChurchWeeklyNotices } from './church-monthly-official-news.js';
 import { syncMissionOfficialNotices } from './mission-official-notices.js';
+import { isShareableSite,setPostShare,sharedPost,sharedPostPage,withShareInfo } from './board-post-share.js';
 import { MISSION_YEAREND_SATURDAY, handleMissionSaturdayEvent, isMissionSaturdayEventPath, missionSaturdayGuestJoin, purgeMissionEventRsvps } from './mission-saturday-event.js';
 
 const CENTRAL_SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
@@ -1102,7 +1103,7 @@ export async function handleSiteBoardRequest(request,env){
   const method=request.method.toUpperCase(),sub=route.subPath.replace(/\/+$/,'')||'/';
   // Reviewed Mission notices are stored before the login gate; reading them still needs a login.
   // A failed sync must never take the board down.
-  if(route.siteId==='ekodimission'&&method==='GET'&&(sub==='/'||sub==='/api/posts')){
+  if(route.siteId==='ekodimission'&&method==='GET'&&(sub==='/'||sub==='/api/posts'||sub.startsWith('/share/'))){
     await syncMissionOfficialNotices(env,instance).catch(error=>console.error('mission_notice_sync_failed',error?.message));
   }
   const who=await actor(request,env,instance);
@@ -1241,6 +1242,19 @@ export async function handleSiteBoardRequest(request,env){
   }
   if(siteAccessPolicy(instance.site_id)?.memberApplications&&sub.startsWith('/api/membership-requests')){
     return membershipRequests(request,env,instance,who,method,sub);
+  }
+  // BOARD-POST-SHARE-001: an explicitly shared post opens without a login; sharing needs its author or a manager.
+  if(isShareableSite(instance.site_id)){
+    const shared=sub.match(/^\/share\/([a-z0-9-]{8,64})$/);
+    if(shared&&(method==='GET'||method==='HEAD'))return sharedPostPage(html=>boardIdentityShell(route,html),await sharedPost(env,instance,shared[1]));
+    const share=sub.match(/^\/api\/posts\/(\d+)\/share$/);
+    if(share){
+      if(!who.authenticated)return tierDenied(instance,who,'read');
+      if(method!=='POST'&&method!=='DELETE')return boardJson(instance,{error:'method_not_allowed'},405);
+      const result=await setPostShare(env,instance,who,Number(share[1]),method==='POST');
+      if(result.status===200)await audit(env,instance,who,method==='POST'?'post.share':'post.unshare','post',Number(share[1]));
+      return boardJson(instance,result.data,result.status);
+    }
   }
   if(!MEMBER_GATE_PUBLIC_PATHS.has(sub)&&!sub.startsWith('/api/memberships')&&!sub.startsWith('/api/lifecycle')){
     const gate=tierGate(instance,who,method,{sub,html:method==='GET'&&(sub==='/'||/^\/post\/\d+$/.test(sub)),route});
@@ -1434,6 +1448,7 @@ export async function handleSiteBoardRequest(request,env){
     if(tiered&&who.authenticated){
       const names=await authorNamesFor(env,instance,'ekodi_board_posts',items.map(item=>item.id));
       items=items.map(item=>({...item,authorName:names.get(item.id)||AUTHOR_FALLBACK}));
+      items=await withShareInfo(env,instance,who,items);
     }
     if(route.siteId==='ekodichurch'&&who.boardMember)items=await withPrayerAnswers(env,instance,items);
     const response=boardJson(instance,{boardId:instance.board_id,categoryId:selected||null,items:visitor?items.map(churchVisitorPost):items,...(route.siteId==='ekodichurch'?{access:churchAccessTier(who)}:{})});
@@ -1456,6 +1471,7 @@ export async function handleSiteBoardRequest(request,env){
         authorNamesFor(env,instance,'ekodi_board_comments',(post.comments||[]).map(comment=>comment.id))]);
       detail={...detail,authorName:postNames.get(post.id)||AUTHOR_FALLBACK,
         comments:(post.comments||[]).map(comment=>({...comment,authorName:commentNames.get(comment.id)||AUTHOR_FALLBACK}))};
+      [detail]=await withShareInfo(env,instance,who,[detail]);
     }
     if(church&&who.boardMember)[detail]=await withPrayerAnswers(env,instance,[detail]);
     const response=boardJson(instance,detail);

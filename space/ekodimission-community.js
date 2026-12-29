@@ -81,6 +81,7 @@
       const close=make('button','button secondary','목록으로');close.type='button';
       close.addEventListener('click',()=>{detail.hidden=true;openId=0;history.replaceState(null,'','/ekodimission/community');});
       detail.append(head,make('div','community-body',post.body));
+      for(const extra of [window.EKODIPostShare?.photos(post.photos),window.EKODIPostShare?.control(post,()=>window.EKODIMissionAuth?.getToken?.()||'')])if(extra)detail.append(extra);
       if(post.own){
         const actions=make('div','community-actions');
         const edit=make('button','button secondary','수정');edit.type='button';

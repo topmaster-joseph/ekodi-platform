@@ -93,3 +93,17 @@ html[data-ekodi-mission-member-home] body>.site-footer{flex:none}
 /* SITE-ADMIN-HUB-ONCE-001 (2026-12-26): 「사이트관리」로 바로 열 때 회원 화면이 잠깐 보였다 바뀌지 않게 한다(my.js 가 준비되면 푼다). */
 html[data-my-opening] .my-wrap::before{content:"사이트관리를 여는 중입니다…";display:block;padding:1.2rem 0;color:var(--muted)}
 html[data-my-opening] .my-wrap>*{visibility:hidden!important;height:0!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important}
+
+/* BOARD-POST-SHARE-001 */
+.my-notice-extra{padding:0 1rem 1rem}
+.post-photos{display:grid;gap:.75rem;margin:0 0 .9rem}
+.post-photos figure{margin:0}
+.post-photos img{display:block;width:100%;height:auto;border-radius:.75rem}
+.post-photos figcaption{margin-top:.3rem;color:#64776c;font-size:.78rem}
+.post-share{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+.post-share-button,.post-share-stop{min-height:44px;padding:0 1.1rem;border:1px solid #2f5d43;border-radius:999px;font:inherit;font-weight:800;cursor:pointer}
+.post-share-button{background:#2f5d43;color:#fff}
+.post-share-stop{background:#fff;color:#2f5d43}
+.post-share-stop[hidden]{display:none}
+.post-share-status{flex:1 0 100%;margin:0;color:#64776c;font-size:.8rem;overflow-wrap:anywhere}
+.post-share-status:empty{display:none}
