@@ -48,11 +48,13 @@ async function api(path='',options={}){
 
 function notice(text,kind=''){const p=el('p',{className:'notice',text});if(kind)p.dataset.kind=kind;return p;}
 
+const ANSWER={yes:'찬성',no:'반대',abstain:'기권'};
+const reviewing=()=>view.document.mode==='review';
 function chain(){
   const list=el('ol',{className:'chain',attrs:{'aria-label':'서명 순서 (왼쪽부터)'}});
   for(const s of view.signers){
-    const li=el('li',{},[el('span',{className:'step',text:`${s.seq}번째`}),el('strong',{text:s.role_title}),el('span',{text:s.signer_name}),
-      el('small',{text:s.status==='signed'?`서명 ${kst(s.signed_at)}`:s.status==='active'?'지금 서명할 차례':'대기'})]);
+    const li=el('li',{},[el('span',{className:'step',text:reviewing()?'검토':`${s.seq}번째`}),el('strong',{text:s.role_title}),el('span',{text:s.signer_name}),
+      el('small',{text:s.status==='signed'?`${reviewing()?'검토 완료':'서명'} ${kst(s.signed_at)}`:reviewing()?'검토 중':s.status==='active'?'지금 서명할 차례':'대기'})]);
     li.dataset.status=s.status;
     if(s.seq===view.me.seq)li.dataset.me='true';
     if(s.status==='signed'&&s.signature?.length)li.append(strokesSvg(s.signature));
@@ -73,7 +75,7 @@ function documentSection(){
   const d=view.document;
   const meta=el('dl',{className:'meta'},[
     el('dt',{text:'문서번호'}),el('dd',{text:d.doc_no}),el('dt',{text:'분류'}),el('dd',{text:d.category}),
-    el('dt',{text:'상태'}),el('dd',{text:STATUS[d.status]||d.status}),
+    el('dt',{text:'상태'}),el('dd',{text:reviewing()&&d.status==='in_progress'?'각자 검토 중':reviewing()&&d.status==='completed'?'검토 완료':STATUS[d.status]||d.status}),
     d.summary?el('dt',{text:'요약'}):null,d.summary?el('dd',{text:d.summary}):null,
     el('dt',{text:'문서 지문'}),el('dd',{className:'hash',text:d.content_sha256,attrs:{title:'SHA-256: 내용이 한 글자라도 바뀌면 달라집니다'}}),
   ]);
@@ -117,30 +119,45 @@ function signaturePad(){
   return {canvas,clear,strokes:()=>strokes.filter(s=>s.length),points:total};
 }
 
+function votes(){
+  return view.review.items.map((text,i)=>el('fieldset',{className:'vote'},[el('legend',{text}),el('div',{className:'choices'},Object.entries(ANSWER).map(([value,label])=>el('label',{},[el('input',{attrs:{type:'radio',name:`item${i}`,value}}),el('span',{text:label})])))]));
+}
+function reviewResult(){
+  const r=view.review;
+  return el('section',{},[el('h2',{text:'검토 결과'}),
+    el('ul',{className:'result'},r.results.map(x=>{const b=el('b',{text:x.passed?'가결':'부결'});b.dataset.pass=String(x.passed);return el('li',{},[el('div',{text:x.text}),b,el('span',{text:` 찬성 ${x.yes} · 반대 ${x.no} · 기권 ${x.abstain}`})]);})),
+    el('h2',{text:'검토자별 의견'}),
+    el('ul',{className:'result'},r.reviews.map(x=>el('li',{},[el('strong',{text:`${x.role_title} ${x.signer_name}`}),el('div',{text:x.answers.map((a,i)=>`${i+1}. ${ANSWER[a]}`).join(' · ')}),x.opinion?el('div',{text:`의견: ${x.opinion}`}):null])))]);
+}
+
 function signForm(){
-  const me=view.me;
+  const me=view.me,review=reviewing(),items=review?votes():[];
+  const opinion=el('textarea',{attrs:{rows:'3',maxlength:'500',id:'opinion',placeholder:'고칠 점이나 조건이 있으면 적어 주세요 (선택)'}});
   const agree=el('input',{attrs:{type:'checkbox',id:'agree'}});
   const name=el('input',{attrs:{type:'text',id:'signedName',autocomplete:'name',placeholder:me.signer_name,maxlength:'30'}});
   const pad=signaturePad();
   const clear=el('button',{text:'서명 지우기',attrs:{type:'button'}});
   clear.addEventListener('click',pad.clear);
-  const submit=el('button',{className:'primary',text:'서명하기',attrs:{type:'button'}});
+  const submit=el('button',{className:'primary',text:review?'검토 마치기':'서명하기',attrs:{type:'button'}});
   const message=el('div');
   onFull=()=>message.replaceChildren(notice('서명이 너무 깁니다. ‘서명 지우기’ 후 간단히 다시 서명해 주세요.','error'));
   submit.addEventListener('click',async()=>{
     message.replaceChildren();
+    const answers=items.map(x=>x.querySelector('input:checked')?.value||'');
+    if(answers.includes(''))return message.append(notice('모든 안건에 찬성·반대·기권 중 하나를 골라 주세요.','error'));
     if(!agree.checked)return message.append(notice('문서 내용을 확인했다는 항목에 체크해 주세요.','error'));
     if(!name.value.trim())return message.append(notice('성명을 입력해 주세요.','error'));
     if(pad.points()<8)return message.append(notice('서명란에 서명을 그려 주세요.','error'));
     submit.disabled=true;
     try{
-      const result=await api('',{method:'POST',body:JSON.stringify({agree:true,signed_name:name.value.trim(),signature:pad.strokes(),content_sha256:view.document.content_sha256})});
-      await load(result.completed?'서명이 완료되었습니다. 모든 서명이 끝나 문서가 확정되었습니다.':'서명이 완료되었습니다. 다음 순서 서명자가 서명할 수 있게 되었습니다.');
+      const result=await api('',{method:'POST',body:JSON.stringify({agree:true,signed_name:name.value.trim(),signature:pad.strokes(),...(review?{answers,opinion:opinion.value.trim()}:{}),content_sha256:view.document.content_sha256})});
+      await load(review?(result.completed?'검토를 마쳤습니다. 모두 마쳐 결과가 공개되었습니다.':'검토를 마쳤습니다. 모두 마치면 이 링크에서 결과를 볼 수 있습니다.'):result.completed?'서명이 완료되었습니다. 모든 서명이 끝나 문서가 확정되었습니다.':'서명이 완료되었습니다. 다음 순서 서명자가 서명할 수 있게 되었습니다.');
     }catch(error){message.append(notice(error.message,'error'));submit.disabled=false;}
   });
   return el('section',{className:'no-print'},[
-    el('h2',{text:`${me.role_title} ${me.signer_name} 님, 서명해 주세요`}),
-    el('label',{className:'agree',attrs:{for:'agree'}},[agree,el('span',{text:'위 문서의 내용을 모두 확인했으며, 이 내용에 서명합니다.'})]),
+    el('h2',{text:`${me.role_title} ${me.signer_name} 님, ${review?'안건을 검토해 주세요':'서명해 주세요'}`}),
+    ...items,review?el('label',{text:'의견',attrs:{for:'opinion'}}):null,review?opinion:null,
+    el('label',{className:'agree',attrs:{for:'agree'}},[agree,el('span',{text:'위 문서의 내용을 모두 확인했으며, 이 내용에 서명합니다.'.replace('이 내용에',review?'위와 같이 검토한 결과에':'이 내용에')})]),
     el('label',{text:'성명 (지정된 서명자 성명과 같게 입력)',attrs:{for:'signedName'}}),name,
     el('label',{text:'서명 (손가락이나 마우스로 그려 주세요)'}),
     el('div',{className:'pad-wrap'},[pad.canvas,el('span',{className:'pad-hint',text:'여기에 서명'})]),
@@ -160,7 +177,7 @@ function certificate(){
   const print=el('button',{className:'no-print',text:'서명 확인서 인쇄 · PDF 저장',attrs:{type:'button'}});
   print.addEventListener('click',()=>window.print());
   return el('section',{},[el('h2',{text:'서명 확인서'}),
-    el('p',{text:`${d.doc_no} 「${d.title}」 문서는 ${kst(d.completed_at)}에 모든 서명자(${view.signers.length}명)의 순차 서명이 완료되었습니다.`}),
+    el('p',{text:`${d.doc_no} 「${d.title}」 문서는 ${kst(d.completed_at)}에 ${reviewing()?'모든 검토자':'모든 서명자'}(${view.signers.length}명)의 ${reviewing()?'검토와 서명이':'순차 서명이'} 완료되었습니다.`}),
     grid,el('p',{className:'hash',text:`문서 지문(SHA-256) ${d.content_sha256}`}),el('div',{className:'row'},[print])]);
 }
 
@@ -169,17 +186,17 @@ function render(flash=''){
   if(flash)nodes.push(notice(flash,'ok'));
   const d=view.document,me=view.me;
   if(d.status==='cancelled')nodes.push(notice(`이 문서는 취소되었습니다.${d.cancel_reason?` (사유: ${d.cancel_reason})`:''}`,'error'));
-  else if(d.status==='completed')nodes.push(notice('모든 서명이 완료된 문서입니다.','ok'));
-  else if(me.status==='signed')nodes.push(notice(`${kst(me.signed_at)}에 서명하셨습니다. 다른 서명자의 서명을 기다리고 있습니다.`,'ok'));
+  else if(d.status==='completed')nodes.push(notice(reviewing()?'모두 검토를 마친 문서입니다.':'모든 서명이 완료된 문서입니다.','ok'));
+  else if(me.status==='signed')nodes.push(notice(`${kst(me.signed_at)}${reviewing()?`에 검토를 마치셨습니다. ${view.review.total}명 중 ${view.review.done}명이 마쳤습니다.`:'에 서명하셨습니다. 다른 서명자의 서명을 기다리고 있습니다.'}`,'ok'));
   else if(view.link_expired)nodes.push(notice('서명 링크 유효기간이 지났습니다. 관리자에게 새 링크를 요청해 주세요.','error'));
   else if(view.waiting_for){
     nodes.push(notice(`서명 순서는 왼쪽부터입니다. 앞 순서(${view.waiting_for.role_title} ${view.waiting_for.signer_name})의 서명이 끝나면 이 링크에서 바로 서명하실 수 있습니다.`));
   }
-  nodes.push(el('section',{},[el('h2',{text:'서명 순서'}),chain()]));
+  nodes.push(el('section',{},[el('h2',{text:reviewing()?'검토 현황':'서명 순서'}),reviewing()&&d.status!=='completed'?el('p',{text:'순서 없이 각자 검토합니다. 다른 분의 의견은 모두 마친 뒤에 보입니다.',attrs:{style:'margin:0 0 10px;font-size:14px'}}):null,chain()]));
   nodes.push(documentSection());
   if(view.can_sign)nodes.push(signForm());
   if(view.waiting_for){const again=el('button',{className:'no-print',text:'서명 차례 다시 확인',attrs:{type:'button'}});again.addEventListener('click',()=>load());nodes.push(el('div',{className:'row'},[again]));}
-  if(d.status==='completed')nodes.push(certificate());
+  if(d.status==='completed'){if(reviewing())nodes.push(reviewResult());nodes.push(certificate());}
   app.replaceChildren(...nodes);
 }
 
@@ -189,6 +206,7 @@ function showOrg(){
   const org=document.getElementById('org');
   if(org)org.textContent=`${label} · 전자문서`;
   document.title=`${label} 전자서명`;
+  if(reviewing()){document.title=`${label} 전자검토`;document.getElementById('kind').textContent='전자검토';document.getElementById('foot').textContent='검토 일시는 서버 시각(한국 시간)으로 자동 기록됩니다.';}
 }
 async function load(flash=''){
   try{view=await api();showOrg();render(flash);}

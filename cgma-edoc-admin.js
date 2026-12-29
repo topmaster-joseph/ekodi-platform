@@ -17,6 +17,20 @@ const STATUS=Object.freeze({draft:'초안',in_progress:'서명 진행 중',compl
 const statusOf=doc=>doc.archived?'archived':doc.status;
 const SIGNER_STATUS=Object.freeze({waiting:'대기',active:'서명 차례',signed:'서명 완료'});
 const ACTION=Object.freeze({created:'문서 등록',file_uploaded:'원본 등록',started:'서명 요청 시작',signed:'서명',completed:'모든 서명 완료',cancelled:'취소',link_reissued:'링크 재발급',archived:'보관 확정',signers_updated:'서명자 변경',link_imported:'링크에서 원본 가져오기',link_registered:'링크 등록'});
+const ANSWER=Object.freeze({yes:'찬성',no:'반대',abstain:'기권'});
+const REVIEW_ROLES=Object.freeze(['총무','사무국장','홍보팀장','상인회장']);
+const statusText=doc=>doc.mode==='review'&&doc.status==='in_progress'?'각자 검토 중':doc.mode==='review'&&doc.status==='completed'?'검토 완료':STATUS[statusOf(doc)]||doc.status;
+// 채워진 새 문서 링크(#edoc=…): 압축한 문서 내용은 주소의 # 뒤에만 있어 서버로 보내지 않는다. 열면 새 문서 화면이 채워지고, 시작은 관리자가 직접 누른다.
+export async function prefillFromHash(hash){
+  const raw=(String(hash||'').match(/^#edoc=([A-Za-z0-9_-]+)$/)||[])[1];if(!raw)return null;
+  try{
+    const bytes=Uint8Array.from(atob(raw.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+    const value=JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
+    const str=v=>typeof v==='string'?v:'';
+    return {title:str(value.title),category:str(value.category),summary:str(value.summary),body:str(value.body),items:(Array.isArray(value.items)?value.items:[]).map(str).filter(Boolean),
+      signers:(Array.isArray(value.signers)?value.signers:[]).slice(0,10).map(s=>[str(s?.[0]),str(s?.[1])])};
+  }catch{return null}
+}
 export const DEFAULT_ROLES=Object.freeze(['총무','사무국장','상인회장']);
 const FILE_ACCEPT='application/pdf,image/png,image/jpeg';
 const ARCHIVE_ACCEPT=FILE_ACCEPT+',.hwp,.hwpx,.docx,.xlsx,.pptx';
@@ -77,6 +91,9 @@ export function strokesSvg(strokes){
 
 // Message an administrator pastes into KakaoTalk/문자: every link at once; order is enforced server-side.
 export function signRequestText(doc,signers,orgLabel='청계면상인회'){
+  if(doc.mode==='review')return [`[${orgLabel} 전자문서 검토 요청] ${doc.doc_no} 「${doc.title}」`,'모이지 않고 각자 검토합니다. 본인 링크를 열어 안건마다 찬성·반대·기권을 고르고 서명해 주세요. 순서는 없습니다.','',
+    ...signers.map(s=>s.status==='signed'?`${s.role_title} ${s.signer_name}: 검토 완료 (${kstDate(s.signed_at)})`:s.link?`${s.role_title} ${s.signer_name}: ${s.link}`:'').filter(Boolean),
+    '','모두 마치면 결과가 공개됩니다. 링크는 본인만 사용해 주세요.'].join('\n');
   const order=signers.map(s=>s.role_title).join(' → ');
   const lines=[`[${orgLabel} 전자서명 요청] ${doc.doc_no} 「${doc.title}」`,
     `서명 순서: ${order} (왼쪽부터, 앞 순서 서명 후 다음 분이 서명할 수 있습니다)`,''];
@@ -158,7 +175,7 @@ export async function mountCgmaEdocAdmin({root,summaryRoot,getToken,state=()=>{}
         el('td',{className:'cgma-edoc-serial',text:doc.serial_no==null?'':String(doc.serial_no)}),
         el('td',{text:doc.doc_no}),el('td',{text:doc.source_url?`${doc.title} 🔗`:doc.title}),el('td',{text:doc.category}),
         el('td',{text:doc.mode==='archive'||doc.status==='draft'?'-':`${doc.status==='completed'?doc.signer_count:Math.max(0,doc.current_seq-1)}/${doc.signer_count}`}),
-        el('td',{},[el('span',{className:'cgma-edoc-badge',text:STATUS[statusOf(doc)]||doc.status,attrs:{'data-status':statusOf(doc)}})]),
+        el('td',{},[el('span',{className:'cgma-edoc-badge',text:statusText(doc),attrs:{'data-status':statusOf(doc)}})]),
         el('td',{text:doc.doc_date?doc.doc_date.replaceAll('-','. ')+'.':kstDate(doc.created_at)}),el('td',{text:kstDate(doc.completed_at)})]);
       const open=()=>showDetail(doc.id).catch(fail);
       tr.addEventListener('click',open);tr.addEventListener('keydown',event=>{if(event.key==='Enter')open();});
@@ -248,7 +265,7 @@ export async function mountCgmaEdocAdmin({root,summaryRoot,getToken,state=()=>{}
     bar.dataset.plan=plan.id;
     return bar;
   }
-  function showForm(listData,presetCategory=''){
+  function showForm(listData,presetCategory='',prefill=null){
     view('form');
     const categories=listData?.categories||['회의록','제안서·견적서','결의서','계약·협약','공문','회계·정산','기타'];
     const title=el('input',{attrs:{type:'text',maxlength:'120',required:'',placeholder:'예: 2026년 10월 정기회의 회의록'}});
@@ -257,6 +274,10 @@ export async function mountCgmaEdocAdmin({root,summaryRoot,getToken,state=()=>{}
     const summary=el('input',{attrs:{type:'text',maxlength:'500',placeholder:'(선택) 한 줄 요약'}});
     const modeSign=el('input',{attrs:{type:'radio',name:'cgmaEdocMode',value:'sign',checked:''}});
     const modeArchive=el('input',{attrs:{type:'radio',name:'cgmaEdocMode',value:'archive'}});
+    const modeReview=el('input',{attrs:{type:'radio',name:'cgmaEdocMode',value:'review'}});
+    const review=()=>modeReview.checked;
+    const items=el('textarea',{attrs:{rows:'5',placeholder:'한 줄에 안건 하나씩\n제1호 …을 승인한다.'}});
+    const itemBox=el('label',{className:'cgma-edoc-field',attrs:{hidden:''}},[el('span',{text:'의결할 안건 (한 줄에 하나, 20개까지)'}),items,el('small',{className:'cgma-edoc-hint',text:'검토자는 안건마다 찬성·반대·기권을 고릅니다. 기권을 뺀 과반 찬성이면 가결입니다.'})]);
     const docDate=el('input',{attrs:{type:'date','aria-label':'문서일자'}});
     const kindFile=el('input',{attrs:{type:'radio',name:'cgmaEdocKind',value:'file',checked:''}});
     const kindText=el('input',{attrs:{type:'radio',name:'cgmaEdocKind',value:'text'}});
@@ -282,18 +303,23 @@ export async function mountCgmaEdocAdmin({root,summaryRoot,getToken,state=()=>{}
       signerList.append(li);
     };
     for(const role of listData?.default_roles||DEFAULT_ROLES)addSigner(role,'');
-    const signerSection=el('div',{className:'cgma-edoc-signer-section'});
+    const signerSection=el('div',{className:'cgma-edoc-signer-section'}),signerTitle=el('h3'),signerHint=el('p',{className:'cgma-edoc-hint'});
     const archive=()=>modeArchive.checked;
     let submit,saveDraft;
     const syncMode=()=>{signerSection.hidden=archive();file.setAttribute('accept',archive()?ARCHIVE_ACCEPT:FILE_ACCEPT);
       fileLabel.textContent=archive()?'원본 파일 (PDF·이미지·한글·워드·엑셀·파워포인트, 20MB 이하)':'원본 파일 (PDF·PNG·JPEG, 20MB 이하)';
-      submit.textContent=archive()?'보관 등록':'서명 요청 시작';saveDraft.hidden=archive();};
+      submit.textContent=archive()?'보관 등록':review()?'검토 요청 시작':'서명 요청 시작';saveDraft.hidden=archive();itemBox.hidden=!review();
+      signerTitle.textContent=review()?'검토자 (순서 없이 각자 검토)':'서명자 (왼쪽부터 오른쪽 순서로 서명)';
+      signerHint.textContent=review()?'요청을 시작하면 모든 검토자의 링크가 함께 열립니다. 다른 사람의 의견은 모두 마칠 때까지 관리자에게도 보이지 않습니다.':'첫 번째 서명자부터 차례로 서명합니다. 앞 사람이 서명해야 다음 사람의 링크가 열립니다. 성명을 아직 모르면 비워 두고 ‘초안으로 저장’하세요.';
+      const people=[...signerList.children].map(li=>[...li.querySelectorAll('input')].map(x=>x.value));
+      if(review()&&people.every(([,n])=>!n)&&!people.some(([r])=>r==='홍보팀장')&&apiBase===API){signerList.replaceChildren();for(const role of REVIEW_ROLES)addSigner(role,'');}};
     const register=async startNow=>{
       const signers=[...signerList.children].map(li=>{const [r,n]=li.querySelectorAll('input');return {role_title:r.value.trim(),signer_name:n.value.trim()};});
       if(!title.value.trim())return setMessage('제목을 입력해 주세요.',true);
       if(!archive()&&signers.some(s=>!s.role_title))return setMessage('서명자의 직책을 입력해 주세요.',true);
       if(!archive()&&startNow&&signers.some(s=>!s.signer_name))return setMessage('서명 요청을 시작하려면 서명자 성명을 모두 입력해 주세요. 성명을 모르면 ‘초안으로 저장’하세요.',true);
-      const isText=kindText.checked,isLink=kindLink.checked;
+      const isText=kindText.checked,isLink=kindLink.checked,agenda=items.value.split('\n').map(x=>x.trim()).filter(Boolean);
+      if(review()&&(!agenda.length||agenda.length>20))return setMessage('의결할 안건을 한 줄에 하나씩 1~20개 적어 주세요.',true);
       if(isText&&!text.value.trim())return setMessage('문서 본문을 입력해 주세요.',true);
       if(isLink&&!isHttpsLink(link.value.trim()))return setMessage('https:// 로 시작하는 문서 링크를 입력해 주세요.',true);
       if(!isText&&!isLink&&!file.files?.[0])return setMessage('원본 파일을 선택해 주세요.',true);
@@ -302,7 +328,7 @@ export async function mountCgmaEdocAdmin({root,summaryRoot,getToken,state=()=>{}
       let id='';
       try{
         const created=await request('',{method:'POST',body:JSON.stringify({title:title.value.trim(),category:category.value,summary:summary.value.trim(),
-          content_kind:isText?'text':'file',body_text:isText?text.value:'',mode:archive()?'archive':'sign',doc_date:docDate.value||'',
+          content_kind:isText?'text':'file',body_text:isText?text.value:'',mode:archive()?'archive':review()?'review':'sign',items:review()?agenda:undefined,doc_date:docDate.value||'',
           source_url:isLink?link.value.trim():'',signers:archive()?[]:signers})});
         id=created.id;
         if(isLink){
@@ -318,7 +344,7 @@ export async function mountCgmaEdocAdmin({root,summaryRoot,getToken,state=()=>{}
           await request(`/${id}/file`,{method:'PUT',body:f,headers:{'content-type':f.type||'application/octet-stream','x-ekodi-file-name':encodeURIComponent(f.name)}});
         }
         if(archive()){await request(`/${id}/archive`,{method:'POST',body:'{}'});await showDetail(id,'보관 문서로 등록했습니다. 기록은 삭제·수정되지 않고 영구 보관됩니다.');}
-        else if(startNow){await request(`/${id}/start`,{method:'POST',body:'{}'});await showDetail(id,'서명 요청을 시작했습니다. ‘서명 요청 문구 복사’로 서명자 모두에게 한 번에 보내세요. 순서는 자동으로 지켜집니다.');}
+        else if(startNow){await request(`/${id}/start`,{method:'POST',body:'{}'});await showDetail(id,review()?'검토 요청을 시작했습니다. ‘요청 문구 복사’로 검토자에게 한 번에 보내세요. 본인 검토도 본인 링크에서 해 주세요.':'서명 요청을 시작했습니다. ‘요청 문구 복사’로 서명자 모두에게 한 번에 보내세요. 순서는 자동으로 지켜집니다.');}
         else await showDetail(id,'초안으로 저장했습니다. 서명자 성명을 정한 뒤 ‘서명 요청 시작’을 누르세요.');
       }catch(error){
         submit.disabled=false;saveDraft.disabled=false;
@@ -328,8 +354,8 @@ export async function mountCgmaEdocAdmin({root,summaryRoot,getToken,state=()=>{}
     };
     submit=button('서명 요청 시작',()=>register(true),'cgma-edoc-btn primary');
     saveDraft=button('초안으로 저장',()=>register(false));
-    modeSign.addEventListener('change',syncMode);modeArchive.addEventListener('change',syncMode);
-    if(!plan.can_sign){modeSign.disabled=true;modeSign.checked=false;modeArchive.checked=true;}
+    modeSign.addEventListener('change',syncMode);modeReview.addEventListener('change',syncMode);modeArchive.addEventListener('change',syncMode);
+    if(!plan.can_sign){modeReview.disabled=true;modeSign.disabled=true;modeSign.checked=false;modeArchive.checked=true;}
     body.replaceChildren(el('div',{className:'cgma-edoc-form'},[
       el('h3',{text:'새 전자문서'}),
       el('label',{className:'cgma-edoc-field'},[el('span',{text:'제목'}),title]),
@@ -337,18 +363,23 @@ export async function mountCgmaEdocAdmin({root,summaryRoot,getToken,state=()=>{}
       el('label',{className:'cgma-edoc-field'},[el('span',{text:'요약'}),summary]),
       el('label',{className:'cgma-edoc-field'},[el('span',{text:'문서일자 (원문서 작성·의결일, 선택)'}),docDate]),
       el('fieldset',{className:'cgma-edoc-kind'},[el('legend',{text:'등록 목적'}),
-        el('label',{},[modeSign,el('span',{text:plan.can_sign?' 서명 받기 (순차 전자서명)':' 서명 받기 (고급 구독 기능)'})]),el('label',{},[modeArchive,el('span',{text:' 보관만 하기 (서명 없이 기록)'})])]),
+        el('label',{},[modeSign,el('span',{text:plan.can_sign?' 서명 받기 (순차 전자서명)':' 서명 받기 (고급 구독 기능)'})]),el('label',{},[modeReview,el('span',{text:' 각자 검토하고 의결 (모두 마치면 공개)'})]),el('label',{},[modeArchive,el('span',{text:' 보관만 하기 (서명 없이 기록)'})])]),
       el('fieldset',{className:'cgma-edoc-kind'},[el('legend',{text:'문서 방식'}),
         el('label',{},[kindFile,el('span',{text:' 파일 올리기'})]),el('label',{},[kindLink,el('span',{text:' 링크로 등록'})]),el('label',{},[kindText,el('span',{text:' 본문 직접 입력'})])]),
-      fileBox,linkBox,textBox,
+      fileBox,linkBox,textBox,itemBox,
       signerSection,
       el('div',{className:'cgma-edoc-actions'},[button('목록으로',()=>showList().catch(fail)),saveDraft,submit]),
     ]));
-    signerSection.append(el('h3',{text:'서명자 (왼쪽부터 오른쪽 순서로 서명)'}),
-      el('p',{className:'cgma-edoc-hint',text:'첫 번째 서명자부터 차례로 서명합니다. 앞 사람이 서명해야 다음 사람의 링크가 열립니다. 성명을 아직 모르면 비워 두고 ‘초안으로 저장’하세요.'}),
-      signerList,el('div',{className:'cgma-edoc-actions'},[button('+ 서명자 추가',()=>addSigner())]));
+    signerSection.append(signerTitle,signerHint,
+      signerList,el('div',{className:'cgma-edoc-actions'},[button('+ 사람 추가',()=>addSigner())]));
+    if(prefill){
+      title.value=prefill.title;summary.value=prefill.summary;if(categories.includes(prefill.category))category.value=prefill.category;
+      text.value=prefill.body;kindText.checked=true;items.value=prefill.items.join('\n');if(plan.can_sign)modeReview.checked=true;
+      if(prefill.signers.length){signerList.replaceChildren();for(const [role,name] of prefill.signers)addSigner(role,name);}
+      syncKind();
+    }
     syncMode();
-    setMessage('');
+    setMessage(prefill?'문서가 채워졌습니다. 내용을 확인한 뒤 ‘검토 요청 시작’을 눌러 주세요.':'');
   }
 
   // ---------- bulk registration (여러 파일 한 번에) ----------
@@ -450,8 +481,8 @@ export async function mountCgmaEdocAdmin({root,summaryRoot,getToken,state=()=>{}
     const chain=el('ol',{className:'cgma-edoc-chain',attrs:{'aria-label':'서명 순서 (왼쪽부터)'}});
     for(const s of signers){
       const li=el('li',{attrs:{'data-status':s.status}},[
-        el('span',{className:'step',text:`${s.seq}번째`}),el('strong',{text:s.role_title}),el('span',{text:s.signer_name}),
-        el('small',{text:s.status==='signed'?`확인일 ${kstDate(s.signed_at)} · ${kst(s.signed_at)}`:SIGNER_STATUS[s.status]||s.status})]);
+        el('span',{className:'step',text:doc.mode==='review'?'검토':`${s.seq}번째`}),el('strong',{text:s.role_title}),el('span',{text:s.signer_name}),
+        el('small',{text:s.status==='signed'?`확인일 ${kstDate(s.signed_at)} · ${kst(s.signed_at)}`:doc.mode==='review'?'검토 중':SIGNER_STATUS[s.status]||s.status})]);
       if(s.status==='signed'&&s.signature?.length)li.append(strokesSvg(s.signature));
       if(s.link){
         const actions=el('div',{className:'cgma-edoc-link-actions'},[
@@ -465,7 +496,7 @@ export async function mountCgmaEdocAdmin({root,summaryRoot,getToken,state=()=>{}
     }
     const actions=el('div',{className:'cgma-edoc-actions cgma-edoc-head-actions'});
     if(doc.status==='in_progress'){
-      actions.append(button('서명 요청 문구 복사',()=>copy(signRequestText(doc,signers,org||'에코디'),'서명 요청 문구'),'cgma-edoc-btn primary'),
+      actions.append(button('요청 문구 복사',()=>copy(signRequestText(doc,signers,org||'에코디'),'요청 문구'),'cgma-edoc-btn primary'),
         button('공유하기',()=>share(signRequestText(doc,signers,org||'에코디'),doc.title)));
     }
     const fileBlobUrl=async()=>{const response=await request(`/${doc.id}/file`,{raw:true});if(!response.ok)throw new Error('원본 파일을 열 수 없습니다.');return URL.createObjectURL(await response.blob());};
@@ -488,9 +519,9 @@ export async function mountCgmaEdocAdmin({root,summaryRoot,getToken,state=()=>{}
       try{await request(`/${doc.id}/cancel`,{method:'POST',body:JSON.stringify({reason:reason.trim()})});await showDetail(doc.id,'문서를 취소했습니다.');}catch(error){fail(error);}
     },'cgma-edoc-btn danger'));
     const nodes=[
-      el('div',{className:'cgma-edoc-head'},[button('← 목록으로',()=>showList().catch(fail),'cgma-edoc-btn cgma-edoc-back'),el('h3',{text:doc.title}),el('span',{className:'cgma-edoc-badge',text:STATUS[statusOf(doc)]||doc.status,attrs:{'data-status':statusOf(doc)}}),actions]),
+      el('div',{className:'cgma-edoc-head'},[button('← 목록으로',()=>showList().catch(fail),'cgma-edoc-btn cgma-edoc-back'),el('h3',{text:doc.title}),el('span',{className:'cgma-edoc-badge',text:statusText(doc),attrs:{'data-status':statusOf(doc)}}),actions]),
       el('section',{className:'cgma-edoc-panel cgma-edoc-overview'},[el('dl',{className:'cgma-edoc-meta'},[el('dt',{text:'문서번호'}),el('dd',{text:doc.doc_no}),el('dt',{text:'분류'}),el('dd',{text:doc.category}),
-        el('dt',{text:'등록 목적'}),el('dd',{text:doc.mode==='archive'?'보관 (서명 없이 기록)':'순차 전자서명'}),
+        el('dt',{text:'등록 목적'}),el('dd',{text:doc.mode==='archive'?'보관 (서명 없이 기록)':doc.mode==='review'?'각자 검토 (모두 마치면 공개)':'순차 전자서명'}),
         doc.doc_date?el('dt',{text:'문서일자'}):null,doc.doc_date?el('dd',{text:doc.doc_date}):null,
         el('dt',{text:'등록'}),el('dd',{text:kst(doc.created_at)}),el('dt',{text:'완료'}),el('dd',{text:kst(doc.completed_at)||'-'}),
         el('dt',{text:'원본'}),el('dd',{text:doc.content_kind==='text'?'본문 직접 입력':(doc.file_name||(doc.source_url&&doc.content_sha256?'링크만 보관 (사본 없음)':'미등록'))}),
@@ -534,22 +565,28 @@ export async function mountCgmaEdocAdmin({root,summaryRoot,getToken,state=()=>{}
           const list=[...plan.children].map(li=>{const [r,n]=li.querySelectorAll('input');return {role_title:r.value.trim(),signer_name:n.value.trim()};});
           try{await request(`/${doc.id}/signers`,{method:'PUT',body:JSON.stringify({signers:list})});await showDetail(doc.id,'서명자를 저장했습니다.');}catch(error){fail(error);}
         });
-        const start=button('서명 요청 시작',async()=>{start.disabled=true;try{await request(`/${doc.id}/start`,{method:'POST',body:'{}'});await showDetail(doc.id,'서명 요청을 시작했습니다.');}catch(error){start.disabled=false;fail(error);}},'cgma-edoc-btn primary');
+        const start=button('서명 요청 시작',async()=>{start.disabled=true;try{await request(`/${doc.id}/start`,{method:'POST',body:'{}'});await showDetail(doc.id,doc.mode==='review'?'검토 요청을 시작했습니다.':'서명 요청을 시작했습니다.');}catch(error){start.disabled=false;fail(error);}},'cgma-edoc-btn primary');
         draft.append(el('section',{className:'cgma-edoc-panel'},[el('h4',{text:'서명자 (왼쪽부터 순서대로)'}),plan,el('div',{className:'cgma-edoc-actions'},[savePlan,start])]));
       }
       // Wide screens: document facts on the left, the work still to do on the right.
       nodes[1]=el('div',{className:'cgma-edoc-detail-grid'},[nodes[1],draft]);
     }
     if(doc.content_kind==='text')nodes.push(el('details',{className:'cgma-edoc-text'},[el('summary',{text:'문서 본문 보기'}),el('pre',{text:doc.body_text})]));
+    if(data.review){
+      const r=data.review;
+      nodes.push(el('section',{className:'cgma-edoc-panel'},[el('h4',{text:r.results?'검토 결과':`검토 안건 (${r.done}/${r.total}명 완료)`}),
+        el('ol',{},r.results?r.results.map(x=>el('li',{},[el('span',{text:x.text+' '}),el('strong',{text:x.passed?'가결':'부결'}),el('span',{text:` (찬성 ${x.yes}, 반대 ${x.no}, 기권 ${x.abstain})`})])):r.items.map(x=>el('li',{text:x}))),
+        r.reviews?el('ul',{},r.reviews.map(x=>el('li',{},[el('strong',{text:`${x.role_title} ${x.signer_name}: `}),el('span',{text:x.answers.map((a,i)=>`${i+1}. ${ANSWER[a]}`).join(' · ')+(x.opinion?` / 의견: ${x.opinion}`:'')})]))):el('p',{className:'cgma-edoc-hint',text:'의견과 찬반 수는 모두 마친 뒤에 보입니다.'})]));
+    }
     // A draft's order is edited in its 서명자 panel; the live chain matters once signing has started.
-    if(doc.mode!=='archive'&&doc.status!=='draft')nodes.push(el('h3',{text:'서명 순서 (왼쪽부터 오른쪽)'}),chain);
+    if(doc.mode!=='archive'&&doc.status!=='draft')nodes.push(el('h3',{text:doc.mode==='review'?'검토 현황':'서명 순서 (왼쪽부터 오른쪽)'}),chain);
     if(doc.status==='completed'&&doc.mode!=='archive'){
       const grid=el('div',{className:'cgma-edoc-cert-grid'});
       for(const s of signers)grid.append(el('div',{},[el('strong',{text:`${s.seq}. ${s.role_title}`}),el('span',{text:` ${s.signed_name||s.signer_name}`}),
         s.signature?.length?strokesSvg(s.signature):null,el('small',{text:`확인일: ${kstDate(s.signed_at)}`})]));
       nodes.push(el('section',{className:'cgma-edoc-cert'},[el('h3',{text:'서명 확인서'}),
         el('p',{text:`${org||'에코디'} ${doc.doc_no} 「${doc.title}」 (${doc.category})`}),
-        el('p',{text:`${kst(doc.completed_at)}에 서명자 ${signers.length}명의 순차 서명(왼쪽부터)이 모두 완료되었습니다.`}),
+        el('p',{text:`${kst(doc.completed_at)}에 ${doc.mode==='review'?`검토자 ${signers.length}명의 검토와 서명이`:`서명자 ${signers.length}명의 순차 서명(왼쪽부터)이`} 모두 완료되었습니다.`}),
         grid,el('p',{className:'cgma-edoc-hash',text:`문서 지문(SHA-256): ${doc.content_sha256}`}),
         el('p',{className:'cgma-edoc-hint',text:`이력 무결성: ${data.chain_valid?'정상(해시 체인 일치)':'확인 필요'}`})]));
     }
@@ -566,6 +603,12 @@ export async function mountCgmaEdocAdmin({root,summaryRoot,getToken,state=()=>{}
   root.replaceChildren(el('div',{className:'cgma-edoc'},[
     intro=el('p',{className:'cgma-edoc-intro',text:'꼭 필요한 문서를 파일·링크로 올려 순서대로(왼쪽부터) 서명받거나, 서명 없이 영구 보관합니다.'}),
     status,body]));
-  try{await showList();}catch(error){fail(error);}
+  try{
+    await showList();
+    // 상인회 마이페이지는 이 화면을 같은 출처 프레임으로 연다. 그때는 바깥 주소의 # 를 읽는다.
+    let host=window;try{if(window.parent!==window&&window.parent.location.origin===location.origin)host=window.parent;}catch{}
+    const prefill=await prefillFromHash(host.location.hash);
+    if(prefill){host.history.replaceState(null,'',host.location.pathname+host.location.search);showForm({default_roles:[...REVIEW_ROLES]},'',prefill);}
+  }catch(error){fail(error);}
   return {refresh:()=>showList().catch(fail),dispose(){cardsWatch?.disconnect();summaryRoot.hidden=false;}};
 }
