@@ -153,7 +153,11 @@ function build(){
     e.preventDefault();const next=e.key==='Home'?visible[0]:e.key==='End'?visible[visible.length-1]:visible[(i+(e.key==='ArrowRight'?1:visible.length-1))%visible.length];
     next.focus();select(next.dataset.ekodiMypageTab,true);
   });
-  state={container,tabs,panels,tabButtons,current:''};
+  // STORE-PEER-LINK-001 (2026-12-29 소유자 지시): 두 매장을 함께 관리하는 계정만 보이는 상대 매장 링크. 보고 있던 메뉴 그대로 옮겨 간다.
+  const peer=el('a','ekodi-mypage__tab ekodi-mypage__tab--peer');peer.dataset.ekodiMypagePeer='1';peer.style.textDecoration='none';setHidden(peer,true);
+  peer.addEventListener('click',()=>{const menu=new URLSearchParams(location.search).get('admin');if(state.current==='site'&&/^[a-z0-9-]{1,40}$/.test(menu||''))peer.setAttribute('href',peer.dataset.base+'&admin='+menu);});
+  tabs.append(peer);
+  state={container,tabs,panels,tabButtons,peer,current:''};
 }
 // ?view=my 화면 다듬기: ① 첫 화면 소개(큰 제목·설명)를 머리글에 넣어 둔 사이트(학습·연구 등)는 그 소개만 숨겨 마이페이지가 바로 보이게 하고,
 // ② 휴대폰에서 여러 줄로 넘친 머리글 메뉴가 구분 탭을 덮으면(크리에이터·에너지) 덮인 만큼 아래로 내린다.
@@ -375,6 +379,9 @@ function mountMemberSpace(panel,home,space){
 function renderPlatform(data){
   state.panels.platform.replaceChildren();
   setHidden(state.tabButtons.platform,data?.platformAdmin!==true);
+  const p=data?.peerSite,ok=/^\/[a-z0-9-]+\/\?view=my&tab=site$/.test(String(p?.href||''));
+  if(ok){state.peer.dataset.base=p.href;state.peer.href=p.href;state.peer.textContent=String(p.label||'')+' →';}
+  setHidden(state.peer,!ok);
 }
 function renderSite(data,s){
   const has=Boolean(data?.adminHub)||data?.canManage===true||data?.platformAdmin===true;
@@ -412,6 +419,7 @@ function signedOut(){
   if(!state)build();
   ensureStyle();
   for(const id of ['platform','site'])setHidden(state.tabButtons[id],true);
+  setHidden(state.peer,true);
   labels(null);
   if(viewMode){
     const p=state.panels.my;p.replaceChildren();

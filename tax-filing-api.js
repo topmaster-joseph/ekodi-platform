@@ -15,12 +15,15 @@
 // - 자료함(set_key)끼리 섞이지 않는다. 다른 자료함의 파일은 id를 알아도 열 수 없다.
 // - 비밀번호·신분증·주민등록번호는 받지 않는다. 신고·제출은 하지 않는다(자료 모으기와 전달만).
 import { resolveTenantAccessAuthority } from './tenant-access-authority.js';
+import { principalFromSupabaseRequest } from './ekodi-principal.js';
+import { accessActionForMethod, accessMatrixDecision } from './access-matrix-core.js';
 import { TAX_FILE_MAX_BYTES, crc32, currentPeriod, deadlines, fileKind, hasResidentNumber, isPeriod, periodInfo, recentPeriods, seoulDate, taxFilingSet, TAX_FILING_SETS, zipLength, zipPaths, zipStream } from './tax-filing-core.js';
 import { taxFilingCss, taxFilingScript } from './tax-filing-ui.js';
 
 export const TAX_FILING_PREFIX = '/api/tax-filing';
 export const SHARE_DAYS = Object.freeze([7, 14, 30]);
 const ORIGIN = 'https://ekodi.kr';
+const SUPABASE_URL = 'https://renzehysxirjilvdxacv.supabase.co', SUPABASE_KEY = 'sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 const FILE_ID = /^(?:txf|wdoc)-[0-9a-f-]{36}$/, TOKEN = /^[A-Za-z0-9_-]{32}$/;
 const SAFE = { 'cache-control': 'private, no-store, max-age=0', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex, nofollow, noarchive', 'x-ekodi-route': 'tax-filing' };
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...SAFE, 'content-type': 'application/json; charset=utf-8' } });
@@ -155,6 +158,21 @@ async function shared(request, env, parts) {
     `<section><h2>${esc(s.label)}</h2>${list.map((f) => `<a class="file" href="${base}/files/${f.id}">${esc(f.file_name)}<span>${sizeText(Number(f.size_bytes))}</span></a>${f.note && !f.box ? `<small>${esc(f.note)}</small>` : ''}`).join('')}</section>`).join('')}`);
 }
 
+// 매장 점주는 매장 원장(Supabase store_members)에만 등록될 수 있다. 사이트관리와 같은 DB 판정(can_manage_store_user_site)을 본인 로그인으로 확인한다.
+const STORE_SETS = new Set(['pizzamaru', 'bbqcg']);
+async function storeOwnerAuthority(request, env, set, action, options) {
+  if (!STORE_SETS.has(set.tenant)) return null;
+  const who = await (options.principal || principalFromSupabaseRequest)(request);
+  if (!who?.email) return null;
+  // 이 사이트에서 명시적으로 꺼 둔 계정은 매장 원장으로도 열지 않는다(조회 실패도 거부).
+  const blocked = await env.DB.prepare('SELECT 1 AS n FROM customer_access_grants g JOIN customer_tenants t ON t.id=g.tenant_id WHERE t.slug=? AND lower(trim(g.email))=? AND (g.enabled=0 OR (g.expires_at IS NOT NULL AND g.expires_at<=?))').bind(set.tenant, who.email, nowIso()).first();
+  if (blocked) return null;
+  const response = await (options.fetch || fetch)(`${SUPABASE_URL}/rest/v1/rpc/store_user_site_admin_snapshot_v3`, { method: 'POST', headers: { apikey: SUPABASE_KEY, authorization: request.headers.get('authorization') || '', 'content-type': 'application/json' }, body: JSON.stringify({ p_slug: set.tenant }), signal: AbortSignal.timeout(8000) }).catch(() => null);
+  if (!response?.ok) return null;
+  const decision = await accessMatrixDecision(env, { site: set.tenant, item: 'documents', action: action || accessActionForMethod(request.method), email: who.email });
+  return decision.allowed ? { ok: true, scope: 'tenant', email: who.email } : null;
+}
+
 function sameOrigin(request) {
   const origin = request.headers.get('origin'), site = request.headers.get('sec-fetch-site');
   return (!origin || origin === ORIGIN) && (!site || ['same-origin', 'none'].includes(site)) && request.headers.get('x-ekodi-doc-request') === '1';
@@ -170,7 +188,8 @@ export async function handleTaxFiling(request, env, options = {}) {
     const set = taxFilingSet(parts[0]);
     if (!set) return fail('SITE_NOT_FOUND', '세금신고 자료함이 없는 사이트입니다.', 404);
     if (method !== 'GET' && !sameOrigin(request)) return fail('ORIGIN_FORBIDDEN', '허용되지 않은 요청 출처입니다.', 403);
-    const authority = await (options.resolveAuthority || resolveTenantAccessAuthority)(request, env, { tenantSlug: set.tenant, accessItem: 'documents', accessAction: parts[3] === 'remove' ? 'delete' : undefined });
+    let authority = await (options.resolveAuthority || resolveTenantAccessAuthority)(request, env, { tenantSlug: set.tenant, accessItem: 'documents', accessAction: parts[3] === 'remove' ? 'delete' : undefined });
+    if (!authority?.ok && authority?.status !== 401) authority = await storeOwnerAuthority(request, env, set, parts[3] === 'remove' ? 'delete' : undefined, options) || authority;
     if (!authority?.ok || !['platform', 'tenant', 'tenant-delegated'].includes(authority.scope)) {
       const login = authority?.status === 401;
       return fail(login ? 'ADMIN_LOGIN_REQUIRED' : 'ADMIN_FORBIDDEN', login ? '관리자 로그인이 필요합니다.' : '이 세금신고 자료함을 볼 권한이 없습니다.', login ? 401 : 403);
