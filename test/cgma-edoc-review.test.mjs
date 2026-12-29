@@ -1,0 +1,146 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { handleCgmaEdocs, sha256Hex, EDOC_API_PREFIX } from '../cgma-edoc-api.js';
+import { memberProjection } from '../cgma-minutes-api.js';
+import { prefillFromHash, signRequestText } from '../cgma-edoc-admin.js';
+import { deflateRawSync } from 'node:zlib';
+
+const MIGRATION = fs.readFileSync(new URL('../migrations/202610250500_cgma_edocs.sql', import.meta.url), 'utf8');
+const MIGRATION_ARCHIVE = fs.readFileSync(new URL('../migrations/202610280400_cgma_edocs_archive.sql', import.meta.url), 'utf8');
+const MIGRATION_SOURCE_URL = fs.readFileSync(new URL('../migrations/202610280600_cgma_edocs_source_url.sql', import.meta.url), 'utf8');
+const MIGRATION_REVIEW = fs.readFileSync(new URL('../migrations/202612291900_cgma_edoc_reviews.sql', import.meta.url), 'utf8');
+const ORIGIN = 'https://ekodi.kr';
+const T0 = Date.parse('2026-10-25T05:00:00Z');
+
+function d1() {
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec(MIGRATION);
+  sqlite.exec(MIGRATION_ARCHIVE);
+  sqlite.exec(MIGRATION_SOURCE_URL);
+  sqlite.exec(MIGRATION_REVIEW);
+  const statement = (sql, params = []) => ({
+    bind(...values) { return statement(sql, values); },
+    async first() { return sqlite.prepare(sql).get(...params) || null; },
+    async all() { return { results: sqlite.prepare(sql).all(...params) }; },
+    async run() { const r = sqlite.prepare(sql).run(...params); return { meta: { changes: Number(r.changes) } }; },
+  });
+  let chain = Promise.resolve();
+  const db = {
+    sqlite,
+    prepare: sql => statement(sql),
+    batch(statements) {
+      // D1 batches are atomic and serialized; model both.
+      const run = chain.then(async () => {
+        sqlite.exec('BEGIN');
+        try { const out = []; for (const s of statements) out.push(await s.run()); sqlite.exec('COMMIT'); return out; }
+        catch (error) { sqlite.exec('ROLLBACK'); throw error; }
+      });
+      chain = run.catch(() => {});
+      return run;
+    },
+  };
+  return db;
+}
+function r2() {
+  const store = new Map();
+  return { store, async put(key, bytes, opts) { store.set(key, { bytes: new Uint8Array(bytes), opts }); },
+    async get(key) { const v = store.get(key); return v ? { body: v.bytes } : null; } };
+}
+function setup({ scope = 'tenant', fetch: fetchImpl } = {}) {
+  const env = { DB: d1(), CGMA_EDOC_FILES: r2() };
+  let now = T0;
+  const options = {
+    now: () => now,
+    fetch: fetchImpl || (async () => { throw new Error('network disabled in tests'); }),
+    resolveAuthority: async request => {
+      const auth = request.headers.get('authorization');
+      if (!auth) return { ok: false, status: 401 };
+      if (auth === 'Bearer outsider') return { ok: false, status: 403 };
+      return { ok: true, scope, email: 'Chair@CGMA.or.kr', role: 'owner' };
+    },
+  };
+  const call = (path, { method = 'GET', body, headers = {}, admin = true, token } = {}) => {
+    const h = new Headers(headers);
+    if (admin) h.set('authorization', 'Bearer admin');
+    if (token) h.set('x-ekodi-sign-token', token);
+    if (method !== 'GET') { if (!h.has('x-ekodi-edoc-request')) h.set('x-ekodi-edoc-request', '1'); if (!h.has('origin')) h.set('origin', ORIGIN); }
+    let payload = body;
+    if (body !== undefined && !(body instanceof Uint8Array) && typeof body !== 'string') { payload = JSON.stringify(body); h.set('content-type', 'application/json'); }
+    if (typeof body === 'string' && !h.has('content-type')) h.set('content-type', 'application/json');
+    return handleCgmaEdocs(new Request(ORIGIN + EDOC_API_PREFIX + path, { method, headers: h, body: payload }), env, options);
+  };
+  return { env, call, setNow: value => { now = value; } };
+}
+const sig = (n = 12) => [Array.from({ length: n }, (_, i) => [100 + i * 20, 200 + (i % 3) * 10])];
+const tokenOf = link => link.split('#')[1];
+const signBody = (sha, name, extra = {}) => ({ agree: true, signed_name: name, signature: sig(), content_sha256: sha, ...extra });
+
+const people = [['총무', '김총무'], ['사무국장', '이국장'], ['홍보팀장', '박홍보'], ['상인회장', '최회장']];
+const BODY = '새 사업 운영 기준', ITEMS = ['제1호 운영 기준을 승인한다.', '제2호 비용 기준을 승인한다.'];
+const reviewDraft = (extra = {}) => ({ title: '새 사업 의결안', category: '결의서', content_kind: 'text', body_text: BODY, mode: 'review', items: ITEMS, signers: people.map(([role_title, signer_name]) => ({ role_title, signer_name })), ...extra });
+async function started(ctx) {
+  const { id } = await (await ctx.call('', { method: 'POST', body: reviewDraft() })).json();
+  const { links } = await (await ctx.call(`/${id}/start`, { method: 'POST', body: '{}' })).json();
+  const sha = await sha256Hex(BODY), token = i => tokenOf(links[i].link);
+  const send = (i, answers, opinion = '', extra = {}) => ctx.call('/sign', { method: 'POST', admin: false, token: token(i), body: signBody(sha, people[i][1], { answers, opinion, ...extra }) });
+  const see = async i => (await ctx.call('/sign', { admin: false, token: token(i) })).json();
+  return { id, send, see, admin: async () => (await ctx.call(`/${id}`)).json() };
+}
+test('안건이 없거나 너무 많으면 만들 수 없다', async () => {
+  const ctx = setup();
+  for (const items of [undefined, [], [''], Array(21).fill('안건'), 'x', ['가'.repeat(301)]]) assert.equal((await ctx.call('', { method: 'POST', body: reviewDraft({ items }) })).status, 400);
+});
+test('순서 없이 각자 검토하고, 모두 마칠 때까지 의견과 집계는 관리자에게도 보이지 않는다', async () => {
+  const ctx = setup(), doc = await started(ctx);
+  for (let i = 0; i < 4; i++) assert.equal((await doc.see(i)).can_sign, true);
+  assert.equal((await doc.send(3, ['yes'])).status, 422);
+  assert.equal((await doc.send(3, ['yes', '__proto__'])).status, 422);
+  assert.equal((await doc.send(3, ['yes', 'yes'], '가'.repeat(501))).status, 422);
+  // 마지막 순번부터 내도 된다.
+  assert.deepEqual((({ ok, completed, next }) => ({ ok, completed, next }))(await (await doc.send(3, ['yes', 'abstain'], '비밀의견')).json()), { ok: true, completed: false, next: null });
+  assert.equal((await doc.send(3, ['no', 'no'])).status, 409, '다시 낼 수 없다');
+  for (const view of [await doc.see(0), await doc.admin()]) {
+    assert.equal(view.review.done, 1); assert.equal(view.review.results, undefined);
+    assert.doesNotMatch(JSON.stringify(view), /비밀의견|abstain/);
+  }
+  assert.deepEqual((await doc.see(0)).signers[3].signature, []);
+  assert.equal(ctx.env.DB.sqlite.prepare("SELECT count(*) n FROM cgma_minutes").get().n, 0, '아직 공개되지 않는다');
+});
+test('모두 마치면 완료되고 정회원 회의록에 결정만 공개된다', async () => {
+  const ctx = setup(), doc = await started(ctx);
+  await doc.send(2, ['yes', 'no'], '비용이 걱정됩니다'); await doc.send(0, ['yes', 'no']); await doc.send(3, ['yes', 'abstain']);
+  const last = await (await doc.send(1, ['no', 'yes'])).json();
+  assert.equal(last.completed, true); assert.equal(last.published, true);
+  const view = await doc.see(0);
+  assert.equal(view.document.status, 'completed');
+  assert.deepEqual(view.review.results.map(r => [r.yes, r.no, r.abstain, r.passed]), [[3, 1, 0, true], [1, 2, 1, false]]);
+  assert.equal(view.review.reviews[2].opinion, '비용이 걱정됩니다');
+  const detail = await doc.admin(); assert.equal(detail.chain_valid, true); assert.equal(detail.events.at(-1).detail.results[0].passed, true);
+  const row = ctx.env.DB.sqlite.prepare('SELECT * FROM cgma_minutes').get(), shown = memberProjection(row);
+  assert.deepEqual(shown.decisions, [ITEMS[0]]);
+  assert.match(shown.summary, /4명이 전자문서로 각자/); assert.match(shown.summary, /제2호 .*부결 \(찬성 1, 반대 2, 기권 1\)/);
+  assert.doesNotMatch(JSON.stringify(shown), /걱정|이국장/);
+  assert.throws(() => ctx.env.DB.sqlite.exec("UPDATE cgma_edoc_reviews SET opinion='x'"), /immutable/);
+});
+test('동시에 마쳐도 완료를 놓치지 않고 한 번만 공개한다', async () => {
+  const ctx = setup(), doc = await started(ctx);
+  const rs = await Promise.all([0, 1, 2, 3].map(i => doc.send(i, ['yes', 'yes'])));
+  assert.deepEqual(rs.map(r => r.status), [200, 200, 200, 200]);
+  assert.equal((await doc.admin()).document.status, 'completed');
+  assert.equal(ctx.env.DB.sqlite.prepare('SELECT count(*) n FROM cgma_minutes').get().n, 1);
+});
+test('취소한 검토는 받지도 공개하지도 않는다', async () => {
+  const ctx = setup(), doc = await started(ctx); await doc.send(0, ['yes', 'yes']);
+  await ctx.call(`/${doc.id}/cancel`, { method: 'POST', body: { reason: '내용 수정' } });
+  assert.notEqual((await doc.send(1, ['yes', 'yes'])).status, 200);
+});
+test('채워진 링크를 읽고, 망가진 링크는 무시하며, 요청 문구에 순서를 적지 않는다', async () => {
+  const value = { title: '의결안', category: '결의서', body: '본문', items: ITEMS, signers: people };
+  const got = await prefillFromHash('#edoc=' + deflateRawSync(JSON.stringify(value)).toString('base64url'));
+  assert.equal(got.title, '의결안'); assert.deepEqual(got.items, ITEMS); assert.deepEqual(got.signers, people);
+  for (const bad of ['', '#edoc=', '#edoc=%%%', '#edoc=AAAA', '#ekodi_token=x']) assert.equal(await prefillFromHash(bad), null);
+  const text = signRequestText({ mode: 'review', doc_no: 'CGMA-1', title: '의결안' }, [{ role_title: '총무', signer_name: '김총무', status: 'active', link: 'https://x' }]);
+  assert.match(text, /순서는 없습니다/); assert.doesNotMatch(text, /왼쪽부터/);
+});

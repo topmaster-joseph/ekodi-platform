@@ -45,7 +45,7 @@ input[type="text"]{font:inherit;width:100%;padding:10px 12px;border:1px solid va
 .pad-wrap{border:2px dashed var(--line);border-radius:12px;background:#fff;position:relative}
 canvas{display:block;width:100%;height:auto;aspect-ratio:5/2;touch-action:none}
 .pad-hint{position:absolute;left:12px;top:8px;font-size:12px;color:var(--muted);pointer-events:none}
-.cert-sign{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.vote{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 10px}.vote legend{font-weight:700;padding:0 4px;font-size:15px}.vote .choices{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.vote label{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;margin:0;border:1px solid var(--line);border-radius:10px;color:var(--ink);font-size:15px;cursor:pointer}.vote label:has(input:checked){border-color:var(--teal);background:var(--teal-soft);font-weight:700}.vote input{width:18px;height:18px}textarea{font:inherit;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px}.result{margin:0 0 10px;padding:0;list-style:none}.result li{border-top:1px solid var(--line);padding:10px 0}.result b[data-pass="true"]{color:var(--ok)}.result b[data-pass="false"]{color:var(--danger)}.cert-sign{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .cert-sign div{border:1px solid var(--line);border-radius:10px;padding:8px;font-size:13px}
 .cert-sign svg{display:block;width:100%;height:auto}
 footer{color:var(--muted);font-size:12px;text-align:center;padding:8px 16px 28px}
@@ -53,11 +53,11 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:8px 16px 28px
 </style>
 </head>
 <body>
-<header><p id="org">청계면상인회 · 전자문서</p><h1>전자서명</h1></header>
+<header><p id="org">청계면상인회 · 전자문서</p><h1 id="kind">전자서명</h1></header>
 <main id="app" aria-live="polite">
   <p class="notice" id="status">서명 정보를 불러오는 중입니다…</p>
 </main>
-<footer>서명 일시는 서버 시각(한국 시간)으로 자동 기록됩니다. 서명 순서는 왼쪽부터 오른쪽입니다.</footer>
+<footer id="foot">서명 일시는 서버 시각(한국 시간)으로 자동 기록됩니다. 서명 순서는 왼쪽부터 오른쪽입니다.</footer>
 <script src="app.js" type="module"></script>
 </body>
 </html>
