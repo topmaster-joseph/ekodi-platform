@@ -13,6 +13,8 @@ import { handleCgmaMyStore, CGMA_MY_STORE_PATH } from './cgma-my-store-api.js';
 import { handleCgmaLibrary, CGMA_LIBRARY_PATH } from './cgma-library-api.js';
 import { handleCgmaMarketing, CGMA_MARKETING_PATH } from './cgma-marketing-service.js';
 import { handleCgmaMemberStatus, CGMA_MEMBER_STATUS_PATH } from './cgma-member-status-api.js';
+import { normalizePaidDate } from './cgma-member-status-api.js';
+import { handleCgmaMembershipPublic, CGMA_MEMBERSHIP_PUBLIC_PATH } from './cgma-membership-public.js';
 
 const BASE = '/api/control/storage/google';
 const REDIRECT_URI = 'https://drive.ekodi.kr/api/control/storage/google/callback';
@@ -476,7 +478,7 @@ const CHEONGGYE_ORIGINAL_FIRST_ROW = 5;
 const CHEONGGYE_ORIGINAL_LAST_ROW = 124;
 const cheonggyeA1 = (tab, range) => `'${String(tab).replaceAll("'","''")}'!${range}`;
 const cheonggyeKey = (store, name) => `${String(store||'').replace(/\s+/g,'').toLowerCase()}|${String(name||'').replace(/\s+/g,'').toLowerCase()}`;
-const cheonggyeDate = value => String(value||'').replace(/\s+/g,'').replace(/\.$/,'');
+const cheonggyeDate = value => normalizePaidDate(value);
 const cheonggyeAmount = value => { const digits=String(value??'').replace(/[^\d]/g,''); return digits ? Number(digits) : ''; };
 async function cheonggyeOriginalTab(access) {
   const meta = await sheetsFetch(access, `/${CHEONGGYE_SPREADSHEET_ID}?fields=sheets(properties(sheetId,title))`);
@@ -917,6 +919,14 @@ export async function handleGoogleDriveStorageControl(request, env) {
       base:BASE, json, adminSession:cheonggyeAdminSession,
       rosterSource:async () => { const snapshot = await cheonggyeSnapshot(env); const stores = await cheonggyeStoreList(snapshot.access).catch(error => { console.error('CGMA checkin store registry unavailable', error?.message || error); return []; }); return { members:snapshot.members, stores }; },
     });
+  }
+  // 상권지도 정회원 표시용(2026-12-29): 상호와 납부한 회원연도만 공개(읽기 전용, 성명·연락처·금액 없음).
+  if (url.pathname === `${BASE}${CGMA_MEMBERSHIP_PUBLIC_PATH}`) {
+    return handleCgmaMembershipPublic(request, { json, source:async () => {
+      const snapshot = await cheonggyeSnapshot(env);
+      const [archive, directory] = await Promise.all([cheonggyeArchive(snapshot), cheonggyeStoreList(snapshot.access)]);
+      return { rows:[...snapshot.members, ...archive.flatMap(tab => tab.members)], directory };
+    } });
   }
   const isCheonggyeRoute = url.pathname.startsWith(`${BASE}/cheonggye-members`);
   if (!isCheonggyeRoute) {

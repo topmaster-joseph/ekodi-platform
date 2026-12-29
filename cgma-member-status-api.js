@@ -15,8 +15,15 @@ const noteField = (note, label) => String(note || '').split('\n').find(line => l
 const filled = value => value && value !== '미입력' ? value : '';
 
 // 가입(회비) 연도 규칙 — 정회원 명단 화면(cgma-member-admin.js membershipYear)과 같다: 12월 납부는 다음 해 회비.
+// 납부일자는 점 없이 적어도 알아본다(2026-12-29 회장 요청): 261218 · 20261218 · 26 12 18 · 26년 12월 18일 → 26.12.18. 날짜가 아니면 그대로 둔다.
+export function normalizePaidDate(value){
+  const raw=String(value??'').replace(/\s+/g,'').replace(/\.$/,'');
+  const m=raw.match(/^(?:20)?(\d{2})(\d{2})(\d{2})$/)||raw.match(/^(?:20)?(\d{2})[년,](\d{1,2})[월,](\d{1,2})일?$/);
+  if(!m||!(+m[2]>=1&&+m[2]<=12&&+m[3]>=1&&+m[3]<=31))return raw;
+  return `${m[1]}.${m[2].padStart(2,'0')}.${m[3].padStart(2,'0')}`;
+}
 export function membershipYearOf(value) {
-  const m = String(value || '').trim().match(/^(\d{2}|\d{4})[.\-/](\d{1,2})(?:[.\-/]\d{1,2})?$/);
+  const m = normalizePaidDate(value).match(/^(\d{2}|\d{4})[.\-/](\d{1,2})(?:[.\-/]\d{1,2})?$/);
   if (!m) return '';
   let year = Number(m[1]); if (year < 100) year += 2000;
   const month = Number(m[2]); if (!(month >= 1 && month <= 12)) return '';
