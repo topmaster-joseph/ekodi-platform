@@ -934,11 +934,14 @@ async function processJob(env, row) {
   const cutoff=new Date(Date.now()-24*60*60*1000).toISOString();
   const total=await env.DB.prepare("SELECT count(*) AS n,MIN(published_at) AS first_at FROM marketing_publication_jobs WHERE subject_type=? AND subject_key=? AND status='published' AND published_at>=?").bind(subject.type,subject.key,cutoff).first();
   if(Number(total?.n||0)>=Number(policy.max_daily_posts||5))return deferJob(env,subject,row,'DAILY_LIMIT','운영공간 일일 자동 게시 한도에 도달했습니다.',total?.first_at?new Date(Date.parse(total.first_at)+86400000).toISOString():'');
-  if(control.maxPostsPerDay>0){
+  // LIVE-SHORTS-001: 라이브 쇼츠는 매일 쇼츠용 기본 간격(하루 1편·6시간)에 막히지 않는다. 관리자가 직접 정한 한도와 사이트 하루 한도는 지킨다.
+  const channelConfigRaw=safeParse(row.config_json,{});
+  const liveFirst=safeParse(row.content_json,{}).liveHighlight===true&&channelConfigRaw.autoPublishSource!=='manual';
+  if(!liveFirst&&control.maxPostsPerDay>0){
     const per=await env.DB.prepare("SELECT count(*) AS n,MIN(published_at) AS first_at FROM marketing_publication_jobs WHERE channel_id=? AND status='published' AND published_at>=?").bind(row.channel_id,cutoff).first();
     if(Number(per?.n||0)>=control.maxPostsPerDay)return deferJob(env,subject,row,'CHANNEL_DAILY_LIMIT','채널 일일 게시 한도에 도달했습니다.',per?.first_at?new Date(Date.parse(per.first_at)+86400000).toISOString():'');
   }
-  if(control.minHoursBetweenPosts>0){
+  if(!liveFirst&&control.minHoursBetweenPosts>0){
     const last=await env.DB.prepare("SELECT MAX(published_at) AS at FROM marketing_publication_jobs WHERE channel_id=? AND status='published'").bind(row.channel_id).first();
     const nextAt=last?.at?Date.parse(last.at)+control.minHoursBetweenPosts*3600000:0;
     if(nextAt>Date.now())return deferJob(env,subject,row,'CHANNEL_COOLDOWN','채널 최소 게시 간격을 기다리는 중입니다.',new Date(nextAt).toISOString());

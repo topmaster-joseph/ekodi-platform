@@ -156,6 +156,7 @@ on:
       - 'scripts/github-actions-completion-evidence.mjs'
       - 'test/orchestrator-completion-reconciler.test.mjs'
       - 'test/github-actions-oidc.test.mjs'
+      - 'test/live-shorts.test.mjs'
       - 'test/github-actions-completion-evidence.test.mjs'
       - 'test/orchestrator-completion-reconciliation-endpoint.test.mjs'
       - 'test/orchestrator-no-deploy-surface.test.mjs'
@@ -445,6 +446,7 @@ on:
       - 'scripts/github-actions-completion-evidence.mjs'
       - 'test/orchestrator-completion-reconciler.test.mjs'
       - 'test/github-actions-oidc.test.mjs'
+      - 'test/live-shorts.test.mjs'
       - 'test/github-actions-completion-evidence.test.mjs'
       - 'test/orchestrator-completion-reconciliation-endpoint.test.mjs'
       - 'test/orchestrator-no-deploy-surface.test.mjs'
@@ -645,7 +647,7 @@ jobs:
           node --check scripts/github-actions-completion-evidence.mjs
           node --check scripts/validate-orchestrator-completion-reconciliation.mjs
           node scripts/validate-orchestrator-completion-reconciliation.mjs
-          node --test test/orchestrator-completion-reconciler.test.mjs test/github-actions-oidc.test.mjs test/github-actions-completion-evidence.test.mjs test/orchestrator-completion-reconciliation-endpoint.test.mjs test/orchestrator-no-deploy-surface.test.mjs test/scheduled-cadence-contract.test.mjs
+          node --test test/orchestrator-completion-reconciler.test.mjs test/github-actions-oidc.test.mjs test/live-shorts.test.mjs test/github-actions-completion-evidence.test.mjs test/orchestrator-completion-reconciliation-endpoint.test.mjs test/orchestrator-no-deploy-surface.test.mjs test/scheduled-cadence-contract.test.mjs
           node --check scripts/validate-additive-migrations.mjs
           node --check scripts/validate-ai-mission-governance.mjs
           node --check scripts/validate-security-baseline.mjs

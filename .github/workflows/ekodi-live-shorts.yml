@@ -1,0 +1,67 @@
+name: EKODI Live Shorts
+
+# LIVE-SHORTS-001 · 에코디선교회 모임·행사 라이브방송이 끝나면 녹화본에서 10초 쇼츠를 만든다.
+# 녹화본은 GitHub OIDC로 확인된 이 작업만 읽고, 러너 임시 폴더에서 바로 지운다. 완성된 쇼츠만 media/shorts에 14일 둔다.
+# 업로드는 기존 자동게시 루프(OWNED-SHORTS-AUTOPILOT-009)가 유튜브가 연결된 뒤에 한다.
+on:
+  schedule:
+    - cron: '41 0-16 * * *'   # 09:41~익일 01:41 KST, 한 시간마다
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+
+concurrency:
+  group: ekodi-shorts-factory
+  cancel-in-progress: false
+
+jobs:
+  clip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      API: https://ekodi.kr/api/realtime/live-shorts
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: scripts/ekodi-shorts
+      - name: Check for finished broadcasts
+        id: check
+        run: |
+          set -euo pipefail
+          TOKEN=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=ekodi-live-shorts" | jq -r .value)
+          echo "::add-mask::$TOKEN"
+          curl -fsS --retry 3 -H "Authorization: Bearer $TOKEN" "$API" -o "$RUNNER_TEMP/pending.json"
+          curl -fsS --retry 3 "https://raw.githubusercontent.com/${{ github.repository }}/media/shorts/manifest.json" -o "$RUNNER_TEMP/manifest.json" || echo '{}' > "$RUNNER_TEMP/manifest.json"
+          NEW=$(jq -n --slurpfile p "$RUNNER_TEMP/pending.json" --slurpfile m "$RUNNER_TEMP/manifest.json" \
+            '[($m[0].items//[])[].key,($m[0].skipped//[])[].key] as $done | [$p[0].items[]|"live-\(.site)-\(.roomId[-24:])"|select(. as $k|$done|index($k)|not)]|length')
+          echo "finished broadcasts: $(jq '.items|length' "$RUNNER_TEMP/pending.json"), new: $NEW"
+          echo "new=$NEW" >> "$GITHUB_OUTPUT"
+      - name: Install ffmpeg and Korean font
+        if: steps.check.outputs.new != '0'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends ffmpeg fonts-noto-cjk python3-pil python3-numpy
+      - name: Make 10-second shorts
+        if: steps.check.outputs.new != '0'
+        id: make
+        run: |
+          set -euo pipefail
+          /usr/bin/python3 -I scripts/ekodi-shorts/live_highlight.py --pending "$RUNNER_TEMP/pending.json" --manifest "$RUNNER_TEMP/manifest.json" \
+            --packs scripts/ekodi-shorts/content-packs.json --font /usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc --out "$RUNNER_TEMP/shorts" --api "$API"
+          echo "changed=$(jq -r .changed "$RUNNER_TEMP/shorts/result.json")" >> "$GITHUB_OUTPUT"
+      - name: Publish to media/shorts branch (keep 14 days)
+        if: steps.make.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          WORK="$RUNNER_TEMP/media"; mkdir -p "$WORK"; cd "$WORK"
+          git init -q && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          if git fetch -q --depth 1 origin media/shorts 2>/dev/null; then git checkout -q -b media/shorts FETCH_HEAD; else git checkout -q --orphan media/shorts; fi
+          python3 -I "$GITHUB_WORKSPACE/scripts/ekodi-shorts/publish_media.py" "$RUNNER_TEMP/shorts" "$WORK" "$(TZ=Asia/Seoul date +%F)"
+          git add -A
+          git -c user.name="EKODI Shorts Factory" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "live shorts" || { echo "no change"; exit 0; }
+          git push -q origin media/shorts
+      - name: Report failed clips
+        if: steps.check.outputs.new != '0'
+        run: jq -e '.errors==0' "$RUNNER_TEMP/shorts/result.json"

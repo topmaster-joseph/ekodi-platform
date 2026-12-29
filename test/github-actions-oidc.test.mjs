@@ -82,3 +82,14 @@ test('rejects modified signature',async()=>{
   assert.equal(result.ok,false);
   assert.equal(result.reason,'signature_invalid');
 });
+
+test('live shorts tokens and completion tokens are not interchangeable',async()=>{
+  const {EKODI_LIVE_SHORTS_OIDC}=await import('../github-actions-oidc.js');
+  const live=fixture({aud:EKODI_LIVE_SHORTS_OIDC.audience,event_name:'schedule',workflow_ref:`${EKODI_LIVE_SHORTS_OIDC.workflowRefPrefix}refs/heads/main`});
+  assert.equal((await verifyGitHubActionsOidc(live.token,{...EKODI_LIVE_SHORTS_OIDC,fetchImpl:live.fetchImpl})).ok,true);
+  assert.equal((await verifyGitHubActionsOidc(live.token,{fetchImpl:live.fetchImpl})).reason,'audience_mismatch');
+  const completion=fixture();
+  assert.equal((await verifyGitHubActionsOidc(completion.token,{...EKODI_LIVE_SHORTS_OIDC,fetchImpl:completion.fetchImpl})).reason,'audience_mismatch');
+  const other=fixture({aud:EKODI_LIVE_SHORTS_OIDC.audience});
+  assert.equal((await verifyGitHubActionsOidc(other.token,{...EKODI_LIVE_SHORTS_OIDC,fetchImpl:other.fetchImpl})).reason,'workflow_not_allowed');
+});

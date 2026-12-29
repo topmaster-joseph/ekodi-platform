@@ -2,6 +2,7 @@ import { canonicalAiSubject, personalAiSubjectCandidates, resolveCanonicalEkodiI
 import { entitlementSnapshot, evaluateRealtimeRequest, resolveRealtimeTier } from './src/realtime/entitlement.mjs';
 import { planAdaptiveMedia } from './src/realtime/adaptive-media.mjs';
 import { realtimeTenant, realtimeTenantAliases, realtimeTenantList } from './realtime-tenant-registry.js';
+import { EKODI_LIVE_SHORTS_OIDC, verifyGitHubActionsOidc } from './github-actions-oidc.js';
 import { handleLiveInterpretation } from './live-interpretation-control.js';
 import { handleRealtimeMeeting, meetingAccessGuard, meetingChatGuard, meetingPublishGuard } from './realtime-meeting.js';
 
@@ -305,6 +306,36 @@ async function recordingMedia(request,env,url){
   const ext=String(recording.mime_type||'').includes('mp4')?'mp4':'webm';
   headers.set('content-disposition',`${disposition}; filename="recording-${recording.id}.${ext}"`);
   return new Response(object.body,{status:200,headers});
+}
+// LIVE-SHORTS-001 (2026-12-30 소유자 지시): 선교회 모임·행사 라이브가 끝나면 10초 쇼츠를 자동으로 만든다.
+// 누구나 볼 수 있게 연 방송의 녹화본만, 쇼츠 제작 작업(GitHub OIDC, main의 ekodi-live-shorts.yml)에만 읽기로 건넨다.
+export const LIVE_SHORTS_TENANTS=Object.freeze(['ekodimission']);
+const LIVE_SHORTS_WINDOW_MS=3*86400000;
+const LIVE_SHORTS_SQL=`SELECT r.id,r.room_id,r.tenant_id,r.storage_key,r.mime_type,r.byte_size,r.created_at,m.title AS room_title
+  FROM realtime_recordings r JOIN realtime_rooms m ON m.id=r.room_id
+  WHERE r.status='ready' AND r.byte_size>0 AND m.status='ended' AND m.anonymous_viewers_enabled=1
+    AND r.tenant_id IN (${LIVE_SHORTS_TENANTS.map(()=>'?').join(',')}) AND r.created_at>=?`;
+export async function liveShortsSource(request,env,url,{verify=verifyGitHubActionsOidc,now=Date.now()}={}){
+  const media=url.pathname.match(/^\/api\/realtime\/live-shorts\/([A-Za-z0-9_]{8,80})\/media$/);
+  if(!media&&url.pathname!==`${PREFIX}/live-shorts`)return null;
+  if(request.method!=='GET')return json(request,env,{ok:false,error:'method_not_allowed'},405);
+  const token=bearer(request);
+  const oidc=token?await verify(token,EKODI_LIVE_SHORTS_OIDC):{ok:false};
+  if(!oidc.ok)return json(request,env,{ok:false,error:'live_shorts_worker_required'},401);
+  const since=new Date(now-LIVE_SHORTS_WINDOW_MS).toISOString();
+  if(!media){
+    const rows=await env.DB.prepare(`${LIVE_SHORTS_SQL} ORDER BY r.created_at DESC LIMIT 40`).bind(...LIVE_SHORTS_TENANTS,since).all();
+    // 방송 하나에 녹화가 여러 개면(재접속 등) 가장 큰 것 하나만.
+    const byRoom=new Map();
+    for(const row of rows.results||[])if(Number(row.byte_size)>Number(byRoom.get(row.room_id)?.byte_size||0))byRoom.set(row.room_id,row);
+    return json(request,env,{ok:true,items:[...byRoom.values()].map(row=>({id:row.id,roomId:row.room_id,site:row.tenant_id,title:row.room_title||'',mimeType:row.mime_type,bytes:Number(row.byte_size),createdAt:row.created_at}))});
+  }
+  const row=await env.DB.prepare(`${LIVE_SHORTS_SQL} AND r.id=? LIMIT 1`).bind(...LIVE_SHORTS_TENANTS,since,media[1]).first();
+  if(!row)return json(request,env,{ok:false,error:'recording_not_found'},404);
+  if(!env.LIVE_RECORDINGS_BUCKET)return json(request,env,{ok:false,error:'recording_storage_not_configured'},503);
+  const object=await env.LIVE_RECORDINGS_BUCKET.get(row.storage_key);
+  if(!object)return json(request,env,{ok:false,error:'recording_object_not_found'},404);
+  return new Response(object.body,{headers:{'content-type':row.mime_type||'video/webm','content-length':String(object.size||row.byte_size),'cache-control':'private, no-store','x-content-type-options':'nosniff'}});
 }
 async function recordingRoutes(request,env,url,input){
   if(request.method==='GET'&&url.pathname===`${PREFIX}/recordings/public`){
@@ -835,6 +866,7 @@ export async function handleRealtimeControl(request,env){
   }
   const recordingPart=await uploadRecordingPart(request,env,url);if(recordingPart)return recordingPart;
   const recordingStream=await recordingMedia(request,env,url);if(recordingStream)return recordingStream;
+  const shortsSource=await liveShortsSource(request,env,url);if(shortsSource)return shortsSource;
   const publicResponse=await publicRoutes(request,env,url);
   if(publicResponse)return publicResponse;
   // Reuse the exact authorization check performed by room creation. This is

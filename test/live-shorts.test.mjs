@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { liveShortsSource, handleRealtimeControl } from '../realtime-control.js';
+import { EKODI_LIVE_SHORTS_OIDC } from '../github-actions-oidc.js';
+import { ingestShortsManifest, isLiveHighlight, runOwnedTenantAutopostCycle, shortsAssetAllowed } from '../owned-tenant-autopost-loop.js';
+
+const API = 'https://ekodi.kr/api/realtime/live-shorts';
+const rec = (id, room_id, byte_size) => ({ id, room_id, tenant_id:'ekodimission', storage_key:`k/${id}`, mime_type:'video/webm', byte_size, created_at:'2026-12-26T02:00:00.000Z', room_title:'토요모임' });
+function env(rows) {
+  const calls = [];
+  return { calls, DB:{ prepare: sql => ({ bind: (...args) => { calls.push({ sql, args }); return { all: async () => ({ results: rows }), first: async () => rows.find(r => r.id === args.at(-1)) || null }; } }) },
+    LIVE_RECORDINGS_BUCKET:{ get: async key => ({ body:`video:${key}`, size:9 }) } };
+}
+const get = (e, path = '', token = 't', verify = async () => ({ ok:true })) => { const url = new URL(API + path); return liveShortsSource(new Request(url, { headers: token ? { authorization:`Bearer ${token}` } : {} }), e, url, { verify }); };
+
+test('recordings are handed only to the live shorts workflow', async () => {
+  const e = env([rec('rec_aaaaaaaa', 'room_1', 5)]);
+  assert.equal((await get(e, '', '')).status, 401);
+  for (const path of ['', '/rec_aaaaaaaa/media']) assert.equal((await get(e, path, 'x', async () => ({ ok:false }))).status, 401);
+  assert.equal(e.calls.length, 0);
+  let asked; await get(e, '', 't', async (_, options) => { asked = options; return { ok:true }; });
+  assert.equal(asked, EKODI_LIVE_SHORTS_OIDC);
+  assert.match(asked.workflowRefPrefix, /ekodi-live-shorts\.yml@$/);
+  assert.equal((await handleRealtimeControl(new Request(API), env([]))).status, 401);
+});
+
+test('only finished public mission broadcasts are listed, one recording per broadcast', async () => {
+  const e = env([rec('rec_aaaaaaaa', 'room_1', 5), rec('rec_bbbbbbbb', 'room_1', 50), rec('rec_cccccccc', 'room_2', 7)]);
+  const { items } = await (await get(e)).json();
+  assert.deepEqual(items.map(i => i.id), ['rec_bbbbbbbb', 'rec_cccccccc']);
+  assert.match(e.calls[0].sql, /anonymous_viewers_enabled=1/); assert.match(e.calls[0].sql, /m\.status='ended'/);
+  assert.equal(e.calls[0].args[0], 'ekodimission');
+  assert.equal(await (await get(e, '/rec_cccccccc/media')).text(), 'video:k/rec_cccccccc');
+  assert.equal((await get(e, '/rec_dddddddd/media')).status, 404);
+});
+
+test('a live clip is stored as a priority short', async () => {
+  const assetUrl = 'https://raw.githubusercontent.com/topmaster-joseph/ekodi-platform/media/shorts/ekodimission/2026-12-26-110000.mp4';
+  assert.equal(shortsAssetAllowed(assetUrl), true);
+  const writes = [];
+  const DB = { prepare: () => ({ bind: (...args) => ({ first: async () => null, all: async () => ({ results:[] }), run: async () => { writes.push(args); return {}; } }) }) };
+  const now = Date.now(), item = { site:'ekodimission', title:'t', caption:'c', linkUrl:'https://ekodi.kr/ekodimission/', assetUrl, createdAt:new Date(now).toISOString() };
+  const fetcher = async () => ({ ok:true, json: async () => ({ items:[{ ...item, key:'live-ekodimission-1', live:true }, { ...item, key:'ekodimission-2026-12-26' }] }) });
+  assert.equal((await ingestShortsManifest({ DB }, { fetcher, now })).inserted, 2);
+  assert.deepEqual(writes.map(w => isLiveHighlight({ content_json: w.find(v => String(v).startsWith('{')) })), [true, false]);
+});
+
+// 매일 쇼츠가 대기 중(pending)이어도 라이브 쇼츠만 새로 등록된다.
+async function cycle({ pending, contents }) {
+  const jobs = [];
+  const DB = { prepare: sql => { const stmt = args => ({ bind: (...a) => stmt(a),
+    first: async () => sql.includes('sqlite_master') ? { n:99, count:99 } : sql.includes('COUNT(*)') ? { n:pending } : null,
+    all: async () => ({ results: sql.includes('sqlite_master') ? ['service_subscriptions','marketing_publish_policies','marketing_publish_channels','marketing_content_items','marketing_publication_jobs','marketing_publication_audit'].map(name => ({ name }))
+      : args[1] !== 'ekodimission' ? [] : sql.includes("status='active'") ? [{ id:3, provider:'youtube', config_json:'{}' }] : sql.includes('FROM marketing_content_items') ? contents : [] }),
+    run: async () => { if (sql.includes('INSERT INTO marketing_publication_jobs')) jobs.push(args[3]); return { meta:{ last_row_id:1 } }; } }); return stmt([]); } };
+  const original = globalThis.fetch; globalThis.fetch = async () => ({ ok:false });
+  try { await runOwnedTenantAutopostCycle({ DB }); } finally { globalThis.fetch = original; }
+  return jobs;
+}
+const content = (id, extra = {}) => ({ id, content_type:'short_video', asset_url:'https://x.example/a.mp4', approval_state:'auto_approved', created_at:new Date().toISOString(), content_json:JSON.stringify({ autopostEligible:true, shortsKey:`k${id}`, providers:['youtube'], ...extra }) });
+test('live clips go before the daily card and are not held back by a waiting daily card', async () => {
+  const daily = content(1), live = content(2, { liveHighlight:true });
+  assert.deepEqual(await cycle({ pending:0, contents:[daily, live] }), [2]);
+  assert.deepEqual(await cycle({ pending:1, contents:[daily, live] }), [2]);
+  assert.deepEqual(await cycle({ pending:1, contents:[daily] }), []);
+  assert.deepEqual(await cycle({ pending:0, contents:[daily] }), [1]);
+});
+
+test('workflow keeps recordings private and skips rehearsals', () => {
+  const wf = readFileSync(new URL('../.github/workflows/ekodi-live-shorts.yml', import.meta.url), 'utf8');
+  const py = readFileSync(new URL('../scripts/ekodi-shorts/live_highlight.py', import.meta.url), 'utf8');
+  assert.match(wf, /audience=ekodi-live-shorts/); assert.doesNotMatch(wf, /upload-artifact|CLOUDFLARE_API_TOKEN/);
+  assert.match(py, /CLIP, RATE, STEP = 10,/); assert.match(py, /리허설/); assert.match(py, /os\.remove\(raw\)/);
+});

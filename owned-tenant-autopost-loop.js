@@ -51,6 +51,8 @@ function channelConfig(row = {}) {
 
 // 날짜가 적힌 쇼츠는 만든 지 3일이 지나면 자동으로 올리지 않는다(채널을 늦게 연결해도 지난 영상이 밀려 올라가지 않게).
 const SHORTS_FRESH_MS = 3 * 86400000;
+// LIVE-SHORTS-001: 모임·행사 라이브에서 뽑은 10초 쇼츠. 매일 카드 쇼츠보다 먼저 올린다.
+export const isLiveHighlight = (row = {}) => safeParse(row.content_json,{}).liveHighlight === true;
 export function autopostContentEligible(row = {}, now = Date.now()) {
   if (!['approved','auto_approved'].includes(String(row.approval_state || ''))) return false;
   const data = safeParse(row.content_json,{});
@@ -173,7 +175,8 @@ async function alreadyScheduled(env, subject, contentId, channelId) {
 
 async function queueOne(env, subject, reason) {
   const status = await subjectStatus(env,subject);
-  if (!status.ready) return {...status,action:'skipped'};
+  // 매일 쇼츠가 대기 중이어도 라이브 쇼츠는 밀리지 않게 따로 등록한다.
+  if (!status.ready && status.state !== 'pending') return {...status,action:'skipped'};
 
   const policy = await env.DB.prepare(`SELECT allowed_providers_json FROM marketing_publish_policies
     WHERE subject_type=? AND subject_key=? LIMIT 1`).bind(subject.subjectType,subject.subjectKey).first();
@@ -181,7 +184,9 @@ async function queueOne(env, subject, reason) {
   const allowedSet = new Set(Array.isArray(allowed) ? allowed.map(item=>clean(item,40).toLowerCase()) : []);
   const channels = (await activeChannels(env,subject))
     .filter(row=>!allowedSet.size || allowedSet.has(clean(row.provider,40).toLowerCase()));
-  const content = (await recentEligibleContent(env,subject)).filter(row=>!status.approvedOnly || humanApproved(row));
+  const eligible = (await recentEligibleContent(env,subject)).filter(row=>!status.approvedOnly || humanApproved(row));
+  const live = eligible.filter(isLiveHighlight);
+  const content = status.state === 'pending' ? live : [...live,...eligible.filter(row=>!isLiveHighlight(row))];
   let selected = null;
 
   outer:
@@ -193,6 +198,7 @@ async function queueOne(env, subject, reason) {
       break outer;
     }
   }
+  if (!selected && status.state === 'pending') return {...status,action:'skipped'};
   if (!selected) return {...status,state:'exhausted',ready:false,action:'skipped'};
 
   const scheduledAt = new Date(Date.now() + 90_000).toISOString();
@@ -271,7 +277,7 @@ export async function ingestShortsManifest(env, {rollout = OWNED_TENANT_AUTOPOST
     await env.DB.prepare(`INSERT INTO marketing_content_items(subject_type,subject_key,title,content_type,caption,asset_url,link_url,content_json,source,approval_state,created_by,created_at,updated_at)
       VALUES(?,?,?,'short_video',?,?,?,?,'ai','auto_approved','ekodi-shorts-factory',?,?)`)
       .bind(subject.subjectType,subject.subjectKey,clean(entry.title,100),clean(entry.caption,2000),clean(entry.assetUrl,2048),clean(entry.linkUrl,2048),
-        safeJson({autopostEligible:true,shortsKey:key,templateId:subject.templateId,providers:['youtube'],privacyStatus:'public',generator:'ekodi-shorts-factory'}),at,at).run();
+        safeJson({autopostEligible:true,shortsKey:key,templateId:subject.templateId,providers:['youtube'],privacyStatus:'public',generator:'ekodi-shorts-factory',...(entry.live === true ? {liveHighlight:true} : {})}),at,at).run();
     inserted += 1;
   }
   return {ok:true,status:'ingested',inserted};
