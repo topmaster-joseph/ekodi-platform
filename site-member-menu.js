@@ -52,7 +52,7 @@ export const SITE_MEMBER_MENUS = Object.freeze({
   jubilee: Object.freeze({ label: '희년세상협동조합', myPath: '/my/?site=jubilee', adminPath: '/jubilee/admin', groups: Object.freeze([]) }),
   open: Object.freeze({ label: '열린유통협동조합', myPath: '/my/?site=open', adminPath: '/open/admin', groups: Object.freeze([]) }),
   'ekodi-biz': Object.freeze({ label: '에코디비즈', myPath: '/my/?site=ekodi-biz', adminPath: '/ekodibiz/admin', groups: Object.freeze([
-    group('biz', '비즈 업무', [item('business-center', '비즈 통합업무센터', 'operations', '/ekodibiz/admin/business-center'), item('finance', '재무', 'finance', '/ekodibiz/admin/finance'), item('mall', '에코디몰', 'dashboard', '/ekodibiz/admin/mall')]),
+    group('biz', '비즈 업무', [item('business-center', '비즈 통합업무센터', 'operations', '/ekodibiz/admin/business-center'), item('finance', '재무', 'finance', '/ekodibiz/admin/finance'), item('tax-filing', '세금신고', 'access', '/ekodibiz/admin/tax-filing'), item('mall', '에코디몰', 'dashboard', '/ekodibiz/admin/mall')]),
   ]) }),
 });
 
@@ -317,6 +317,8 @@ const STORE_MY_ITEMS = Object.freeze([
 ]);
 // STORE-STAFF-PAYROLL-001: 비비큐 무안청계점·피자마루 목포대점 공동 「직원 · 급여」. 비용 · 정산 바로 다음에 둔다.
 const STORE_STAFF_MY_ITEMS = Object.freeze(STORE_MY_ITEMS.flatMap((i) => (i.key === 'finance' ? [i, ws('staff', '직원 · 급여', 'access')] : [i])));
+// TAX-FILING-001 (2026-12-29 소유자 지시): 자담치킨·피자마루 공통 「세금신고」. 자담치킨은 닫은 매장이라 피자마루 사이트관리에서 연다.
+const PIZZAMARU_MY_ITEMS = Object.freeze(STORE_STAFF_MY_ITEMS.flatMap((i) => (i.key === 'finance' ? [i, ws('tax-filing', '세금신고', 'access')] : [i])));
 // BBQCG-ADMIN-TABS-001 (2026-12-28 소유자 지시): 비비큐 무안청계점은 20개 탭을 7개 분류로 묶고, 분류를 누르면 첫 화면이 바로 열린다.
 // 이어진 원장이 없어 늘 비어 있던 고객·리뷰·재고·비용정산, 운영 홈과 겹치는 매출, 배달앱과 겹치는 연결관리, 홈페이지에 반영되지 않는 헤더·푸터는 메뉴에서 뺐다(화면은 남아 있다).
 const BBQCG_MY_GROUPS = Object.freeze([
@@ -385,7 +387,7 @@ export function siteAdminHubMenuForSite(subject, { role = '', platformAdmin = fa
       groups: [{ id: 'homepage-ops', label: '구독 운영', items: HOMEPAGE_SITE_MANAGE_ITEMS.map((i) => ({ ...i, top: false })) }, ...newsletterGroups(subject, roleForMenu, platformAdmin)] });
   }
   if (mall || store) {
-    const items = (mall ? MALL_MY_ITEMS : ['bbqcg', 'pizzamaru'].includes(key) ? STORE_STAFF_MY_ITEMS : STORE_MY_ITEMS).filter(i => capable(effectiveRole, i.capability))
+    const items = (mall ? MALL_MY_ITEMS : key === 'pizzamaru' ? PIZZAMARU_MY_ITEMS : key === 'bbqcg' ? STORE_STAFF_MY_ITEMS : STORE_MY_ITEMS).filter(i => capable(effectiveRole, i.capability))
       .map(i => ({ key: i.key, label: i.label, href: base + '/' + i.key + '?embed=my', top: false }));
     if (items.length) return Object.freeze({ version: SITE_MYPAGE_VERSION, subject: key, label, role: effectiveRole,
       commonHref: null, groups: [{ id: mall ? 'mall' : 'store', label: mall ? '몰 관리' : '매장관리', items }, ...newsletterGroups(subject, effectiveRole, platformAdmin)] });
