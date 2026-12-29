@@ -36,6 +36,7 @@
 // - Signer IP addresses are stored only as a document-scoped SHA-256 hash.
 import { resolveTenantAccessAuthority } from './tenant-access-authority.js';
 import { BILLING_ENABLED, SITE_PLANS, defaultSitePlan, planAllows, resolveSitePlan, setSitePlan } from './site-subscription-plans.js';
+import { insertItems, insertReview, isReview, loadItems, loadReviews, prepareMinutes, publishMinutes, reviewView, tally, validateReview, validateReviewItems } from './cgma-edoc-review.js';
 import { edocAdminPath, canonicalEdocTenant, edocDocCode, edocKeyPrefix, edocProfile, edocSignPage, isEdocTenant } from './workspace-edoc-profiles.js';
 
 export const EDOC_API_PREFIX='/api/cgma/edocs';
@@ -118,7 +119,9 @@ export function validateDraft(body,categories=EDOC_CATEGORIES){
   if(!categories.includes(category))return {ok:false,code:'CATEGORY_INVALID'};
   if([...summary].length>500)return {ok:false,code:'SUMMARY_TOO_LONG'};
   if(contentKind==='text'&&!within(bodyText,20000))return {ok:false,code:'BODY_TEXT_INVALID'};
-  const mode=body.mode==='archive'?'archive':'sign';
+  const mode=['archive','review'].includes(body.mode)?body.mode:'sign';
+  const items=mode==='review'?validateReviewItems(body.items):[];
+  if(!items)return {ok:false,code:'REVIEW_ITEMS_INVALID'};
   const docDate=clean(body.doc_date);
   if(docDate&&!/^\d{4}-\d{2}-\d{2}$/.test(docDate))return {ok:false,code:'DOC_DATE_INVALID'};
   const sourceNote=clean(body.source_note);
@@ -128,7 +131,7 @@ export function validateDraft(body,categories=EDOC_CATEGORIES){
   if(sourceUrl&&contentKind!=='file')return {ok:false,code:'SOURCE_URL_INVALID'};
   const signers=mode==='archive'?[]:validateSigners(body.signers);
   if(!signers)return {ok:false,code:'SIGNERS_INVALID'};
-  return {ok:true,value:{title,category,summary,contentKind,bodyText,signers,mode,docDate,sourceNote,sourceUrl}};
+  return {ok:true,value:{title,category,summary,contentKind,bodyText,signers,mode,docDate,sourceNote,sourceUrl,items}};
 }
 // A signer plan: 1..10 rows, role required; the name may be filled in later (before the request starts).
 export function validateSigners(list){
@@ -401,14 +404,14 @@ async function createDocument(request,env,{actor,now,ws}){
   if(parsed.tooLarge)return fail('TOO_LARGE','요청 크기가 너무 큽니다.',413);
   const v=validateDraft(parsed.value,ws.categories);
   if(!v.ok)return fail(v.code,'입력 내용을 확인해 주세요.');
-  if(v.value.mode==='sign'&&!ws.canSign)return premiumRequired(ws);
+  if(v.value.mode!=='archive'&&!ws.canSign)return premiumRequired(ws);
   const d=v.value,id=crypto.randomUUID(),stamp=new Date(now).toISOString();
   const contentSha=d.contentKind==='text'?await sha256Hex(d.bodyText):'';
   for(let attempt=0;attempt<3;attempt++){
     const {year,n}=await nextDocNo(env,now,ws);
     const docNo=`${ws.code}-${year}-${String(n+attempt).padStart(4,'0')}`;
     const {statement:event}=await eventStatement(env,{docId:id,action:'created',actor,createdAt:stamp,prevHash:'',
-      detail:{doc_no:docNo,title:d.title,category:d.category,content_kind:d.contentKind,mode:d.mode,doc_date:d.docDate,source_url:d.sourceUrl||undefined,signers:d.signers.map(s=>`${s.roleTitle} ${s.signerName}`.trim())}});
+      detail:{doc_no:docNo,title:d.title,items:d.items.length?d.items:undefined,category:d.category,content_kind:d.contentKind,mode:d.mode,doc_date:d.docDate,source_url:d.sourceUrl||undefined,signers:d.signers.map(s=>`${s.roleTitle} ${s.signerName}`.trim())}});
     try{
       await env.DB.batch([
         env.DB.prepare(`INSERT INTO cgma_edoc_documents (id,workspace_id,doc_no,title,category,summary,content_kind,body_text,content_sha256,status,current_seq,signer_count,created_by,created_at,updated_at,mode,doc_date,source_note,source_url)
@@ -416,6 +419,7 @@ async function createDocument(request,env,{actor,now,ws}){
           .bind(id,ws.tenant,docNo,d.title,d.category,d.summary,d.contentKind,d.bodyText,contentSha,d.signers.length,actor,stamp,stamp,d.mode,d.docDate,d.sourceNote,d.sourceUrl),
         ...d.signers.map((s,i)=>env.DB.prepare(`INSERT INTO cgma_edoc_signers (doc_id,seq,role_title,signer_name,status,created_at,updated_at) VALUES (?,?,?,?,'waiting',?,?)`)
           .bind(id,i+1,s.roleTitle,s.signerName,stamp,stamp)),
+        ...(d.items.length?[insertItems(env,id,d.items,stamp)]:[]),
         event,
       ]);
       return json({ok:true,id,doc_no:docNo},201);
@@ -529,7 +533,7 @@ async function startDocument(env,{doc,actor,now}){
     const token=newSignToken();tokens.push(token);
     // Conditional on this batch's own draft→in_progress transition: a second (double-click) start is a no-op.
     signerStatements.push(env.DB.prepare(`UPDATE cgma_edoc_signers SET status=?,link_token=?,token_hash=?,token_expires_at=?,updated_at=? WHERE doc_id=? AND seq=? AND ${guard.sql}`)
-      .bind(Number(s.seq)===1?'active':'waiting',token,await sha256Hex(token),expires,stamp,doc.id,s.seq,...guard.binds));
+      .bind(isReview(doc)||Number(s.seq)===1?'active':'waiting',token,await sha256Hex(token),expires,stamp,doc.id,s.seq,...guard.binds));
   }
   const results=await chainedBatch(env,doc.id,async prevHash=>{
     const {statement:event}=await eventStatement(env,{docId:doc.id,action:'started',actor,createdAt:stamp,prevHash,guard,
@@ -603,7 +607,7 @@ async function archiveDocument(env,{doc,actor,now}){
 
 // Draft signer plan edit (names can be completed before the request starts; order is left → right).
 async function updateSigners(request,env,{doc,actor,now}){
-  if(doc.status!=='draft'||(doc.mode||'sign')!=='sign')return fail('DOCUMENT_LOCKED','서명 요청 전 초안에서만 서명자를 바꿀 수 있습니다.',409);
+  if(doc.status!=='draft'||doc.mode==='archive')return fail('DOCUMENT_LOCKED','서명 요청 전 초안에서만 서명자를 바꿀 수 있습니다.',409);
   const parsed=await readJson(request);
   if(parsed.invalidType)return fail('CONTENT_TYPE_INVALID','JSON 요청만 허용됩니다.',415);
   const signers=validateSigners(parsed.value?.signers);
@@ -613,7 +617,7 @@ async function updateSigners(request,env,{doc,actor,now}){
     const {statement:event}=await eventStatement(env,{docId:doc.id,action:'signers_updated',actor,createdAt:stamp,prevHash,guard,
       detail:{order:signers.map((s,i)=>`${i+1}. ${s.roleTitle} ${s.signerName}`.trim())}});
     return [
-      env.DB.prepare(`UPDATE cgma_edoc_documents SET signer_count=?,op_nonce=?,updated_at=? WHERE id=? AND status='draft' AND mode='sign'`).bind(signers.length,nonce,stamp,doc.id),
+      env.DB.prepare(`UPDATE cgma_edoc_documents SET signer_count=?,op_nonce=?,updated_at=? WHERE id=? AND status='draft' AND mode<>'archive'`).bind(signers.length,nonce,stamp,doc.id),
       env.DB.prepare(`DELETE FROM cgma_edoc_signers WHERE doc_id=? AND ${guard.sql}`).bind(doc.id,...guard.binds),
       ...signers.map((s,i)=>env.DB.prepare(`INSERT INTO cgma_edoc_signers (doc_id,seq,role_title,signer_name,status,created_at,updated_at) SELECT ?,?,?,?,'waiting',?,? WHERE ${guard.sql}`)
         .bind(doc.id,i+1,s.roleTitle,s.signerName,stamp,stamp,...guard.binds)),
@@ -633,7 +637,7 @@ async function documentDetail(env,{doc,now}){
     const e=list[i],expected=i?list[i-1].event_hash:'';
     if(e.prev_hash!==expected||e.event_hash!==await eventHash({prevHash:e.prev_hash,docId:doc.id,action:e.action,actor:e.actor,detailJson:JSON.stringify(e.detail),createdAt:e.created_at}))chainValid=false;
   }
-  return json({ok:true,document:publicDocument(doc),signers:signers.map(s=>publicSigner(s,{withLink:true,doc,now})),events:list,chain_valid:chainValid,sign_page:edocSignPage(doc.workspace_id||EDOC_TENANT)});
+  return json({ok:true,document:publicDocument(doc),signers:signers.map(s=>publicSigner(s,{withLink:true,doc,now})),events:list,chain_valid:chainValid,review:isReview(doc)?await reviewView(env,doc,signers):undefined,sign_page:edocSignPage(doc.workspace_id||EDOC_TENANT)});
 }
 
 async function streamFile(env,doc){
@@ -665,7 +669,9 @@ async function signerView(env,{signer,doc,expired}){
   const active=signers.find(s=>s.status==='active');
   const canSign=doc.status==='in_progress'&&signer.status==='active'&&!expired;
   const ws=edocWorkspace(doc.workspace_id||EDOC_TENANT);
-  return json({ok:true,document:publicDocument(doc),signers:signers.map(s=>publicSigner(s)),workspace:{tenant:ws.tenant,label:ws.label},
+  const hideOthers=isReview(doc)&&doc.status!=='completed';
+  return json({ok:true,document:publicDocument(doc),signers:signers.map(s=>hideOthers&&Number(s.seq)!==Number(signer.seq)?{...publicSigner(s),signature:[],signed_name:''}:publicSigner(s)),
+    review:isReview(doc)?await reviewView(env,doc,signers):undefined,workspace:{tenant:ws.tenant,label:ws.label},
     me:{seq:Number(signer.seq),role_title:signer.role_title,signer_name:signer.signer_name,status:signer.status,signed_at:signer.signed_at},
     can_sign:canSign,link_expired:expired&&signer.status!=='signed',
     waiting_for:signer.status==='waiting'&&active?{seq:Number(active.seq),role_title:active.role_title,signer_name:active.signer_name}:null});
@@ -689,12 +695,20 @@ async function submitSignature(request,env,{signer,doc,tokenHash,expired,now}){
   if(!within(signedName,30)||normalizeName(signedName)!==normalizeName(signer.signer_name))return fail('NAME_MISMATCH',`지정된 서명자 성명(${signer.signer_name})과 같게 입력해 주세요.`,422);
   const strokes=validateStrokes(body.signature);
   if(!strokes)return fail('SIGNATURE_INVALID','서명을 그려 주세요.',422);
-  const seq=Number(signer.seq),count=Number(doc.signer_count),isLast=seq===count;
+  const seq=Number(signer.seq),count=Number(doc.signer_count);
+  let isLast=seq===count;
+  const review=isReview(doc)?validateReview(body,await loadItems(env,doc.id)):null;
+  if(isReview(doc)&&!review)return fail('REVIEW_INVALID','모든 안건에 찬성·반대·기권 중 하나를 골라 주세요. 의견은 500자까지 적을 수 있습니다.',422);
+  const publishes=Boolean(review)&&(doc.workspace_id||EDOC_TENANT)===EDOC_TENANT;
+  if(publishes)await prepareMinutes(env);
   const stamp=new Date(now).toISOString(),signatureId=crypto.randomUUID();
   const clientHash=await sha256Hex(`cgma-edoc|${doc.id}|${clientAddress(request)}`);
   const ua=clean(request.headers.get('user-agent')||'').slice(0,200);
   const guard=signatureGuard(doc.id,seq,signatureId);
   const results=await chainedBatch(env,doc.id,async prevHash=>{
+  // 각자 검토: 누가 마지막인지는 이력의 끝을 읽은 뒤에 센다. 동시에 제출하면 이력 충돌로 다시 세므로 완료를 놓치지 않는다.
+  const people=review?await loadSigners(env,doc.id):[],left=people.filter(s=>s.status!=='signed'&&Number(s.seq)!==seq).length;
+  if(review)isLast=left===0;
   const signedEvent=await eventStatement(env,{docId:doc.id,action:'signed',actor:`signer:${seq}`,createdAt:stamp,prevHash,guard,
     detail:{seq,role_title:signer.role_title,signer_name:signer.signer_name,signed_name:signedName,content_sha256:doc.content_sha256,signature_id:signatureId,client_hash:clientHash}});
   const statements=[
@@ -707,18 +721,22 @@ async function submitSignature(request,env,{signer,doc,tokenHash,expired,now}){
       .bind(stamp,doc.id,seq+1,doc.id,seq,signatureId),
     env.DB.prepare(`UPDATE cgma_edoc_documents SET status=?,current_seq=?,completed_at=?,updated_at=? WHERE id=? AND status='in_progress'
         AND EXISTS (SELECT 1 FROM cgma_edoc_signers WHERE doc_id=? AND seq=? AND signature_id=?)`)
-      .bind(isLast?'completed':'in_progress',isLast?seq:seq+1,isLast?stamp:'',stamp,doc.id,doc.id,seq,signatureId),
+      .bind(isLast?'completed':'in_progress',review?(isLast?count:count-left+1):isLast?seq:seq+1,isLast?stamp:'',stamp,doc.id,doc.id,seq,signatureId),
     signedEvent.statement,
+    ...(review?[insertReview(env,{docId:doc.id,seq,review,stamp,guard})]:[]),
   ];
   if(isLast){
+    const reviews=review?[...await loadReviews(env,doc.id),{seq,...review}].sort((a,b)=>a.seq-b.seq):[];
+    const outcome=review?tally(await loadItems(env,doc.id),reviews):[];
+    if(publishes)statements.push(publishMinutes(env,{doc,signers:people,results:outcome,stamp,guard}));
     const completed=await eventStatement(env,{docId:doc.id,action:'completed',actor:'system',createdAt:stamp,prevHash:signedEvent.hash,guard,
-      detail:{content_sha256:doc.content_sha256,signer_count:count}});
+      detail:{content_sha256:doc.content_sha256,signer_count:count,...(review?{results:outcome,reviews}:{})}});
     statements.push(completed.statement);
   }
   return statements;
   });
   if(Number(results?.[0]?.meta?.changes||0)!==1)return fail('SIGN_CONFLICT','서명 상태가 바뀌었습니다. 새로고침 후 확인해 주세요.',409);
-  return json({ok:true,signed_at:stamp,completed:isLast,next:isLast?null:{seq:seq+1}});
+  return json({ok:true,signed_at:stamp,completed:isLast,published:isLast&&publishes,next:isLast||review?null:{seq:seq+1}});
 }
 
 // ---------- subscription plan (고급 구독) ----------
