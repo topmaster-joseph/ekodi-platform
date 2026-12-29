@@ -695,7 +695,7 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
   }
   async function overviewFetch(){const token=await accessToken();if(!token)throw Object.assign(new Error('AUTH_REQUIRED'),{status:401});const r=await fetch('/api/workspace-documents/overview',{headers:{authorization:`Bearer ${token}`},cache:'no-store'});const d=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(d.error||`overview_${r.status}`),{status:r.status});return d}
   // TAX-FILING-001: 에코디비즈 전용 세금신고 자료함(자담치킨·피자마루 공통 자료함과 분리).
-  async function taxFilingAdmin(){$('summaryCards').replaceChildren();try{const {mountTaxFiling}=await import('/api/tax-filing/app.js?v=20261229');await mountTaxFiling({root:$('mainPanel'),site:'ekodibiz',accessToken,setState:state})}catch{$('mainPanel').innerHTML='<p class="empty">세금신고 화면을 불러오지 못했습니다. 새로고침해 주세요.</p>';state('확인 필요')}}
+  async function taxFilingAdmin(){$('summaryCards').replaceChildren();try{const {mountTaxFiling}=await import(location.origin+'/api/tax-filing/app.js?v=20261229');await mountTaxFiling({root:$('mainPanel'),site:'ekodibiz',accessToken,setState:state})}catch{$('mainPanel').innerHTML='<p class="empty">세금신고 화면을 불러오지 못했습니다. 새로고침해 주세요.</p>';state('확인 필요')}}
   async function documentsOverviewProbe(){try{await overviewFetch();const link=$('docOverviewLink');if(link)link.hidden=false}catch{}}
   async function documentsOverview(){
     state('전체 문서함 현황 불러오는 중');
