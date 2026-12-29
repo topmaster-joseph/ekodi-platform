@@ -286,6 +286,14 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     }catch{}
     return null;
   }
+  // STORE-PEER-LINK-001: 상대 매장도 관리하는 계정에만 머리글에 바로 가는 링크를 보인다(권한 확인 실패 시 숨김).
+  async function peerStoreLink(){
+    const peer={bbqcg:['pizzamaru','피자마루'],pizzamaru:['bbqcg','비비큐']}[SLUG],host=document.querySelector('.top-actions');
+    if(!peer||IS_PORTFOLIO||!host||host.querySelector('[data-peer-store]'))return;
+    try{await rpc('store_user_site_admin_snapshot_v3',{p_slug:peer[0]})}catch{return}
+    if(host.querySelector('[data-peer-store]'))return;
+    const a=document.createElement('a');a.dataset.peerStore=peer[0];a.href='/'+peer[0]+'/?view=my&tab=site&admin='+encodeURIComponent(section);a.textContent=peer[1]+' 관리 →';host.prepend(a);
+  }
   function storedSession(){
     if(EMBED==='my'){const shared=siteSession();if(shared)return shared}
     try{
@@ -1270,6 +1278,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     STORE_ID=String(menu?.store?.id||menu?.workspace_id||'');STORE_NAME=String(menu?.store?.name||menu?.name||STORE_NAME);if(!STORE_ID)throw new Error('\uC810\uD3EC \uC2DD\uBCC4\uC815\uBCF4\uB97C \uD655\uC778\uD560 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4.');
     document.documentElement.dataset.storeId=STORE_ID;const storeNameEl=$('storeName'),scopeStoreNameEl=$('scopeStoreName');if(storeNameEl)storeNameEl.textContent=STORE_NAME;if(scopeStoreNameEl)scopeStoreNameEl.textContent=STORE_NAME;document.title=page[0]+' \u00B7 '+STORE_NAME;publishTenantContext(role);
     state.menu=menu;if(!canSection(section,role))return permissionPanel();
+    if(!IS_CMPMYI_EMBED)peerStoreLink();
     if(section==='members')return memberAccessPanel();
     if(section==='tax-filing'&&['bbqcg','jadam','pizzamaru'].includes(SLUG)&&!IS_PORTFOLIO){$('summaryCards').hidden=true;setState('자료 확인 중');const {mountTaxFiling}=await import(location.origin+'/api/tax-filing/app.js?v=20261229');return mountTaxFiling({root:$('mainPanel'),site:SLUG,accessToken,setState,rpc,pay:STAFF_PAYROLL})}
     if(section==='staff'&&['bbqcg','pizzamaru'].includes(SLUG)&&!IS_PORTFOLIO){$('summaryCards').hidden=true;return STAFF_PANEL({root:$('mainPanel'),rpc,esc,setState,slug:SLUG,storeName:'BBQ 무안청계점 · 피자마루 목포대점',pay:STAFF_PAYROLL,contract:STAFF_CONTRACT(STAFF_PAYROLL.MIN_WAGE),accessToken,shared:true})}

@@ -252,7 +252,16 @@ async function canEditPraise(who, service) {
   if (!response?.ok) return false;
   return (await response.json().catch(() => null))?.allowed === true;
 }
+// STORE-PEER-LINK-001 (2026-12-29 소유자 지시): 비비큐 무안청계점과 피자마루 목포대점을 모두 관리하는 계정에는
+// 마이페이지에 상대 매장 「사이트관리」로 바로 가는 링크를 보인다. 상대 매장 관리 권한을 확인하지 못하면 숨긴다.
+const STORE_PEERS = Object.freeze({ bbqcg: ['pizzamaru', '피자마루'], pizzamaru: ['bbqcg', '비비큐'] });
+export async function storePeerLink(subjectKey, who, platformAdmin, canManageStore = canManageStoreViaSupabase) {
+  const key = canonicalSiteSubject(subjectKey), peer = Object.hasOwn(STORE_PEERS, key) ? STORE_PEERS[key] : null;
+  if (!peer || !(platformAdmin === true || await canManageStore(who, { slug: peer[0] }))) return null;
+  return { label: `${peer[1]} 관리`, href: `/${peer[0]}/?view=my&tab=site` };
+}
 async function siteAccessWithModules(env, body, who = {}) {
+  if (body.myPage && body.canManage) { const peer = await storePeerLink(body.subjectKey, who, body.platformAdmin); if (peer) body.peerSite = peer; }
   const email = who.email || '';
   const role = String(body.adminHub?.role || '');
   if (body.canManage && body.adminHub && (body.platformAdmin || tenantAdminCan(role, TENANT_ADMIN_CAPABILITIES.access))) {
@@ -379,6 +388,8 @@ export async function handleSiteChromeApi(request,env){
       // 마이페이지 전용메뉴(권한별). 등록된 사이트만 역할을 조회한다 — 다른 사이트의 헤더 확인 비용은 그대로.
       let memberMenu=null,adminHub=null,role='';
       if(siteMemberSubject(subjectKey)||myView)role=platformAdmin?'super_admin':await siteRoleFor(env,who,tenant).catch(()=>'');
+      // STORE-PEER-LINK-001: 매장 점주는 매장 원장(Supabase)에만 등록될 수 있다. 그때도 매장 메뉴가 그대로 보이게 한다.
+      if(myView&&!role&&manage&&Object.hasOwn(STORE_PEERS,storeKey)&&await canManageStoreViaSupabase(who,{slug:storeKey}))role='store_owner';
       if(siteMemberSubject(subjectKey)){
         memberMenu=siteMemberMenu(subjectKey,{role,platformAdmin});
         adminHub=siteAdminHubMenu(subjectKey,{role,platformAdmin});

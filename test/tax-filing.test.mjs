@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -116,4 +116,15 @@ test('the site bundler never tries to resolve the runtime screen module as a loc
     assert.match(read(file), /import\(location\.origin\+'\/api\/tax-filing\/app\.js/);
     assert.doesNotMatch(read(file), /import\(\s*['"`]\/api\//);
   }
+});
+
+test('a store owner known only to the store ledger can open that store box; blocked or foreign accounts cannot', async () => {
+  const { env, db } = world();
+  db.exec("CREATE TABLE customer_tenants (id INTEGER, slug TEXT); CREATE TABLE customer_access_grants (tenant_id INTEGER, email TEXT, enabled INTEGER, expires_at TEXT); INSERT INTO customer_tenants VALUES (1,'pizzamaru'),(2,'bbqcg'),(3,'ekodi-biz')");
+  db.exec(read('migrations/' + readdirSync(new URL('../migrations/', import.meta.url)).find((f) => read('migrations/' + f).includes('CREATE TABLE IF NOT EXISTS site_access_rules') || read('migrations/' + f).includes('access_matrix_rules'))));
+  const asked = [], options = { resolveAuthority: async () => ({ ok: false, status: 403 }), principal: async () => ({ email: 'owner@x' }), fetch: async (_u, o) => { const slug = JSON.parse(o.body).p_slug; asked.push(slug); return new Response('{}', { status: slug === 'pizzamaru' ? 200 : 403 }); } };
+  const open = (site) => handleTaxFiling(new Request('https://ekodi.kr/api/tax-filing/' + site, { headers: { authorization: 'Bearer t' } }), env, options);
+  assert.equal((await open('pizzamaru')).status, 200); assert.equal((await open('bbqcg')).status, 403); assert.equal((await open('ekodibiz')).status, 403);
+  assert.deepEqual(asked, ['pizzamaru', 'bbqcg']);
+  db.exec("INSERT INTO customer_access_grants VALUES (1,'owner@x',0,NULL)"); assert.equal((await open('pizzamaru')).status, 403);
 });
