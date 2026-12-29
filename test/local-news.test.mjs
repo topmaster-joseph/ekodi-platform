@@ -20,7 +20,7 @@ const send = (db, body, ip, now) => submitNews(db, req(body, ip), body, now);
 
 test('피드에서 제목·설명·날짜·절대 주소를 읽고 연락처는 지운다', () => {
   const s = NEWS_SOURCES.find((x) => x.id === 'mnu-notice');
-  const [x] = selectItems(parseFeed(rss([{ t: '2026 겨울 특강 수강생 모집 &amp; 안내', l: '/bbs/www/148/1/artclView.do', d: '2026-12-24 10:00:00', s: '<p>문의 061-450-1234, a@b.ac.kr</p><script>x()</script>겨울 특강을 엽니다.' }]), s), s, NOW);
+  const [x] = selectItems(parseFeed(rss([{ t: '2026 겨울 특강 수강생 모집 &amp; 안내', l: '/bbs/www/148/1/artclView.do', d: '20261224', s: '<p>문의 061-450-1234, a@b.ac.kr</p><script>x()</script>겨울 특강을 엽니다.' }]), s), s, NOW);
   assert.equal(x.title, '2026 겨울 특강 수강생 모집 & 안내');
   assert.equal(x.link, 'https://www.mokpo.ac.kr/bbs/www/148/1/artclView.do');
   assert.equal(x.published, '2026-12-24');
@@ -54,6 +54,14 @@ test('상인회에 있던 8개 분야를 모두 이어받고, 소식이 아닌 �
   assert.deepEqual(got.map((x) => [x.title, x.category, x.sourceName]), [['2027년 중앙부처 및 지방정부 창업지원사업 통합공고', 'support', '중소벤처기업부']]);
   const muan = { category: 'public', kind: 'table' };
   assert.deepEqual(['무안군 청년상가 입주희망자 모집', '겨울 음악 공연 안내', '한파 대비 안전 점검', '군보 발행', '기간제 채용 공고'].map((t) => classify(t, muan)), ['support', 'events', 'safety', 'public', 'jobs']);
+});
+test('이미 모은 글도 규칙이 바뀌면 다시 분류하고, 담당자가 고친 글은 그대로 둔다', async () => {
+  const db = database(), off = { now: NOW, fetchImpl: async () => new Response('', { status: 503 }) };
+  await collectNews(db, off);
+  const add = (id, title, reviewer = '') => db.prepare("INSERT INTO local_news_items(id,link,source,source_name,category,title,published,state,origin,reviewer,created) VALUES(?,?,'market-event','무안군청','events',?,'2026-12-20','public','collect',?,'x')").bind(id, 'https://a.kr/' + id, title, reviewer).run();
+  await add('1', '전라남도 동부지역본부 - 직원안내 | |'); await add('2', '2026년 무안군 민생안정지원금 지급 공고'); await add('3', '무안군 민생안정지원금 신청 안내', 'boss');
+  await collectNews(db, off);
+  assert.deepEqual((await readNews(db)).items.map((x) => [x.title.slice(0, 5), x.category]).sort(), [['2026년', 'support'], ['무안군 민', 'events']]);
 });
 test('robots.txt가 막거나 확인되지 않으면 읽지 않는다', async () => {
   assert.equal(robotsAllows('User-agent: *\nDisallow: /feeds/', '/feeds/videos.xml?x=1'), false);
