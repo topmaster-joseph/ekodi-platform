@@ -17,10 +17,12 @@ query() {
     return 1
   fi
 }
-migrations=(supabase/migrations/20261228010000_bible_reading_progress.sql)
+migrations=(supabase/migrations/20261228010000_bible_reading_progress.sql supabase/migrations/20261229090000_bible_pace_plans.sql)
 { echo 'begin;'; cat "${migrations[@]}"; echo "notify pgrst, 'reload schema';"; echo 'commit;'; } > "$tmp/transaction.sql"
 query "$tmp/transaction.sql" false "$tmp/write.json"
-query scripts/sql/bible-reading-progress-postflight.sql true "$tmp/post.json"
-jq -c '.[0].result' "$tmp/post.json"
-jq -e 'length==1 and (.[0].result | all(.[]; .==true))' "$tmp/post.json" >/dev/null
+for postflight in scripts/sql/bible-reading-progress-postflight.sql scripts/sql/bible-pace-plans-postflight.sql; do
+  query "$postflight" true "$tmp/post.json"
+  jq -c '.[0].result' "$tmp/post.json"
+  jq -e 'length==1 and (.[0].result | all(.[]; .==true))' "$tmp/post.json" >/dev/null
+done
 echo 'Bible reading progress schema verified; no member rows written.'

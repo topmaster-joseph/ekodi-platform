@@ -652,7 +652,9 @@ const churchMemberRegistrySchemaTouched=changedFiles.some(file=>
 // EKODI-BIBLE-READING-PLAN-001 stage 2: member reading progress schema promotes through its own guarded lane.
 const bibleReadingSchemaTouched=changedFiles.some(file=>
   file==='supabase/migrations/20261228010000_bible_reading_progress.sql'||
+  file==='supabase/migrations/20261229090000_bible_pace_plans.sql'||
   file==='scripts/sql/bible-reading-progress-postflight.sql'||
+  file==='scripts/sql/bible-pace-plans-postflight.sql'||
   file==='scripts/deploy-bible-reading-schema.sh'||
   file==='test/bible-reading-progress-schema.test.mjs'||
   file==='.github/workflows/deploy-bible-reading-schema.yml'
