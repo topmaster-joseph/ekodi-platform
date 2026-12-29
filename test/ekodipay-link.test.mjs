@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import {
   parseWon, createLink, listLinks, closeLink, cancelLinkPayment, saveSettlement, reconcileLinkPayments, monthlySummary, monthKst, startCheckout, confirmLinkPayment, handleEkodiPayLink, linkState, sellerProfile, linkReadiness, LINK_BASE,
+  savePayer, cleanPayer, maskPayerName, renderPayPage,
 } from '../ekodipay-link.js';
 // operator-notify.js imports cloudflare:workers; its source allow-list and PII guard are checked from the file text.
 const notifySrc = readFileSync(new URL('../operator-notify.js', import.meta.url), 'utf8');
@@ -12,7 +13,8 @@ const PII = /(01[016789][-\s.]?\d{3,4}[-\s.]?\d{4})|([A-Za-z0-9._%+-]+@[A-Za-z0-
 
 const migration = readFileSync(new URL('../migrations/202612091800_ekodipay_links.sql', import.meta.url), 'utf8')
   + readFileSync(new URL('../migrations/202612120900_ekodipay_link_settings.sql', import.meta.url), 'utf8')
-  + readFileSync(new URL('../migrations/202612121100_ekodipay_link_goods.sql', import.meta.url), 'utf8');
+  + readFileSync(new URL('../migrations/202612121100_ekodipay_link_goods.sql', import.meta.url), 'utf8')
+  + readFileSync(new URL('../migrations/202612291200_ekodipay_link_payers.sql', import.meta.url), 'utf8');
 const ORIGIN = 'https://ekodi.kr';
 
 function createD1(sqlite) {
@@ -509,4 +511,42 @@ test('operator conveniences (EKODIPAY-LINK-011): unfinished checkout attempts pe
   assert.match(admin, /id="linkSearch"/); assert.match(admin, /id="linkFilter"/); assert.match(admin, /결제 미완료 시도 있음/);
   assert.match(admin, /다시 만들기/); assert.match(admin, /function reuse\(l\)/); assert.match(admin, /끝내지 못한 시도/);
   assert.doesNotMatch(admin, /f\.title\.value/, 'form.title is the attribute, not the input');
+});
+
+test('payer info (EKODIPAY-LINK-012): opt-in per link, required before confirm, shown only to the operator, masked in notices', async () => {
+  const { env, notices } = setup();
+  const plain = await makeLink(env, { maxUses: 0 });
+  assert.equal(plain.askPayer, false);
+  const link = await makeLink(env, { maxUses: 0, askPayer: true, title: '송년회 회비', amount: 20000 });
+  assert.equal(link.askPayer, true);
+  // 결제 화면: 정보 받는 링크에만 입력칸
+  assert.match(await (await renderPayPage(env, link.id)).text(), /id="payerName"[\s\S]*id="payerPhone"/);
+  assert.doesNotMatch(await (await renderPayPage(env, plain.id)).text(), /id="payerName"/);
+  // 입력값 검사
+  assert.equal(cleanPayer({ name: '', phone: '01012345678' }).error, '결제자 이름을 입력해 주세요.');
+  assert.ok(cleanPayer({ name: '홍길동', phone: '12-3' }).error);
+  assert.equal(cleanPayer({ name: '홍길동', phone: '010 1234 5678' }).phone, '010-1234-5678');
+  assert.equal(maskPayerName('홍길동'), '홍*동'); assert.equal(maskPayerName('김철'), '김*');
+  const { data } = await checkout(env, link.id);
+  // 정보 없이 승인 → 거절(청구 없음), 토스 호출 없음
+  const calls = [];
+  const miss = await confirmLinkPayment(env, { paymentKey: 'pk_live_payer01', orderId: data.orderId, amount: 20000 }, { toss: tossOk(calls) });
+  assert.equal(miss.ok, false); assert.equal(calls.length, 0);
+  const save = b => savePayer(env, req(`${LINK_BASE}/api/payer`, { method: 'POST', body: b, token: '' }));
+  assert.equal((await savePayer(env, req(`${LINK_BASE}/api/payer`, { method: 'POST', body: { orderId: data.orderId, name: 'x', phone: '01012345678' }, origin: 'https://evil.example' }))).status, 403);
+  assert.equal((await save({ orderId: data.orderId, name: '홍길동', phone: '123' })).status, 400);
+  assert.equal((await save({ orderId: (await checkout(env, plain.id)).data.orderId, name: '홍길동', phone: '01012345678' })).status, 400, 'plain links do not take payer info');
+  assert.equal((await save({ orderId: data.orderId, name: '홍길동', phone: '010-1234-5678', memo: '청년부' })).status, 200);
+  const r = await confirmLinkPayment(env, { paymentKey: 'pk_live_payer01', orderId: data.orderId, amount: 20000 }, { toss: tossOk(calls) });
+  assert.equal(r.ok, true); assert.equal(calls.length, 1);
+  assert.equal((await save({ orderId: data.orderId, name: '바꿈', phone: '01099998888' })).status, 409, 'cannot change after payment');
+  const n = notices.at(-1);
+  assert.ok(n.lines.some(l => l.includes('홍*동')));
+  assert.ok(![n.subject, ...n.lines].some(v => PII.test(v) || v.includes('홍길동')), 'no phone or full name in the notice');
+  const list = await (await listLinks(env, req(`${LINK_BASE}/api/links`), { fetcher: user('joseph@ekodi.kr') })).json();
+  const row = list.links.find(l => l.id === link.id);
+  assert.equal(row.askPayer, true);
+  assert.deepEqual(row.payments[0].payer, { name: '홍길동', phone: '010-1234-5678', memo: '청년부' });
+  assert.equal(list.links.find(l => l.id === plain.id).askPayer, false);
+  assert.equal((await handleEkodiPayLink(req(`${LINK_BASE}/api/payer`, { method: 'POST', body: { orderId: 'bad' }, token: '' }), env)).status, 400);
 });
