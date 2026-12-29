@@ -4,6 +4,7 @@
 import { fundTables, FUND_JOIN, FUND_OPEN, FUND_PERSON, FUND_ELIGIBLE, domainKey, readFunds, isFundAction, fundAction, refundCleanup } from './cgma-pass-funds.js';
 import { sponsorTables, isSponsorAction, sponsorAction, readSponsors, linkSponsor } from './cgma-pass-sponsors.js';
 import { pointTables, isPointAction, pointAction, readPoints, earn, reverse, checkUse, hold, confirmUse, undoUse } from './cgma-pass-points.js';
+import { rewardTables, isRewardAction, rewardAction, readRewards } from './news-rewards.js';
 export const passRoot = '/cgma/pass';
 // 확보만 하고 결제하지 않은 쿠폰을 다른 손님에게 돌려주기까지의 시간.
 export const HOLD_MS = 2 * 60 * 60 * 1000;
@@ -28,6 +29,7 @@ const tables = [
   ...fundTables,
   ...pointTables,
   ...sponsorTables,
+  ...rewardTables,
 ];
 const initialized = new WeakSet();
 export async function setup(db) {
@@ -87,6 +89,7 @@ export async function transact(db, user, b, now = Date.now()) {
   const list =
     'SELECT r.id,r.gross,r.method,r.state,r.created,r.updated,o.discount,o.title,s.name,s.id store,s.state shop_state,f.payer,fo.support,COALESCE((SELECT store_amt+cgma_amt FROM cp_point_holds WHERE order_id=r.id),0) points,COALESCE((SELECT cgma_amt FROM cp_point_holds WHERE order_id=r.id),0) points_cgma FROM cp_orders r JOIN cp_offers o ON r.offer=o.id JOIN cp_stores s ON s.id=o.store ' + FUND_JOIN;
   if (isPointAction(action)) return pointAction({ sql, one, check }, user, b, now);
+  if (isRewardAction(action)) return rewardAction({ db, sql, all, one, check, word }, user, b, now);
   if (isSponsorAction(action)) return sponsorAction({ sql, all, one, check, word, num }, user, b, now, id);
   if (isFundAction(action)) {
     const r = await fundAction({ db, sql, all, one, check, word, num }, user, b, now, id);
@@ -116,6 +119,7 @@ export async function transact(db, user, b, now = Date.now()) {
       ...(await readFunds(all, user, now)),
       ...(await readPoints(all, user, now)),
       ...(await readSponsors(all, user, now)),
+      ...(await readRewards(all, user, now)),
       shops: await all("SELECT id,name FROM cp_stores WHERE state='active' ORDER BY name"),
       stores: member ? await all('SELECT id,name,state FROM cp_stores WHERE owner=?', uid) : [],
       coupons: member
@@ -421,6 +425,17 @@ const clientScript = String.raw`(function client(){
     const where='<table><tr><td>모든 정회원 매장에서 <small>(상인회 적립)</small></td><td>'+digits(p.fromCgma)+'</td></tr>'+(p.storeWallets||[]).map(x=>'<tr><td>'+esc(x.name)+'에서만 <small>(매장 적립)</small></td><td>'+digits(x.amount)+'</td></tr>').join('')+'</table>';
     return card('<small>내 청계 적립금</small><strong>'+digits(p.balance)+'</strong>'+where+'<p><small>쿠폰을 쓸 때 결제액의 '+p.useCap+'%까지 함께 쓸 수 있습니다. 적립일로부터 1년 동안 쓸 수 있습니다.'+(p.expiring&&p.expiring.at-Date.now()<31*86400000?' <b>'+day(p.expiring.at)+'에 '+digits(p.expiring.amount)+'이 사라집니다.</b>':'')+'</small></p>'+(p.enabled?'<p><small>매장에서 수납 확인이 끝난 결제액의 상인회 '+p.cgmaRate+'% + 참여 매장이 정한 비율만큼 쌓입니다. 현금으로 바꿀 수 없습니다.</small></p>':'<p><small>지금은 새 적립을 쉬고 있습니다.</small></p>')+(rows?'<details><summary>적립 내역</summary><table>'+rows+'</table></details>':''));
   }
+  // 소식 등록 보상(2026-12-29): 코드 입력과 상인회 설정
+  function newsCard(){
+    const n=data.news;if(!n||(!n.enabled&&!n.mine.length))return '';
+    const rows=n.mine.map(x=>'<tr><td>'+day(x.paid)+'</td><td>'+digits(x.amount)+'</td></tr>').join('');
+    return card('<h2>소식 등록 보상</h2>'+(n.enabled?'<p><small>청계잇다에 등록한 일정이 보상 대상으로 공개되면 적립금 '+digits(n.amount)+'을 드립니다. 한 사람이 한 달에 '+n.person+'건까지 받습니다.</small></p><form id="newsReward"><label>보상 코드<input name="code" autocomplete="off" autocapitalize="characters" maxlength="20" placeholder="ABCDE-23456" required></label><button class="primary wide">적립금 받기</button></form>':'<p><small>지금은 새 보상을 쉬고 있습니다.</small></p>')+(rows?'<details><summary>받은 보상</summary><table>'+rows+'</table></details>':''));
+  }
+  function newsManageCard(){
+    const n=data.news;if(!n||!data.manager)return '';
+    const box=(name,label,v,max)=>'<label>'+label+'<input name="'+name+'" type="number" inputmode="numeric" min="1" max="'+max+'" value="'+v+'" required></label>';
+    return '<h2>소식 등록 보상</h2>'+card('<p><small>청계잇다에 행사 7일 전까지 등록되고, 담당자가 보상 대상으로 공개한 일정에 상인회 적립금을 드립니다. 손님이 적립금을 쓴 매장에 상인회가 그 금액을 정산합니다. 임원회 의결 뒤에 켜 주세요.</small></p><form id="newsProgram"><p><label><input type="checkbox" name="enabled" value="1" '+(n.enabled?'checked':'')+'><b>보상 켜기</b></label></p>'+box('amount','건당 적립금 (원)',n.amount,10000)+box('person','1인 월 건수',n.person,30)+box('budget','월 총액 (원)',n.budget,1000000)+'<button class="primary wide">저장</button></form><p><small>받기를 기다리는 보상 '+(n.ready||0)+'건</small></p>'+((n.months||[]).length?'<table><tr><th>월</th><th>건수</th><th>금액</th></tr>'+n.months.map(x=>'<tr><td>'+esc(x.month)+'</td><td>'+x.n+'</td><td>'+digits(x.amount)+'</td></tr>').join('')+'</table>':''),n.enabled?'':'need');
+  }
   function pointsStoreCard(){
     const p=data.points,st=p&&p.stores.find(x=>x.id===own);if(!p||!st)return '';
     const cur=st.rate==null?null:st.rate,sel=cur==null?p.storeDefault:cur;
@@ -558,7 +573,7 @@ const clientScript = String.raw`(function client(){
   }
   function manageView(){
     const f=data.funds,ledger=data.ledger,todo=ledger.filter(t=>['open','confirmed','dispute'].includes(t.state)),past=ledger.filter(t=>!todo.includes(t));
-    let out='<h1>지원 쿠폰 · 정산</h1><p><small>청계패스는 돈을 맡지 않습니다. 부담 주체가 매장에 직접 지급하고, 여기에는 지급 사실만 기록합니다.</small></p>'+pointsManageCard();
+    let out='<h1>지원 쿠폰 · 정산</h1><p><small>청계패스는 돈을 맡지 않습니다. 부담 주체가 매장에 직접 지급하고, 여기에는 지급 사실만 기록합니다.</small></p>'+pointsManageCard()+newsManageCard();
     out+='<h2>처리할 정산서 '+(todo.length?todo.length+'건':'')+'</h2>'+(todo.map(t=>bill(t,true)).join('')||card('처리할 정산서가 없습니다.'));
     if(data.manager){const s=data.sponsors,todo=s.filter(x=>['new','talking'].includes(x.state)),rest=s.filter(x=>!todo.includes(x));out+='<h2>예산 참여 신청 '+(todo.length?todo.length+'건':'')+'</h2>'+(todo.map(sponsorCard).join('')||card('검토할 신청이 없습니다.<br><a href="/cgpass/sponsor">공개 제안서 보기</a>'))+(rest.length?'<details><summary>지난 신청 '+rest.length+'건</summary>'+rest.map(sponsorCard).join('')+'</details>':'')}
     out+='<h2>지원사업</h2>'+(f.map(fundCard).join('')||card('등록한 지원사업이 없습니다.'));
@@ -597,7 +612,7 @@ const clientScript = String.raw`(function client(){
       main.innerHTML='<h1>우리 동네 매장 할인</h1><p>쿠폰을 고르고 매장에서 바로 결제하세요.</p>'+shopSelect(open?.shops||[])+(rows.map(o=>card(offerText(o)+'<a class="go" href="'+loginTarget()+'">로그인하고 쓰기</a>','offer')).join('')||card(!open?'쿠폰을 불러오는 중입니다.':open.failed?'쿠폰을 불러오지 못했습니다. 잠시 후 다시 열어 주세요.':'지금 쓸 수 있는 쿠폰이 없습니다.'))+(rows.length?'':card(login));return;
     }
     const {offers,shops,purchases}=data;
-    if(tab==='내역'){const live=purchases.filter(o=>waiting.includes(o.state)),past=purchases.filter(o=>!waiting.includes(o.state));main.innerHTML='<h1>내 이용내역</h1>'+pointsCard()+(live.map(ticket).join('')+past.map(history).join('')||card('아직 이용내역이 없습니다.'));return}
+    if(tab==='내역'){const live=purchases.filter(o=>waiting.includes(o.state)),past=purchases.filter(o=>!waiting.includes(o.state));main.innerHTML='<h1>내 이용내역</h1>'+pointsCard()+newsCard()+(live.map(ticket).join('')+past.map(history).join('')||card('아직 이용내역이 없습니다.'));return}
     if(tab==='쿠폰'){
       const live=purchases.filter(o=>waiting.includes(o.state)),held=live.some(o=>o.state==='held');
       const rows=offers.slice().sort((a,b)=>b.discount-a.discount).filter(o=>(!shop||o.store===shop)&&!o.used&&!o.mine&&o.taken<o.stock);
@@ -617,7 +632,7 @@ const clientScript = String.raw`(function client(){
       if(first&&!data.manager&&!data.member&&data.funds.length&&tab==='쿠폰'&&!shop)tab='관리';
       const n=data.sales.filter(o=>waiting.includes(o.state)).length;if(n>seen&&quiet&&navigator.vibrate)navigator.vibrate(200);seen=n;
       if(action==='reserve'){tab='쿠폰';scrollTo(0,0)}
-      render();msg.textContent=action==='read'?'':({reserve:'쿠폰을 잡았습니다. 직원에게 화면을 보여 주세요.',complete:'수납을 확인했습니다.',publish:'쿠폰을 발행했습니다. 계산대 QR을 확인하세요.',apply:'신청했습니다. 상인회 확인 후 쿠폰을 낼 수 있습니다.',join:'참여했습니다. 손님에게 지원 쿠폰이 보입니다.',fund:'저장했습니다. 지급시기와 증빙방식이 정해지면 시작할 수 있습니다.',fund_terms:'지급시기와 증빙방식을 확정했습니다.',fund_note:'상인회에 요청을 남겼습니다.',fund_start:'사업을 시작했습니다. 매장이 참여하면 쿠폰이 나갑니다.',redeem:'대상을 확인했습니다. 이제 쿠폰을 쓸 수 있습니다.',sponsor:'신청을 받았습니다. 상인회가 검토한 뒤 이 화면에 답변을 남깁니다.',sponsor_cancel:'신청을 거두고 내용을 지웠습니다.',settle:'정산서를 만들었습니다. 매장이 금액을 확인할 수 있습니다.',pay:'지급 사실을 기록했습니다.'})[action]||'처리했습니다.';
+      render();msg.textContent=action==='read'?'':({reserve:'쿠폰을 잡았습니다. 직원에게 화면을 보여 주세요.',complete:'수납을 확인했습니다.',publish:'쿠폰을 발행했습니다. 계산대 QR을 확인하세요.',apply:'신청했습니다. 상인회 확인 후 쿠폰을 낼 수 있습니다.',join:'참여했습니다. 손님에게 지원 쿠폰이 보입니다.',fund:'저장했습니다. 지급시기와 증빙방식이 정해지면 시작할 수 있습니다.',fund_terms:'지급시기와 증빙방식을 확정했습니다.',fund_note:'상인회에 요청을 남겼습니다.',fund_start:'사업을 시작했습니다. 매장이 참여하면 쿠폰이 나갑니다.',news_reward:'적립금을 받았습니다. 쿠폰을 쓸 때 함께 쓸 수 있습니다.',redeem:'대상을 확인했습니다. 이제 쿠폰을 쓸 수 있습니다.',sponsor:'신청을 받았습니다. 상인회가 검토한 뒤 이 화면에 답변을 남깁니다.',sponsor_cancel:'신청을 거두고 내용을 지웠습니다.',settle:'정산서를 만들었습니다. 매장이 금액을 확인할 수 있습니다.',pay:'지급 사실을 기록했습니다.'})[action]||'처리했습니다.';
     }catch(e){if(!quiet)msg.textContent=e.message}
     finally{busy=false}
   }
@@ -641,6 +656,8 @@ const clientScript = String.raw`(function client(){
     }
     if(e.target.id==='sponsor'){run('sponsor',{...f,agree:true});return}
     if(e.target.id==='redeem'){run('redeem',{code:f.code});return}
+    if(e.target.id==='newsReward'){run('news_reward',{code:f.code});return}
+    if(e.target.id==='newsProgram'){const on=f.enabled==='1',a=Number(f.amount),p=Number(f.person),t=Number(f.budget);if(confirm('소식 등록 보상 '+(on?'켜기':'끄기')+'\n건당 '+digits(a)+' · 1인 월 '+p+'건 · 월 총액 '+digits(t)+'\n적립금이 쓰이면 상인회가 매장에 정산할 비용입니다. 저장할까요?'))run('news_program',{enabled:on,amount:a,person:p,budget:t,verified:true});return}
     if(e.target.id==='pointsStore'){const r=Number(f.rate);if(confirm('우리 매장 부담 '+r+'%\n수납 확인한 결제액의 '+r+'%가 손님 적립금으로 기록됩니다. 저장할까요?'))run('points_store',{store:own,rate:r});return}
     if(e.target.id==='pointsProgram'){const on=f.enabled==='1',c=Number(f.cgma_rate),d=Number(f.store_default);if(confirm('적립 '+(on?'켜기':'끄기')+'\n상인회 부담 '+c+'% · 매장 권장 '+d+'%\n상인회 부담분은 적립금이 쓰일 때 상인회가 매장에 정산할 비용입니다. 저장할까요?'))run('points_program',{enabled:on,cgma_rate:c,store_default:d,verified:true});return}
     if(e.target.className==='terms'){
