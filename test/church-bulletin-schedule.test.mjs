@@ -31,6 +31,10 @@ test('year rollover, today lines and private lines',()=>{
   assert.deepEqual([e.time,e.title,e.venue],['14:30','신년 세미나','목포 평화광장']);
   assert.deepEqual(bulletinScheduleItems('2027-01-03',['1월 9일까지 수련회 신청을 받습니다.','2월 30일 행사가 있습니다.']),[]);
 });
+test('2027-01-10 union worship carries the confirmed time and place',()=>{
+  const [e]=bulletinScheduleItems('2027-01-03',['1월 10일(주일) 오전 11시, 엘림전원교회와 연합예배를 드립니다(장소: 엘림전원교회).']);
+  assert.deepEqual([e.date,e.time,e.title,e.venue],['2027-01-10','11:00','엘림전원교회 연합예배','엘림전원교회']);
+});
 test('newest bulletin wins, existing items are not repeated, union Sunday replaces regular worship',()=>{
   const base=[...churchSundayWorshipEvents('2026-12-29'),{source:'ekodichurch',date:'2026-12-31',time:'23:00',title:'송구영신모임 안내',kind:'official-post'}];
   const out=mergeBulletinSchedule(base,[{service_date:'2026-12-27',announce:dec27},{service_date:'2027-01-03',announce:jan3}],'2026-12-29');
