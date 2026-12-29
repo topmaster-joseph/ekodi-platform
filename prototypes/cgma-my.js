@@ -35,6 +35,8 @@ const NEWSLETTER=Object.freeze({manage:{key:'sosik-admin',label:'소식지 관�
 const SITE_SETTINGS=Object.freeze({key:'site-services',label:'서비스 설정',href:'/cgma/admin/services'});
 // 2026-12-20 회장 지시: 관리자 화면(/cgma/admin)에만 있던 「관리자·권한」도 사이트관리 「사이트 운영」 줄로 모은다.
 const SITE_MEMBERS=Object.freeze({key:'site-members',label:'관리자 · 권한',href:'/cgma/admin/members'});
+// 2026-12-29 회장 지시: 계정 줄의 흐린 「청계패스」 링크를 마이페이지 옆 진한 탭으로. 쿠폰은 누구나 쓰므로 정회원이 아니어도 잠그지 않는다.
+const PASS_GROUP=Object.freeze({id:'pass',label:'청계패스',items:Object.freeze([{key:'my-pass',label:'청계패스',localPanel:'pass',always:true}])});
 const MINUTES_ADMIN=Object.freeze({key:'minutes-admin',label:'회의록 작성 · 승인',localPanel:'minutes-admin',href:'/cgma/my/?tab=minutes-admin'});
 // 2026-12-23 회장 지시: 임원은 사이트관리 「문서 검토」에서 공유된 문서 자체를 열어 보고 확인·검토 의견을 남긴다(서버 cgma-library 가 임원 여부를 다시 확인).
 const DOC_REVIEW=Object.freeze({key:'doc-review',label:'공유 문서 확인·검토',localPanel:'doc-review',href:'/cgma/my/#doc-review'});
@@ -47,7 +49,7 @@ const PLATFORM_ORIGIN='https://ekodi.kr';
 export function linkHref(href,host=location.hostname){return host==='cgma.or.kr'&&href.startsWith('/cgma/')?href.slice(5):href}
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
-let items=[],current='',section='my',sections={my:[],store:[],site:[]};
+let items=[],current='',section='my',sections={my:[],pass:[],store:[],site:[]};
 // 회원상태(서버 cgma-member-status): 정회원이 아니면 마이페이지의 다른 탭은 잠근다(서버도 각 화면에서 다시 확인한다).
 // 상태를 확인하지 못한 때(네트워크 등)는 잠그지 않는다 — 각 화면의 서버 권한 확인이 그대로 지킨다.
 let memberState=null,lockedFrom='';
@@ -74,7 +76,7 @@ async function consumeHandoff(){
 function show(id){for(const x of ['loading','login','home','error'])$(x).hidden=x!==id}
 // cgma.or.kr 에서는 상인회 회원 화면이 그 도메인 바로 아래(/member/)에 있으므로 프록시를 거치지 않고 직접 연다.
 function embedSrc(href){const u=new URL(href,location.origin);if(u.pathname.startsWith('/cgma/admin/'))u.searchParams.set('embed','my');if(location.hostname==='cgma.or.kr'&&u.pathname.startsWith('/cgma/member/'))u.pathname=u.pathname.slice(5);return u.pathname+u.search+u.hash}
-function sectionOf(key){for(const name of ['site','store'])if(sections[name].some(g=>g.items.some(i=>i.key===key)))return name;return 'my'}
+function sectionOf(key){for(const name of ['site','store','pass'])if(sections[name].some(g=>g.items.some(i=>i.key===key)))return name;return 'my'}
 function syncTopTabs(){for(const b of document.querySelectorAll('.my-top-tab[data-section]')){const on=b.dataset.section===section;b.setAttribute('aria-selected',String(on));if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}}
 // 2026-12-23 회장 지시: 사이트관리는 분류 이름을 먼저 보이고, 분류를 누르면 그 세부 탭이, 세부 탭을 누르면 내용이 아래에 열린다.
 function drawSubTabs(){
@@ -215,6 +217,7 @@ function showLocalPanel(kind,box){
   if(kind==='minutes')return memberMinutes(params.get('minutes')||'').then(node=>{done(node);node.querySelector?.('.my-min-item[open]')?.scrollIntoView?.({block:'nearest'})},error=>done(el('p',{class:'my-min-empty',text:error.status===403?'회의록은 청계면상인회 정회원만 볼 수 있습니다.':'회의록을 불러오지 못했습니다. '+error.message})));
   if(kind==='minutes-admin')return officerMinutes(box,run,params.get('minutes')||'');
   if(kind==='chair-proposals')return chairProposals(box,run);
+  if(kind==='pass')return done(passPanel());
   if(kind==='store')return storePanel(box,run);
   if(kind==='library')return memberLibrary().then(done,error=>done(el('p',{class:'my-min-empty',text:'자료실을 불러오지 못했습니다. '+error.message})));
   if(kind==='doc-review')return officerDocReview(box,run);
@@ -342,7 +345,7 @@ async function storePanel(box,run){
   const group=sections.store[0];
   if(group.items[0]?.key==='my-store'){
     group.items=storeTabs(d.stores);
-    items=[...sections.my,...sections.store,...sections.site].flatMap(g=>g.items);
+    items=[...sections.my,...sections.pass,...sections.store,...sections.site].flatMap(g=>g.items);
   }
   const item=group.items.find(i=>i.key===current);
   if(!item){const pick=group.items.find(i=>i.key===wantedStore)||group.items[0];wantedStore='';select(pick.key);return}
@@ -358,6 +361,8 @@ export function visibleServices(services,me){
 // 마케팅AI를 열 때 볼 탭을 같은 브라우저에 잠깐 남긴다(마케팅AI가 10분 안에 한 번 읽고 지운다).
 export const MARKETING_TAB_KEY='ekodi-marketing-open-tab';
 function marketingLink(st,tab,text){return el('a',{class:'my-lib-link',href:storeAiUrl(st.id),target:'_blank',rel:'noopener',text,onclick:()=>{try{localStorage.setItem(MARKETING_TAB_KEY,JSON.stringify({tab,at:Date.now()}))}catch{}}})}
+export const PASS_MENU=Object.freeze([['쿠폰 고르기','/cgma/my/pass','청계 상권에서 쓸 쿠폰을 고릅니다'],['내 쿠폰','/cgma/my/pass/my','잡아 둔 쿠폰과 쓴 내역을 봅니다'],['내 매장 · 판매 확인','/cgma/my/sales','매장 연결, 쿠폰 발행, 결제 확인']]);
+function passPanel(){return el('div',{class:'my-min'},el('h2',{text:'청계패스'}),el('nav',{class:'my-pass-menu','aria-label':'청계패스 메뉴'},...PASS_MENU.map(([label,href,note])=>el('a',{href},el('span',{},el('b',{text:label}),el('small',{text:note})),el('i',{'aria-hidden':'true',text:'›'})))))}
 // 무료 버전은 정회원 누구나 쓰게 하되 지금은 시범 가게만 연다(2026-12-29 회장 지시). 어느 가게가 열렸는지는 서버(cgma-my-store-api)가 정한다.
 function storeSoon(name=''){return el('div',{class:'my-min my-store'},el('section',{class:'my-min-card'},
   el('div',{class:'my-min-head'},el('h2',{text:name||'내 가게AI'}),el('span',{class:'my-badge',text:'준비 중'})),
@@ -982,7 +987,7 @@ export function menuGroups(data){
   const list=found.filter(i=>{const r=route(i);if(seen.has(r))return false;seen.add(r);return true});
   const known=new Set(SITE_CATEGORIES.flatMap(c=>c.keys));
   const site=SITE_CATEGORIES.map(c=>({id:c.id,label:c.label,items:[...c.keys.map(k=>list.find(i=>i.key===k)).filter(Boolean),...(c.id==='site-manage'?list.filter(i=>!known.has(i.key)):[])]})).filter(g=>g.items.length);
-  return {my:[{...MY_GROUP,items:[...MY_GROUP.items]}],store:[{...STORE_GROUP,items:[...STORE_GROUP.items]}],site};
+  return {my:[{...MY_GROUP,items:[...MY_GROUP.items]}],pass:[{...PASS_GROUP,items:[...PASS_GROUP.items]}],store:[{...STORE_GROUP,items:[...STORE_GROUP.items]}],site};
 }
 export function initialTab(query,groups){
   const tab=query.get('tab');
@@ -1001,7 +1006,7 @@ function pinTopTabs(){const head=document.querySelector('header.cgma-shared-head
   const set=()=>{const pos=getComputedStyle(head).position;document.documentElement.style.setProperty('--cgma-my-head',`${pos==='sticky'||pos==='fixed'?Math.ceil(head.getBoundingClientRect().height):0}px`)};
   set();try{new ResizeObserver(set).observe(head)}catch{}addEventListener('resize',set,{passive:true})}
 function render(data,user){
-  const menu=data.memberMenu||{};sections=menuGroups(data);items=[...sections.my,...sections.store,...sections.site].flatMap(g=>g.items);
+  const menu=data.memberMenu||{};sections=menuGroups(data);items=[...sections.my,...sections.pass,...sections.store,...sections.site].flatMap(g=>g.items);
   const role=data.platformAdmin?'최고관리자':(menu.role&&ROLE[menu.role]?ROLE[menu.role]:'회원');
   $('whoName').textContent=user?.email||'';$('whoRole').textContent='· '+role;
   const top=$('topTabs');top.replaceChildren();
@@ -1009,6 +1014,7 @@ function render(data,user){
   // 2026-12-19 회장 요청: 마이페이지 버튼에는 등급(최고관리자 등) 문구를 붙이지 않는다(등급은 위 계정 줄에 보인다).
   // 2026-12-23 회장 지시: 탭 이름 「내 가게AI」, 같은 말을 되풀이하는 세부 탭·제목은 두지 않는다.
   tab('my','마이페이지');
+  tab('pass','청계패스');
   tab('store','내 가게AI');
   if(sections.site.length)tab('site','사이트관리');
   if(data.platformAdmin){const a=document.createElement('a');a.className='my-top-tab my-top-link';a.textContent='플랫폼관리 ↗';a.href=platformAdminUrl(menu.platformAdminHref);a.target='_blank';a.rel='noopener';a.setAttribute('aria-label','플랫폼관리 (새 창)');top.appendChild(a)}
@@ -1017,6 +1023,7 @@ function render(data,user){
   const asked=initialTab(params,sections),wanted=MY_ALIASES[asked]||asked;
   if(wanted&&items.some(i=>i.key===wanted))select(wanted,{push:true});
   else if(wanted==='site'||wanted==='admin'||params.get('section')==='site')selectSection('site',{push:true});
+  else if(wanted==='pass'||params.get('section')==='pass')selectSection('pass',{push:true});
   else if(wanted==='store'||wanted?.startsWith('store-')||params.get('section')==='store'){wantedStore=wanted||'';selectSection('store',{push:true})}
   else selectSection('my',{push:false});
 }
