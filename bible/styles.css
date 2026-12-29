@@ -31,3 +31,4 @@
 #view-conversation .chat{min-height:0;max-height:none;overflow:visible;padding:14px}
 #authButton[hidden]{display:none}.talk-verses p{margin:0!important}.talk-starters button{font-size:.88rem}
 @media(max-width:760px){.hero,.tabs{position:static}#view-conversation .section-head{flex-direction:row;align-items:center;margin-bottom:8px}#view-conversation .section-head h2{font-size:1.2rem}.today-word{padding:14px}.talk-verses{max-height:38vh}}
+.empty:empty{display:none}
