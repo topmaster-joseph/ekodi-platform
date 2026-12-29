@@ -52,6 +52,8 @@ test('full buyer view is audited; retry only for failed supply orders', async ()
   const retry = await handleOrderOpsRequest(req('/api/internal/operations/orders/ord_a/retry-supply', 'POST'), env);
   assert.equal(retry.status, 202);
   assert.match(db.prepare("SELECT last_error FROM supplier_orders WHERE id='so1'").get().last_error, /^EMONEY_SHORT/);
+  db.prepare("UPDATE orders SET status='refunded' WHERE id='ord_a'").run();
+  assert.equal((await handleOrderOpsRequest(req('/api/internal/operations/orders/ord_a/retry-supply', 'POST'), env)).status, 409);
   db.prepare("UPDATE supplier_orders SET status='unknown'").run();
   assert.equal((await handleOrderOpsRequest(req('/api/internal/operations/orders/ord_a/retry-supply', 'POST'), env)).status, 409);
 });
