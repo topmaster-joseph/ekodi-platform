@@ -4,7 +4,7 @@ import { TURN_MAX_HOLDER_CHECKS, holdsTurn, olderThan, orchestratorQueue, requir
 import { lanesForChangedFiles } from './lib/worker-bundle-graph.mjs';
 import { requiresHumanAuthorSchemaRelease, requiresCreatorAuthorRelease, releaseSpecForHumanAuthorSchema, releaseSpecForCreatorAuthor } from './lib/human-author-release-lane.mjs';
 import { unapprovedReleaseRunIds, staleParkedReleaseRunIds } from './lib/converge-unapproved-runs.mjs';
-import { completePullFiles } from './lib/list-all-pull-files.mjs';
+import { completePullFiles, landedSquashCommit } from './lib/list-all-pull-files.mjs';
 import { listAllCheckRuns } from './lib/list-all-check-runs.mjs';
 import { fileURLToPath } from 'node:url';
 import { readFileSync as readConstitutionFile } from 'node:fs';
@@ -316,11 +316,25 @@ if(pr.draft===true){console.log('[EKODI][ORCH-AUTO-MERGE] draft PR; unpublished 
 const filesLookup=await api('/pulls/'+pr.number+'/files?per_page=100');
 if(!filesLookup.r.ok)fail('PR file lookup failed '+filesLookup.r.status);
 // Every changed file, not the first 100 (PR-FILES-PAGINATION-001): deploy lanes and protected paths depend on it.
-const changedFiles=(await completePullFiles(filesLookup.data,async more=>{
+let changedFiles=(await completePullFiles(filesLookup.data,async more=>{
   const page=await api('/pulls/'+pr.number+'/files?per_page=100'+more);
   if(!page.r.ok)fail('PR file lookup failed '+page.r.status);
   return page.data;
 })).map(file=>String(file.filename||''));
+// EMPTY-DIFF-LANDED-001 (#13815, 2026-12-29): a squash merge can land while GitHub still reports the PR
+// open. The next run then sees an empty diff and would merge it without dispatching a single deploy lane.
+// Take the file list from the squash commit that already landed on main, so its lanes still run.
+if(!changedFiles.length){
+  const recent=await api('/commits?sha=main&per_page=30&since='+encodeURIComponent(pr.created_at));
+  if(!recent.r.ok)fail('empty PR diff: landed commit lookup failed '+recent.r.status);
+  const landed=landedSquashCommit(recent.data,pr);
+  if(landed){
+    const detail=await api('/commits/'+landed.sha);
+    if(!detail.r.ok)fail('empty PR diff: landed commit read failed '+detail.r.status);
+    changedFiles=(detail.data?.files||[]).map(file=>String(file.filename||''));
+    console.log(JSON.stringify({ok:true,action:'empty-diff-already-landed',pr:pr.number,landedSha:landed.sha,files:changedFiles.length}));
+  }
+}
 // CONSTITUTION-RELEASE-GATE-001: protected constitution/policy changes converge only
 // when release provenance recovery verified the source PR's exact-SHA `constitution`
 // check and carried the owner approval label onto this orchestrator PR.
