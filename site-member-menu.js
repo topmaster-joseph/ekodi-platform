@@ -390,6 +390,8 @@ export function siteAdminHubMenuForSite(subject, { role = '', platformAdmin = fa
   if (mall || store) {
     const items = (mall ? MALL_MY_ITEMS : key === 'pizzamaru' ? PIZZAMARU_MY_ITEMS : key === 'bbqcg' ? STORE_STAFF_MY_ITEMS : STORE_MY_ITEMS).filter(i => capable(effectiveRole, i.capability))
       .map(i => ({ key: i.key, label: i.label, href: base + '/' + i.key + '?embed=my', top: false }));
+    // EKODI-MALL-ORDER-OPS-MANUAL-RETRY-001 (2026-12-30): 주문·발주 관리는 별도 화면(프레임 금지)이라 현재 창에서 연다. 최종 권한은 몰 API가 확인한다.
+    if (mall && platformAdmin) items.splice(1, 0, { key: 'order-ops', label: '주문 · 발주', href: '/ekodimall/order-ops', top: true });
     if (items.length) return Object.freeze({ version: SITE_MYPAGE_VERSION, subject: key, label, role: effectiveRole,
       commonHref: null, groups: [{ id: mall ? 'mall' : 'store', label: mall ? '몰 관리' : '매장관리', items }, ...newsletterGroups(subject, effectiveRole, platformAdmin)] });
   }
