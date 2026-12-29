@@ -327,6 +327,7 @@ const BBQCG_MY_GROUPS = Object.freeze([
   { id: 'menu', label: '메뉴', items: [ws('menu', '메뉴 · 가격', 'catalog')] },
   { id: 'marketing', label: '마케팅 AI', items: [ws('marketing', '이번 주 홍보', 'marketing'), ws('publishing', '채널관리', 'marketing')] },
   { id: 'staff', label: '직원 · 급여', items: [ws('staff', '직원 · 급여', 'access')] },
+  { id: 'tax-filing', label: '세금신고', items: [ws('tax-filing', '세금신고', 'access')] },
   { id: 'work', label: '매장업무', items: [ws('work', '매장업무', 'operations')] },
   { id: 'settings', label: '설정', items: [ws('site', '매장 정보', 'site'), ws('members', '사용자 · 권한', 'access')] }
 ]);

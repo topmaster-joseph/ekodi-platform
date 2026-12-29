@@ -40,14 +40,17 @@ test('period, weekend deadlines, file kinds and resident numbers', () => {
 });
 
 test('Jadam and Pizzamaru share one box; EKODIBIZ is separate and never crosses', async () => {
-  assert.equal(taxFilingSet('jadam'), taxFilingSet('pizzamaru')); assert.notEqual(taxFilingSet('ekodibiz'), taxFilingSet('pizzamaru')); assert.equal(taxFilingSet('bbqcg'), null); assert.equal(taxFilingSet('constructor'), null);
+  assert.equal(taxFilingSet('jadam'), taxFilingSet('pizzamaru')); assert.notEqual(taxFilingSet('ekodibiz'), taxFilingSet('pizzamaru')); assert.equal(taxFilingSet('constructor'), null);
   const { env } = world(); const biz = allow('ekodi-biz');
   const { id } = await (await upload(env, 'jadam', 'pos', '자담 포스.pdf', PDF)).json();
   const pizza = await (await call(env, '/pizzamaru?period=2026-2')).json();
   assert.equal(pizza.slots.find((s) => s.key === 'pos').files[0].id, id); assert.equal(pizza.ready, 1);
   assert.equal((await (await call(env, '/ekodibiz?period=2026-2', {}, biz)).json()).fileCount, 0);
   assert.equal((await call(env, `/ekodibiz/files/${id}`, {}, biz)).status, 404);
-  assert.equal((await call(env, '/pizzamaru', {}, biz)).status, 403); assert.equal((await call(env, '/pizzamaru', {}, deny)).status, 401); assert.equal((await call(env, '/bbqcg')).status, 404);
+  assert.equal((await call(env, '/pizzamaru', {}, biz)).status, 403); assert.equal((await call(env, '/pizzamaru', {}, deny)).status, 401); assert.equal((await call(env, '/yogurt')).status, 404);
+  const bbq = allow('bbqcg'); assert.notEqual(taxFilingSet('bbqcg'), taxFilingSet('pizzamaru'));
+  assert.equal((await (await call(env, '/bbqcg?period=2026-2', {}, bbq)).json()).fileCount, 0); assert.equal((await call(env, `/bbqcg/files/${id}`, {}, bbq)).status, 404);
+  assert.equal((await call(env, '/bbqcg')).status, 403); assert.equal((await call(env, '/pizzamaru', {}, bbq)).status, 403);
   const file = await call(env, `/pizzamaru/files/${id}`); assert.deepEqual(new Uint8Array(await file.arrayBuffer()), PDF); assert.match(file.headers.get('content-disposition'), /^attachment/);
 });
 
@@ -98,7 +101,7 @@ test('the tab is in both site menus for managers only, and the screens load the 
   const keys = (key, root, role) => (siteAdminHubMenuForSite(key, { role, canManage: true, adminRoot: root, workspaceAdmin: key === 'ekodi-biz' })?.groups || []).flatMap((g) => g.items);
   assert.equal(keys('pizzamaru', '/pizzamaru/admin', 'tenant_admin').find((i) => i.key === 'tax-filing').href, '/pizzamaru/admin/tax-filing?embed=my');
   assert.equal(keys('ekodi-biz', '/ekodibiz/admin', 'tenant_admin').find((i) => i.key === 'tax-filing').href, '/ekodibiz/admin/tax-filing?embed=my');
-  assert.ok(!keys('bbqcg', '/bbqcg/admin', 'tenant_admin').some((i) => i.key === 'tax-filing')); assert.ok(!keys('pizzamaru', '/pizzamaru/admin', 'store_staff').some((i) => i.key === 'tax-filing'));
+  assert.equal(keys('bbqcg', '/bbqcg/admin', 'tenant_admin').find((i) => i.key === 'tax-filing').href, '/bbqcg/admin/tax-filing?embed=my'); assert.ok(!keys('bbqcg', '/bbqcg/admin', 'store_staff').some((i) => i.key === 'tax-filing')); assert.ok(!keys('yogurt', '/yogurt/admin', 'tenant_admin').some((i) => i.key === 'tax-filing')); assert.ok(!keys('pizzamaru', '/pizzamaru/admin', 'store_staff').some((i) => i.key === 'tax-filing'));
   assert.equal(storeAdminCanAccess('store_staff', 'tax-filing'), false); assert.equal(storeAdminCanAccess('tenant_admin', 'tax-filing'), true);
   new Function('return async()=>{' + (await storeAdminScript().text()) + '}');
   assert.match(await storeAdminPage({ slug: 'jadam', name: '자담', pathname: '/jadam/admin/tax-filing' }).text(), /세금신고/);
