@@ -166,22 +166,26 @@ export async function createLink(env, request, { fetcher = fetch, now = new Date
   if (!Number.isInteger(amount) || amount < MIN_AMOUNT || amount > MAX_AMOUNT) return json({ error: `금액은 ${won(MIN_AMOUNT)} 이상 ${won(MAX_AMOUNT)} 이하로 입력하세요.` }, 400);
   if (![0, 1].includes(maxUses)) return json({ error: '사용 횟수를 확인하세요.' }, 400);
   if (!Number.isInteger(days) || days < 1 || days > 365) return json({ error: '유효기간은 1~365일입니다.' }, 400);
+  const askPayer = b.askPayer === true || b.askPayer === 1 || b.askPayer === '1';
   const id = randomId(22), ts = now.toISOString();
   const expires = new Date(now.getTime() + days * 86400e3).toISOString();
   await env.DB.prepare('INSERT INTO ekodipay_links(id,site,goods,profile,title,description,amount,max_uses,paid_count,status,expires_at,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,0,?,?,?,?,?)')
     .bind(id, site, goods, profile.id, title, description, amount, maxUses, 'active', expires, who.data.email, ts, ts).run();
-  await audit(env, id, `operator:${who.data.email}`, 'link.created', { site, goods, amount, maxUses, days });
-  return json({ link: { id, url: linkUrl(id), site, goods, title, description, amount, maxUses, paidCount: 0, status: 'active', expiresAt: expires, createdAt: ts } }, 201);
+  if (askPayer) await env.DB.prepare('INSERT INTO ekodipay_link_options(link_id,ask_payer,created_at) VALUES(?,1,?)').bind(id, ts).run();
+  await audit(env, id, `operator:${who.data.email}`, 'link.created', { site, goods, amount, maxUses, days, askPayer });
+  return json({ link: { id, url: linkUrl(id), site, goods, title, description, amount, maxUses, askPayer, paidCount: 0, status: 'active', expiresAt: expires, createdAt: ts } }, 201);
 }
 
 export async function listLinks(env, request, { fetcher = fetch, now = new Date() } = {}) {
   const who = await linkOperator(request, env, fetcher);
   if (!who.data) return json({ error: who.error }, who.status);
   const rows = (await env.DB.prepare('SELECT * FROM ekodipay_links ORDER BY created_at DESC LIMIT 200').all()).results || [];
-  const pays = (await env.DB.prepare(`SELECT p.link_id, p.id, p.amount, p.status, p.payment_method, p.approved_at, p.receipt_url, p.updated_at, l.site AS link_site FROM ekodipay_link_payments p JOIN ekodipay_links l ON l.id=p.link_id WHERE p.status IN ('paid','canceled') ORDER BY p.approved_at DESC LIMIT 2000`).all()).results || [];
+  const pays = (await env.DB.prepare(`SELECT p.link_id, p.id, p.amount, p.status, p.payment_method, p.approved_at, p.receipt_url, p.updated_at, l.site AS link_site, y.name AS payer_name, y.phone AS payer_phone, y.memo AS payer_memo FROM ekodipay_link_payments p JOIN ekodipay_links l ON l.id=p.link_id LEFT JOIN ekodipay_link_payers y ON y.order_id=p.id WHERE p.status IN ('paid','canceled') ORDER BY p.approved_at DESC LIMIT 2000`).all()).results || [];
   const byLink = {};
   for (const p of pays) (byLink[p.link_id] ||= []).push({ orderId: p.id, amount: p.amount, status: p.status, method: p.payment_method || '', paidAt: p.approved_at || '',
-    canceledAt: p.status === 'canceled' ? p.updated_at : '', receipt: p.receipt_url || '', refundable: p.status === 'paid' && !/가상계좌/.test(p.payment_method || '') });
+    canceledAt: p.status === 'canceled' ? p.updated_at : '', receipt: p.receipt_url || '', refundable: p.status === 'paid' && !/가상계좌/.test(p.payment_method || ''),
+    payer: p.payer_name ? { name: p.payer_name, phone: p.payer_phone || '', memo: p.payer_memo || '' } : null });
+  const asks = new Set(((await env.DB.prepare('SELECT link_id FROM ekodipay_link_options WHERE ask_payer=1').all()).results || []).map(r => r.link_id));
   // EKODIPAY-LINK-011: 결제창을 열었지만 끝내지 못한 시도(대기·실패·시간초과) — 판매자가 고객에게 다시 연락할 수 있게
   const tries = (await env.DB.prepare(`SELECT link_id, COUNT(*) AS n, MAX(created_at) AS last FROM ekodipay_link_payments
     WHERE status IN ('payment_pending','payment_failed','expired') GROUP BY link_id`).all()).results || [];
@@ -193,7 +197,7 @@ export async function listLinks(env, request, { fetcher = fetch, now = new Date(
     operator: who.data.email, payReady: ready.ready, digitalReady, goods: SITE_GOODS, sites: LINK_SITES, types: SITE_TYPES, goodsTypes: GOODS_TYPES,
     typeReady: { physical: ready.ready, digital: digitalReady, subscription: false }, subscriptionUrl: SUBSCRIPTION_URL, months: monthlySummary(pays),
     links: rows.map(r => ({ id: r.id, url: linkUrl(r.id), site: r.site, siteName: LINK_SITES[r.site] || r.site, goods: linkGoods(r), goodsName: GOODS_TYPES[linkGoods(r)] || '확인 필요', title: r.title, description: r.description, amount: r.amount,
-      maxUses: r.max_uses, paidCount: r.paid_count, status: linkState(r, now), expiresAt: r.expires_at, createdAt: r.created_at, payments: byLink[r.id] || [], unfinished: unfinished[r.id] || { count: 0, last: '' } })),
+      maxUses: r.max_uses, askPayer: asks.has(r.id), paidCount: r.paid_count, status: linkState(r, now), expiresAt: r.expires_at, createdAt: r.created_at, payments: byLink[r.id] || [], unfinished: unfinished[r.id] || { count: 0, last: '' } })),
   });
 }
 
@@ -250,6 +254,43 @@ function goodsMatch(link, profileId, env) {
 }
 
 // ---------- 고객: 결제 준비 ----------
+// ---------- 결제자 정보 받기 (EKODIPAY-LINK-012, 2026-12-29) ----------
+export async function asksPayer(env, linkId) {
+  return !!(await env.DB.prepare('SELECT ask_payer FROM ekodipay_link_options WHERE link_id=? AND ask_payer=1').bind(linkId).first());
+}
+/** 이름 1~30자, 휴대폰·일반전화(0으로 시작 9~11자리), 메모 100자. 정리된 값 또는 오류 문구. */
+export function cleanPayer(b = {}) {
+  const name = clean(b.name, 30), phone = String(b.phone || '').replace(/[^0-9]/g, ''), memo = clean(b.memo, 100);
+  if (!name) return { error: '결제자 이름을 입력해 주세요.' };
+  if (!/^0\d{8,10}$/.test(phone)) return { error: '연락처를 숫자로 정확히 입력해 주세요. (예: 010-1234-5678)' };
+  return { name, phone: phone.replace(/^(01\d)(\d{3,4})(\d{4})$/, '$1-$2-$3'), memo };
+}
+/** 알림용 가린 이름: 홍길동 → 홍*동, 김철 → 김*. */
+export const maskPayerName = n => { const c = [...String(n || '')]; return c.length <= 1 ? c.join('') : c.length === 2 ? `${c[0]}*` : `${c[0]}${'*'.repeat(c.length - 2)}${c[c.length - 1]}`; };
+export async function savePayer(env, request, { now = new Date() } = {}) {
+  if (!sameOrigin(request)) return json({ error: '허용되지 않은 요청입니다.' }, 403);
+  const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+  try {
+    if (env.PLATFORM_PUBLIC_WRITE_RATE_LIMITER?.limit) {
+      const { success } = await env.PLATFORM_PUBLIC_WRITE_RATE_LIMITER.limit({ key: `ekodipay-payer:${ip}` });
+      if (!success) return json({ error: '요청이 많습니다. 잠시 후 다시 시도해 주세요.' }, 429);
+    }
+  } catch { /* 제한기 장애 시 막지 않는다 */ }
+  const b = await body(request);
+  const orderId = String(b.orderId || '');
+  if (!ORDER_ID.test(orderId)) return json({ error: '결제 주문이 올바르지 않습니다.' }, 400);
+  const pay = await env.DB.prepare('SELECT * FROM ekodipay_link_payments WHERE id=?').bind(orderId).first();
+  if (!pay || pay.status !== 'payment_pending' || new Date(pay.expires_at) < now) return json({ error: '결제 시간이 지났습니다. 새로고침 후 다시 시도해 주세요.' }, 409);
+  if (!(await asksPayer(env, pay.link_id))) return json({ error: '이 링크는 결제자 정보를 받지 않습니다.' }, 400);
+  const v = cleanPayer(b);
+  if (v.error) return json({ error: v.error }, 400);
+  const ts = now.toISOString();
+  await env.DB.prepare(`INSERT INTO ekodipay_link_payers(order_id,name,phone,memo,created_at,updated_at) VALUES(?,?,?,?,?,?)
+    ON CONFLICT(order_id) DO UPDATE SET name=excluded.name, phone=excluded.phone, memo=excluded.memo, updated_at=excluded.updated_at`).bind(orderId, v.name, v.phone, v.memo, ts, ts).run();
+  await audit(env, orderId, 'customer', 'payer.saved', { link: pay.link_id });
+  return json({ ok: true });
+}
+
 export async function startCheckout(env, request, { now = new Date() } = {}) {
   if (!sameOrigin(request)) return json({ error: '허용되지 않은 요청입니다.' }, 403);
   const ip = request.headers.get('cf-connecting-ip') || 'unknown';
@@ -298,6 +339,11 @@ export async function confirmLinkPayment(env, { paymentKey, orderId, amount }, {
   if (pay.status === 'paid') return pay.payment_key === paymentKey ? { ok: true, payment: pay } : { ok: false, message: '이미 다른 결제로 완료된 주문입니다.' };
   if (Math.trunc(Number(amount)) !== Number(pay.amount)) { await audit(env, orderId, 'toss', 'confirm.amount_mismatch', { amount }); return { ok: false, message: '결제 금액이 주문 금액과 달라 승인하지 않았습니다.' }; }
   if (pay.status !== 'payment_pending' || new Date(pay.expires_at) < now) return { ok: false, message: pay.status === 'confirming' ? '결제를 확인하는 중입니다. 잠시 후 새로고침해 주세요.' : '결제 시간이 지났습니다. 링크에서 다시 결제해 주세요.' };
+  // EKODIPAY-LINK-012: 결제자 정보를 받는 링크는 정보가 저장된 주문만 승인한다(승인 전이라 고객에게 청구되지 않음).
+  if (await asksPayer(env, pay.link_id) && !(await env.DB.prepare('SELECT 1 AS y FROM ekodipay_link_payers WHERE order_id=?').bind(orderId).first())) {
+    await audit(env, orderId, 'system', 'confirm.payer_missing');
+    return { ok: false, message: '결제자 이름·연락처가 확인되지 않아 결제를 승인하지 않았습니다. 비용은 청구되지 않습니다. 링크에서 다시 결제해 주세요.' };
+  }
   const ts = now.toISOString();
   // 1) 이 결제 시도를 독점한다(동시 접속·새로고침 이중 승인 방지).
   const claim = await env.DB.prepare(`UPDATE ekodipay_link_payments SET status='confirming', updated_at=? WHERE id=? AND status='payment_pending'`).bind(ts, orderId).run();
@@ -505,9 +551,10 @@ export async function cancelLinkPayment(env, request, { fetcher = fetch, toss = 
 export async function notifyPaid(env, link, pay) {
   try {
     if (!env.OPERATOR_NOTIFY?.notify || !link) return;
+    const payer = pay?.id ? await env.DB.prepare('SELECT name FROM ekodipay_link_payers WHERE order_id=?').bind(pay.id).first().catch(() => null) : null;
     await env.OPERATOR_NOTIFY.notify({
       source: 'ekodipay', subject: `결제링크 결제 완료 · ${won(pay.amount)}`,
-      lines: [`${clean(link.title, 60)} · ${won(pay.amount)} · ${clean(pay.payment_method, 20) || '결제'}`, `판매 사이트: ${LINK_SITES[link.site] || link.site}`],
+      lines: [`${clean(link.title, 60)} · ${won(pay.amount)} · ${clean(pay.payment_method, 20) || '결제'}`, `판매 사이트: ${LINK_SITES[link.site] || link.site}`, ...(payer?.name ? [`결제자: ${maskPayerName(payer.name)} (이름·연락처는 관리 화면에서 확인)`] : [])],
       link: `${ORIGIN}${LINK_BASE}/admin`,
     });
   } catch { /* 알림 실패가 결제 완료를 되돌리지 않는다 */ }
@@ -563,6 +610,13 @@ function payClient() {
   $('pay').addEventListener('click', async () => {
     if (!data) return;
     $('pay').disabled = true; msg('');
+    if ($('payerName')) {
+      const name = $('payerName').value.trim(), phone = $('payerPhone').value.replace(/[^0-9]/g, '');
+      if (!name) { msg('결제자 이름을 입력해 주세요.'); $('pay').disabled = false; $('payerName').focus(); return; }
+      if (!/^0\d{8,10}$/.test(phone)) { msg('연락처를 숫자로 정확히 입력해 주세요.'); $('pay').disabled = false; $('payerPhone').focus(); return; }
+      const s = await fetch('/ekodipay/link/api/payer', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ orderId: data.orderId, name, phone, memo: $('payerMemo').value }) }).catch(() => null);
+      if (!s || !s.ok) { const e = s ? await s.json().catch(() => ({})) : {}; msg(e.error || '결제자 정보를 저장하지 못했습니다. 다시 눌러 주세요.'); $('pay').disabled = false; return; }
+    }
     const req = { orderId: data.orderId, orderName: data.orderName, successUrl: data.successUrl, failUrl: data.failUrl };
     try {
       if (widgets) await widgets.requestPayment(req);
@@ -596,6 +650,7 @@ export async function renderPayPage(env, id, { now = new Date() } = {}) {
   const ready = { ...r0, ready: r0.ready && goodsMatch(link, r0.profile, env) };
   const inner = `<h1>${esc(link.title)}</h1>${link.description ? `<p class="muted">${esc(link.description)}</p>` : ''}
 <div class="card"><div class="row total"><span>결제 금액</span><b>${won(link.amount)}</b></div><small>${esc(LINK_SITES[link.site] || '')} · ${esc(GOODS_TYPES[linkGoods(link)] || '')} · 회원가입 없이 바로 결제할 수 있습니다.</small></div>
+${ready.ready && await asksPayer(env, link.id) ? `<div class="card" id="payer"><b>결제자 정보</b><div class="f"><label for="payerName">이름</label><input id="payerName" maxlength="30" autocomplete="name" required placeholder="예: 홍길동"></div><div class="f"><label for="payerPhone">연락처</label><input id="payerPhone" inputmode="tel" autocomplete="tel" maxlength="16" required placeholder="010-1234-5678"></div><div class="f"><label for="payerMemo">메모</label><input id="payerMemo" maxlength="100" placeholder="선택 · 예: 소속, 참가자 이름"></div><small>이름·연락처는 판매자가 결제 확인과 연락에만 사용합니다.</small></div>` : ''}
 ${ready.ready ? `<div id="methods"></div><div id="agreement"></div><p class="msg" id="msg"></p><button type="button" class="button" id="pay" data-link="${esc(link.id)}" disabled>결제 준비 중</button>
 <p class="inapp" id="inapp" hidden></p>
 <script src="https://js.tosspayments.com/v2/standard"></script>` : `<div class="card"><p class="msg">결제 준비 중입니다. 판매자에게 문의해 주세요.</p></div>`}
@@ -685,6 +740,7 @@ function adminClient() {
     $('site').value = l.site; $('site').onchange?.();
     const g = $('goods'); if (g && [...g.options].some(o => o.value === l.goods && !o.disabled)) g.value = l.goods;
     if ($('maxUses')) $('maxUses').value = String(l.maxUses);
+    if ($('askPayer')) $('askPayer').checked = !!l.askPayer;
     f.scrollIntoView({ behavior: 'smooth', block: 'start' });
     msg('이전 링크 내용을 채웠습니다. 확인 후 「결제링크 만들기」를 누르세요.');
   }
@@ -706,13 +762,14 @@ function adminClient() {
     const head = el('div'); head.append(el('span', 'tag' + (l.status === 'active' ? '' : ' off'), STATE[l.status] || l.status), document.createTextNode(` ${l.siteName} · ${l.goodsName || ''}`));
     c.append(head, el('h3', '', l.title), el('div', 'row total', ''));
     c.lastChild.append(el('span', '', '금액'), el('b', '', won(l.amount)));
-    c.append(el('small', '', `${l.maxUses ? '1회용' : '여러 번 결제'} · 결제 ${l.paidCount}건 · 만료 ${String(l.expiresAt).slice(0, 10)}`));
+    c.append(el('small', '', `${l.maxUses ? '1회용' : '여러 번 결제'}${l.askPayer ? ' · 결제자 정보 받음' : ''} · 결제 ${l.paidCount}건 · 만료 ${String(l.expiresAt).slice(0, 10)}`));
     if (l.unfinished?.count && l.status === 'active') {
       const t = Date.parse(l.unfinished.last); const when = Number.isFinite(t) ? new Date(t + 9 * 3600e3).toISOString().slice(5, 16).replace('T', ' ') : '';
       c.append(el('div', 'unfinished', `⚠ 결제창을 열었지만 끝내지 못한 시도 ${l.unfinished.count}회${when ? ` (마지막 ${when})` : ''} — 고객에게 다시 안내해 보세요`));
     }
     for (const p of l.payments.slice(0, 10)) {
       const line = el('div', 'pay-line muted', `${p.status === 'canceled' ? '↩ 취소됨' : '✔'} ${String(p.paidAt).replace('T', ' ').slice(0, 16)} · ${won(p.amount)} · ${p.method}`);
+      if (p.payer) line.append(` · ${p.payer.name} ${p.payer.phone}${p.payer.memo ? ` (${p.payer.memo})` : ''}`);
       if (p.receipt) { const r = el('a', '', '영수증'); r.href = p.receipt; r.target = '_blank'; r.rel = 'noopener'; line.append(' · ', r); }
       if (p.refundable) {
         const x = el('button', 'cancel', '취소·환불'); x.type = 'button';
@@ -780,7 +837,7 @@ function adminClient() {
       const kst = iso => { const t = Date.parse(iso || ''); return Number.isFinite(t) ? new Date(t + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ') : ''; };
       for (const l of d.links) for (const p of l.payments) {
         if (kst(p.paidAt).slice(0, 7) !== month) continue;
-        rows.push([kst(p.paidAt), '입금', p.amount, `결제링크 · ${l.title}`, '토스페이먼츠(고객 결제)', l.siteName, p.orderId, p.method]);
+        rows.push([kst(p.paidAt), '입금', p.amount, `결제링크 · ${l.title}${p.payer ? ` · ${p.payer.name}` : ''}`, '토스페이먼츠(고객 결제)', l.siteName, p.orderId, p.method]);
         if (p.status === 'canceled') rows.push([kst(p.canceledAt), '출금', p.amount, `결제링크 취소 · ${l.title}`, '토스페이먼츠(고객 환불)', l.siteName, p.orderId + ':cancel', p.method]);
       }
       const cell = v => { const t = String(v ?? ''); return /^[=+\-@]/.test(t) ? `"'${t.replace(/"/g, '""')}"` : /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
@@ -967,7 +1024,7 @@ function adminClient() {
   $('create').addEventListener('submit', async e => {
     e.preventDefault(); msg('');
     const f = new FormData(e.target);
-    const r = await api('/links', { method: 'POST', body: JSON.stringify({ title: f.get('title'), description: f.get('description'), amount: String(f.get('amount') || ''), site: f.get('site'), goods: f.get('goods'), maxUses: Number(f.get('maxUses')), days: Number(f.get('days')) }) });
+    const r = await api('/links', { method: 'POST', body: JSON.stringify({ title: f.get('title'), description: f.get('description'), amount: String(f.get('amount') || ''), site: f.get('site'), goods: f.get('goods'), maxUses: Number(f.get('maxUses')), days: Number(f.get('days')), askPayer: f.get('askPayer') === '1' }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { msg(d.error || '만들지 못했습니다.'); return; }
     e.target.reset(); $('site').onchange?.(); await load(); showMade(d.link); msg('');
@@ -994,6 +1051,7 @@ export function renderAdmin() {
 <div class="f"><label for="description">설명</label><input id="description" name="description" maxlength="300" placeholder="선택"></div>
 <div class="f"><label for="maxUses">사용 방식</label><select id="maxUses" name="maxUses"><option value="1">1회용 (한 고객 한 번)</option><option value="0">여러 번 결제</option></select></div>
 <div class="f"><label for="days">유효기간(일)</label><input id="days" name="days" inputmode="numeric" value="30"></div>
+<label class="check"><input type="checkbox" id="askPayer" name="askPayer" value="1">결제자 이름·연락처 받기 <small>(회비·참가비처럼 여러 사람이 낼 때 누가 냈는지 확인)</small></label>
 </details>
 <p class="msg" id="msg" role="status"></p><button class="button" id="createBtn" type="submit">결제링크 만들기</button></form>
 <section id="made" class="card made" data-tab="link" hidden><b>결제링크가 만들어졌습니다</b><div id="madeInfo" class="muted"></div><div class="actions big"><button type="button" id="madeShare">공유하기</button><button type="button" id="madeCopy">링크 복사</button><button type="button" id="madeQr">QR 보기</button></div><div id="madeQrBox" class="qr"></div></section>
@@ -1049,6 +1107,7 @@ export async function handleEkodiPayLink(request, env, deps = {}) {
   // 구독 자동결제(빌링) 상점 준비 상태(EKODIPAY-BILLING-ENGINE-001): 키·MID 값 없이 판정 결과만.
   if (path === `${API}/billing/health` && method === 'GET') { const b = billingReadiness(env); return json({ service: 'ekodipay-billing', ready: b.ready, live: b.live, sandbox: b.sandbox, mode: b.mode, contract: b.contract, approved: b.approved, missing: b.missing }); }
   if (path === `${API}/checkout` && method === 'POST') return startCheckout(env, request, deps);
+  if (path === `${API}/payer` && method === 'POST') return savePayer(env, request, deps);
   if (path === `${API}/links` && method === 'GET') return listLinks(env, request, deps);
   if (path === `${API}/links` && method === 'POST') return createLink(env, request, deps);
   if (path === `${API}/links/close` && method === 'POST') return closeLink(env, request, deps);
