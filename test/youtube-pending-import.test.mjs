@@ -7,7 +7,7 @@ import { cronFiringTimes, tomlCrons } from '../scripts/scheduled-cadence-contrac
 
 const src = readFileSync(new URL('../marketing-publishing-worker.js', import.meta.url), 'utf8');
 
-test('pending sources are limited to GitHub temporary media branches', () => {
+test('pending sources are limited to GitHub temporary media branches and listed public Drive files', () => {
   for (const item of PENDING_YOUTUBE_IMPORTS) assert.equal(pendingImportSourceAllowed(item.sourceUrl), true, item.key);
   assert.equal(pendingImportSourceAllowed('https://evil.example/x.mp4'), false);
   assert.equal(pendingImportSourceAllowed('http://raw.githubusercontent.com/topmaster-joseph/a/media/t/x.mp4'), false);
@@ -68,5 +68,38 @@ test('a channel connected in site admin (Growth service) is used when no publish
 
 test('pending import subjects fit the audit table subject_type CHECK (person/tenant/store)', () => {
   for (const item of PENDING_YOUTUBE_IMPORTS) assert.ok(['person','tenant','store'].includes(item.subjectType), item.key);
-  assert.ok(PENDING_YOUTUBE_IMPORTS.every(i => i.subjectKeys.includes('ekodi-church')));
+  assert.ok(PENDING_YOUTUBE_IMPORTS.every(i => i.subjectKeys.includes('ekodi-church') || i.subjectKeys.includes('cgma')));
+});
+
+const shorts = PENDING_YOUTUBE_IMPORTS.filter(i => i.key.startsWith('cgma-shorts-2026-'));
+test('merchant association shorts go only to its own channel, unlisted', () => {
+  assert.equal(shorts.length, 6); assert.equal(new Set(shorts.map(i => i.sourceUrl)).size, 6);
+  for (const i of shorts) { assert.equal(i.expectedChannelId, 'UC001JT9opxVBt9z_h-tsx8A'); assert.equal(i.privacy, 'unlisted'); assert.ok(i.title.length <= 100, i.title); }
+  assert.equal(pendingImportSourceAllowed('https://drive.usercontent.google.com/other?id=1HstM_JUwFbFTybWLnA5ZfMnYb6seEOam&export=download&confirm=t'), false);
+  assert.equal(pendingImportSourceAllowed('https://drive.usercontent.google.com/download?id=../x&export=download&confirm=t'), false);
+});
+test('large imports use only the channel-checking method', async () => {
+  const DB = { prepare: () => ({ bind: () => ({ all: async () => ({ results: [] }), first: async () => null, run: async () => ({}) }) }) };
+  const calls = [];
+  const env = { DB, MARKETING_GROWTH: { uploadPendingYoutube: async () => assert.fail('old method'), uploadPendingYoutubeChunked: async i => { calls.push(i); return { status:'wrong_channel' }; } } };
+  assert.deepEqual((await runPendingYoutubeImports(env, shorts.slice(0,1))).map(r => r.status), ['wrong_channel']);
+  assert.equal(calls[0].expectedChannelId, 'UC001JT9opxVBt9z_h-tsx8A');
+});
+function rangeServer({ size = 10, type = 'video/mp4', noRange = false, flaky = false } = {}) {
+  const data = Uint8Array.from({ length:size }, (_, i) => i), got = []; let starts = 0, reads = 0;
+  const fetchImpl = async (url, init = {}) => {
+    if (String(url).includes('uploadType=resumable')) { starts += 1; return new Response('{}', { headers:{ location:'https://up.example/1' } }); }
+    if (init.method === 'PUT') { got.push(...init.body); return got.length < size ? new Response(null, { status:308, headers:{ range:`bytes=0-${got.length-1}` } }) : Response.json({ id:'vid', status:{ privacyStatus:'unlisted' } }); }
+    reads += 1; if (flaky && reads === 2) return new Response('', { status:503 });
+    if (noRange) return new Response(data, { headers:{ 'content-type':type } });
+    const [, a, b] = /bytes=(\d+)-(\d+)/.exec(init.headers.range), end = Math.min(Number(b), size - 1);
+    return new Response(data.slice(Number(a), end + 1), { status:206, headers:{ 'content-type':type, 'content-range':`bytes ${a}-${end}/${size}` } });
+  };
+  return { fetchImpl, got, data, starts: () => starts };
+}
+test('chunked upload sends every byte once, retries a source hiccup, and opens no upload for a bad source', async () => {
+  const { uploadYoutubeFromRangeSource } = await import('../channel-publish-hardening.js');
+  const go = s => uploadYoutubeFromRangeSource({ accessToken:'t', sourceUrl:'https://src', metadata:{}, fetchImpl:s.fetchImpl, chunkBytes:4 });
+  for (const s of [rangeServer(), rangeServer({ flaky:true }), rangeServer({ size:8 }), rangeServer({ size:3 })]) { assert.deepEqual({ ...(await go(s)), bytes:0 }, { id:'vid', bytes:0, privacyStatus:'unlisted' }); assert.deepEqual(s.got, [...s.data]); }
+  for (const [s, code] of [[rangeServer({ noRange:true }), 'SOURCE_RANGE_UNSUPPORTED'], [rangeServer({ type:'text/html' }), 'SOURCE_NOT_VIDEO']]) { await assert.rejects(go(s), { code }); assert.equal(s.starts(), 0); }
 });

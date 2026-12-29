@@ -324,3 +324,52 @@ export async function runOAuthTokenHealth({
   }
   return { ...summary, schemaReady:true };
 }
+
+// YOUTUBE-CHUNKED-IMPORT-001 (2026-12-29): 큰 영상(수백 MB)을 메모리에 다 싣지 않고 조각으로 읽어 YouTube 재개형 업로드로 넘긴다.
+// 원본 서버는 Range 요청을 지원해야 하며, 파일은 에코디 저장소에 남기지 않는다. 조각 크기는 256KiB의 배수여야 한다(YouTube 규칙).
+export const YOUTUBE_CHUNK_BYTES = 32 * 1024 * 1024;
+export const YOUTUBE_CHUNKED_MAX_BYTES = 1024 * 1024 * 1024;
+export async function uploadYoutubeFromRangeSource({ accessToken, sourceUrl, metadata, fetchImpl = fetch, chunkBytes = YOUTUBE_CHUNK_BYTES }) {
+  const fail = (code) => { throw Object.assign(new Error(code), { code }); };
+  const readChunk = async (start, total) => {
+    const end = total ? Math.min(start + chunkBytes, total) - 1 : start + chunkBytes - 1;
+    for (let attempt = 1; ; attempt += 1) {
+      const response = await fetchImpl(sourceUrl, { headers:{ range:`bytes=${start}-${end}` }, redirect:'follow' });
+      const range = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get('content-range') || '');
+      if (response.status === 206 && range && Number(range[1]) === start) {
+        const type = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+        if (type.startsWith('text/')) fail('SOURCE_NOT_VIDEO');
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        if (bytes.byteLength === Number(range[2]) - start + 1) return { bytes, total:Number(range[3]) };
+      } else if (response.status !== 206) {
+        await response.body?.cancel?.();
+        if (response.status < 500 && response.status !== 429) fail(response.ok ? 'SOURCE_RANGE_UNSUPPORTED' : `SOURCE_HTTP_${response.status}`);
+      }
+      if (attempt >= 3) fail('SOURCE_CHUNK_FAILED');
+    }
+  };
+  // 첫 조각을 먼저 읽어 원본을 확인한 뒤에만 YouTube 업로드를 연다 — 원본 오류로 빈 영상이 생기지 않게.
+  let chunk = await readChunk(0, 0);
+  const total = chunk.total;
+  if (!total || total > YOUTUBE_CHUNKED_MAX_BYTES) fail('SOURCE_SIZE_INVALID');
+  const begin = await fetchImpl('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', { method:'POST',
+    headers:{ authorization:`Bearer ${accessToken}`, 'content-type':'application/json; charset=UTF-8', 'x-upload-content-type':'video/mp4', 'x-upload-content-length':String(total) }, body:JSON.stringify(metadata) });
+  const location = begin.headers.get('location');
+  if (!begin.ok || !location) fail(`YOUTUBE_UPLOAD_START_${begin.status}`);
+  let offset = 0;
+  while (offset < total) {
+    if (!chunk) chunk = await readChunk(offset, total);
+    const last = offset + chunk.bytes.byteLength - 1;
+    const sent = await fetchImpl(location, { method:'PUT', redirect:'manual', headers:{ authorization:`Bearer ${accessToken}`, 'content-type':'video/mp4', 'content-range':`bytes ${offset}-${last}/${total}` }, body:chunk.bytes });
+    if (sent.status === 308) {
+      const received = /bytes=0-(\d+)/.exec(sent.headers.get('range') || '');
+      const next = received ? Number(received[1]) + 1 : 0;
+      if (next <= offset) fail('YOUTUBE_CHUNK_NOT_ACCEPTED');
+      offset = next; chunk = null; continue;
+    }
+    const data = await sent.json().catch(() => ({}));
+    if (!sent.ok || !data.id) fail(`YOUTUBE_UPLOAD_${sent.status}`);
+    return { id:String(data.id), bytes:total, privacyStatus:String(data.status?.privacyStatus || metadata?.status?.privacyStatus || '') };
+  }
+  return fail('YOUTUBE_UPLOAD_INCOMPLETE');
+}
