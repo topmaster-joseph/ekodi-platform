@@ -376,8 +376,7 @@ function storeView(st,me){
   if(has('domain'))more.push(['가게 자체 도메인 연결',storeAiUrl(st.id),'연결하기 ↗']);
   if(has('automation'))more.push(['상시 자동 운영',storeAiUrl(st.id),'설정하기 ↗']);
   if(more.length)wrap.append(el('section',{class:'my-min-card'},el('h3',{text:'가게 AI에서 여는 기능'}),...more.map(([label,href,text])=>el('div',{class:'my-store-row'},el('b',{text:label}),el('a',{class:'my-lib-link',href,target:'_blank',rel:'noopener',text})))));
-  if(off.length)wrap.append(el('section',{class:'my-min-card my-store-off'},el('h3',{text:'상위 상품에서 열리는 기능'}),
-    ...off.map(x=>el('div',{class:'my-store-row'},el('span',{text:'🔒 '+x.label}),el('a',{class:'my-lib-link',href:storeAiUrl(st.id,x.requiredPlan),target:'_blank',rel:'noopener','aria-label':`${x.label} — ${x.requiredPlan} 상품 보기`,text:x.requiredPlan+' 보기 ↗'})))));
+  if(off.length)wrap.append(storeOffList(st,off));
   return wrap;
 }
 // ── 상인회 마케팅 AI(2026-12-24): 등급별 홍보글 만들기 + 임원 설정 ──
@@ -495,6 +494,25 @@ export function buildDraft(kind,name,focus,tone,topicKey='',toneText=''){
   if(kind==='shorts')return `1) 첫 3초: ${smooth(voice.hook(name,focus))}\n2) 핵심 장면: ${topic?topic.scene:`${name}에서 가장 보여주고 싶은 한 가지`}\n3) 마무리: ${topic?topic.line:'지금 확인하거나 방문해 주세요.'}\n\n${tags}`;
   if(kind==='post')return `${base}\n\n· 언제: \n· 어디서: ${name}\n· 문의: \n\n${tags}`;
   return `${base}\n\n${tags}`;
+}
+// 상위 상품 기능: 누르면 할 수 있는 일을 짧게 펼치고, 다른 기능을 누르면 앞의 것은 접는다. 자세한 것은 옆의 상품 단추로 본다.
+export const STORE_FEATURE_NOTES=Object.freeze({
+  metered:['월 기본료 없이 쓴 만큼만 냅니다','글 만들기와 1회 게시를 필요할 때 고릅니다','채널 1개를 연결합니다'],
+  schedule:['올릴 날짜와 시간을 정해 둡니다','채널 2개까지 연결합니다','매주 꾸준히 소식을 올릴 때 알맞습니다'],
+  workspace:['우리 가게 이름으로 된 전용 공간을 엽니다','가게 소식과 홍보글을 한곳에서 관리합니다'],
+  multichannel:['채널 5개까지 함께 운영합니다','정해 둔 주기로 반복해 올립니다','반응을 살펴 다음 홍보에 반영합니다'],
+  domain:['가게가 가진 인터넷 주소를 연결합니다','도메인 구입은 따로 하셔야 합니다'],
+  automation:['기획부터 글 만들기, 예약, 분석까지 이어집니다','채널 10개까지 연결합니다','미리 승인한 규칙 안에서만 움직입니다'],
+});
+function storeOffList(st,off){
+  const rows=off.map(x=>{
+    const notes=STORE_FEATURE_NOTES[x.key]||[],id='store-off-'+x.key;
+    const list=el('ul',{class:'my-off-notes',id,hidden:''},...notes.map(text=>el('li',{text})));
+    const head=el('button',{type:'button',class:'my-off-head','aria-expanded':'false','aria-controls':id,onclick:()=>{const open=list.hidden;for(const r of rows){r.list.hidden=true;r.head.setAttribute('aria-expanded','false')}if(open){list.hidden=false;head.setAttribute('aria-expanded','true')}}},el('span',{text:x.label}));
+    const plan=el('a',{class:'my-lib-link',href:storeAiUrl(st.id,x.requiredPlan),target:'_blank',rel:'noopener','aria-label':`${x.label} — ${x.requiredPlan} 상품 자세히 보기`,text:x.requiredPlan+' 보기 ↗'});
+    return {list,head,node:el('div',{class:'my-off-item'},el('div',{class:'my-off-row'},notes.length?head:el('span',{text:x.label}),plan),list)};
+  });
+  return el('section',{class:'my-min-card my-store-off'},el('h3',{text:'상위 상품에서 열리는 기능'}),...rows.map(r=>r.node));
 }
 function storeDraft(st,useDraft){
   const free=['free','basic'].includes(st.plan.id),store='ekodi-marketing-free-usage:'+new Date().toISOString().slice(0,7);
