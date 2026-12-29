@@ -348,18 +348,16 @@
       {
         "url": "https://ekodi.kr/api/local-operations/cheonggye/modules/directory",
         "statuses": [
-          404
+          200
         ],
         "redirect": "manual",
         "expect": [
-          "REGIONAL_PUBLICATION_PRIVATE",
-          "서비스 비공개"
+          "\"items\""
+        ],
+        "forbid": [
+          "REGIONAL_PUBLICATION_PRIVATE"
         ],
         "headerExpect": [
-          "x-ekodi-route: regional-private-hold",
-          "x-ekodi-region-publication: private-owner-release-required",
-          "x-robots-tag: noindex",
-          "cache-control: private, no-store",
           "x-content-type-options: nosniff"
         ],
         "rollbackVerify": false
@@ -401,18 +399,16 @@
       {
         "url": "https://ekodi.kr/api/local-operations/cheonggye/modules/commerce",
         "statuses": [
-          404
+          200
         ],
         "redirect": "manual",
         "expect": [
-          "REGIONAL_PUBLICATION_PRIVATE",
-          "서비스 비공개"
+          "\"items\""
+        ],
+        "forbid": [
+          "REGIONAL_PUBLICATION_PRIVATE"
         ],
         "headerExpect": [
-          "x-ekodi-route: regional-private-hold",
-          "x-ekodi-region-publication: private-owner-release-required",
-          "x-robots-tag: noindex",
-          "cache-control: private, no-store",
           "x-content-type-options: nosniff"
         ],
         "rollbackVerify": false
@@ -435,18 +431,16 @@
       {
         "url": "https://ekodi.kr/api/local-operations/cheonggye/modules/events",
         "statuses": [
-          404
+          200
         ],
         "redirect": "manual",
         "expect": [
-          "REGIONAL_PUBLICATION_PRIVATE",
-          "서비스 비공개"
+          "\"items\""
+        ],
+        "forbid": [
+          "REGIONAL_PUBLICATION_PRIVATE"
         ],
         "headerExpect": [
-          "x-ekodi-route: regional-private-hold",
-          "x-ekodi-region-publication: private-owner-release-required",
-          "x-robots-tag: noindex",
-          "cache-control: private, no-store",
           "x-content-type-options: nosniff"
         ],
         "rollbackVerify": false
@@ -469,18 +463,16 @@
       {
         "url": "https://ekodi.kr/api/local-operations/cheonggye/modules/jobs",
         "statuses": [
-          404
+          200
         ],
         "redirect": "manual",
         "expect": [
-          "REGIONAL_PUBLICATION_PRIVATE",
-          "서비스 비공개"
+          "\"items\""
+        ],
+        "forbid": [
+          "REGIONAL_PUBLICATION_PRIVATE"
         ],
         "headerExpect": [
-          "x-ekodi-route: regional-private-hold",
-          "x-ekodi-region-publication: private-owner-release-required",
-          "x-robots-tag: noindex",
-          "cache-control: private, no-store",
           "x-content-type-options: nosniff"
         ],
         "rollbackVerify": false
@@ -503,18 +495,16 @@
       {
         "url": "https://ekodi.kr/api/local-operations/cheonggye/modules/sharing",
         "statuses": [
-          404
+          200
         ],
         "redirect": "manual",
         "expect": [
-          "REGIONAL_PUBLICATION_PRIVATE",
-          "서비스 비공개"
+          "\"items\""
+        ],
+        "forbid": [
+          "REGIONAL_PUBLICATION_PRIVATE"
         ],
         "headerExpect": [
-          "x-ekodi-route: regional-private-hold",
-          "x-ekodi-region-publication: private-owner-release-required",
-          "x-robots-tag: noindex",
-          "cache-control: private, no-store",
           "x-content-type-options: nosniff"
         ],
         "rollbackVerify": false
@@ -537,18 +527,16 @@
       {
         "url": "https://ekodi.kr/api/local-operations/cheonggye/modules/broadcast",
         "statuses": [
-          404
+          200
         ],
         "redirect": "manual",
         "expect": [
-          "REGIONAL_PUBLICATION_PRIVATE",
-          "서비스 비공개"
+          "\"items\""
+        ],
+        "forbid": [
+          "REGIONAL_PUBLICATION_PRIVATE"
         ],
         "headerExpect": [
-          "x-ekodi-route: regional-private-hold",
-          "x-ekodi-region-publication: private-owner-release-required",
-          "x-robots-tag: noindex",
-          "cache-control: private, no-store",
           "x-content-type-options: nosniff"
         ],
         "rollbackVerify": false
@@ -571,18 +559,16 @@
       {
         "url": "https://ekodi.kr/api/local-operations/cheonggye/modules/proposals",
         "statuses": [
-          404
+          200
         ],
         "redirect": "manual",
         "expect": [
-          "REGIONAL_PUBLICATION_PRIVATE",
-          "서비스 비공개"
+          "\"items\""
+        ],
+        "forbid": [
+          "REGIONAL_PUBLICATION_PRIVATE"
         ],
         "headerExpect": [
-          "x-ekodi-route: regional-private-hold",
-          "x-ekodi-region-publication: private-owner-release-required",
-          "x-robots-tag: noindex",
-          "cache-control: private, no-store",
           "x-content-type-options: nosniff"
         ],
         "rollbackVerify": false

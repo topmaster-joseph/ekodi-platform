@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {verifyIndependentBoardLive, LIVE_BOARDS} from '../scripts/verify-independent-board-live.mjs';
 import {readFile} from 'node:fs/promises';
 
-function fixture({mismatch = false, subscription = true, leak = false, social = false, singlesLeak = false, privateLeak = false, privateHeaderLeak = false, privateHeaderValue = null, missionLeak = false} = {}) {
+function fixture({mismatch = false, subscription = true, leak = false, social = false, singlesLeak = false, privateLeak = false, privateHeaderLeak = false, privateHeaderValue = null, held = false, missionLeak = false} = {}) {
   const calls = [];
   const fetcher = async (url, options) => {
     calls.push({path: url.pathname, method: options.method, authorization: options.headers.authorization});
@@ -11,7 +11,7 @@ function fixture({mismatch = false, subscription = true, leak = false, social = 
     const site = LIVE_BOARDS.find(x => path.startsWith(x.prefix))?.site;
     const id = 'site:' + site + ':main';
     const headers = {'content-type': 'application/json'};
-    if(site==='cheonggye'){
+    if(site==='cheonggye'&&held){
       const protectedHeaders={
         'content-type':'text/html; charset=utf-8',
         'x-ekodi-route':'regional-private-hold',
@@ -57,7 +57,7 @@ test('production sentinel validates every subpage with GET only and never sends 
   assert.equal(result.ok, true);
   assert.equal(result.pathsChecked, 32);
   assert.deepEqual(result.boards, ['cgma', 'cheonggye', 'ekodimission', 'ekodichurch']);
-  assert.deepEqual(result.privateBoards,['cheonggye']);
+  assert.deepEqual(result.privateBoards,[]); // 2026-12-29 owner decision: Cheonggye is public
   assert.ok(calls.every(c => c.method === 'GET' && c.authorization === undefined));
 });
 
@@ -106,25 +106,25 @@ test('singles member features open: anonymous member and bank APIs must still be
 });
 
 
-test('owner-frozen Cheonggye public board must stay 404 private no-store, not silently reopen',async()=>{
+test('a held Cheonggye board must stay 404 private no-store, not silently reopen',async()=>{
   await assert.rejects(
-    () => verifyIndependentBoardLive({fetcher:fixture({privateLeak:true}).fetcher,sleep:async()=>{}}),
+    () => verifyIndependentBoardLive({regionHold:true,fetcher:fixture({held:true,privateLeak:true}).fetcher,sleep:async()=>{}}),
     /cheonggye\/board\/api\/health: expected 404, got HTTP 200/
   );
   await assert.rejects(
-    () => verifyIndependentBoardLive({fetcher:fixture({privateHeaderLeak:true}).fetcher,sleep:async()=>{}}),
+    () => verifyIndependentBoardLive({regionHold:true,fetcher:fixture({held:true,privateHeaderLeak:true}).fetcher,sleep:async()=>{}}),
     /private no-store/
   );
 });
 
 test('Cache-Control directives may be reordered but both private and no-store remain mandatory',async()=>{
   for(const privateHeaderValue of ['no-store, private, max-age=0','max-age=0, PRIVATE, NO-STORE','private, max-age=0, no-store']){
-    const result=await verifyIndependentBoardLive({fetcher:fixture({privateHeaderValue}).fetcher,sleep:async()=>{}});
+    const result=await verifyIndependentBoardLive({regionHold:true,fetcher:fixture({held:true,privateHeaderValue}).fetcher,sleep:async()=>{}});
     assert.deepEqual(result.privateBoards,['cheonggye']);
   }
   for(const privateHeaderValue of ['private, max-age=0','no-store, public, max-age=0','public, max-age=0','']){
     await assert.rejects(
-      () => verifyIndependentBoardLive({fetcher:fixture({privateHeaderValue}).fetcher,sleep:async()=>{}}),
+      () => verifyIndependentBoardLive({regionHold:true,fetcher:fixture({held:true,privateHeaderValue}).fetcher,sleep:async()=>{}}),
       /private no-store: missing (?:private|no-store)/
     );
   }

@@ -52,7 +52,8 @@ test('Cheonggye home links every registered regional subservice',async()=>{
   const html=await localRegionPublicPage(region).text();
   for(const module of region.modules){
     const expected=module.id==='commerce-pass'?'/cgpass':module.publicPath;
-    assert.ok(html.includes('href="'+expected+'"'),module.id+' public link missing');
+    // 2026-12-28 회장 결정: 국민의숲은 비공개라 대표 화면에서도 안내하지 않는다.
+    assert.equal(html.includes('href="'+expected+'"'),module.id!=='forest',module.id+' public link');
   }
   assert.match(html,/목포대 × 청계/);
   assert.match(html,/우리동네/);
@@ -108,17 +109,15 @@ test('production probe manifest covers every Cheonggye subservice public and adm
   }
 });
 
-test('generic Cheonggye production probes conceal unpublished public data while retaining admin contracts',async()=>{
+test('generic Cheonggye production probes prove public pages while retaining admin contracts',async()=>{
   const manifest=JSON.parse(await fs.readFile(new URL('../deploy/manifests/shared-site.worker.json',import.meta.url),'utf8'));
   const requests=manifest.worker?.requests||[];
   for(const module of region.modules.filter(item=>item.contentMode==='regional-ledger')){
     const probe=requests.find(item=>item.url==='https://ekodi.kr'+module.publicPath);
     assert.ok(probe,module.id+' public probe missing');
-    assert.deepEqual(probe.statuses,[404]);
-    assert.ok(probe.expect?.includes('서비스 비공개'));
-    assert.ok(probe.headerExpect?.includes('x-ekodi-route: regional-private-hold'));
-    assert.equal(probe.expect?.includes(module.label),false);
-    assert.equal(probe.expect?.includes('지역 공개정보'),false);
+    assert.deepEqual(probe.statuses,[200]);
+    assert.ok(probe.forbid?.includes('서비스 비공개'));
+    assert.ok(probe.headerExpect?.includes('x-ekodi-route: local-region-module-public'));
     const adminProbe=requests.find(item=>item.url==='https://ekodi.kr'+module.adminPath);
     assert.deepEqual(adminProbe?.statuses,[200]);
   }

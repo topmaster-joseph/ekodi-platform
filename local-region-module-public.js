@@ -9,6 +9,8 @@ function clientMain(){
     if(item.startsOn&&item.endsOn&&item.startsOn!==item.endsOn)return item.startsOn+' ~ '+item.endsOn;
     return item.startsOn||item.endsOn||'';
   }
+  const states={active:'진행 중',planned:'예정',completed:'완료',closed:'종료',filled:'마감'};
+  const kinds={item:'정보',event:'행사',job:'구인',shop:'상점'};
   function render(data){
     list.replaceChildren();
     const items=Array.isArray(data.items)?data.items:[];
@@ -16,7 +18,7 @@ function clientMain(){
     for(const item of items){
       const article=el('article','content-item');
       const head=el('div','content-item__head');
-      head.append(el('span','card__tag',item.kind||'정보'),el('span','status',item.status||'active'));
+      head.append(el('span','card__tag',kinds[item.kind]||item.kind||'정보'),el('span','status',states[item.status]||item.status||'진행 중'));
       article.append(head,el('h3','',item.title));
       const meta=[dateLabel(item),item.location,item.contactText].filter(Boolean).join(' · ');
       if(meta)article.append(el('p','content-item__meta',meta));

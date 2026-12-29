@@ -49,7 +49,7 @@ test('CGMA gateway injects public-only scripts and is safe under Node unit tests
   assert.match(source, /native-visit-beacon\.js/);
   assert.match(source, /user-ui-footer\.js/);
   assert.match(source, /injectCgmaFooterTraffic\(await cgmaPublicPassthrough\(request,fetchImpl\),request\)/);
-  assert.match(source, /injectCgmaFooterTraffic\(injectCgmaRegionalLinks\(/);
+  assert.match(source, /injectCgmaFooterTraffic\(injectEkodiProgressiveHome\(/);
   assert.match(source, /\(\?:admin\|auth\|api\)/);
 });
 

@@ -2362,49 +2362,35 @@
       {
         "url": "https://ekodi.kr/cheonggye",
         "statuses": [
-          404
+          200
         ],
         "redirect": "manual",
         "expect": [
-          "서비스 비공개",
-          "외부 공개를 중단"
+          "청계잇다",
+          "role=\"tablist\"",
+          "/cgpass/sponsor"
         ],
         "forbid": [
-          "role=\"tablist\"",
-          "지역 공개정보",
+          "서비스 비공개",
+          "/cheonggye/forest",
           "운영공간",
           "data-ekodi-operating-space-label"
         ],
         "headerExpect": [
-          "x-ekodi-route: regional-private-hold",
-          "x-ekodi-region-publication: private-owner-release-required",
-          "x-robots-tag: noindex",
-          "cache-control: private, no-store",
-          "x-content-type-options: nosniff"
+          "x-ekodi-route: local-region-public"
         ],
         "rollbackVerify": false
       },
       {
         "url": "https://ekodi.kr/cheonggye/region-tabs-ui.js",
         "statuses": [
-          404
+          200
         ],
         "redirect": "manual",
         "expect": [
-          "서비스 비공개",
-          "외부 공개를 중단"
-        ],
-        "forbid": [
-          "role=\"tablist\"",
-          "지역 공개정보",
-          "운영공간",
-          "data-ekodi-operating-space-label"
+          "data-region-tablist"
         ],
         "headerExpect": [
-          "x-ekodi-route: regional-private-hold",
-          "x-ekodi-region-publication: private-owner-release-required",
-          "x-robots-tag: noindex",
-          "cache-control: private, no-store",
           "x-content-type-options: nosniff"
         ],
         "rollbackVerify": false
@@ -2453,75 +2439,59 @@
       {
         "url": "https://ekodi.kr/cheonggyepass",
         "statuses": [
-          404
+          308
         ],
         "redirect": "manual",
-        "expect": [
-          "서비스 비공개",
-          "외부 공개를 중단"
-        ],
-        "forbid": [
-          "role=\"tablist\"",
-          "지역 공개정보",
-          "운영공간",
-          "data-ekodi-operating-space-label"
-        ],
         "headerExpect": [
-          "x-ekodi-route: regional-private-hold",
-          "x-ekodi-region-publication: private-owner-release-required",
-          "x-robots-tag: noindex",
-          "cache-control: private, no-store",
-          "x-content-type-options: nosniff"
+          "location: https://ekodi.kr/cgpass",
+          "x-ekodi-route: cgpass-legacy-handoff"
         ],
         "rollbackVerify": false
       },
       {
         "url": "https://ekodi.kr/cgpass",
         "statuses": [
-          404
+          200
         ],
         "redirect": "manual",
         "expect": [
-          "서비스 비공개",
-          "외부 공개를 중단"
+          "data-cgpass-public=\"intro\"",
+          "/cgma/my/pass",
+          "/cgpass/sponsor"
         ],
         "forbid": [
-          "role=\"tablist\"",
-          "지역 공개정보",
-          "운영공간",
-          "data-ekodi-operating-space-label"
+          "서비스 비공개"
         ],
         "headerExpect": [
-          "x-ekodi-route: regional-private-hold",
-          "x-ekodi-region-publication: private-owner-release-required",
-          "x-robots-tag: noindex",
-          "cache-control: private, no-store",
-          "x-content-type-options: nosniff"
+          "x-ekodi-route: cgpass-public"
+        ],
+        "rollbackVerify": false
+      },
+      {
+        "url": "https://ekodi.kr/cgpass/sponsor",
+        "statuses": [
+          200
+        ],
+        "redirect": "manual",
+        "expect": [
+          "data-cgpass-public=\"sponsor\"",
+          "참여 신청하기",
+          "신청 단계에서는 돈을 받지 않습니다"
+        ],
+        "headerExpect": [
+          "x-ekodi-route: cgpass-public"
         ],
         "rollbackVerify": false
       },
       {
         "url": "https://ekodi.kr/cheonggye/pass",
         "statuses": [
-          404
+          308
         ],
         "redirect": "manual",
-        "expect": [
-          "서비스 비공개",
-          "외부 공개를 중단"
-        ],
-        "forbid": [
-          "role=\"tablist\"",
-          "지역 공개정보",
-          "운영공간",
-          "data-ekodi-operating-space-label"
-        ],
         "headerExpect": [
-          "x-ekodi-route: regional-private-hold",
-          "x-ekodi-region-publication: private-owner-release-required",
-          "x-robots-tag: noindex",
-          "cache-control: private, no-store",
-          "x-content-type-options: nosniff"
+          "location: https://ekodi.kr/cgpass",
+          "x-ekodi-route: cgpass-legacy-handoff"
         ],
         "rollbackVerify": false
       },
@@ -2708,25 +2678,18 @@
       {
         "url": "https://ekodi.kr/cheonggye/directory",
         "statuses": [
-          404
+          200
         ],
         "redirect": "manual",
         "expect": [
-          "서비스 비공개",
-          "외부 공개를 중단"
+          "기관·단체·지역안내",
+          "data-ekodi-local-module=\"directory\""
         ],
         "forbid": [
-          "role=\"tablist\"",
-          "지역 공개정보",
-          "운영공간",
-          "data-ekodi-operating-space-label"
+          "서비스 비공개"
         ],
         "headerExpect": [
-          "x-ekodi-route: regional-private-hold",
-          "x-ekodi-region-publication: private-owner-release-required",
-          "x-robots-tag: noindex",
-          "cache-control: private, no-store",
-          "x-content-type-options: nosniff"
+          "x-ekodi-route: local-region-module-public"
         ],
         "rollbackVerify": false
       },
@@ -2754,25 +2717,18 @@
       {
         "url": "https://ekodi.kr/cheonggye/commerce",
         "statuses": [
-          404
+          200
         ],
         "redirect": "manual",
         "expect": [
-          "서비스 비공개",
-          "외부 공개를 중단"
+          "상점·상권",
+          "data-ekodi-local-module=\"commerce\""
         ],
         "forbid": [
-          "role=\"tablist\"",
-          "지역 공개정보",
-          "운영공간",
-          "data-ekodi-operating-space-label"
+          "서비스 비공개"
         ],
         "headerExpect": [
-          "x-ekodi-route: regional-private-hold",
-          "x-ekodi-region-publication: private-owner-release-required",
-          "x-robots-tag: noindex",
-          "cache-control: private, no-store",
-          "x-content-type-options: nosniff"
+          "x-ekodi-route: local-region-module-public"
         ],
         "rollbackVerify": false
       },
@@ -2800,25 +2756,18 @@
       {
         "url": "https://ekodi.kr/cheonggye/events",
         "statuses": [
-          404
+          200
         ],
         "redirect": "manual",
         "expect": [
-          "서비스 비공개",
-          "외부 공개를 중단"
+          "지역행사·프로그램",
+          "data-ekodi-local-module=\"events\""
         ],
         "forbid": [
-          "role=\"tablist\"",
-          "지역 공개정보",
-          "운영공간",
-          "data-ekodi-operating-space-label"
+          "서비스 비공개"
         ],
         "headerExpect": [
-          "x-ekodi-route: regional-private-hold",
-          "x-ekodi-region-publication: private-owner-release-required",
-          "x-robots-tag: noindex",
-          "cache-control: private, no-store",
-          "x-content-type-options: nosniff"
+          "x-ekodi-route: local-region-module-public"
         ],
         "rollbackVerify": false
       },
@@ -2846,25 +2795,18 @@
       {
         "url": "https://ekodi.kr/cheonggye/jobs",
         "statuses": [
-          404
+          200
         ],
         "redirect": "manual",
         "expect": [
-          "서비스 비공개",
-          "외부 공개를 중단"
+          "구인구직",
+          "data-ekodi-local-module=\"jobs\""
         ],
         "forbid": [
-          "role=\"tablist\"",
-          "지역 공개정보",
-          "운영공간",
-          "data-ekodi-operating-space-label"
+          "서비스 비공개"
         ],
         "headerExpect": [
-          "x-ekodi-route: regional-private-hold",
-          "x-ekodi-region-publication: private-owner-release-required",
-          "x-robots-tag: noindex",
-          "cache-control: private, no-store",
-          "x-content-type-options: nosniff"
+          "x-ekodi-route: local-region-module-public"
         ],
         "rollbackVerify": false
       },
@@ -2892,25 +2834,18 @@
       {
         "url": "https://ekodi.kr/cheonggye/sharing",
         "statuses": [
-          404
+          200
         ],
         "redirect": "manual",
         "expect": [
-          "서비스 비공개",
-          "외부 공개를 중단"
+          "나눔마켓",
+          "data-ekodi-local-module=\"sharing\""
         ],
         "forbid": [
-          "role=\"tablist\"",
-          "지역 공개정보",
-          "운영공간",
-          "data-ekodi-operating-space-label"
+          "서비스 비공개"
         ],
         "headerExpect": [
-          "x-ekodi-route: regional-private-hold",
-          "x-ekodi-region-publication: private-owner-release-required",
-          "x-robots-tag: noindex",
-          "cache-control: private, no-store",
-          "x-content-type-options: nosniff"
+          "x-ekodi-route: local-region-module-public"
         ],
         "rollbackVerify": false
       },
@@ -2938,25 +2873,18 @@
       {
         "url": "https://ekodi.kr/cheonggye/broadcast",
         "statuses": [
-          404
+          200
         ],
         "redirect": "manual",
         "expect": [
-          "서비스 비공개",
-          "외부 공개를 중단"
+          "지역방송·라이브",
+          "data-ekodi-local-module=\"broadcast\""
         ],
         "forbid": [
-          "role=\"tablist\"",
-          "지역 공개정보",
-          "운영공간",
-          "data-ekodi-operating-space-label"
+          "서비스 비공개"
         ],
         "headerExpect": [
-          "x-ekodi-route: regional-private-hold",
-          "x-ekodi-region-publication: private-owner-release-required",
-          "x-robots-tag: noindex",
-          "cache-control: private, no-store",
-          "x-content-type-options: nosniff"
+          "x-ekodi-route: local-region-module-public"
         ],
         "rollbackVerify": false
       },
@@ -2984,25 +2912,18 @@
       {
         "url": "https://ekodi.kr/cheonggye/proposals",
         "statuses": [
-          404
+          200
         ],
         "redirect": "manual",
         "expect": [
-          "서비스 비공개",
-          "외부 공개를 중단"
+          "주민참여·제안",
+          "data-ekodi-local-module=\"proposals\""
         ],
         "forbid": [
-          "role=\"tablist\"",
-          "지역 공개정보",
-          "운영공간",
-          "data-ekodi-operating-space-label"
+          "서비스 비공개"
         ],
         "headerExpect": [
-          "x-ekodi-route: regional-private-hold",
-          "x-ekodi-region-publication: private-owner-release-required",
-          "x-robots-tag: noindex",
-          "cache-control: private, no-store",
-          "x-content-type-options: nosniff"
+          "x-ekodi-route: local-region-module-public"
         ],
         "rollbackVerify": false
       },
