@@ -78,22 +78,22 @@ test('parcel input sanitizer rejects personal data, unsourced or malformed bound
   assert.equal(sanitizeParcelInput({geometry:{type:'Polygon',coordinates:[[[0,0],[1,1]]]},boundarySource:'x'}).geometry,undefined);
 });
 
-test('2026-12-28 owner decision: the forest project is held together with the rest of Cheonggye',()=>{
-  assert.equal(CHEONGGYE_PUBLICATION_HOLD,true);
+test('2026-12-28 owner decision: the forest project stays private while the rest of Cheonggye is public (2026-12-29)',()=>{
+  assert.equal(CHEONGGYE_PUBLICATION_HOLD,false);
   for(const path of ['/cheonggye/forest','/cheonggye/forest/map','/cheonggye/forest/parcels','/cheonggye/local-region-forest-public.js'])assert.equal(isCheonggyeUnreleasedPublicPath(path),true,path);
   for(const path of ['/cheonggye/admin/forest','/cheonggye/local-region-forest-admin.js'])assert.equal(isCheonggyeUnreleasedPublicPath(path),false,path);
-  for(const path of ['/cheonggye','/cheonggye/','/cheonggye/forestry','/cheonggye/market','/cgpass','/cheonggyepass/x'])assert.equal(isCheonggyeUnreleasedPublicPath(path),true,path);
+  for(const path of ['/cheonggye','/cheonggye/','/cheonggye/forestry','/cheonggye/market','/cgpass','/cheonggyepass/x'])assert.equal(isCheonggyeUnreleasedPublicPath(path),false,path);
   assert.equal(isCheonggyeUnreleasedPublicApi('/api/local-operations/cheonggye/projects/forest','GET'),true);
   assert.equal(isCheonggyeUnreleasedPublicApi('/api/local-operations/cheonggye/projects/forest/parcels','GET'),true);
-  assert.equal(isCheonggyeUnreleasedPublicApi('/api/local-operations/cheonggye/projects/other','GET'),true);
-  assert.equal(isCheonggyeUnreleasedPublicApi('/api/local-operations/cheonggye/projects/other/parcels','GET'),true);
-  assert.equal(isCheonggyeUnreleasedPublicApi('/api/local-operations/cheonggye/modules/market','GET'),true);
+  assert.equal(isCheonggyeUnreleasedPublicApi('/api/local-operations/cheonggye/projects/other','GET'),false);
+  assert.equal(isCheonggyeUnreleasedPublicApi('/api/local-operations/cheonggye/projects/other/parcels','GET'),false);
+  assert.equal(isCheonggyeUnreleasedPublicApi('/api/local-operations/cheonggye/modules/market','GET'),false);
 });
 
-test('released forest page does not link visitors into held Cheonggye pages',async()=>{
+test('forest page links to the current participation page, not a removed anchor',async()=>{
   const html=await localRegionForestPublicPage(region,['opinions']).text();
   assert.doesNotMatch(html,/href="\/cheonggye#proposal"/);
-  assert.match(html,/참여 채널은 공개 준비 중/);
+  assert.match(html,/href="\/cheonggye\/proposals"/);
 });
 
 test('parcel store falls back to code seed before migration and merges verified rows after',async()=>{

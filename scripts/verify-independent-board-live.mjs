@@ -20,6 +20,7 @@ export async function verifyIndependentBoardLive({
   origin = 'https://ekodi.kr',
   fetcher = fetch,
   sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
+  regionHold = CHEONGGYE_PUBLICATION_HOLD,
 } = {}) {
   const checked = [];
   const request = async (path, expected = [200]) => {
@@ -65,7 +66,7 @@ export async function verifyIndependentBoardLive({
     // Owner's regional publication hold takes precedence over anonymous
     // board endpoints. 404 + private/no-store/noindex is the correct gate,
     // not a degraded public-board 200 or a reason to reopen the region.
-    if(board.site==='cheonggye'&&CHEONGGYE_PUBLICATION_HOLD){
+    if(board.site==='cheonggye'&&regionHold){
       privateBoards.push(board.site);
       for(const path of [board.prefix+'/api/health',board.prefix+'/api/posts',board.prefix]){
         const held=await request(path,[404]);

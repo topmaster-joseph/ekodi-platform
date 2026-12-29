@@ -4,7 +4,7 @@ import { verifyBoardWriteGateProduction, BOARD_WRITE_GATE_CONTRACT } from '../sc
 import { LIVE_BOARDS } from '../scripts/verify-independent-board-live.mjs';
 
 function fixture({ postStatus = 401, error = 'authentication_required', seonamStatus = 401,
-  commentsDisabledSite = '', anonymousWriteAllowed = false, holdLifted = false, legacyStatus = 410 } = {}) {
+  commentsDisabledSite = '', anonymousWriteAllowed = false, held = false, legacyStatus = 410 } = {}) {
   const requests = [];
   const fetcher = async (url, options) => {
     const target = new URL(url), path = target.pathname, method = options.method;
@@ -14,7 +14,7 @@ function fixture({ postStatus = 401, error = 'authentication_required', seonamSt
       return Response.json({ error: 'google_login_required' }, { status: seonamStatus });
     }
     const site = path.split('/')[1];
-    if (site === 'cheonggye' && !holdLifted) {
+    if (site === 'cheonggye' && held) {
       return Response.json({ error: 'not_found' }, { status: 404, headers: {
         'x-ekodi-route': 'regional-private-hold', 'x-ekodi-region-publication': 'private-owner-release-required' } });
     }
@@ -44,8 +44,7 @@ test('safe live canary covers all four public boards plus SeonamMedi post/reply'
   assert.deepEqual(result.publicBoards, LIVE_BOARDS.map(x => x.site));
   assert.equal(result.negativeChecks, LIVE_BOARDS.length * 2 + 4);
   assert.equal(result.persistentWrites, 0);
-  // The held region is probed with 3 requests (config + post + comment) instead of 4.
-  assert.equal(f.requests.length, LIVE_BOARDS.length * 4 - 1 + 4);
+  assert.equal(f.requests.length, LIVE_BOARDS.length * 4 + 4);
   const writes = f.requests.filter(x => x.method === 'POST');
   assert.equal(writes.length, result.negativeChecks);
   assert.ok(writes.every(x => x.body === '{}'));
@@ -90,10 +89,10 @@ test('SeonamMedi legacy citizen board reopening for writes fails', async () => {
 });
 
 test('regional publication hold is proven, and a held board answering publicly fails', async () => {
-  const f = fixture();
-  const result = await verifyBoardWriteGateProduction({ fetcher: f.fetcher });
+  const f = fixture({ held: true });
+  const result = await verifyBoardWriteGateProduction({ fetcher: f.fetcher, regionHold: true });
   assert.ok(result.checks.some(x => x.site === 'cheonggye' && x.hold === true && x.status === 404));
-  await assert.rejects(() => verifyBoardWriteGateProduction({ fetcher: fixture({ holdLifted: true }).fetcher }), /regional publication hold/);
+  await assert.rejects(() => verifyBoardWriteGateProduction({ fetcher: fixture().fetcher, regionHold: true }), /regional publication hold/);
 });
 
 test('a login-required board list that answers publicly fails', async () => {

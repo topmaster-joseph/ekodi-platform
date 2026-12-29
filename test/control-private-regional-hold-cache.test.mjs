@@ -5,7 +5,7 @@ import customerEntryWorker from '../customer-entry-worker.js';
 import {applyApiSecurityHeaders} from '../security-edge.js';
 import {cheonggyePublicApiHoldResponse} from '../region-publication-hold.js';
 
-const url='https://ekodi.kr/api/local-operations/cheonggye/modules/directory';
+const url='https://ekodi.kr/api/local-operations/cheonggye/projects/forest';
 const held=()=>new Request(url,{method:'GET'});
 
 function assertPrivateHold(response,label){

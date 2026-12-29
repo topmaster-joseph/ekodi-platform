@@ -84,9 +84,9 @@ test('deployment manifests probe all generic module pages and content APIs',asyn
     assert.ok(controlUrls.has('https://ekodi.kr/api/local-operations/cheonggye/modules/'+module.id+'/admin'));
     const publicProbe=sharedRequests.find(item=>item.url==='https://ekodi.kr'+module.publicPath);
     const adminProbe=sharedRequests.find(item=>item.url==='https://ekodi.kr'+module.adminPath);
-    assert.deepEqual(publicProbe?.statuses,[404]);
-    assert.ok(publicProbe?.expect?.includes('서비스 비공개'));
-    assert.ok(publicProbe?.headerExpect?.includes('x-ekodi-route: regional-private-hold'));
+    assert.deepEqual(publicProbe?.statuses,[200]);
+    assert.ok(publicProbe?.forbid?.includes('서비스 비공개'));
+    assert.ok(publicProbe?.headerExpect?.includes('x-ekodi-route: local-region-module-public'));
     assert.ok(adminProbe?.expect?.includes('운영정보 등록·수정'));
     assert.ok(adminProbe?.expect?.includes('local-region-module-admin.js'));
   }

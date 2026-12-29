@@ -204,7 +204,7 @@ test('Church iframe opt-in is exact-path, same-origin, document-only and CSP-gat
 
 
 test('owner-frozen regional 404 keeps explicit private and no-store through real production middleware chain',()=>{
-  for(const path of ['/cheonggye','/cheonggye/board/api/health','/cheonggye/board/api/posts','/cheonggye/board']){
+  for(const path of ['/cheonggye/forest','/cheonggye/forest/map','/cheonggye/forest/parcels']){
     const request=new Request('https://ekodi.kr'+path);
     const held=cheonggyePublicHoldResponse(request);
     assert.equal(held?.status,404,path);

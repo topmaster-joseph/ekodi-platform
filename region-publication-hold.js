@@ -1,22 +1,17 @@
 /**
- * Owner-directed publication freeze for Cheonggye regional services.
+ * Cheonggye regional publication policy.
  *
- * Default-deny until a separate owner-approved guarded release changes this
- * explicit source constant. A database/publication-dashboard toggle cannot
- * silently re-open the public surface during the redesign.
+ * 2026-12-29 owner decision: 청계잇다(/cheonggye) and 청계패스(/cgpass) are public.
+ * This replaces the region-wide hold kept until then. 국민의숲(가칭) stays private
+ * under the owner's separate decision of 2026-12-28: its page, public scripts and
+ * anonymous read APIs answer 404 while admin access and records are unchanged.
  *
- * This does not modify CGMA, tenant authority, admin APIs or storage.
+ * Set CHEONGGYE_PUBLICATION_HOLD back to true to withhold the whole region again.
+ * A database/publication-dashboard toggle cannot open what is listed here.
  */
-export const CHEONGGYE_PUBLICATION_HOLD=true;
-
-/** Owner-approved exceptions to the hold. None since 2026-12-28: the owner
- * withdrew the 국민의숲(가칭) release of 2026-12-07 (#11367), so its page, public
- * scripts and anonymous read APIs are private again. Admin access and stored
- * records are unchanged. To re-open, list the approved paths here again.
- */
-export const CHEONGGYE_OWNER_RELEASED_PUBLIC_ROOTS=Object.freeze([]);
-const OWNER_RELEASED_PUBLIC_ASSETS=new Set();
-const OWNER_RELEASED_PUBLIC_APIS=new Set();
+export const CHEONGGYE_PUBLICATION_HOLD=false;
+export const CHEONGGYE_PRIVATE_ROOTS=Object.freeze(['/cheonggye/forest']);
+const PRIVATE_ASSETS=new Set(['/cheonggye/local-region-forest-public.js','/cheonggye/local-region-forest-leaflet.js','/cheonggye/local-region-forest-leaflet.css']);
 
 const ADMIN_CLIENT_ASSETS=new Set([
   '/cheonggye/local-region-admin-auth.js',
@@ -36,10 +31,10 @@ function cleanPath(pathname){
 function under(path,root){return path===root||path.startsWith(root+'/');}
 
 export function isCheonggyeUnreleasedPublicPath(pathname){
-  if(!CHEONGGYE_PUBLICATION_HOLD)return false;
   const path=cleanPath(pathname);
   if(ADMIN_CLIENT_ASSETS.has(path))return false;
-  if(OWNER_RELEASED_PUBLIC_ASSETS.has(path)||CHEONGGYE_OWNER_RELEASED_PUBLIC_ROOTS.some(root=>under(path,root)))return false;
+  if(PRIVATE_ASSETS.has(path)||CHEONGGYE_PRIVATE_ROOTS.some(root=>under(path,root)))return true;
+  if(!CHEONGGYE_PUBLICATION_HOLD)return false;
   if(under(path,'/cheonggye/admin')||under(path,'/cgpass/admin')||under(path,'/cheonggyepass/admin'))return false;
   return under(path,'/cheonggye')||under(path,'/cgpass')||under(path,'/cheonggyepass');
 }
@@ -48,9 +43,10 @@ export function isCheonggyeUnreleasedPublicPath(pathname){
  * Authenticated admin reads and writes keep their existing ownership gates.
  */
 export function isCheonggyeUnreleasedPublicApi(pathname,method='GET'){
-  if(!CHEONGGYE_PUBLICATION_HOLD||String(method).toUpperCase()!=='GET')return false;
+  if(String(method).toUpperCase()!=='GET')return false;
   const path=cleanPath(pathname);
-  if(OWNER_RELEASED_PUBLIC_APIS.has(path))return false;
+  if(/^\/api\/local-operations\/cheonggye\/projects\/forest(?:\/parcels)?$/.test(path))return true;
+  if(!CHEONGGYE_PUBLICATION_HOLD)return false;
   return /^\/api\/local-operations\/cheonggye\/(?:modules|projects)\/[a-z0-9-]+(?:\/parcels)?$/.test(path);
 }
 

@@ -44,13 +44,14 @@ export async function verifyBoardWriteGateProduction({
   fetcher = fetch,
   origin = 'https://ekodi.kr',
   seonamOrigin = SEONAM_BOARD_ORIGIN,
+  regionHold = CHEONGGYE_PUBLICATION_HOLD,
 } = {}) {
   const passed = [];
   for (const board of LIVE_BOARDS) {
     // The owner's regional publication hold answers every board path with a
     // private 404 before any board worker runs: an anonymous write cannot reach
     // the board at all. Prove the hold instead of expecting a public board.
-    if (board.site === 'cheonggye' && CHEONGGYE_PUBLICATION_HOLD) {
+    if (board.site === 'cheonggye' && regionHold) {
       for (const [path, method] of [[board.prefix + '/api/config', 'GET'], [board.prefix + '/api/posts', 'POST'], [board.prefix + '/api/posts/1/comments', 'POST']]) {
         const held = await fetchJson(fetcher, new URL(path, origin).toString(), method);
         assert.equal(held.status, 404, path + ' must stay behind the regional publication hold');

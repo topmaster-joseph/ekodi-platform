@@ -1,12 +1,13 @@
 import { renderEkodiUserFooter } from './config/user-footer.js';
 import { renderRegionTabsScript } from './region-tabs-ui.js';
+import { isCheonggyeUnreleasedPublicPath } from './region-publication-hold.js';
 
 function esc(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}
 
 const MODULE_PRESENTATION=Object.freeze({
   directory:{name:'기관·단체',tag:'연결',desc:'지역 기관·단체·대학과 생활정보 찾기',audiences:'resident student merchant organization'},
   commerce:{name:'상권·상점',tag:'상권',desc:'지역 상점과 상권 공개정보',audiences:'resident student merchant'},
-  'commerce-pass':{name:'청계패스',tag:'혜택',desc:'쿠폰·포인트·지역상품권·상권혜택',audiences:'resident student merchant'},
+  'commerce-pass':{name:'청계패스',tag:'혜택',desc:'청계 매장에서 바로 쓰는 할인쿠폰',audiences:'resident student merchant'},
   events:{name:'행사·프로그램',tag:'참여',desc:'지역 행사와 신청',audiences:'resident student merchant organization'},
   forest:{name:'국민의숲',tag:'숲',desc:'승달산·목포대 지역상생 프로젝트',audiences:'resident student merchant organization'},
   jobs:{name:'구인구직',tag:'일자리',desc:'지역 일자리 연결',audiences:'resident student merchant'},
@@ -44,7 +45,8 @@ function publicLinks(region){
     modules.sharing,
     modules.broadcast,
     modules.proposals,
-  ].filter(Boolean);
+    // 비공개로 정한 서비스는 대표 화면에서도 안내하지 않는다.
+  ].filter(item=>item&&!isCheonggyeUnreleasedPublicPath(item.href));
 }
 
 function baseStyle(){
@@ -122,7 +124,7 @@ main{color:var(--ink)}a{color:inherit}
 }
 
 function publicHeader(region){
-  return `<header class="site-header"><div class="site-header__inner"><a class="site-brand" href="/cheonggye" aria-label="${esc(region.brand)} 홈"><span class="site-brand__mark">청계</span><span class="site-brand__text">${esc(region.brand)}</span></a><nav class="site-nav" aria-label="청계잇다 주요 메뉴"><a href="#regional-tabs">지역정보</a><a href="/cgpass">청계패스</a><a href="/cheonggye/proposals">참여·제안</a></nav></div></header>`;
+  return `<header class="site-header"><div class="site-header__inner"><a class="site-brand" href="/cheonggye" aria-label="${esc(region.brand)} 홈"><span class="site-brand__mark">청계</span><span class="site-brand__text">${esc(region.brand)}</span></a><nav class="site-nav" aria-label="청계잇다 주요 메뉴"><a href="#regional-tabs">지역정보</a><a href="/cgpass">청계패스</a><a href="/cheonggye/proposals">참여·제안</a><a href="/cgpass/sponsor">예산 참여</a></nav></div></header>`;
 }
 
 function adminHeader(region){
@@ -154,13 +156,13 @@ function publicBody(region){
   const groups=[
     {id:'life',label:'동네·기관',desc:'생활소식, 지역 기관과 목포대 연계 정보를 살펴보세요.',ids:['neighborhood','directory','campus']},
     {id:'shops',label:'상점·혜택',desc:'청계 상권과 청계패스의 공개 혜택 정보를 확인하세요.',ids:['commerce','commerce-pass']},
-    {id:'events',label:'행사·일자리',desc:'지역 행사, 구인구직, 숲 프로젝트를 찾아보세요.',ids:['events','jobs','forest']},
+    {id:'events',label:'행사·일자리',desc:'지역 행사와 구인구직 소식을 찾아보세요.',ids:['events','jobs','forest']},
     {id:'connect',label:'참여·연결',desc:'나눔·지역방송·의견제안과 상인회 소식을 만나보세요.',ids:['sharing','broadcast','proposals']},
   ];
   // Every secondary tab is a real canonical route, not a simulated detail panel.
   const subLink=item=>`<a class="region-subnav__link" href="${esc(item.href)}" data-audiences="${esc(item.audiences||'resident student merchant organization')}" aria-label="${esc(item.name)} 페이지 열기"><b>${esc(item.name)}</b><span>${esc(item.desc)}</span></a>`;
   const subMenu=group=>group.ids.map(id=>linkById.get(id)).filter(Boolean).map(subLink).join('')
-    +(group.id==='connect'?subLink({id:'cgma',name:'청계면상인회',tag:'단체',desc:'상인회 공개 활동과 소식',href:'/cgma',audiences:'resident student merchant organization'}):'');
+    +(group.id==='connect'?subLink({id:'sponsor',name:'예산 참여 제안',tag:'참여',desc:'할인과 행사에 예산을 보태는 방법',href:'/cgpass/sponsor',audiences:'resident student merchant organization'})+subLink({id:'cgma',name:'청계면상인회',tag:'단체',desc:'상인회 공개 활동과 소식',href:'/cgma',audiences:'resident student merchant organization'}):'');
   return `<main class="local-page">
   <section class="hero"><div class="eyebrow">청계 지역 공통 플랫폼</div><h1>${esc(region.brand)}</h1><p class="lead">청계의 생활정보와 상점, 혜택, 행사, 일자리, 참여 소식을 분야별로 간편하게 찾아보세요.</p></section>
   <section class="region-browse" id="regional-tabs" aria-label="청계 지역정보">
@@ -209,6 +211,7 @@ function modulePublicBody(region,module){
     <article class="card"><span class="card__tag">연결</span><div><strong>청계잇다와 연계</strong><span>상점·행사·일자리·나눔 등 다른 지역서비스로 이어집니다.</span></div><span class="card__arrow">관련 서비스 함께 보기</span></article>
     <article class="card"><span class="card__tag">보호</span><div><strong>비공개 정보 보호</strong><span>개인정보와 단체 내부정보는 공개 화면에 표시하지 않습니다.</span></div><span class="card__arrow">공개 범위만 제공</span></article>
   </div></section>
+  ${module.id==='proposals'?'<section class="section"><div class="talk"><div><strong>예산을 보태고 싶으신가요?</strong><p>기업, 기관, 단체, 개인이 할인과 행사에 참여하는 방법을 공개 제안서에 정리했습니다.</p></div><a class="button" href="/cgpass/sponsor">제안서 보기</a></div></section>':''}
   ${sourceLink?'<section class="section"><div class="talk"><div><strong>관련 지역 조직</strong><p>이 서비스와 연결된 지역 조직의 공개 페이지를 확인할 수 있습니다.</p></div><div class="access-actions">'+sourceLink+'</div></div></section>':''}
   </main>`;
 }

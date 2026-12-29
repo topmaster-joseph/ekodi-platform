@@ -909,8 +909,8 @@ async function boot(){
   // Only public pass destinations. Never take a target URL from the query.
   const passQuery=new URLSearchParams(location.search);
   const passView=passQuery.get('passView');
-  if(['sales','history','offers'].includes(passView)){
-    const next=new URL(passView==='sales'?'/cgma/my/sales':passView==='history'?'/cgma/my/pass/my':'/cgma/my/pass',location.origin);
+  if(['sales','history','offers','sponsor'].includes(passView)){
+    const next=new URL(passView==='sales'?'/cgma/my/sales':passView==='history'?'/cgma/my/pass/my':passView==='sponsor'?'/cgma/my/pass/sponsor':'/cgma/my/pass',location.origin);
     const store=passQuery.get('store');
     if(/^[a-f0-9-]{36}$/i.test(store||''))next.searchParams.set('store',store);
     location.replace(next.href);

@@ -42,8 +42,10 @@ test('Cheonggye exposes each registered public module and no dangling homepage a
   const html=await localRegionPublicPage(region).text();
   for(const module of region.modules){
     const href=module.id==='commerce-pass'?'/cgpass':module.publicPath;
-    assert.ok(html.includes('href="'+href+'"'),href);
+    assert.equal(html.includes('href="'+href+'"'),module.id!=='forest',href);
   }
+  assert.doesNotMatch(html,/숲 프로젝트|국민의숲/);
+  assert.ok(html.includes('href="/cgpass/sponsor"'));
   assert.ok(html.includes('href="/cgma"'));
   assert.ok(html.includes('href="/cheonggye/directory"'));
   assert.doesNotMatch(html,/href="#(?:proposal|commerce|events|jobs|neighborhood)"/);
