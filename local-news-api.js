@@ -1,4 +1,4 @@
-import { NEWS_CATEGORIES, NEWS_SOURCES, isNewsCategory, ensureNewsTables, feedFor, newsLink, plain } from './local-news-core.js';
+import { NEWS_CATEGORIES, NEWS_SOURCES, isNewsCategory, ensureNewsTables, feedFor, findLink, isRelayLink, newsLink, plain } from './local-news-core.js';
 const DAILY = 5, WAITING = 300;
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 const need = (ok, message, status) => { if (!ok) throw fail(message, status); };
@@ -21,7 +21,9 @@ export async function readNews(db) {
   // 한 분야가 목록을 채우지 않도록 분야마다 최근 40건씩 읽는다.
   const rows = await all("SELECT category,title,summary,link,source_name,published FROM (SELECT *,row_number() OVER (PARTITION BY category ORDER BY published DESC,created DESC) n FROM local_news_items WHERE state='public') WHERE n<=40 ORDER BY published DESC");
   const seen = new Set();
-  const items = rows.filter((x) => { const k = titleKey(x.title); return !seen.has(k) && seen.add(k); }).map((x) => ({ category: x.category, title: x.title, summary: x.summary, link: x.link, source: x.source_name, date: x.published }));
+  // 같은 글이 원문 주소로도 있으면 그쪽을 남긴다.
+  const direct = new Set(rows.filter((x) => !isRelayLink(x.link)).map((x) => titleKey(x.title)));
+  const items = rows.filter((x) => !isRelayLink(x.link) || !direct.has(titleKey(x.title))).filter((x) => { const k = titleKey(x.title); return !seen.has(k) && seen.add(k); }).map((x) => ({ category: x.category, title: x.title, summary: x.summary, link: isRelayLink(x.link) ? findLink(x.title, x.source_name) : x.link, find: isRelayLink(x.link), source: x.source_name, date: x.published }));
   const added = await all("SELECT name,category,summary,link FROM local_news_channels WHERE state='public' ORDER BY created DESC LIMIT 200");
   const channels = [...NEWS_SOURCES.filter((s) => s.page).map((s) => ({ name: s.name, category: s.category, summary: '', link: s.page })), ...added];
   // 「전체」는 분야마다 새 글을 하나씩 돌아가며 보여 한 기관이 화면을 채우지 않게 한다.

@@ -151,3 +151,15 @@ test('숨긴 단추와 입력칸은 모양 지정과 겹쳐도 보이지 않는�
   const { newsSection } = await import('../local-news-ui.js');
   assert.match(newsSection(), /\.news-page \[hidden\]\{display:none!important\}/);
 });
+test('구글 중계 주소는 내보내지 않고, 원문이 있으면 원문만 남긴다', async () => {
+  const db = database();
+  await readNews(db);
+  const add = (id, link, title) => db.prepare("INSERT INTO local_news_items(id,link,source,source_name,category,title,published,state,origin,created) VALUES(?,?,'x','무안군청','support',?,'2026-12-20','public','collect','x')").bind(id, link, title).run();
+  await add('1', 'https://news.google.com/rss/articles/A', '무안군 지원금 안내'); await add('2', 'https://news.google.com/rss/articles/B', '창업지원사업 통합공고'); await add('3', 'https://www.mss.go.kr/v?1', '창업지원사업 통합 공고');
+  const { items } = await readNews(db);
+  assert.equal(JSON.stringify(items).includes('news.google.com'), false);
+  assert.deepEqual(items.map((x) => [x.title, x.find]).sort(), [['무안군 지원금 안내', true], ['창업지원사업 통합 공고', false]]);
+  assert.match(items.find((x) => x.find).link, /^https:\/\/search\.naver\.com\/search\.naver\?query=/);
+  const s = NEWS_SOURCES.find((x) => x.id === 'mss-notice');
+  assert.equal(selectItems(parseFeed(rss([{ t: '스마트공장 구축지원사업 모집', l: 'https://www.mss.go.kr/v?2', d: '20261224091552' }]), s), s, NOW)[0].published, '2026-12-24');
+});
