@@ -433,13 +433,64 @@ async function marketingAdmin(box,run,flash=''){
     el('p',{class:'my-min-note',text:`AI 홍보글은 상인회 전체 하루 ${d.aiToday.limit}회까지(오늘 ${d.aiToday.used}회). 게시·예약·성과·홈페이지는 가게 AI 구독 기능이라 여기서 끄면 상인회 화면에서만 숨깁니다.`}),
     el('details',{},el('summary',{text:'변경 이력'}),d.events.length?el('ul',{},...d.events.map(x=>el('li',{text:`${new Date(x.at).toLocaleString('ko-KR',{dateStyle:'short',timeStyle:'short'})} · ${x.actor} · ${x.detail}`}))):el('p',{class:'my-min-empty',text:'아직 변경한 적이 없습니다.'}))));
 }
-// 홍보글 초안: 가게 AI 체험 화면과 같은 문안 틀·같은 무료 한도(월 단위, 이 브라우저 기준). 외부 AI 호출·비용 없음.
-const DRAFT_KINDS=Object.freeze({caption:{label:'짧은 문구',free:10},post:{label:'게시글',free:5},shorts:{label:'쇼츠 기획',free:3}});
-export function buildDraft(kind,name,focus,tone){
+// 홍보글 초안: 정해진 문안 틀만 쓴다(월 단위 무료 한도, 이 브라우저 기준). 외부 AI 호출·비용 없음.
+// 무료 한도 5·3·1회, 말투·소식 주제 선택(2026-12-29 회장 지시).
+export const DRAFT_KINDS=Object.freeze({caption:{label:'짧은 문구',free:5},post:{label:'게시글',free:3},shorts:{label:'쇼츠 기획',free:1}});
+// say: 본문 첫 문장(주제에 어울리는 마무리는 DRAFT_TOPICS 의 line), hook: 쇼츠 첫 3초.
+export const DRAFT_TONES=Object.freeze({
+  warm:{label:'친근하게',say:(n,f)=>`${n}에서 ${f} 소식을 전합니다. 편하게 들러 주세요. 😊`,hook:(n,f)=>`우리 동네 ${n}, ${f} 소식 들으셨어요?`},
+  clean:{label:'깔끔하게',say:(n,f)=>`${n} · ${f}. 핵심만 간단히 전합니다.`,hook:(n,f)=>`${n} · ${f}`},
+  energetic:{label:'활기차게',say:(n,f)=>`지금 확인하세요! ${n}의 ${f} 소식입니다. 함께 만나보세요!`,hook:(n,f)=>`3초만 집중! ${n}의 ${f}`},
+  polite:{label:'정중하게',say:(n,f)=>`안녕하십니까, ${n}입니다. ${f} 소식을 정중히 말씀드립니다.`,hook:(n,f)=>`${n}에서 ${f} 소식을 말씀드립니다`},
+  emotional:{label:'감성적으로',say:(n,f)=>`오늘 하루도 수고 많으셨어요. ${n}에서 준비한 ${f} 소식이 작은 쉼이 되면 좋겠습니다.`,hook:(n,f)=>`수고한 오늘, ${n}에서 쉬어 가세요`},
+  witty:{label:'재치 있게',say:(n,f)=>`소문내려다 참았는데 못 참겠어요. ${n}의 ${f} 소식, 먼저 알려 드립니다! 😆`,hook:(n,f)=>`이 소식, 나만 알기엔 아까운데… ${n} ${f}`},
+  student:{label:'대학생 눈높이로',say:(n,f)=>`수업 끝나고 뭐 하지? 고민될 땐 ${n}! ${f} 소식 챙겨 가세요 🙌`,hook:(n,f)=>`수업 끝! 오늘은 ${n} 어때요?`},
+  regular:{label:'단골에게 인사하듯',say:(n,f)=>`늘 찾아 주시는 손님 덕분에 힘이 납니다. ${n}의 ${f} 소식을 가장 먼저 전해 드려요.`,hook:(n,f)=>`단골손님께 먼저 알려 드려요, ${n} ${f}`},
+  trust:{label:'믿음직하게',say:(n,f)=>`${n}입니다. ${f} 소식을 꼼꼼히 준비했습니다. 궁금한 점은 편하게 물어봐 주세요.`,hook:(n,f)=>`${n}, ${f} 이렇게 준비했습니다`},
+  story:{label:'이야기하듯',say:(n,f)=>`며칠 전부터 준비하던 일이 있었어요. 바로 ${n}의 ${f} 소식입니다. 이제 이야기해 드릴게요.`,hook:(n,f)=>`${n}에서 준비해 온 이야기, ${f}`},
+});
+// line: 주제에 맞는 마무리 문장, scene: 쇼츠 핵심 장면, hint: 자세한 내용 예시. 가격·기간은 지어내지 않고 가게가 직접 적는다.
+export const DRAFT_TOPICS=Object.freeze([
+  {group:'메뉴·상품',items:[
+    {key:'new-menu',label:'신메뉴 출시',hint:'매콤 양념치킨',line:'새로 준비한 메뉴를 만나보세요.',scene:'새 메뉴가 완성되어 나오는 순간'},
+    {key:'today',label:'오늘의 추천',hint:'따끈한 국밥',line:'오늘 뭐 먹을지 고민된다면 골라 보세요.',scene:'추천 메뉴를 가까이에서 보여주기'},
+    {key:'set-menu',label:'세트메뉴 안내',hint:'2인 세트',line:'함께 즐기기 좋게 구성했습니다.',scene:'세트 구성을 한 상에 펼쳐 보여주기'},
+    {key:'season',label:'계절 메뉴·상품',word:'계절 메뉴',hint:'겨울 한정 음료',line:'이 계절에 어울리는 메뉴로 준비했습니다.',scene:'계절이 느껴지는 메뉴와 가게 풍경'},
+    {key:'restock',label:'재입고·재료 소식',word:'재입고',hint:'딸기',line:'기다리신 분들께 반가운 소식이길 바랍니다.',scene:'새로 들어온 재료나 상품을 보여주기'}]},
+  {group:'할인·행사',items:[
+    {key:'discount',label:'할인 이벤트',hint:'겨울방학',line:'자세한 조건은 아래 내용을 확인해 주세요.',scene:'할인 대상 메뉴와 안내문 보여주기'},
+    {key:'coupon',label:'쿠폰·적립 안내',word:'쿠폰 안내',hint:'방문 도장 10개',line:'방문하실 때 잊지 말고 챙기세요.',scene:'쿠폰이나 적립 화면을 쓰는 모습'},
+    {key:'review',label:'후기 이벤트',hint:'사진 후기',line:'여러분의 솔직한 이야기를 기다립니다.',scene:'손님이 남긴 사진 자리와 참여 방법'},
+    {key:'festival',label:'축제·지역행사 참여',word:'행사 참여',hint:'청계 골목축제',line:'행사장에서도 반갑게 인사드리겠습니다.',scene:'행사 준비 모습과 참여 안내'}]},
+  {group:'학교·시즌',items:[
+    {key:'semester',label:'개강·종강 맞이',word:'학교 앞 응원',hint:'새 학기',line:'학교 앞에서 여러분을 응원합니다.',scene:'학교 앞 길에서 가게로 들어오는 장면'},
+    {key:'exam',label:'시험기간 응원',hint:'든든한 야식',line:'끝까지 힘내세요, 응원합니다.',scene:'공부하다 들러 쉬어 가는 모습'},
+    {key:'holiday',label:'명절·기념일 인사',word:'인사',hint:'새해',line:'소중한 분들과 따뜻한 시간 보내세요.',scene:'가게 식구들이 함께 인사하는 모습'}]},
+  {group:'이용 안내',items:[
+    {key:'hours',label:'영업시간 변경 안내',hint:'1월부터',line:'방문 전에 시간을 확인해 주세요.',scene:'바뀐 영업시간 안내문 보여주기'},
+    {key:'closed',label:'휴무 안내',hint:'1월 1일',line:'이용에 불편 없으시도록 미리 알려 드립니다.',scene:'휴무일 안내문과 인사'},
+    {key:'group',label:'단체·예약 안내',word:'예약 안내',hint:'동아리 모임',line:'인원과 시간을 미리 알려 주시면 준비하겠습니다.',scene:'단체석과 준비된 상차림'},
+    {key:'delivery',label:'포장·배달 안내',hint:'점심시간',line:'집에서도 편하게 즐겨 보세요.',scene:'정성껏 포장하는 모습'}]},
+  {group:'가게 이야기',items:[
+    {key:'open',label:'새 단장·개업 인사',word:'새 단장',hint:'새로워진 매장',line:'새로운 모습으로 정성껏 맞이하겠습니다.',scene:'가게 입구부터 안쪽까지 한 번에 보여주기'},
+    {key:'thanks',label:'감사 인사',hint:'올 한 해',line:'늘 찾아 주셔서 진심으로 감사드립니다.',scene:'사장님이 직접 건네는 한마디'},
+    {key:'behind',label:'가게 뒷이야기',hint:'아침 준비',line:'보이지 않는 곳에서도 정성을 다하고 있습니다.',scene:'문 열기 전 준비하는 손길'},
+    {key:'hiring',label:'함께 일할 분 모집',hint:'주말 근무',line:'관심 있는 분은 편하게 연락 주세요.',scene:'즐겁게 일하는 가게 분위기'}]},
+]);
+const DRAFT_TOPIC=new Map(DRAFT_TOPICS.flatMap(g=>g.items).map(t=>[t.key,t]));
+export function draftFocus(topicKey,detail=''){
+  const text=String(detail).trim().replace(/\s+/g,' '),topic=DRAFT_TOPIC.get(topicKey);
+  const word=topic?.word||topic?.label;
+  return topic?(text&&!text.includes(word)?`${text} ${word}`:text||word):text;
+}
+// 「감사 인사 소식을」처럼 겹치는 말을 다듬는다.
+const smooth=text=>text.replace(/소식 소식/g,'소식').replace(/(인사|안내|이야기) 소식(을|이|은)?/g,(_,w,p)=>w+({을:'를',이:'가',은:'는'}[p]||''));
+export function buildDraft(kind,name,focus,tone,topicKey=''){
   const tag=v=>'#'+String(v).replace(/[^0-9A-Za-z가-힣]+/g,'');
-  const base=tone==='clean'?`${name} · ${focus}. 핵심 내용을 간결하고 분명하게 전합니다.`:tone==='energetic'?`지금 확인하세요! ${name}의 ${focus} 소식입니다. 함께 만나보세요.`:`${name}에서 ${focus} 소식을 전합니다. 편하게 들러 주세요. 😊`;
+  const voice=DRAFT_TONES[tone]||DRAFT_TONES.warm,topic=DRAFT_TOPIC.get(topicKey);
+  const base=smooth(voice.say(name,focus))+(topic?'\n'+topic.line:'');
   const tags=[tag(name),tag(focus),...(kind==='shorts'?['#쇼츠','#Shorts']:['#오늘의소식','#동네가게'])].filter((x,i,a)=>x.length>1&&a.indexOf(x)===i).join(' ');
-  if(kind==='shorts')return `1) 첫 3초: 3초만 집중! ${name}의 ${focus}\n2) 핵심 장면: ${name}에서 가장 보여주고 싶은 한 가지\n3) 마무리: 지금 확인하거나 방문해 주세요.\n\n${tags}`;
+  if(kind==='shorts')return `1) 첫 3초: ${smooth(voice.hook(name,focus))}\n2) 핵심 장면: ${topic?topic.scene:`${name}에서 가장 보여주고 싶은 한 가지`}\n3) 마무리: ${topic?topic.line:'지금 확인하거나 방문해 주세요.'}\n\n${tags}`;
   if(kind==='post')return `${base}\n\n· 언제: \n· 어디서: ${name}\n· 문의: \n\n${tags}`;
   return `${base}\n\n${tags}`;
 }
@@ -448,19 +499,22 @@ function storeDraft(st,useDraft){
   const usage=()=>{try{return JSON.parse(localStorage.getItem(store)||'{}')||{}}catch{return {}}};
   const left=kind=>Math.max(0,DRAFT_KINDS[kind].free-Number(usage()[kind]||0));
   const kind=el('select',{},...Object.entries(DRAFT_KINDS).map(([value,x])=>el('option',{value,text:x.label})));
-  const tone=el('select',{},el('option',{value:'warm',text:'친근하게'}),el('option',{value:'clean',text:'깔끔하게'}),el('option',{value:'energetic',text:'활기차게'}));
-  const focus=el('input',{type:'text',maxlength:70,required:true,placeholder:'예: 겨울방학 세트메뉴 할인'});
+  const tone=el('select',{},...Object.entries(DRAFT_TONES).map(([value,x])=>el('option',{value,text:x.label})));
+  const topic=el('select',{},...DRAFT_TOPICS.map(g=>el('optgroup',{label:g.group},...g.items.map(t=>el('option',{value:t.key,text:t.label})))),el('option',{value:'custom',text:'직접 입력'}));
+  const focus=el('input',{type:'text',maxlength:70});
+  const syncTopic=()=>{const t=DRAFT_TOPIC.get(topic.value);focus.required=!t;focus.placeholder=t?`예: ${t.hint} (비워 둬도 됩니다)`:'예: 겨울방학 세트메뉴 할인'};
+  topic.addEventListener('change',syncTopic);syncTopic();
   const out=el('textarea',{rows:7,'aria-label':'만든 초안(고쳐 쓸 수 있습니다)'}),msg=el('p',{class:'my-min-msg',role:'status'});
   const make=el('button',{type:'submit',class:'my-tab my-min-primary',text:'초안 만들기'});
   const actions=el('div',{class:'my-min-actions'},el('button',{type:'button',class:'my-tab',text:'복사',onclick:async()=>{try{await navigator.clipboard.writeText(out.value);msg.textContent='복사했습니다. 원하는 곳에 붙여 넣으세요.'}catch{out.select();msg.textContent='글을 선택했습니다. 복사해 주세요.'}}}),
     useDraft?el('button',{type:'button',class:'my-tab',text:'아래 게시 칸에 넣기',onclick:()=>useDraft(out.value)}):null);
   const result=el('div',{hidden:true},out,actions);
-  const sync=()=>{const n=left(kind.value);make.disabled=free&&n<=0;msg.textContent=free?(n?`${st.plan.label} · 이번 달 ${DRAFT_KINDS[kind.value].label} ${n}회 남음`:`이번 달 ${DRAFT_KINDS[kind.value].label} 무료 사용량을 모두 썼습니다.`):''};
+  const sync=()=>{const n=left(kind.value);if(free)for(const o of kind.options)o.textContent=`${DRAFT_KINDS[o.value].label} · ${left(o.value)}회`;make.disabled=free&&n<=0;msg.textContent=free?(n?`${st.plan.label} · 이번 달 ${DRAFT_KINDS[kind.value].label} ${n}회 남음`:`이번 달 ${DRAFT_KINDS[kind.value].label} 무료 사용량을 모두 썼습니다.`):''};
   kind.addEventListener('change',sync);
-  const form=el('form',{onsubmit:e=>{e.preventDefault();const text=focus.value.trim().replace(/\s+/g,' ');if(!text||(free&&left(kind.value)<=0))return;
+  const form=el('form',{onsubmit:e=>{e.preventDefault();const text=draftFocus(topic.value,focus.value);if(!text||(free&&left(kind.value)<=0))return;
     if(free){const u=usage();u[kind.value]=Number(u[kind.value]||0)+1;try{localStorage.setItem(store,JSON.stringify(u))}catch{}}
-    out.value=buildDraft(kind.value,st.name,text,tone.value);result.hidden=false;sync()}},
-    el('div',{class:'my-min-grid'},storeField('만들 글',kind),storeField('알리고 싶은 내용',focus),storeField('말투',tone)),make);
+    out.value=buildDraft(kind.value,st.name,text,tone.value,topic.value);result.hidden=false;sync()}},
+    el('div',{class:'my-min-grid'},storeField('만들 글',kind),storeField('말투',tone),storeField('알리고 싶은 내용',topic),storeField('자세한 내용',focus)),make);
   sync();
   return el('section',{class:'my-min-card'},el('h3',{text:'가게 소식·홍보글 초안 만들기'}),form,msg,result);
 }
