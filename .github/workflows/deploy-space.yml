@@ -42,6 +42,7 @@ on:
       - 'storefront-page.js'
       - 'homepage-subscription-site.js'
       - 'homepage-photo.js'
+      - 'homepage-ai-update.js'
       - 'homepage-design-view.js'
       - 'homepage-design-*.js'
       - 'supabase/migrations/20261201140000_homepage_design_library.sql'
@@ -59,6 +60,7 @@ on:
       - 'supabase/migrations/20261129170000_homepage_followup_queue.sql'
       - 'supabase/migrations/20261211010000_homepage_insights.sql'
       - 'supabase/migrations/20261226010000_homepage_owner_materials_operations.sql'
+      - 'supabase/migrations/20261229230000_homepage_ai_auto_update_admin_queue.sql'
       - 'supabase/migrations/20261228120000_homepage_owner_cancel_request.sql'
       - 'supabase/migrations/20261211200000_store_menu_homepage_visibility.sql'
       - 'store-photo-menu.js'
@@ -142,6 +144,7 @@ on:
       - 'storefront-page.js'
       - 'homepage-subscription-site.js'
       - 'homepage-photo.js'
+      - 'homepage-ai-update.js'
       - 'homepage-design-view.js'
       - 'homepage-design-*.js'
       - 'supabase/migrations/20261201140000_homepage_design_library.sql'
@@ -159,6 +162,7 @@ on:
       - 'supabase/migrations/20261129170000_homepage_followup_queue.sql'
       - 'supabase/migrations/20261211010000_homepage_insights.sql'
       - 'supabase/migrations/20261226010000_homepage_owner_materials_operations.sql'
+      - 'supabase/migrations/20261229230000_homepage_ai_auto_update_admin_queue.sql'
       - 'supabase/migrations/20261228120000_homepage_owner_cancel_request.sql'
       - 'supabase/migrations/20261211200000_store_menu_homepage_visibility.sql'
       - 'store-photo-menu.js'
@@ -528,6 +532,8 @@ jobs:
           apply_migration "supabase/migrations/20261211010000_homepage_insights.sql"
           apply_dev_migration "supabase/migrations/20261226010000_homepage_owner_materials_operations.sql"
           apply_migration "supabase/migrations/20261226010000_homepage_owner_materials_operations.sql"
+          apply_dev_migration "supabase/migrations/20261229230000_homepage_ai_auto_update_admin_queue.sql"
+          apply_migration "supabase/migrations/20261229230000_homepage_ai_auto_update_admin_queue.sql"
           ! grep -Eiq 'drop[[:space:]]+(table|function)|delete[[:space:]]+from|truncate' "supabase/migrations/20261228120000_homepage_owner_cancel_request.sql"
           apply_dev_migration "supabase/migrations/20261228120000_homepage_owner_cancel_request.sql"
           apply_migration "supabase/migrations/20261228120000_homepage_owner_cancel_request.sql"
