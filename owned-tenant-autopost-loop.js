@@ -51,10 +51,17 @@ function channelConfig(row = {}) {
 
 // 날짜가 적힌 쇼츠는 만든 지 3일이 지나면 자동으로 올리지 않는다(채널을 늦게 연결해도 지난 영상이 밀려 올라가지 않게).
 const SHORTS_FRESH_MS = 3 * 86400000;
+// DEVOTION-SHORTS-001: 자동승인 쇼츠는 그날(한국시간) 것만 올린다. 하루 한 편 한도에 지난 영상이 끼어 오늘 묵상이 밀리지 않게 한다.
+// 관리자가 직접 승인한 영상은 위의 3일 기준을 그대로 쓴다.
+const KST_MS = 9 * 3600000;
+const kstDay = now => new Date(now + KST_MS).toISOString().slice(0,10);
+const shortsDay = key => (/(\d{4}-\d{2}-\d{2})$/.exec(String(key || '')) || [])[1] || '';
 export function autopostContentEligible(row = {}, now = Date.now()) {
   if (!['approved','auto_approved'].includes(String(row.approval_state || ''))) return false;
   const data = safeParse(row.content_json,{});
   if (data.shortsKey && row.created_at && now - Date.parse(row.created_at) > SHORTS_FRESH_MS) return false;
+  const day = shortsDay(data.shortsKey);
+  if (day && row.approval_state === 'auto_approved' && day !== kstDay(now)) return false;
   return data.autopostEligible === true && data.autopostDisabled !== true;
 }
 
@@ -171,7 +178,26 @@ async function alreadyScheduled(env, subject, contentId, channelId) {
   return row || null;
 }
 
+// 날짜가 지난 자동승인 쇼츠의 대기 작업을 취소한다. 남겨 두면 대기(pending)로 잡혀 오늘 영상이 등록되지 않는다.
+export async function cancelExpiredShorts(env, subject, now = Date.now()) {
+  const dayStart = new Date(Date.parse(`${kstDay(now)}T00:00:00Z`) - KST_MS).toISOString();
+  await env.DB.prepare(`UPDATE marketing_publication_jobs SET status='cancelled',last_error='SHORTS_EXPIRED',updated_at=?
+    WHERE subject_type=? AND subject_key=? AND requested_by='ai' AND status IN ('scheduled','queued','retrying') AND content_id IN (
+      SELECT id FROM marketing_content_items WHERE subject_type=? AND subject_key=? AND created_by='ekodi-shorts-factory' AND approval_state='auto_approved' AND created_at<?)`)
+    .bind(new Date(now).toISOString(),subject.subjectType,subject.subjectKey,subject.subjectType,subject.subjectKey,dayStart).run();
+}
+
+// 작업 등록이 거절되면 하루 한 번 기록을 남긴다. 2026-12-11~29에는 이 오류가 어디에도 남지 않아 업로드 중단을 알 수 없었다.
+async function auditQueueFailure(env, subject, error) {
+  const at = nowIso();
+  await env.DB.prepare(`INSERT INTO marketing_publication_audit(subject_type,subject_key,workspace_id,job_id,action,detail,actor,created_at)
+    SELECT ?,?,'',NULL,'owned_tenant_autopost_failed',?,'ekodi-owned-tenant-autopost',?
+    WHERE NOT EXISTS (SELECT 1 FROM marketing_publication_audit WHERE subject_type=? AND subject_key=? AND action='owned_tenant_autopost_failed' AND created_at>?)`)
+    .bind(subject.subjectType,subject.subjectKey,clean(error?.message || error,500),at,subject.subjectType,subject.subjectKey,new Date(Date.now() - 86400000).toISOString()).run();
+}
+
 async function queueOne(env, subject, reason) {
+  await cancelExpiredShorts(env,subject).catch(()=>null);
   const status = await subjectStatus(env,subject);
   if (!status.ready) return {...status,action:'skipped'};
 
@@ -227,6 +253,7 @@ async function queueOne(env, subject, reason) {
       scheduledAt,
     };
   } catch (error) {
+    await auditQueueFailure(env,subject,error).catch(()=>null);
     return {...status,state:'queue_failed',ready:false,action:'failed',error:clean(error?.message || error,500)};
   }
 }
