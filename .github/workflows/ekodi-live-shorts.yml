@@ -1,0 +1,86 @@
+name: EKODI Live Shorts
+
+# CHURCH-LIVE-SHORTS-001 · 에코디교회 라이브(예배·모임·행사)가 끝나면 녹화본에서 10초 쇼츠를 만든다.
+# 녹화 원본은 비공개 저장소(R2)에서 읽기만 하고, 완성된 10초 영상만 media/shorts 브랜치에 14일 둔다.
+# 업로드는 marketing 자동게시 루프가 교회 유튜브 채널로 한다.
+on:
+  schedule:
+    - cron: '41 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ekodi-live-shorts
+  cancel-in-progress: false
+
+env:
+  D1_DATABASE_ID: e38778f1-b059-4fe7-8816-300f3eec6e19
+  MEDIA_REPO: https://github.com/${{ github.repository }}.git
+
+jobs:
+  highlight:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: scripts/ekodi-shorts
+      - name: Find finished public broadcasts (read only)
+        id: find
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsS "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/media/shorts/manifest.json?t=$(date +%s)" -o manifest.json
+          python3 -I "$GITHUB_WORKSPACE/scripts/ekodi-shorts/pending_live.py" --sql | jq -Rs '{sql:.}' \
+            | curl -fsS --retry 2 -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' --data @- \
+              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$D1_DATABASE_ID/query" -o rows.json
+          python3 -I "$GITHUB_WORKSPACE/scripts/ekodi-shorts/pending_live.py" rows.json manifest.json jobs.json | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "count=$(jq length jobs.json)" >> "$GITHUB_OUTPUT"
+      - name: Install ffmpeg and Korean font
+        if: steps.find.outputs.count != '0'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends ffmpeg fonts-noto-cjk python3-pil python3-numpy
+      - name: Fetch private recordings to this runner only
+        if: steps.find.outputs.count != '0'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/media" && chmod 700 "$RUNNER_TEMP/media"
+          jq -r '.[]|[.id,.storageKey]|@tsv' "$RUNNER_TEMP/jobs.json" | while IFS=$'\t' read -r id key; do
+            curl -fsS --retry 3 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -o "$RUNNER_TEMP/media/$id" \
+              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets/ekodi-storage/objects/$(jq -rn --arg k "$key" '$k|@uri')"
+          done
+      - name: Cut 10-second shorts
+        if: steps.find.outputs.count != '0'
+        run: |
+          /usr/bin/python3 -I scripts/ekodi-shorts/live_highlight.py --jobs "$RUNNER_TEMP/jobs.json" --media "$RUNNER_TEMP/media" \
+            --font /usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc --out "$RUNNER_TEMP/shorts"
+          rm -rf "$RUNNER_TEMP/media" "$RUNNER_TEMP/shorts/work"
+      - name: Publish to media/shorts branch
+        if: steps.find.outputs.count != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          DAY="$(TZ=Asia/Seoul date +%F)"
+          # 매일 쇼츠 작업과 동시에 올리면 거절될 수 있어, 최신 상태에서 다시 만들어 올린다.
+          for attempt in 1 2 3; do
+            WORK="$RUNNER_TEMP/branch$attempt"; mkdir -p "$WORK"; cd "$WORK"
+            git init -q && git remote add origin "https://x-access-token:${GH_TOKEN}@${MEDIA_REPO#https://}"
+            git fetch -q --depth 1 origin media/shorts && git checkout -q -b media/shorts FETCH_HEAD
+            python3 -I "$GITHUB_WORKSPACE/scripts/ekodi-shorts/publish_media.py" "$RUNNER_TEMP/shorts" "$WORK" "$DAY"
+            git add -A
+            git -c user.name="EKODI Live Shorts" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "live shorts: $DAY" || { echo 'no change'; exit 0; }
+            if git push -q origin media/shorts; then exit 0; fi
+            sleep 10
+          done
+          echo '::error::media/shorts push failed three times'; exit 1

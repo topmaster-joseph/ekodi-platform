@@ -853,6 +853,17 @@
       "decided": "2026-12-11"
     },
     {
+      "id": "gha:ekodi-live-shorts.yml:41 * * * *",
+      "platform": "GitHub Actions",
+      "source": ".github/workflows/ekodi-live-shorts.yml",
+      "name": "EKODI Live Shorts",
+      "cron": "41 * * * *",
+      "timezone": "UTC",
+      "purpose": "에코디교회 공개 라이브 방송이 끝나면 녹화본에서 10초를 골라 세로 쇼츠로 만들어 media/shorts 브랜치(14일 보관)에 올림 — 자동게시 루프가 교회 유튜브에 업로드",
+      "reason": "소유자 지시(2026-12-30): 모임·행사 라이브 뒤 10초 쇼츠 자동 제작·업로드. 새 녹화가 없으면 조회 한 번으로 끝나므로 매시간 확인하고, 혼잡한 정각을 피해 41분에 실행",
+      "decided": "2026-12-30"
+    },
+    {
       "id": "gha:points-site-auto-enroll.yml:23 */3 * * *",
       "platform": "GitHub Actions",
       "source": ".github/workflows/points-site-auto-enroll.yml",

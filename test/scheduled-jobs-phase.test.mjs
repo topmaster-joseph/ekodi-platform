@@ -4,7 +4,7 @@
 // 바닥났다(회복 09:13 / 10:25 / 11:26 UTC). 그때마다 상태 기록·overlap-guard·
 // 자동 병합이 함께 넘어졌고, 복구 PR 67건이 주차돼 있었다.
 //
-// 원인의 한 축은 위상이었다. 매시 도는 작업 18개 중 6개가 같은 :17 분에
+// 원인의 한 축은 위상이었다. 매시 도는 작업 19개 중 6개가 같은 :17 분에
 // 동시에 깨어났다(:23 에 3개, :7 과 :37 에 각 2개).
 //
 // 이미 있는 scripts/schedule-governor.mjs 는 할당량 압력을 읽어 작업 주기를
@@ -28,7 +28,7 @@ import { inventory, minutesFired, hourlyMinuteLoad } from '../scripts/scheduled-
 // */15 감시자이고, :00·:15·:30·:45 에서 겹친다. 분산 전 최대는 6이었다.
 const MAX_GHA_PER_MINUTE = 3;
 // 2026-12-06 실측. 매시 도는 GitHub Actions 작업 수.
-const GHA_HOURLY_JOB_COUNT = 18;
+const GHA_HOURLY_JOB_COUNT = 19;
 
 const ghaHourlyJobs = () => inventory().filter(j => j.platform === 'GitHub Actions' && minutesFired(j.cron).length > 0);
 

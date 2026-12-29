@@ -7,7 +7,7 @@ const window_ = (start, end) => Object.freeze({ timezone: 'Asia/Seoul', start, e
 const plan = (mode, maxDailyPosts, quietHours, note) => Object.freeze({ mode, maxDailyPosts, allowedProviders: Object.freeze([]), quietHours, note });
 const REVIEW = plan('review', 3, window_('09:00', '21:00'), '검토 후 게시');
 export const SITE_AUTOPOST_DEFAULTS = Object.freeze({
-  'ekodi-church': plan('autonomous', 3, window_('07:00', '21:00'), '매일 오늘의 말씀 쇼츠'),
+  'ekodi-church': plan('autonomous', 3, window_('07:00', '21:00'), '매일 오늘의 말씀 쇼츠 · 라이브 방송 뒤 10초 쇼츠'),
   ekodimission: plan('autonomous', 3, window_('09:00', '21:00'), '매일 공동체·토요모임 쇼츠'),
   cgma: plan('autonomous', 3, window_('10:00', '20:00'), '매일 동네 가게 쇼츠'),
   'ekodi-biz': REVIEW, jadam: REVIEW, pizzamaru: REVIEW, yogurt: REVIEW, bbqcg: REVIEW,

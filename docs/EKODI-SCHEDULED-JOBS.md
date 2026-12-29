@@ -4,9 +4,9 @@
 > 자동 점검: `test/scheduled-jobs-registry.test.mjs` — 저장소의 모든 예약작업이 레지스트리에 있고, 목적·이유가 적혀 있으며, 이 문서가 최신인지 확인합니다.
 
 - 기준일: 2026-12-06
-- 전체 예약작업: **83건** (GitHub Actions 63 · Cloudflare Worker 16 · Supabase 4)
+- 전체 예약작업: **84건** (GitHub Actions 64 · Cloudflare Worker 16 · Supabase 4)
 - 이유가 아직 확인되지 않은 항목: **36건** (`확인필요`) — 알게 되는 대로 레지스트리의 `reason`을 채웁니다.
-- 하루 실행 횟수(대략): GitHub Actions **746회**, Cloudflare Worker·Supabase **1232회**
+- 하루 실행 횟수(대략): GitHub Actions **770회**, Cloudflare Worker·Supabase **1232회**
 - 자주 도는 작업(하루 96회 이상): Admin Availability Watch(96회/일), Reconcile EKODI Orchestrator Completions(96회/일), Watch EKODI Church Source(96회/일), ekodi-mall-api(144회/일), ekodi-auth-api-development(144회/일), ekodi-auth-api(144회/일), ekodi-marketing-domain-api-development(144회/일), ekodi-marketing-domain-api(144회/일), ekodi-marketing-publishing-api(288회/일) — Cloudflare 크론 실행이 무료 요금제 요청 한도에 얼마나 잡히는지는 공식 문서 확인필요
 - 시간은 모두 UTC로 설정되어 있고, 표의 "한국시간" 열은 +9시간으로 환산한 값입니다.
 
@@ -99,6 +99,7 @@
 | Cloudflare Worker | `wrangler.ministry-news.toml` | ekodi-ministry-news | `0 0 20 2,4,6,8,10,12 *` | 일 20 · 월 2,4,6,8,10,12 · 요일 * 09:00 | 0.03 | 한국외국인선교회 본부 격월 소식·기도편지 초안 자동 준비(짝수 달 20일) | 짝수 달 25~27일 본부 발송 전에 검토할 초안을 미리 만들기 위함(발송은 승인 후 사람이) |
 | Cloudflare Worker | `wrangler.ministry-news.toml` | ekodi-ministry-news | `0 0 * * MON` | 요일 MON(UTC) 09:00 | 0.14 | 사이트 주간 소식지 — 매주 월요일 09:00 KST 중앙 AI가 사이트별 AI에게 지난주(월~일) 소식지 초안을 맡김(상인회는 상인회 공지·일정과 공식기관 지원사업·교육·지역 공고를 모은 주간 상권소식). 모인 소식이 없는 사이트는 건너뜀 | 회장 지시(2026-12-19 SITE-NEWSLETTER-WEEKLY-001): 사이트관리 「소식지 관리」에서 AI가 주 1회 자동 작성한 목록을 검토·공개·발송. 월 1회(0 0 1 * *)를 대체하며 같은 주는 한 번만 만든다(공개·발송은 사람이 결정) |
 | GitHub Actions | `.github/workflows/ekodi-shorts-factory.yml` | EKODI Shorts Factory | `17 21 * * *` | 매일 06:17 | 1 | 직영 사이트(에코디교회·에코디선교회·청계면상인회) 특성별 세로 쇼츠를 매일 만들어 media/shorts 브랜치(14일 보관)에 올림 — 채널이 연결된 사이트만 자동게시 루프가 업로드 | 최고관리자 지시(2026-12-11): 꺼진 사이트도 영상 제작·업로드 자동화, 채널 연결만 되면 바로 진행. 06:17 KST는 혼잡한 정각을 피하고 아침 게시 창(08:00~22:00) 전에 준비되도록 정함 |
+| GitHub Actions | `.github/workflows/ekodi-live-shorts.yml` | EKODI Live Shorts | `41 * * * *` | 매시 41분 | 24 | 에코디교회 공개 라이브 방송이 끝나면 녹화본에서 10초를 골라 세로 쇼츠로 만들어 media/shorts 브랜치(14일 보관)에 올림 — 자동게시 루프가 교회 유튜브에 업로드 | 소유자 지시(2026-12-30): 모임·행사 라이브 뒤 10초 쇼츠 자동 제작·업로드. 새 녹화가 없으면 조회 한 번으로 끝나므로 매시간 확인하고, 혼잡한 정각을 피해 41분에 실행 |
 | GitHub Actions | `.github/workflows/points-site-auto-enroll.yml` | EKODI Points Site Auto-Enrollment | `23 */3 * * *` | 3시간마다 23분 (매일) | 8 | 새 서비스·공간을 활동시간 포인트 대상으로 자동 등록(1분 5P, 하루 50P) | 새 공간이 생겨도 포인트가 바로 적립되도록 3시간마다 확인 |
 | GitHub Actions | `.github/workflows/ekodi-policy-contents-snapshot.yml` | EKODI Policy Contents Snapshot | `47 20 * * *` | 매일 05:47 | 1 | 에코디정책 '정책 내용'(최근 국무회의 부처보고·안건 분야별 분류, 법제처 Open API 법령정보)을 수집해 완전한 경우에만 R2(policy/contents-snapshot.json)에 저장 | 지시서 §10 매일 06시 공식 정책정보 수집 — 트렌드 수집(05:37) 10분 뒤, 배포 시간대(09:17~14:17 KST) 밖; 페이지마다 원문을 읽지 않아 건수 흔들림·Cloudflare 요청을 줄임(CF-QUOTA-001) |
 | GitHub Actions | `.github/workflows/ekodi-policy-contents-snapshot.yml` | EKODI Policy Contents Snapshot | `47 8 * * *` | 매일 17:47 | 1 | 에코디정책 '정책 내용'(최근 국무회의 부처보고·안건 분야별 분류, 법제처 Open API 법령정보)을 수집해 완전한 경우에만 R2(policy/contents-snapshot.json)에 저장 | 지시서 §10 매일 18시 추가 정책 변경 확인 — 배포 시간대 밖, 정각 회피; 페이지마다 원문을 읽지 않아 건수 흔들림·Cloudflare 요청을 줄임(CF-QUOTA-001) |
