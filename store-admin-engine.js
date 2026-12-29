@@ -1270,7 +1270,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     document.documentElement.dataset.storeId=STORE_ID;const storeNameEl=$('storeName'),scopeStoreNameEl=$('scopeStoreName');if(storeNameEl)storeNameEl.textContent=STORE_NAME;if(scopeStoreNameEl)scopeStoreNameEl.textContent=STORE_NAME;document.title=page[0]+' \u00B7 '+STORE_NAME;publishTenantContext(role);
     state.menu=menu;if(!canSection(section,role))return permissionPanel();
     if(section==='members')return memberAccessPanel();
-    if(section==='tax-filing'&&['jadam','pizzamaru'].includes(SLUG)&&!IS_PORTFOLIO){$('summaryCards').hidden=true;setState('자료 확인 중');const {mountTaxFiling}=await import('/api/tax-filing/app.js?v=20261229');return mountTaxFiling({root:$('mainPanel'),site:SLUG,accessToken,setState,rpc,pay:STAFF_PAYROLL})}
+    if(section==='tax-filing'&&['jadam','pizzamaru'].includes(SLUG)&&!IS_PORTFOLIO){$('summaryCards').hidden=true;setState('자료 확인 중');const {mountTaxFiling}=await import(location.origin+'/api/tax-filing/app.js?v=20261229');return mountTaxFiling({root:$('mainPanel'),site:SLUG,accessToken,setState,rpc,pay:STAFF_PAYROLL})}
     if(section==='staff'&&['bbqcg','pizzamaru'].includes(SLUG)&&!IS_PORTFOLIO){$('summaryCards').hidden=true;return STAFF_PANEL({root:$('mainPanel'),rpc,esc,setState,slug:SLUG,storeName:'BBQ 무안청계점 · 피자마루 목포대점',pay:STAFF_PAYROLL,contract:STAFF_CONTRACT(STAFF_PAYROLL.MIN_WAGE),accessToken,shared:true})}
     if(section==='site'){setState('\uC0AC\uC6A9\uC790 \uC0AC\uC774\uD2B8 \uD655\uC778 \uC911');state.site=await rpc('store_user_site_admin_snapshot_v3',{p_slug:workspaceSlug});return render()}
     if(section==='publishing')return publishingPanel();

@@ -106,3 +106,11 @@ test('the tab is in both site menus for managers only, and the screens load the 
   assert.match(read('customer-entry-worker.js'), /isTaxFilingPath\(path\)/); assert.equal(isTaxFilingPath('/api/tax-filingx'), false);
   const js = await (await call({}, '/app.js')).text(); assert.match(js, /export\{mount as mountTaxFiling\}/); assert.doesNotMatch(js, /style="/);
 });
+
+test('the site bundler never tries to resolve the runtime screen module as a local file', () => {
+  // 2026-12-29 배포 실패: 글자 그대로의 import('/api/…')는 Worker 묶음 단계에서 로컬 파일로 해석돼 빌드가 멈춘다.
+  for (const file of ['store-admin-engine.js', 'workspace-admin-page.js']) {
+    assert.match(read(file), /import\(location\.origin\+'\/api\/tax-filing\/app\.js/);
+    assert.doesNotMatch(read(file), /import\(\s*['"`]\/api\//);
+  }
+});
