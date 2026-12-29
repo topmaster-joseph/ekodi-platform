@@ -40,6 +40,8 @@ const MINUTES_ADMIN=Object.freeze({key:'minutes-admin',label:'회의록 작성 �
 const DOC_REVIEW=Object.freeze({key:'doc-review',label:'공유 문서 확인·검토',localPanel:'doc-review',href:'/cgma/my/#doc-review'});
 // 2026-12-24 회장 승인: 상인회 마케팅 AI 의 등급별 기능·월 횟수를 사이트관리에서 켜고 끈다(서버 cgma-marketing 이 요청마다 다시 확인).
 const MARKETING_ADMIN=Object.freeze({key:'marketing-admin',label:'마케팅 AI 설정',localPanel:'marketing-admin',href:'/cgma/my/#marketing-admin'});
+// 2026-12-29 회장 지시: 기관별 제안서 초안은 최고관리자(회장)에게만 메뉴가 보이고, 내용도 서버가 회장에게만 보낸다.
+const CHAIR_PROPOSALS=Object.freeze({key:'chair-proposals',label:'제안서 (회장검토용)',localPanel:'chair-proposals',href:'/cgma/my/?tab=chair-proposals'});
 const PLATFORM_ORIGIN='https://ekodi.kr';
 // 별도 화면(자체 머리·바닥)인 링크 항목은 프레임이 아니라 그 주소로 이동한다. cgma.or.kr 에서는 /cgma 접두사 없이.
 export function linkHref(href,host=location.hostname){return host==='cgma.or.kr'&&href.startsWith('/cgma/')?href.slice(5):href}
@@ -212,6 +214,7 @@ function showLocalPanel(kind,box){
   if(kind==='newsletter')return memberNewsletter().then(done,error=>done(el('p',{class:'my-min-empty',text:error.status===401?'로그인이 만료되었습니다. 다시 로그인해 주세요.':'소식지 정보를 불러오지 못했습니다. '+error.message})));
   if(kind==='minutes')return memberMinutes(params.get('minutes')||'').then(node=>{done(node);node.querySelector?.('.my-min-item[open]')?.scrollIntoView?.({block:'nearest'})},error=>done(el('p',{class:'my-min-empty',text:error.status===403?'회의록은 청계면상인회 정회원만 볼 수 있습니다.':'회의록을 불러오지 못했습니다. '+error.message})));
   if(kind==='minutes-admin')return officerMinutes(box,run,params.get('minutes')||'');
+  if(kind==='chair-proposals')return chairProposals(box,run);
   if(kind==='store')return storePanel(box,run);
   if(kind==='library')return memberLibrary().then(done,error=>done(el('p',{class:'my-min-empty',text:'자료실을 불러오지 못했습니다. '+error.message})));
   if(kind==='doc-review')return officerDocReview(box,run);
@@ -757,6 +760,56 @@ async function chairAgendas(box,run,openId=''){
   if(target)target.open=true;
   if(incomingAgenda)openNew(incomingAgenda);
 }
+// 기관별 제안서(2026-12-29 회장 지시): 기관마다 세부 탭 하나. 기관 이름과 본문은 저장된 자료에서만 온다(코드에 적지 않는다).
+// 링크 뒤(#proposals=)에 담아 온 초안 묶음은 회장이 「모두 저장」을 눌러야 저장된다. 주소의 # 뒤는 서버로 가지 않는다.
+export function proposalsFromHash(hash){
+  const packed=/[#&]proposals=([\w-]+)/.exec(hash||'')?.[1];if(!packed)return [];
+  try{const bin=atob(packed.replaceAll('-','+').replaceAll('_','/'));const list=JSON.parse(new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0))));
+    return (Array.isArray(list)?list:[]).slice(0,20).filter(d=>['a','t','b'].every(k=>typeof d?.[k]==='string'&&d[k].trim())&&/^\d{4}-\d{2}-\d{2}$/.test(d.d||'')).map(d=>({agency:d.a.trim().slice(0,40),meetingDate:d.d,title:d.t.slice(0,120),body:d.b.slice(0,20000)}))}catch{return []}
+}
+export function proposalAgencies(items){return [...new Set((items||[]).map(i=>i.agency))]}
+// 글 안의 구글 문서 주소만 링크로 바꾼다.
+export function docLinkParts(text){return String(text||'').split(/(https:\/\/(?:docs|drive)\.google\.com\/[\w\-./?=&%#]+)/).filter(Boolean).map(t=>/^https:\/\/(?:docs|drive)\.google\.com\//.test(t)?{href:t}:{text:t})}
+const docText=text=>docLinkParts(text).map(p=>p.href?el('a',{href:p.href,target:'_blank',rel:'noopener noreferrer',text:p.href.includes('docs.google.com')?'구글문서 열기 ↗':'파일 열기 ↗'}):p.text);
+let incomingProposals=proposalsFromHash(globalThis.location?.hash),proposalAgency='';
+const proposalSave=(item,payload)=>item?.id?minutesFetch('/proposals/'+item.id,{method:'PUT',body:JSON.stringify({...payload,version:item.version})}):minutesFetch('/proposals',{method:'POST',body:JSON.stringify(payload)});
+function proposalForm(item,{agency='',reload,cancel}){
+  const field=(label,input)=>el('label',{class:'my-min-field'},el('span',{text:label}),input);
+  const org=el('input',{type:'text',maxlength:40,value:item?.agency||agency}),date=el('input',{type:'date',value:item?.meetingDate||new Date(Date.now()+9*3600e3).toISOString().slice(0,10)}),title=el('input',{type:'text',maxlength:120,value:item?.title||''});
+  const body=el('textarea',{rows:16,maxlength:20000,placeholder:'## 소제목\n- 항목\n일반 문장'});body.value=item?.body||'';
+  const msg=el('p',{class:'my-min-msg',role:'status'});
+  const save=el('button',{type:'button',class:'my-tab my-min-primary',text:'저장',onclick:async()=>{
+    save.disabled=true;msg.textContent='저장 중…';
+    try{const d=await proposalSave(item,{agency:org.value,meetingDate:date.value,title:title.value,body:body.value});proposalAgency=d.item.agency;reload(d.item.id)}catch(error){save.disabled=false;msg.textContent=error.message}}});
+  return el('form',{class:'my-min-editor',onsubmit:e=>e.preventDefault()},el('div',{class:'my-min-grid'},field('기관',org),field('작성일',date),field('제목',title)),field('제안 내용',body),el('div',{class:'my-min-actions'},save,el('button',{type:'button',class:'my-tab',text:'취소',onclick:cancel})),msg);
+}
+function incomingBox(items,reload){
+  const has=d=>items.some(i=>i.agency===d.agency&&i.title===d.title),msg=el('p',{class:'my-min-msg',role:'status'});
+  const save=el('button',{type:'button',class:'my-tab my-min-primary',text:'모두 저장',onclick:async()=>{
+    save.disabled=true;msg.textContent='저장 중…';
+    try{for(const d of incomingProposals)if(!has(d)){const {item}=await proposalSave(null,d);items.push(item)}
+      incomingProposals=[];history.replaceState(history.state,'',location.pathname+location.search);reload('')}catch(error){save.disabled=false;msg.textContent=error.message}}});
+  return el('div',{class:'my-min-card'},el('h3',{text:`받은 제안서 ${incomingProposals.length}건`}),el('ul',{},...incomingProposals.map(d=>el('li',{text:`${d.agency}: ${d.title}${has(d)?' (이미 저장됨)':''}`}))),el('div',{class:'my-min-actions'},save),msg);
+}
+async function chairProposals(box,run,openId=''){
+  let items;try{({items=[]}=await minutesFetch('/proposals'))}catch(error){if(run===localRun)box.replaceChildren(el('p',{class:'my-min-empty',text:error.status===403?'제안서는 회장만 볼 수 있습니다.':'제안서를 불러오지 못했습니다. '+error.message}));return}
+  if(run!==localRun)return;
+  const reload=id=>chairProposals(box,run,id),agencies=proposalAgencies(items);
+  if(!agencies.includes(proposalAgency))proposalAgency=agencies[0]||'';
+  const newBox=el('div',{}),shown=items.filter(i=>i.agency===proposalAgency),list=el('div',{class:'my-min-list'});
+  const fill=m=>row=>{
+    const body=el('div',{class:'my-min-item-body'}),msg=el('p',{class:'my-min-msg',role:'status'});row.append(body);
+    const view=()=>body.replaceChildren(el('div',{class:'my-agenda'},...agendaBlocks(m.body).map(b=>b.type==='h'?el('h3',{text:b.text}):b.type==='ul'?el('ul',{},...b.items.map(t=>el('li',{},...docText(t)))):el('p',{},...docText(b.text)))),
+      el('div',{class:'my-min-actions'},el('button',{type:'button',class:'my-tab my-min-primary',text:'고치기',onclick:()=>body.replaceChildren(proposalForm(m,{reload,cancel:view}))}),
+        el('button',{type:'button',class:'my-tab',text:'복사',onclick:async()=>{try{await navigator.clipboard.writeText(m.title+'\n\n'+m.body);msg.textContent='복사했습니다.'}catch{msg.textContent='복사하지 못했습니다. 「고치기」에서 글을 길게 눌러 복사해 주세요.'}}}),
+        el('button',{type:'button',class:'my-tab',text:'삭제',onclick:async()=>{if(!confirm('이 제안서를 삭제할까요?'))return;try{await minutesFetch('/proposals/'+m.id+'?version='+m.version,{method:'DELETE'});reload('')}catch(error){msg.textContent=error.message}}})),msg);
+    view();
+  };
+  for(const m of shown){const row=minutesRow(m,'검토용',fill(m));list.append(row);if(shown.length===1||m.id===openId)row.open=true}
+  const tabs=el('div',{class:'my-grp my-min-views',role:'tablist','aria-label':'기관별 제안서'},...agencies.map(a=>el('button',{type:'button',class:'my-tab',role:'tab','aria-selected':String(a===proposalAgency),text:a,onclick:()=>{if(a!==proposalAgency){proposalAgency=a;reload('')}}})));
+  box.replaceChildren(el('div',{class:'my-min'},el('div',{class:'my-min-head'},el('h2',{text:'제안서 (회장검토용)'}),el('button',{type:'button',class:'my-tab',text:'+ 새 제안서',onclick:()=>newBox.replaceChildren(proposalForm(null,{agency:proposalAgency,reload,cancel:()=>newBox.replaceChildren()}))})),
+    el('p',{class:'my-min-note',text:'회장만 볼 수 있습니다.'}),incomingProposals.length?incomingBox(items,reload):null,agencies.length?tabs:null,newBox,shown.length?list:el('p',{class:'my-min-empty',text:'저장된 제안서가 없습니다.'})));
+}
 async function officerMinutes(box,run,openId=''){
   let data;try{data=await minutesFetch('')}catch(error){if(run===localRun)box.replaceChildren(el('p',{class:'my-min-empty',text:error.status===403?'회의록 작성은 상인회 임원만 할 수 있습니다.':'회의록을 불러오지 못했습니다. '+error.message}));return}
   if(run!==localRun)return;
@@ -828,7 +881,7 @@ export function menuGroups(data){
     {id:'cgma-members',label:'상가 · 회원 명단',keys:['stores','member']},
     {id:'cgma-events',label:'행사 · 참여',keys:['checkin','booths','festival','education-survey']},
     {id:'cgma-money',label:'회계',keys:['accounting','finance','confirmations']},
-    {id:'cgma-papers',label:'문서 · 회의록',keys:['minutes-admin','doc-review','documents','edocs','bylaws','ip-archive']},
+    {id:'cgma-papers',label:'문서 · 회의록',keys:['minutes-admin','chair-proposals','doc-review','documents','edocs','bylaws','ip-archive']},
     {id:'cgma-promo',label:'홍보 · 소통',keys:['sosik-admin','publishing','marketing-admin','mail','languages']},
   ]);
   const work=(data?.memberMenu?.groups||[]).flatMap(g=>g.items||[]);
@@ -836,6 +889,7 @@ export function menuGroups(data){
   if(data?.canManage)found.push(SITE_SETTINGS,NEWSLETTER.manage,SITE_MEMBERS);
   // 임원(상인회 업무 메뉴가 있는 계정)의 회의록·문서 검토·마케팅 AI. 권한은 각 서버 API가 다시 확인한다.
   if(work.length||data?.canManage||data?.platformAdmin)found.push(MINUTES_ADMIN,DOC_REVIEW,MARKETING_ADMIN);
+  if(data?.platformAdmin)found.push(CHAIR_PROPOSALS);
   // 공통 관리 화면. marketing 은 publishing(채널관리)과 같은 화면이라 넣지 않는다(예전 주소는 MY_ALIASES 로 연결).
   const skip=new Set(['overview','home','marketing']);
   for(const i of (data?.adminHub?.groups||[]).flatMap(g=>g.items||[]))if(!skip.has(i.key)&&/^\/cgma\/admin\/[a-z-]+\?embed=my$/.test(i.href))found.push(i);

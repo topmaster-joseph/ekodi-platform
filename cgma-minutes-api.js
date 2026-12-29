@@ -29,6 +29,9 @@
 // 안건 초안(CGMA-CHAIR-AGENDA-001, 2026-12-28 회장 지시): 회의 전에 회장만 보는 초안. 임원·정회원에게는 목록도 보내지 않는다.
 //   GET·POST   {BASE}/cgma-minutes/agendas          회장(최고관리자): 목록 · 새 초안
 //   PUT·DELETE {BASE}/cgma-minutes/agendas/{id}     회장(최고관리자): 고치기 · 삭제(version 일치)
+// 기관별 제안서(CGMA-CHAIR-PROPOSAL-001, 2026-12-29 회장 지시): 회장이 검토하는 초안. 기관 이름과 본문은 이 저장소(공개 코드)에 두지 않고 DB 에만 둔다.
+//   GET·POST   {BASE}/cgma-minutes/proposals        회장(최고관리자): 목록 · 새 제안서
+//   PUT·DELETE {BASE}/cgma-minutes/proposals/{id}   회장(최고관리자): 고치기 · 삭제(version 일치)
 import { MINUTES_CONTRACT } from './minutes-foundry/workflow.mjs';
 import { addEvidence, evidenceImageResponse, listEvidence, listEvidenceForEntries, removeEvidence } from './ledger-evidence.js';
 
@@ -94,6 +97,7 @@ export async function ensureMinutesSchema(db) {
     db.prepare(`CREATE INDEX IF NOT EXISTS cgma_minutes_date ON cgma_minutes(meeting_date DESC)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS cgma_minutes_revisions (minutes_id TEXT NOT NULL, revision INTEGER NOT NULL, draft_json TEXT NOT NULL, saved_by TEXT NOT NULL, saved_at TEXT NOT NULL, PRIMARY KEY(minutes_id, revision))`),
     db.prepare(`CREATE TABLE IF NOT EXISTS cgma_agenda_drafts (id TEXT PRIMARY KEY, meeting_date TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, created_by TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS cgma_proposal_drafts (id TEXT PRIMARY KEY, agency TEXT NOT NULL, meeting_date TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, created_by TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS cgma_minutes_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, minutes_id TEXT NOT NULL, action TEXT NOT NULL, actor TEXT NOT NULL, version INTEGER NOT NULL, revision INTEGER NOT NULL, created_at TEXT NOT NULL)`),
   ]);
   readySchemas.add(db);
@@ -164,6 +168,7 @@ export async function handleCgmaMinutes(request, env, deps) {
       return await evidenceImageResponse(files, { scope:MINUTES_FILE_SCOPES.photo, id:shown[2], entryId:shown[1] });
     }
     if (sub === '/agendas' || sub.startsWith('/agendas/')) return await agendaDrafts(request, { reply, db, session, now, id:sub.slice('/agendas/'.length), version:url.searchParams.get('version') });
+    if (sub === '/proposals' || sub.startsWith('/proposals/')) return await proposalDrafts(request, { reply, db, session, now, id:sub.slice('/proposals/'.length), version:url.searchParams.get('version') });
     if (!session.officer) return officerOnly();
     const attached = sub.match(/^\/([0-9a-f-]{36})\/files(?:\/(receipt|photo)(?:\/([0-9a-f-]{36}))?)?$/);
     if (attached) return await minutesFiles(request, { reply, db, files, session, entryId:attached[1], kind:attached[2], fileId:attached[3] });
@@ -270,6 +275,38 @@ async function agendaDrafts(request, { reply, db, session, now, id, version }) {
     const done = await db.prepare(`DELETE FROM cgma_agenda_drafts WHERE id=? AND version=?`).bind(id, Number(version)).run();
     if (!Number(done?.meta?.changes)) return reply({ error:'초안이 바뀌었거나 없습니다. 새로 불러온 뒤 다시 시도해 주세요.', code:'CGMA_AGENDA_STALE' }, 409);
     return reply({ ok:true, deleted:true });
+  }
+  return reply({ error:'지원하지 않는 요청입니다.', code:'CGMA_MINUTES_METHOD' }, 405);
+}
+
+const proposalView = r => ({ ...agendaView(r), agency:r.agency });
+async function proposalDrafts(request, { reply, db, session, now, id, version }) {
+  if (session.chair !== true) return reply({ error:'제안서는 회장만 볼 수 있습니다.', code:'CGMA_PROPOSAL_CHAIR_REQUIRED' }, 403);
+  const find = key => db.prepare(`SELECT * FROM cgma_proposal_drafts WHERE id=?`).bind(key).first();
+  const stale = () => reply({ error:'제안서가 바뀌었거나 없습니다. 새로 불러온 뒤 다시 시도해 주세요.', code:'CGMA_PROPOSAL_STALE' }, 409);
+  const method = request.method;
+  if (!id && method === 'GET') {
+    // 기관 탭 순서가 흔들리지 않게 등록한 순서대로 보낸다.
+    const rows = await db.prepare(`SELECT * FROM cgma_proposal_drafts ORDER BY created_at, rowid LIMIT 200`).all();
+    return reply({ ok:true, items:(rows.results || []).map(proposalView) });
+  }
+  if ((!id && method === 'POST') || (ID_RE.test(id) && method === 'PUT')) {
+    const body = await request.json().catch(() => null);
+    const agency = clean(body?.agency, 40).replace(/\s+/g, ' ');
+    if (!agency) throw new MinutesInputError('기관 이름을 입력해 주세요.');
+    const doc = normalizeMinutesInput({ meetingDate:body?.meetingDate, title:body?.title, body:body?.body });
+    if (!doc.body) throw new MinutesInputError('제안 내용을 입력해 주세요.');
+    if (!id) {
+      const key = crypto.randomUUID();
+      await db.prepare(`INSERT INTO cgma_proposal_drafts(id,agency,meeting_date,title,body,version,created_by,created_at,updated_at) VALUES(?,?,?,?,?,1,?,?,?)`).bind(key, agency, doc.meetingDate, doc.title, doc.body, session.email, now, now).run();
+      return reply({ ok:true, item:proposalView(await find(key)) }, 201);
+    }
+    const done = await db.prepare(`UPDATE cgma_proposal_drafts SET agency=?, meeting_date=?, title=?, body=?, version=version+1, updated_at=? WHERE id=? AND version=?`).bind(agency, doc.meetingDate, doc.title, doc.body, now, id, Number(body?.version)).run();
+    return Number(done?.meta?.changes) ? reply({ ok:true, item:proposalView(await find(id)) }) : stale();
+  }
+  if (ID_RE.test(id) && method === 'DELETE') {
+    const done = await db.prepare(`DELETE FROM cgma_proposal_drafts WHERE id=? AND version=?`).bind(id, Number(version)).run();
+    return Number(done?.meta?.changes) ? reply({ ok:true, deleted:true }) : stale();
   }
   return reply({ error:'지원하지 않는 요청입니다.', code:'CGMA_MINUTES_METHOD' }, 405);
 }
