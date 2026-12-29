@@ -24,7 +24,9 @@ function database() {
 const owner = { uid: 'store-a', member: true }, owner2 = { uid: 'store-b', member: true };
 const boss = { uid: 'boss', member: true, manager: true }, boss2 = { uid: 'boss2', member: true, manager: true };
 const guest = (n) => ({ uid: 'guest-' + n });
-const program = { kind: 'agency', payer: '시험대학교', title: '개강 할인', basis: '협약 1호', minimum: 20000, discount: 5000, support: 3000, per_person: 1, stock: 10, budget: 9000, days: 30, verified: true };
+const officer = { uid: 'officer', email: 'staff@univ.example' };
+const terms = { pay_when: '사업 종료 후 14일 이내 한 번에', pay_proof: '정산서와 거래내역', verified: true };
+const program = { kind: 'agency', officer: officer.email, payer: '시험대학교', title: '개강 할인', basis: '협약 1호', minimum: 20000, discount: 5000, support: 3000, per_person: 1, stock: 10, budget: 9000, days: 30, verified: true };
 async function fixture(over = {}) {
   const db = database();
   await setup(db);
@@ -36,6 +38,8 @@ async function fixture(over = {}) {
     stores.push(id);
   }
   const { id: fund } = await send(boss, 'fund', { ...program, ...over });
+  await send(officer, 'fund_terms', { id: fund, ...terms });
+  await send(boss, 'fund_start', { id: fund, verified: true });
   await send(owner, 'join', { fund, store: stores[0], confirm: true });
   const offer = async (u = guest(0)) => (await send(u, 'read')).offers.find((o) => o.payer && o.store === stores[0])?.id;
   const buy = async (u, o) => {
@@ -118,7 +122,7 @@ test('정산서는 거래를 한 번만 담고 확인·지급·수령을 순서�
   await send(owner, 'received', { id: t.id, amount: 6000, confirm: true });
   await assert.rejects(send(boss, 'unpay', { id: t.id, verified: true }));
   const f = (await send(boss, 'read')).funds[0];
-  assert.deepEqual([f.used, f.done, f.waiting, f.paid], [6000, 6000, 0, 6000]);
+  assert.deepEqual([f.used, f.waiting, f.paid], [6000, 0, 6000]);
   assert.equal(stores.length, 2);
 });
 test('지급 전 환불은 정산서에서 빠지고, 지급 뒤 환불은 다음 정산에서 한 번만 차감된다', async () => {
@@ -185,4 +189,101 @@ test('화면 스크립트는 문법이 맞고 정산 화면을 담는다', async
   const js = await (await routePass(new Request('https://ekodi.kr/cgma/my/pass/app.js'), {})).text();
   assert.doesNotThrow(() => new Function(js));
   assert.match(js, /지원금 정산서/);
+});
+
+test('기관 담당자가 지급시기와 증빙방식을 정하기 전에는 시작·참여·코드 발급이 모두 막힌다', async () => {
+  const { send, stores } = await fixture();
+  const { id } = await send(boss, 'fund', { ...program, title: '둘째 사업', audience: '재학생' });
+  const start = { id, verified: true };
+  await assert.rejects(send(boss, 'fund_start', start));
+  await assert.rejects(send(owner, 'join', { fund: id, store: stores[0], confirm: true }));
+  await assert.rejects(send(boss, 'codes', { id, count: 1, verified: true }));
+  await assert.rejects(send(boss, 'fund_terms', { id, ...terms }), '상인회가 기관 대신 정할 수 없다');
+  await assert.rejects(send({ uid: 'x', email: 'other@univ.example' }, 'fund_terms', { id, ...terms }));
+  await assert.rejects(send({ uid: 'x', email: '' }, 'fund_terms', { id, ...terms }));
+  await assert.rejects(send(officer, 'fund_terms', { id, ...terms, pay_when: '' }));
+  await assert.rejects(send(officer, 'fund_terms', { id, ...terms, pay_proof: ' ' }));
+  await send(officer, 'fund_terms', { id, ...terms });
+  await assert.rejects(send(officer, 'fund_start', start));
+  await send(boss, 'fund_start', start);
+  await assert.rejects(send(officer, 'fund_terms', { id, ...terms, pay_when: '바꾸기' }));
+  await assert.rejects(send(boss, 'fund', { ...program, id }));
+});
+test('상인회가 조건을 고치거나 기관이 수정을 요청하면 다시 확정해야 한다', async () => {
+  const { send } = await fixture();
+  const { id } = await send(boss, 'fund', program);
+  const mine = async () => (await send(officer, 'read')).funds.find((f) => f.id === id);
+  await send(officer, 'fund_terms', { id, ...terms });
+  assert.equal((await mine()).state, 'agreed');
+  await send(boss, 'fund', { ...program, id, budget: 30000 });
+  assert.deepEqual([(await mine()).state, (await mine()).budget], ['draft', 30000]);
+  await assert.rejects(send(boss, 'fund_start', { id, verified: true }));
+  await send(officer, 'fund_terms', { id, ...terms });
+  await send(officer, 'fund_note', { id, note: '예산을 줄여 주세요' });
+  assert.deepEqual([(await mine()).state, (await mine()).note], ['draft', '예산을 줄여 주세요']);
+  await send(boss, 'fund_drop', { id, verified: true });
+  assert.equal(await mine(), undefined);
+  await assert.rejects(send(boss, 'fund_reopen', { id, verified: true }));
+});
+test('기관 담당자는 본인 사업의 문서와 정산만 보고 지급 사실을 기록할 수 있다', async () => {
+  const { send, fund, offer, buy } = await fixture();
+  const other = await send(boss, 'fund', { ...program, officer: 'other@corp.example' });
+  await buy(guest(1), await offer());
+  await send(boss, 'settle', { fund, until: Date.now() + 1000, verified: true });
+  const seen = await send(officer, 'read');
+  assert.deepEqual(seen.funds.map((f) => f.id), [fund]);
+  assert.equal(seen.ledger.length, 1);
+  for (const k of ['review', 'programs', 'stores', 'settlements']) assert.deepEqual(seen[k], [], k);
+  const doc = await send(officer, 'papers', { id: fund });
+  assert.match(JSON.stringify(doc.agreement), /사업 종료 후 14일 이내 한 번에/);
+  assert.match(JSON.stringify(doc.proposal), /개강 할인 제안서/);
+  await assert.rejects(send(officer, 'papers', { id: other.id }));
+  await assert.rejects(send(owner, 'papers', { id: fund }));
+  await assert.rejects(send(officer, 'settle', { fund, until: Date.now(), verified: true }));
+  assert.equal((await send(officer, 'statement', { fund })).rows.length, 1);
+  await assert.rejects(send(officer, 'statement', { fund: other.id }));
+  const t = seen.ledger[0];
+  await assert.rejects(send({ uid: 'x', email: 'other@corp.example' }, 'pay', { id: t.id, amount: 3000, memo: '이체', verified: true }));
+  await assert.rejects(send(officer, 'void', { id: t.id, verified: true }));
+  await send(officer, 'pay', { id: t.id, amount: 3000, memo: '이체', verified: true });
+  assert.equal((await send(owner, 'read')).settlements[0].state, 'paid');
+  assert.doesNotMatch(JSON.stringify(await send(owner, 'read')), /staff@univ/);
+});
+test('대상이 정해진 쿠폰은 코드나 학교 이메일로 확인된 사람만 쓴다', async () => {
+  const { send, fund: first, stores } = await fixture();
+  await send(boss, 'fund_close', { id: first, verified: true });
+  const { id } = await send(boss, 'fund', { ...program, audience: '재학생', domains: '@Univ.example', per_person: 2 });
+  await send(officer, 'fund_terms', { id, ...terms });
+  await send(boss, 'fund_start', { id, verified: true });
+  await send(owner, 'join', { fund: id, store: stores[0], confirm: true });
+  const see = async (u) => (await send(u, 'read')).offers.find((o) => o.payer);
+  const order = async (u) => ({ offer: (await see(u)).id, gross: 20000, method: '카드' });
+  assert.equal((await see(guest(1))).locked, 1);
+  await assert.rejects(send(guest(1), 'reserve', await order(guest(1))));
+  await assert.rejects(send({ uid: 'fake', email: 'a@notuniv.example' }, 'reserve', await order(guest(1))));
+  await assert.rejects(send(guest(1), 'codes', { id, count: 1, verified: true }));
+  await assert.rejects(send(officer, 'codes', { id, count: 501, verified: true }));
+  const { codes } = await send(officer, 'codes', { id, count: 2, verified: true });
+  assert.match(codes[0], /^[2-9A-Z]{5}-[2-9A-Z]{5}$/);
+  await assert.rejects(send(guest(1), 'redeem', { code: 'AAAAA-AAAAA' }));
+  await send(guest(1), 'redeem', { code: codes[0].toLowerCase().replace('-', ' ') });
+  await assert.rejects(send(guest(1), 'redeem', { code: codes[1] }), '한 사람이 코드를 여러 개 쓰지 못한다');
+  await assert.rejects(send(guest(2), 'redeem', { code: codes[0] }));
+  assert.equal((await see(guest(1))).locked, 0);
+  await send(guest(1), 'reserve', await order(guest(1)));
+  const student = { uid: 'student', email: 's1@univ.example' };
+  assert.equal((await see(student)).locked, 0);
+  await send(student, 'reserve', await order(student));
+  assert.doesNotMatch(JSON.stringify(await send(boss, 'read')), new RegExp(codes[0]));
+});
+test('상인회 부담 사업은 상인회 담당자가 조건을 정하고, 담당자 본인을 기관 담당자로 둘 수 없다', async () => {
+  const { send } = await fixture();
+  const me = { ...boss, email: 'boss@x.example' };
+  await assert.rejects(send(me, 'fund', { ...program, officer: 'Boss@x.example' }));
+  await assert.rejects(send(me, 'fund', { ...program, officer: '' }));
+  await assert.rejects(send(me, 'fund', { ...program, domains: 'univ.example' }));
+  const { id } = await send(me, 'fund', { ...program, kind: 'cgma' });
+  await assert.rejects(send(me, 'fund_start', { id, verified: true }));
+  await send(me, 'fund_terms', { id, ...terms });
+  await send(me, 'fund_start', { id, verified: true });
 });
