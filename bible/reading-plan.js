@@ -140,3 +140,71 @@ export function missedReadings(plan, completedKeys, today, options = {}) {
   }
   return out;
 }
+
+// ---- 성경 전체 1독 (3개월·6개월·1년) ----
+// 맥체인 표와 독립된 읽기표다. 시작일부터 'N일째'로 진행하며, 기록도 날짜가 아니라
+// 'N일째|구약·신약'으로 남긴다. 그래서 시작일을 옮겨도 이미 읽은 본문의 체크가 어긋나지 않는다.
+export const PACE_IDS = Object.freeze(['whole-3m', 'whole-6m', 'whole-12m']);
+const DAY_MS = 86400000;
+
+export function isPaceId(value) { return PACE_IDS.includes(value); }
+
+function utcDay(isoDate) {
+  if (!isIsoDate(isoDate)) throw new RangeError('invalid_date');
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return Date.UTC(y, m - 1, d) / DAY_MS;
+}
+
+export function addDays(isoDate, count) {
+  return new Date((utcDay(isoDate) + count) * DAY_MS).toISOString().slice(0, 10);
+}
+
+// 시작일이 1일째. 시작 전이면 0 이하, 끝난 뒤면 pace.days보다 크다.
+export function paceDayNumber(startDate, isoDate) {
+  return utcDay(isoDate) - utcDay(startDate) + 1;
+}
+
+function chapterReading(chapters) {
+  const runs = [];
+  for (const { book, ko, chapter } of chapters) {
+    const last = runs.at(-1);
+    if (last && last.book === book) last.to = chapter; else runs.push({ book, ko, from: chapter, to: chapter });
+  }
+  return {
+    label: runs.map(r => `${r.ko} ${r.from === r.to ? r.from : `${r.from}-${r.to}`}`).join(' · '),
+    segments: chapters.map(({ book, chapter }) => ({ book, chapter })),
+  };
+}
+
+// 압축된 데이터(장 누계)를 날짜별 본문으로 펼친다. 결과는 읽기 전용 정본으로 쓴다.
+export function buildPace(data, paceId) {
+  if (!data || data.schema !== 'ekodi.pace-plan.v1') throw new TypeError('invalid_pace_schema');
+  const pace = data.paces.find(p => p.id === paceId);
+  if (!pace) throw new RangeError('unknown_pace');
+  const lists = Object.fromEntries(data.columns.map(({ id }) => [id,
+    data.books[id].flatMap(([book, ko, count]) => Array.from({ length: count }, (_, i) => ({ book, ko, chapter: i + 1 })))]));
+  const days = Array.from({ length: pace.days }, (_, i) => data.columns.flatMap(({ id, ko }) => {
+    const chapters = lists[id].slice(i ? pace.ends[id][i - 1] : 0, pace.ends[id][i]);
+    return chapters.length ? [{ key: `${i + 1}|${id}`, column: id, columnKo: ko, ...chapterReading(chapters) }] : [];
+  }));
+  return { id: pace.id, nameKo: pace.nameKo, columns: data.columns, dayCount: pace.days, days };
+}
+
+export function paceReadingsForDate(pace, startDate, isoDate) {
+  const dayNumber = paceDayNumber(startDate, isoDate);
+  const phase = dayNumber < 1 ? 'before' : dayNumber > pace.dayCount ? 'after' : 'reading';
+  return { date: isoDate, dayNumber, phase, readings: phase === 'reading' ? pace.days[dayNumber - 1] : [] };
+}
+
+export function paceProgress(pace, completedKeys) {
+  const done = new Set(completedKeys || []);
+  const all = pace.days.flat();
+  const completed = all.filter(r => done.has(r.key)).length;
+  return { total: all.length, completed, percent: Math.round((completed / all.length) * 1000) / 10 };
+}
+
+export function paceMissed(pace, startDate, completedKeys, today) {
+  const done = new Set(completedKeys || []);
+  return pace.days.slice(0, Math.max(0, paceDayNumber(startDate, today) - 1))
+    .flatMap((readings, i) => readings.filter(r => !done.has(r.key)).map(r => ({ date: addDays(startDate, i), ...r })));
+}

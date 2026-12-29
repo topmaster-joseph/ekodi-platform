@@ -1,7 +1,7 @@
 // 청계면상인회 마이페이지 「내 가게」: 본인 가게와 가게 AI 구독 상품에 맞춘 서비스 안내(읽기 전용).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { handleCgmaMyStore, storeAiView } from '../cgma-my-store-api.js';
+import { handleCgmaMyStore, storeAiView, STORE_AI_PILOT } from '../cgma-my-store-api.js';
 
 const STORE = '11111111-2222-4333-8444-555555555555';
 const db = rows => ({ prepare:sql => ({ bind:() => ({ first:async () => (sql.includes('service_subscriptions') ? rows.sub : rows.ws) || null }) }) });
@@ -35,4 +35,11 @@ test('본인 계정에 연결된 점포만, 로그인 필요', async () => {
   assert.ok(body.stores[0].services.find(s => s.key === 'schedule').included);
   const none = await (await call({ DB:db({}) }, { workspaces:[] })).json();
   assert.deepEqual(none.stores, []);
+});
+
+test('무료 버전은 시범 가게만 열고 나머지는 준비 중, 유료 이용 가게는 그대로 연다', () => {
+  assert.equal(storeAiView({ store_id:STORE }, null, null).open, false);
+  for (const id of STORE_AI_PILOT) assert.equal(storeAiView({ store_id:id }, null, null).open, true);
+  assert.equal(storeAiView({ store_id:STORE }, { plan_id:'flex', status:'active' }, null).open, true);
+  assert.equal(storeAiView({ store_id:STORE }, { plan_id:'flex', status:'past_due' }, null).open, false);
 });

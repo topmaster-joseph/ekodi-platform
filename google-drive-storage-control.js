@@ -556,36 +556,40 @@ function normalizeMember(body = {}) {
 }
 // 2026-12-11 회장 요청: 상인회 가입신청자·대상자 전체명단(2023~24 설문 응답 + 가입대상 목록)을 정리한 '상가명부' 탭.
 // 같은 스프레드시트(정회원 명단)에 두고 관리자 메뉴 「상가 전체명부」에서 읽고 고친다. 보증금·월세·건의사항(비밀보장)은 옮기지 않았다.
-// 열: A 번호 · B 구분 · C 상호 · D 대표자 · E 연락처 · F 주소 · G 사업자번호 · H 업종 · I 위치 · J 정회원번호 · K 최초접수 · L 메모
+// 열: A 번호 · B 구분 · C 상호 · D 대표자 · E 연락처 · F 주소 · G 사업자번호 · H 업종 · I 위치 · J 정회원번호 · K 최초접수 · L 메모 · M 가입·조사 기록(가입거절 등, 읽기 전용) · N 영업상태(폐업)
+// 2026-12-29 회장 결정: 정회원=현재 회비를 낸 회원, 준회원=가입한 적이 있으나 지금은 아님, 비회원=가입한 적 없음·거절·폐업.
 const CHEONGGYE_STORES_SHEET = '상가명부';
 const CHEONGGYE_STORES_LAST_ROW = 1000;
-export const CHEONGGYE_STORE_STATUSES = Object.freeze(['정회원','미가입(설문응답)','가입대상','가입거절','빈점포','폐업']);
-const CHEONGGYE_STORE_FIELDS = Object.freeze(['status','store','rep','phone','address','bizNo','category','area','memberNo','firstAt','memo']);
+export const CHEONGGYE_STORE_STATUSES = Object.freeze(['정회원','준회원','비회원','빈점포','폐업','미가입(설문응답)','가입대상','가입거절']);
+const CHEONGGYE_STORE_FIELDS = Object.freeze(['status','store','rep','phone','address','bizNo','category','area','memberNo','firstAt','memo','history','state']);
 const storeText = (value, max) => String(value ?? '').replace(/[<>]/g,'').replace(/\s+/g,' ').trim().slice(0,max);
 export function normalizeStoreRecord(body = {}) {
   const r = { status:storeText(body.status,20), store:storeText(body.store,60), rep:storeText(body.rep,40), phone:storeText(body.phone,40), address:storeText(body.address,100),
     bizNo:storeText(body.bizNo,20), category:storeText(body.category,30), area:storeText(body.area,30), memberNo:String(body.memberNo ?? '').replace(/[^\d]/g,'').slice(0,4), firstAt:storeText(body.firstAt,20), memo:storeText(body.memo,300) };
+  if (body.state !== undefined) r.state = storeText(body.state,20);
   if (!CHEONGGYE_STORE_STATUSES.includes(r.status) || !r.store) return null;
   return r;
 }
 const storeRow = r => CHEONGGYE_STORE_FIELDS.map(key => r[key] ?? '');
 export async function cheonggyeStoreList(access) {
-  const data = await sheetsFetch(access, `/${CHEONGGYE_SPREADSHEET_ID}/values/${encodeURIComponent(cheonggyeA1(CHEONGGYE_STORES_SHEET, `A2:L${CHEONGGYE_STORES_LAST_ROW}`))}?valueRenderOption=FORMATTED_VALUE`);
+  const data = await sheetsFetch(access, `/${CHEONGGYE_SPREADSHEET_ID}/values/${encodeURIComponent(cheonggyeA1(CHEONGGYE_STORES_SHEET, `A2:N${CHEONGGYE_STORES_LAST_ROW}`))}?valueRenderOption=FORMATTED_VALUE`);
   return (data.values||[]).map((v,i) => ({ row:i+2, no:Number(v[0]||0)||null, ...Object.fromEntries(CHEONGGYE_STORE_FIELDS.map((key,k) => [key, String(v[k+1]??'')])) })).filter(r => r.store);
 }
 export async function cheonggyeStoreUpdate(access, row, record) {
   const rows = await cheonggyeStoreList(access);
-  if (!rows.some(r => r.row === row)) return false;
-  await sheetsFetch(access, `/${CHEONGGYE_SPREADSHEET_ID}/values:batchUpdate`, { method:'POST', body:JSON.stringify({ valueInputOption:'RAW', data:[{ range:cheonggyeA1(CHEONGGYE_STORES_SHEET, `B${row}:L${row}`), majorDimension:'ROWS', values:[storeRow(record)] }] }) });
+  const found = rows.find(r => r.row === row);
+  if (!found) return false;
+  const next = { ...record, history:found.history, state:record.state ?? found.state };
+  await sheetsFetch(access, `/${CHEONGGYE_SPREADSHEET_ID}/values:batchUpdate`, { method:'POST', body:JSON.stringify({ valueInputOption:'RAW', data:[{ range:cheonggyeA1(CHEONGGYE_STORES_SHEET, `B${row}:N${row}`), majorDimension:'ROWS', values:[storeRow(next)] }] }) });
   return true;
 }
-// 2026-12-20 회장 요청: 명단별 삭제 — 그 줄(A~L)을 비운다. 행을 지우지 않아 다른 줄 번호·수식이 그대로다.
+// 2026-12-20 회장 요청: 명단별 삭제 — 그 줄(A~N)을 비운다. 행을 지우지 않아 다른 줄 번호·수식이 그대로다.
 // 지운 내용은 감사 기록에 남겨 되살릴 수 있고, Google 시트 버전 기록으로도 복구된다.
 export async function cheonggyeStoreClear(access, row) {
   const rows = await cheonggyeStoreList(access);
   const found = rows.find(r => r.row === row);
   if (!found) return null;
-  await sheetsFetch(access, `/${CHEONGGYE_SPREADSHEET_ID}/values:batchUpdate`, { method:'POST', body:JSON.stringify({ valueInputOption:'RAW', data:[{ range:cheonggyeA1(CHEONGGYE_STORES_SHEET, `A${row}:L${row}`), majorDimension:'ROWS', values:[Array(12).fill('')] }] }) });
+  await sheetsFetch(access, `/${CHEONGGYE_SPREADSHEET_ID}/values:batchUpdate`, { method:'POST', body:JSON.stringify({ valueInputOption:'RAW', data:[{ range:cheonggyeA1(CHEONGGYE_STORES_SHEET, `A${row}:N${row}`), majorDimension:'ROWS', values:[Array(14).fill('')] }] }) });
   return found;
 }
 export async function cheonggyeStoreAppend(access, record) {
@@ -593,7 +597,7 @@ export async function cheonggyeStoreAppend(access, record) {
   const row = Math.max(1, ...rows.map(r => r.row)) + 1;
   if (row > CHEONGGYE_STORES_LAST_ROW) throw new Error('CHEONGGYE_STORES_FULL');
   const no = Math.max(0, ...rows.map(r => r.no || 0)) + 1;
-  await sheetsFetch(access, `/${CHEONGGYE_SPREADSHEET_ID}/values:batchUpdate`, { method:'POST', body:JSON.stringify({ valueInputOption:'RAW', data:[{ range:cheonggyeA1(CHEONGGYE_STORES_SHEET, `A${row}:L${row}`), majorDimension:'ROWS', values:[[String(no), ...storeRow(record)]] }] }) });
+  await sheetsFetch(access, `/${CHEONGGYE_SPREADSHEET_ID}/values:batchUpdate`, { method:'POST', body:JSON.stringify({ valueInputOption:'RAW', data:[{ range:cheonggyeA1(CHEONGGYE_STORES_SHEET, `A${row}:N${row}`), majorDimension:'ROWS', values:[[String(no), ...storeRow(record)]] }] }) });
   return { row, no };
 }
 async function cheonggyeAudit(env, session, action, memberNo, detail = '') {

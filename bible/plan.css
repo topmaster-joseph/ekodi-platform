@@ -10,12 +10,13 @@
   --wood: #8a6a45;
   --line: #e2d9c6;
   --focus: #b5852f;
+  --on-green: #fff;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --ivory:#141a16; --paper:#1b231e; --ink:#ece7da; --muted:#a9b2aa; --green:#8fc4a6; --green-soft:#24332a; --wood:#c9a57a; --line:#2f3a33; color-scheme: dark; }
+  :root:not([data-theme="light"]) { --ivory:#141a16; --paper:#1b231e; --ink:#ece7da; --muted:#a9b2aa; --green:#8fc4a6; --green-soft:#24332a; --wood:#c9a57a; --line:#2f3a33; --on-green:#10231a; color-scheme: dark; }
 }
-:root[data-theme="dark"] { --ivory:#141a16; --paper:#1b231e; --ink:#ece7da; --muted:#a9b2aa; --green:#8fc4a6; --green-soft:#24332a; --wood:#c9a57a; --line:#2f3a33; color-scheme: dark; }
+:root[data-theme="dark"] { --ivory:#141a16; --paper:#1b231e; --ink:#ece7da; --muted:#a9b2aa; --green:#8fc4a6; --green-soft:#24332a; --wood:#c9a57a; --line:#2f3a33; --on-green:#10231a; color-scheme: dark; }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -27,6 +28,8 @@ a { color: var(--green); }
 .plan-hero { background: linear-gradient(160deg, #1f4d3a 0%, #2c5e48 60%, #6d5536 100%); color: #fbf7ee; padding: 26px 0 22px; }
 .plan-eyebrow { margin: 0; letter-spacing: .14em; font-size: .72em; opacity: .85; }
 .plan-hero h1 { margin: 4px 0 6px; font-size: 1.7em; font-family: "Noto Serif KR", Georgia, serif; }
+.plan-hero-inner { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; }
+.plan-eyebrow, .plan-slogan { grid-column: 1 / -1; }
 .plan-slogan { margin: 0; font-size: .95em; }
 .plan-slogan span { display: block; font-size: .82em; opacity: .8; }
 
@@ -38,8 +41,8 @@ main section { background: var(--paper); border: 1px solid var(--line); border-r
 
 .plan-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
 .plan-controls label { display: grid; gap: 2px; font-size: .85em; color: var(--muted); }
-select, input[type="number"], button { font: inherit; }
-select, input[type="number"] { min-height: 44px; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; background: var(--paper); color: var(--ink); }
+select, input[type="number"], input[type="date"], button { font: inherit; }
+select, input[type="number"], input[type="date"] { min-height: 44px; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; background: var(--paper); color: var(--ink); }
 .plan-view-tools { display: flex; gap: 6px; margin-left: auto; }
 button { min-height: 44px; min-width: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); cursor: pointer; padding: 0 12px; }
 .plan-ghost { background: transparent; }
@@ -51,12 +54,33 @@ button { min-height: 44px; min-width: 44px; border-radius: 10px; border: 1px sol
 .plan-check input, .plan-table input { width: 24px; height: 24px; accent-color: var(--green); }
 .plan-col { font-size: .78em; color: var(--wood); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; }
 .plan-reading strong { font-size: 1.12em; }
-.plan-read { background: var(--green); color: #fff; border-color: var(--green); white-space: nowrap; }
+.plan-read { background: var(--green); color: var(--on-green); border-color: var(--green); white-space: nowrap; }
+.plan-actions { display: flex; gap: 6px; }
+.plan-today .plan-section-head .plan-muted { flex: 1 0 100%; }
 .plan-date { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3.2em; }
 
 .plan-scripture { font-family: "Noto Serif KR", Georgia, serif; font-size: 1.1em; line-height: 1.95; }
 .plan-scripture h3 { font-size: .95em; color: var(--green); margin: 12px 0 4px; }
 .plan-scripture sup { color: var(--wood); font-size: .62em; margin: 0 3px 0 6px; }
+.plan-verse { cursor: pointer; border-radius: 6px; }
+.plan-verse.is-reading { background: var(--green-soft); box-shadow: 0 0 0 3px var(--green-soft); }
+
+.plan-player-panel { display: grid; gap: 8px; }
+.plan-player { position: sticky; top: 0; z-index: 2; display: grid; gap: 4px; margin: 8px 0; padding: 8px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }
+.plan-player-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.plan-player-row button { padding: 4px 10px; }
+.plan-player label { font-size: .85em; color: var(--muted); }
+.plan-player button[aria-pressed="true"] { background: var(--green); color: var(--on-green); border-color: var(--green); }
+
+.plan-verse.is-picked { background: var(--green-soft); outline: 2px solid var(--green); }
+.plan-after { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; padding: 12px; background: var(--green-soft); border-radius: 12px; }
+.plan-after p { flex: 1 0 100%; margin: 0; }
+.plan-after button { flex: 1 1 auto; }
+
+.plan-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 8px 12px; }
+.plan-tabs a { padding: 8px 14px; border-radius: 999px; color: var(--ink); text-decoration: none; }
+.plan-tabs a.active { background: var(--green); color: var(--on-green); }
+
 .plan-rights { font-size: .8em; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 8px; }
 
 .plan-meter { height: 12px; background: var(--green-soft); border-radius: 999px; overflow: hidden; margin: 8px 0 4px; }
@@ -84,8 +108,26 @@ button { min-height: 44px; min-width: 44px; border-radius: 10px; border: 1px sol
   .plan-table td::before { content: attr(data-col); flex: 0 0 3.6em; font-size: .78em; color: var(--wood); }
   .plan-table td input { margin: 0; }
   .plan-link { white-space: normal; flex: 1 1 auto; min-height: 44px; }
-  .plan-reading { flex-direction: column; align-items: stretch; }
-  .plan-read { width: 100%; }
+  .plan-hero { padding: 12px 0; }
+  .plan-tabs > a { flex: 1 1 30% !important; }
+  .plan-hero h1 { font-size: 1.3em !important; white-space: nowrap; }
+  .plan-slogan span { display: none; }
+  .plan-controls { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 8px; }
+  .plan-view-tools { grid-column: 1 / -1; }
+  .plan-view-tools button { white-space: nowrap; min-height: 40px; }
+  .plan-controls select, .plan-controls input { width: 100%; padding: 6px 8px; font-size: .95rem; }
+  /* 본문 하나를 한 줄로: 체크 · 구분 · 본문 · 읽기 · 듣기 */
+  .plan-readings, .plan-missed { gap: 4px; }
+  .plan-reading, .plan-reading.compact { gap: 6px; padding: 3px 6px; }
+  .plan-check { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; gap: 6px; }
+  .plan-check input { flex: 0 0 auto; margin: 0; }
+  .plan-check strong { min-width: 0; font-size: 1em; }
+  .plan-col { flex: 0 0 auto; padding: 0 6px; white-space: nowrap; }
+  .plan-reading.compact .plan-col { display: none; }
+  .plan-actions { flex: 0 0 auto; gap: 4px; }
+  .plan-actions button { min-height: 40px; min-width: 44px; padding: 4px 8px; white-space: nowrap; }
+  #playerStatus { flex: 1 0 100%; }
+  #speedButtons { display: grid; grid-template-columns: repeat(4, 1fr); }
 }
 @media (min-width: 1600px) { .plan-wrap { width: min(1280px, 100%); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }

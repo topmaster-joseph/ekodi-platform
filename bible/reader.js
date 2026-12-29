@@ -15,7 +15,11 @@ function setHidden(node, hidden) {
   node?.classList.toggle('hidden', hidden);
 }
 
+let shown = null;
+
 function renderPassage(data) {
+  shown = data.mode === 'official-link-only' ? null : data;
+  setHidden($('#bibleTalk'), !shown);
   const panel = $('#biblePassage');
   const link = $('#bibleOfficialLink');
   setHidden(panel, false);
@@ -65,7 +69,7 @@ function readerParams(form) {
   return params;
 }
 
-export async function initBibleReader() {
+export async function initBibleReader({ onTalk } = {}) {
   const providerSelect = $('#bibleProvider');
   const bookSelect = $('#bibleBook');
   if (!providerSelect || !bookSelect) return;
@@ -89,6 +93,9 @@ export async function initBibleReader() {
       $('#bibleReaderNotice').textContent = '본문을 불러오지 못했습니다. 성경과 장·절을 확인해 주세요.';
       setHidden($('#biblePassage'), true);
     }
+  };
+  $('#bibleTalk').onclick = () => {
+    if (shown) onTalk?.({ label: shown.citation, segments: [{ book: shown.book.id, chapter: shown.chapter, verseStart: shown.verseStart, verseEnd: shown.verseEnd }] });
   };
   $('#bibleSearchForm').onsubmit = async event => {
     event.preventDefault();

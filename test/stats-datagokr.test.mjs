@@ -57,5 +57,5 @@ test('client shows stores/weather panels only when connected',()=>{
 test('상가 목록은 한 행정동의 공개 항목만, 중복 없이',()=>{
   const row={bizesId:'1',bizesNm:'가게',brchNm:'',indsLclsNm:'음식',indsMclsNm:'한식',indsSclsNm:'백반/한정식',adongNm:'청계면',ldongNm:'청계면',rdnmAdr:'승달산길 1',lnoAdr:'도림리 1',lon:'126.4',lat:'34.9'};
   const out=listStores([row,{...row},{...row,bizesId:'2',adongNm:'무안읍'},{...row,bizesId:'3',bizesNm:' '}],{dong:'청계면'});
-  assert.deepEqual(out,[{name:'가게',branch:'',group:'음식',industry:'백반/한정식',legalDong:'청계면',road:'승달산길 1',lot:'도림리 1'}]);
+  assert.deepEqual(out,[{name:'가게',branch:'',group:'음식',industry:'백반/한정식',legalDong:'청계면',road:'승달산길 1',lot:'도림리 1',lat:34.9,lng:126.4}]);
 });

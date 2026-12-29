@@ -90,12 +90,12 @@ body.cgma-user-page>main#main.my-wrap{width:min(1180px,calc(100% - 16px))!import
 .my-cats{gap:6px}.my-cat{min-height:36px;padding:0 14px;border-radius:10px;border:1px solid #cfdcd6;background:#f4f7f5;color:#143f35;font:inherit;font-size:14px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .my-cat[aria-selected="true"]{background:#e6f0ec;border-color:#143f35;box-shadow:inset 0 -3px 0 #143f35}
 .my-cat-dot{width:7px;height:7px;border-radius:50%;background:#c9a227}
-.my-subs{margin-top:8px;padding-top:8px;border-top:1px dashed #e6ece9}.my-tabs:empty{display:none}.my-store-off{background:#fafbfa}.my-store-off .my-store-row{color:#5b6b65}
+.my-subs{margin-top:8px;padding-top:8px;border-top:1px dashed #e6ece9}.my-tabs:empty{display:none}.my-store-off{background:#fafbfa}.my-off-item{border-top:1px solid #eef2f0}.my-off-row{display:flex;align-items:center;justify-content:space-between;gap:8px}.my-off-row>.my-lib-link{flex:none}.my-off-head{flex:1;min-width:0;min-height:44px;display:flex;align-items:center;gap:7px;padding:8px 0;border:0;background:none;color:#33433d;font:inherit;text-align:left;cursor:pointer}.my-off-head::before{content:'';flex:none;width:7px;height:7px;border:solid #5b6b65;border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s}.my-off-head[aria-expanded=true]{font-weight:700}.my-off-head[aria-expanded=true]::before{transform:rotate(45deg)}.my-off-notes{margin:0 0 10px;padding:0 0 0 30px;color:#44544e;font-size:.93em;line-height:1.55}.my-off-notes[hidden]{display:none}
 .my-store-row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 0;border-top:1px solid #eef2f0}.my-store-row small{color:#5b6b65}
 .my-store .my-tab:disabled{opacity:.5;cursor:not-allowed}
 /* 2026-12-25 회장 지시: 화면 배치를 촘촘하게 — 계정 줄은 한 줄, 구분·분류·세부 탭 높이와 여백을 줄인다. */
 body.cgma-user-page>main#main.my-wrap{margin:4px auto 20px!important}
-.my-who{margin:0 0 6px;gap:2px 12px}.my-quick{display:flex;gap:12px}
+.my-who{margin:0 0 6px;gap:2px 12px}
 .my-top{margin:0 0 6px;gap:5px}.my-top .my-top-tab{min-height:40px;font-size:15px;border-radius:10px}.my-top .my-top-tab[aria-selected="true"]::after{display:none}
 .my-tabs{padding:6px;margin-bottom:6px;border-radius:12px}.my-cats,.my-subs{gap:4px}.my-tabs .my-cat{min-height:34px!important;height:34px;padding:0 12px;border-radius:8px}.my-min-head .my-tab{min-width:64px;min-height:36px!important}.my-min-head .my-lib-link{min-height:36px!important}
 .my-grp+.my-subs{margin-top:5px;padding-top:5px;border-top:1px solid #edf2ef}.my-subs .my-tab{min-height:30px;padding:0 11px;font-size:13px}
@@ -108,6 +108,11 @@ body.cgma-user-page>main#main.my-wrap{margin:4px auto 20px!important}
 @media(max-width:560px){.my-min-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.my-min-grid>.my-min-field:nth-child(n+3){grid-column:1/-1}}
 /* SITE-MYPAGE-LINES-001 (2026-12-25): 공통 「내 정보·참여현황」 두 줄이 보이는 동안에는 같은 계정 줄을 겹쳐 보이지 않는다. */
 #home:has(#topTabs[data-ekodi-mypage-lines-shown="1"]) .my-who>span:first-child{display:none}
+/* 2026-12-29 회장 지시: 청계패스 탭. 다섯 칸이 되므로 휴대폰에서는 글자 길이대로 나누고 넘치면 다음 줄로 보낸다(가로 넘침 없음). */
+.my-top .my-top-tab[data-section="pass"]{color:#143f35;opacity:1;border-color:#143f35;font-weight:900}.my-top .my-top-tab[data-section="pass"][aria-selected="true"]{color:#fff}
+.my-pass-menu{display:grid;gap:8px;margin-top:8px}.my-pass-menu a{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:56px;padding:9px 14px;border:1px solid #143f35;border-radius:12px;background:#fff;color:#143f35;text-decoration:none}.my-pass-menu b{display:block;font-size:17px;font-weight:900}.my-pass-menu small{color:#4a5c55;font-size:13px}.my-pass-menu i{font-style:normal;font-size:22px}.my-pass-menu a:first-child{background:#143f35;color:#fff}.my-pass-menu a:first-child small{color:#dfeae5}
+@media(min-width:700px){.my-pass-menu{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.my-top{display:flex;flex-wrap:wrap}.my-top .my-top-tab{flex:1 1 auto;min-width:0;padding:0 7px}}
 [hidden]{display:none!important}
 </style></head>
 <body class="cgma-user-page">
@@ -139,7 +144,7 @@ body.cgma-user-page>main#main.my-wrap{margin:4px auto 20px!important}
     <p class="my-loading" id="loading">로그인 상태를 확인하고 있습니다…</p>
     <section class="my-card" id="login" hidden><h1>마이페이지</h1><p>로그인하면 내 권한에 맞는 상인회 메뉴가 보입니다.</p><a class="my-btn" id="loginBtn" href="/auth/?site=cgma&amp;direct=1">로그인</a></section>
     <section id="home" hidden>
-      <div class="my-who"><span><strong id="whoName"></strong> <span id="whoRole"></span></span><span class="my-quick"><a href="/cgma/my/pass">청계패스 · 내 쿠폰</a> <a href="/cgma/my/sales">내 매장 · 판매 확인</a></span></div>
+      <div class="my-who"><span><strong id="whoName"></strong> <span id="whoRole"></span></span></div>
       <div class="my-top" id="topTabs" role="tablist" aria-label="마이페이지 구분" data-ekodi-site-mypage-native="cgma"></div>
       <nav class="my-tabs" id="tabs" aria-label="마이페이지 메뉴"></nav>
       <article class="my-card" id="bylawsPanel" aria-label="상인회 정관" aria-live="polite" style="padding:16px;line-height:1.75;overflow-wrap:anywhere" hidden></article>
@@ -151,6 +156,6 @@ body.cgma-user-page>main#main.my-wrap{margin:4px auto 20px!important}
   <footer data-ekodi-footer></footer>
   <script src="/cgma/site-shell.js?v=20261228-address2"></script>
   <script src="/cgma/cgma-mypage-nav.js?v=20261224-header" defer></script>
-  <script type="module" src="/cgma/my/app.js?v=20261229-chair-proposals"></script>
+  <script type="module" src="/cgma/my/app.js?v=20261229-pass-tab"></script>
   <script src="/sosik/embed.js" defer></script>
 </body></html>

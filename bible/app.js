@@ -1,11 +1,15 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { BOOKS } from './books.js';
 import { initBibleReader } from './reader.js';
+import { createBiblePlayer, safeSpeed } from './plan-audio.js';
+import { PLAN_STORE_KEY, anchorFrom, clearTalk, isRead, loadTalk, markRead, saveTalk, todaySelection } from './reading-talk.js';
 
 const BASE_PATH = '/bible';
 
 const cfg = window.EKODI_BIBLE_CONFIG || {};
 const enabled = Boolean(cfg.dataEnabled && cfg.supabaseUrl && cfg.supabasePublishableKey);
 const sb = enabled ? createClient(cfg.supabaseUrl, cfg.supabasePublishableKey, { auth: { detectSessionInUrl: true, persistSession: true } }) : null;
+const BOOK_NAMES = Object.fromEntries(BOOKS.map(book => [book.id, book.ko]));
 const TOPICS = ['관계', '가족', '돈', '일', '진로', '외로움', '실패', '분노', '감사', '믿음'];
 const GUIDES = {
   관계: ['골로새서 3:12-14', '지금 그 관계에서 가장 지키고 싶은 것은 무엇인가요?'],
@@ -49,42 +53,29 @@ async function handoff() {
 
 function renderIdentity() {
   const button = $('#authButton');
-  const name = $('#identityName');
   if (!enabled) {
     button.textContent = '격리 스테이징';
     button.disabled = true;
-    name.textContent = '데이터 격리 모드';
     return;
   }
   button.disabled = false;
-  if (session) {
-    const meta = session.user.user_metadata || {};
-    button.textContent = '로그아웃';
-    name.textContent = meta.full_name || meta.name || session.user.email?.split('@')[0] || 'EKODI Member';
-  } else {
-    button.textContent = '로그인';
-    name.textContent = '로그인 전';
-  }
+  // 로그인하면 이름·로그아웃은 공통 머리글이 한 번만 보여 준다. 이 버튼에 '로그아웃'을 쓰면
+  // 공통 머리글이 이미 있는 것으로 보고 자기 로그아웃을 빼므로, 로그인 용도로만 쓴다.
+  button.hidden = Boolean(session);
 }
 
-async function authAction() {
-  if (!session) {
-    location.assign(authUrl());
-    return;
-  }
-  await sb.auth.signOut();
-  session = null;
-  conversationId = null;
-  chatHistory = [];
-  $('#chat').innerHTML = '';
-  renderIdentity();
-  await refreshPrivate();
+// 로그아웃한 뒤에는 이 탭에 남은 이전 회원의 대화를 지운다.
+async function forgetSignedOutTalk() {
+  if (session || !conversationId) return;
+  clearTalk(sessionStorage);
+  await openTopic();
 }
 
 function showView(name, push = true) {
   $$('.view').forEach(view => view.classList.toggle('active', view.id === `view-${name}`));
   $$('[data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === name));
   if (push) window.history.replaceState({}, '', BASE_PATH + '/' + name);
+  if (name !== 'conversation') player.stop();
   if (name === 'journey') loadJourneyArea();
   if (name === 'together') loadTogetherArea();
 }
@@ -96,9 +87,6 @@ function renderTopics() {
     button.onclick = () => {
       if (topic !== button.dataset.topic) {
         topic = button.dataset.topic;
-        conversationId = null;
-        chatHistory = [];
-        $('#chat').innerHTML = '';
       }
       renderTopics();
       applyGuide();
@@ -111,33 +99,42 @@ function applyGuide() {
   $('#todayTitle').textContent = `${topic}, 말씀과 함께 바라보기`;
   $('#todayQuestion').textContent = question;
   $('#todayScripture').textContent = ref;
-  $('#conversationScripture').textContent = ref;
-  $('#conversationTitle').textContent = `${topic}에서 말씀으로`;
 }
 
-// The shared reading plan API is the sole source for the daily references.
+async function getPlan(id) {
+  const response = await fetch(`${BASE_PATH}/api/bible/plans/${id}/data`);
+  if (!response.ok) throw new Error('reading_plan_unavailable');
+  return response.json();
+}
+
+// 읽기표에서 고른 방식(맥체인·1독)의 오늘 본문. 본문마다 바로 읽거나 대화를 연다.
 async function loadDailyReadingPlan() {
   const status = $('#dailyReadingStatus');
   const list = $('#dailyReadingList');
-  if (!status || !list) return;
   try {
-    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Seoul';
-    const response = await fetch(BASE_PATH + '/api/bible/plans/mccheyne/today?tz=' + encodeURIComponent(timezone), { cache: 'no-store' });
-    if (!response.ok) throw new Error('reading_plan_unavailable');
-    const plan = await response.json();
-    if (!Array.isArray(plan.readings)) throw new Error('invalid_reading_plan');
-    if (plan.catchUp) {
-      status.textContent = '오늘은 놓친 말씀을 다시 읽는 날입니다.';
-      return;
-    }
-    if (!plan.readings.length || plan.readings.some(reading => typeof reading.label !== 'string' || !reading.label)) throw new Error('invalid_readings');
-    list.replaceChildren(...plan.readings.map(reading => {
+    const [plan, paceData] = await Promise.all([getPlan('mccheyne'), getPlan('whole-bible')]);
+    const today = todaySelection({ plan, paceData, storage: localStorage, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+    list.replaceChildren(...today.readings.map((reading, index) => {
       const item = document.createElement('li');
-      item.textContent = reading.label;
+      item.classList.toggle('is-read', today.done.has(reading.key));
+      const column = document.createElement('span');
+      column.textContent = reading.columnKo;
+      const label = document.createElement('strong');
+      label.textContent = reading.label;
+      const read = document.createElement('a');
+      read.href = `${BASE_PATH}/plan#read=${encodeURIComponent(reading.column)}`;
+      read.textContent = '읽기';
+      read.setAttribute('aria-label', `${reading.label} 읽기`);
+      const talk = document.createElement('button');
+      talk.type = 'button';
+      talk.textContent = '대화';
+      talk.setAttribute('aria-label', `${reading.label} 말씀으로 대화하기`);
+      talk.onclick = () => startTalk(anchorFrom([reading], { paceId: today.paceId, next: today.readings.slice(index + 1) }));
+      item.append(column, label, read, talk);
       return item;
     }));
-    list.hidden = false;
-    status.textContent = plan.date + ' · 맥체인 읽기표';
+    list.hidden = !today.readings.length;
+    status.textContent = today.note || `${today.date.replaceAll('-', '. ')} · ${today.title}`;
   } catch {
     list.hidden = true;
     status.textContent = '읽기표를 열어 오늘의 본문을 확인해 주세요.';
@@ -158,33 +155,186 @@ async function loadToday() {
     $('#todayTitle').textContent = data[0].title;
     $('#todayQuestion').textContent = data[0].question;
     $('#todayScripture').textContent = data[0].scripture_ref;
-    $('#conversationScripture').textContent = data[0].scripture_ref;
   }
 }
 
-function bubble(role, text) {
+function bubble(role, text, follow = true) {
   const node = document.createElement('div');
   node.className = `bubble ${role}`;
   node.innerHTML = `<small>${role === 'user' ? '나' : '말씀대화 · AI 해설'}</small>${esc(text).replace(/\n/g, '<br>')}`;
   $('#chat').append(node);
-  $('#chat').scrollTop = $('#chat').scrollHeight;
+  if (follow) node.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
-function scriptureBubble(scripture) {
-  if (!scripture?.ok || !Array.isArray(scripture.verses)) return;
-  const node = document.createElement('article');
-  node.className = 'scripture-block';
-  node.innerHTML = `<small>성경본문 · 개역한글</small><strong>${esc(scripture.citation || '')}</strong><div>${scripture.verses.map(verse => `<p><sup>${verse.verse}</sup> ${esc(verse.text)}</p>`).join('')}</div><span class="meta">${esc(scripture.attribution || '')} · 원문 그대로</span>`;
-  $('#chat').append(node);
-  $('#chat').scrollTop = $('#chat').scrollHeight;
+// ---- 말씀 닻: 대화 위에 펼쳐 둔 본문 ----
+// anchor = { label, segments | reference, keys?, paceId?, next?, verse?, topic? }
+const READING_STARTERS = ['쉽게 풀어 주세요', '배경이 궁금해요', '내 삶에 어떻게 이어질까요?', '이 말씀으로 기도하고 싶어요'];
+const TOPIC_STARTERS = ['쉽게 풀어 주세요', '제 마음을 먼저 들어 주세요', '오늘 할 수 있는 작은 실천은?'];
+let anchor = null;
+let chapterAt = 0;
+let shownPassage = null;
+let passageToken = 0;
+const planStore = (() => { try { return JSON.parse(localStorage.getItem(PLAN_STORE_KEY) || '{}') || {}; } catch { return {}; } })();
+const player = createBiblePlayer(window, {
+  speed: safeSpeed(planStore.speed), voiceURI: planStore.voice || '',
+  onChange: ({ status, index }) => {
+    $('#talkListen').textContent = status === 'playing' ? '멈춤' : status === 'paused' ? '이어 듣기' : '듣기';
+    const on = status === 'playing' || status === 'paused';
+    $$('#talkVerses p').forEach((node, at) => node.classList.toggle('is-reading', on && at === index));
+  },
+});
+
+function rememberTalk(draft = '') {
+  saveTalk(sessionStorage, { anchor, topic, chapterAt, conversationId, history: chatHistory.slice(-20), draft });
 }
+
+function focusLabel() {
+  if (anchor?.verse) return anchor.verse.label;
+  return shownPassage?.citation || anchor?.label || '';
+}
+
+function pickVerse(verse) {
+  const same = anchor.verse?.verse === verse.verse && anchor.verse?.chapter === verse.chapter && anchor.verse?.book === verse.book;
+  anchor.verse = same ? null : verse;
+  renderFocus();
+  rememberTalk();
+}
+function renderFocus() {
+  $('#conversationScripture').textContent = focusLabel();
+  const picked = anchor?.verse;
+  $$('#talkVerses p').forEach(node => {
+    const on = Boolean(picked && shownPassage && picked.book === shownPassage.book.id && picked.chapter === shownPassage.chapter && Number(node.dataset.verse) === picked.verse);
+    node.classList.toggle('is-picked', on);
+    node.setAttribute('aria-pressed', String(on));
+  });
+}
+
+async function showChapter(index) {
+  const token = ++passageToken;
+  chapterAt = index;
+  player.stop();
+  shownPassage = null;
+  const host = $('#talkVerses');
+  host.textContent = '본문을 불러오는 중입니다.';
+  $$('#talkChapters button').forEach((button, at) => button.setAttribute('aria-pressed', String(at === index)));
+  const segment = anchor.segments?.[index];
+  const params = new URLSearchParams({ provider: 'KRV1961' });
+  if (segment) for (const key of ['book', 'chapter', 'verseStart', 'verseEnd']) { if (segment[key]) params.set(key, String(segment[key])); }
+  if (!segment) params.set('reference', anchor.reference);
+  try {
+    const response = await fetch(`${BASE_PATH}/api/bible/passage?${params}`);
+    const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error(data.error || 'passage_unavailable');
+    if (token !== passageToken) return;
+    shownPassage = data;
+    host.replaceChildren(...data.verses.map(verse => {
+      const node = document.createElement('p');
+      node.dataset.verse = String(verse.verse);
+      node.tabIndex = 0;
+      node.setAttribute('role', 'button');
+      const number = document.createElement('sup');
+      number.textContent = String(verse.verse);
+      node.append(number, ` ${verse.text}`);
+      const pick = () => pickVerse({ book: data.book.id, chapter: data.chapter, verse: verse.verse, label: `${data.book.name} ${data.chapter}:${verse.verse}` });
+      node.onclick = pick;
+      node.onkeydown = event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pick(); } };
+      return node;
+    }));
+    host.scrollTop = 0;
+    player.load(data.verses.map(verse => verse.text));
+    $('#talkListen').hidden = !player.supported;
+    renderFocus();
+    const picked = $('#talkVerses .is-picked');
+    if (picked) host.scrollTop = picked.offsetTop - host.offsetTop - 12;
+  } catch (error) {
+    if (token !== passageToken) return;
+    console.error('talk passage', error);
+    host.textContent = '본문을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.';
+    $('#talkListen').hidden = true;
+    renderFocus();
+  }
+}
+
+function renderAfterTalk() {
+  const done = $('#talkDone');
+  done.hidden = !anchor.keys?.length;
+  const read = isRead(localStorage, anchor);
+  done.textContent = read ? '읽음 표시됨' : '읽음으로 표시';
+  done.disabled = read;
+  const next = anchor.next?.[0];
+  $('#talkNext').hidden = !next;
+  $('#talkNext').textContent = next ? `다음 본문 · ${next.label}` : '';
+}
+
+function renderStarters() {
+  const starters = anchor.topic ? TOPIC_STARTERS : READING_STARTERS;
+  $('#talkStarters').replaceChildren(...starters.map(text => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = text;
+    button.onclick = () => submitMessage(text);
+    return button;
+  }));
+}
+
+function greeting() {
+  if (anchor.topic) return anchor.question;
+  return anchor.verse
+    ? `${anchor.verse.label}에 마음이 머무셨군요. 어떤 말이나 장면이 붙들던가요?`
+    : `${anchor.label}, 함께 펼쳤습니다. 마음에 머문 절이 있다면 눌러 주세요. 아래 질문으로 시작해도 좋습니다.`;
+}
+
+// saved가 있으면 다녀온 대화를 이어서, 없으면 새 대화로 연다.
+async function openAnchor(next, saved = null) {
+  anchor = next;
+  if (next.topic) topic = next.topic;
+  conversationId = saved?.conversationId || null;
+  chatHistory = Array.isArray(saved?.history) ? saved.history.filter(item => typeof item?.content === 'string') : [];
+  $('#chat').innerHTML = '';
+  $('#aiNotice').textContent = '';
+  $('#talkLabel').textContent = anchor.label;
+  $('#conversationTitle').textContent = anchor.topic ? `${anchor.topic}에서 말씀으로` : '읽은 말씀으로 대화하기';
+  if (!chatHistory.length) chatHistory.push({ role: 'assistant', content: greeting() });
+  for (const item of chatHistory) bubble(item.role === 'user' ? 'user' : 'assistant', item.content, false);
+  const chapters = $('#talkChapters');
+  const segments = anchor.segments || [];
+  chapters.hidden = segments.length < 2;
+  const books = new Set(segments.map(segment => segment.book));
+  chapters.replaceChildren(...segments.map((segment, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = books.size > 1 ? `${BOOK_NAMES[segment.book]} ${segment.chapter}` : `${segment.chapter}${segment.book === 'PSA' ? '편' : '장'}`;
+    button.onclick = () => { anchor.verse = null; void showChapter(index); rememberTalk(); };
+    return button;
+  }));
+  renderStarters();
+  renderAfterTalk();
+  $('#message').value = saved?.draft || '';
+  const verseAt = segments.findIndex(segment => segment.book === anchor.verse?.book && segment.chapter === anchor.verse?.chapter);
+  const at = verseAt >= 0 ? verseAt : Math.min(Number(saved?.chapterAt) || 0, Math.max(0, segments.length - 1));
+  await showChapter(at);
+}
+
+async function startTalk(next) {
+  showView('conversation');
+  window.scrollTo({ top: 0 });
+  const opening = openAnchor(next);
+  rememberTalk();
+  await opening;
+}
+
+function topicAnchor() {
+  const reference = $('#todayScripture').textContent || (GUIDES[topic] || GUIDES.믿음)[0];
+  return { label: reference, reference, topic, question: $('#todayQuestion').textContent };
+}
+function openTopic() { return openAnchor(topicAnchor()); }
 
 async function ensureConversation() {
   if (!session || conversationId) return conversationId;
   const { data, error } = await sb.from('bible_conversations').insert({
     user_id: session.user.id,
     tenant_slug: cfg.tenantSlug || 'ekodi-church',
-    topic,
+    topic: anchor?.topic || '성경읽기',
     mode: 'guided',
   }).select('id').single();
   if (error) throw error;
@@ -205,24 +355,87 @@ async function saveMessage(role, content, scriptureRef = '') {
   if (error) throw error;
 }
 
+function loginGate(message) {
+  // 적은 말을 이 탭에 남겨 두어 로그인하고 돌아오면 이어서 보낼 수 있다.
+  rememberTalk(message);
+  $('#message').value = message;
+  const node = document.createElement('div');
+  node.className = 'bubble assistant';
+  const text = document.createElement('p');
+  text.textContent = '로그인하면 이 말씀으로 대화를 이어갈 수 있습니다. 적어 주신 말은 그대로 남겨 두었습니다.';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'primary';
+  button.textContent = '로그인하고 이어가기';
+  button.onclick = () => location.assign(authUrl());
+  node.append(text, button);
+  $('#loginGate')?.remove();
+  node.id = 'loginGate';
+  $('#chat').append(node);
+  node.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function talkPassage() {
+  if (!shownPassage) return null;
+  return {
+    book: shownPassage.book.id, chapter: shownPassage.chapter,
+    verseStart: shownPassage.verseStart, verseEnd: shownPassage.verseEnd,
+    verse: anchor.verse?.verse || null, reading: !anchor.topic,
+  };
+}
+
 async function sendMessage(message) {
+  if (enabled && !session) { loginGate(message); return; }
+  const history = chatHistory.slice(-8);
   bubble('user', message);
   chatHistory.push({ role: 'user', content: message });
-  await saveMessage('user', message);
+  rememberTalk();
+  await saveMessage('user', message, focusLabel());
   const token = session?.access_token || '';
   const response = await fetch(BASE_PATH + '/api/assist', {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify({ message, topic, history: chatHistory.slice(-8) }),
+    body: JSON.stringify({ message, topic: anchor.topic || '성경읽기', passage: talkPassage(), history }),
   });
   const data = await response.json().catch(() => ({}));
+  if (response.status === 401 && enabled) { loginGate(''); return; }
   const reply = data.reply || '지금은 AI 보조 기능 없이도 대화를 이어갈 수 있습니다. 이 이야기를 한 문장으로 더 말해 주시겠어요?';
-  scriptureBubble(data.scripture);
   bubble('assistant', reply);
   chatHistory.push({ role: 'assistant', content: reply });
+  rememberTalk();
   await saveMessage('assistant', reply, data.scriptureRef || '');
   $('#modeBadge').textContent = data.mode === 'ai' ? 'AI 대화' : data.authenticated ? '기본 말씀대화' : '무료 안내';
   $('#aiNotice').textContent = data.notice || '';
+}
+
+let sending = false;
+async function submitMessage(message) {
+  if (sending || !message) return;
+  sending = true;
+  const controls = [$('#message'), ...$$('#talkStarters button, #chatForm button, #talkNext')];
+  controls.forEach(control => { control.disabled = true; });
+  $('#message').value = '';
+  try { await sendMessage(message); }
+  catch (error) {
+    console.error(error);
+    bubble('assistant', '대화를 연결하지 못했습니다. 잠시 후 다시 시도하거나 Journey에 직접 기록해 주세요.');
+  } finally {
+    sending = false;
+    controls.forEach(control => { control.disabled = false; });
+  }
+}
+
+function journeyFromTalk() {
+  showView('journey');
+  const form = $('#journeyForm');
+  form.reset();
+  form.classList.remove('hidden');
+  const mine = chatHistory.filter(item => item.role === 'user' && !READING_STARTERS.includes(item.content) && !TOPIC_STARTERS.includes(item.content)).map(item => item.content);
+  form.elements.title.value = `${focusLabel()} 묵상`.slice(0, 120);
+  form.elements.topic.value = anchor.topic || '성경읽기';
+  form.elements.scripture_ref.value = focusLabel().slice(0, 120);
+  form.elements.reflection.value = mine.join('\n').slice(0, 4000);
+  form.scrollIntoView({ behavior: 'smooth' });
 }
 
 async function loadJourneys() {
@@ -411,28 +624,27 @@ async function refreshPrivate() {
 }
 
 $$('[data-view]').forEach(button => button.onclick = () => showView(button.dataset.view));
-$('#authButton').onclick = authAction;
-$('#startToday').onclick = () => {
-  showView('conversation');
-  const question = $('#todayQuestion').textContent;
-  if (!chatHistory.length) bubble('assistant', `${question}\n\n${$('#todayScripture').textContent}`);
-};
-$('#chatForm').onsubmit = async event => {
+$('#authButton').onclick = () => location.assign(authUrl());
+$('#startToday').onclick = () => startTalk(topicAnchor());
+$('#chatForm').onsubmit = event => {
   event.preventDefault();
-  const input = event.currentTarget.elements.message;
-  const message = input.value.trim();
-  if (!message) return;
-  input.value = '';
-  input.disabled = true;
-  try { await sendMessage(message); }
-  catch (error) {
-    console.error(error);
-    bubble('assistant', '대화를 연결하지 못했습니다. 잠시 후 다시 시도하거나 Journey에 직접 기록해 주세요.');
-  } finally {
-    input.disabled = false;
-    input.focus();
-  }
+  void submitMessage(event.currentTarget.elements.message.value.trim());
 };
+$('#talkFold').onclick = () => {
+  const body = $('#talkBody');
+  body.hidden = !body.hidden;
+  $('#talkFold').textContent = body.hidden ? '펼치기' : '접기';
+  $('#talkFold').setAttribute('aria-expanded', String(!body.hidden));
+};
+$('#talkListen').onclick = () => { if (player.status === 'playing') player.pause(); else player.play(); };
+$('#talkDone').onclick = () => {
+  if (!markRead(localStorage, anchor)) { $('#aiNotice').textContent = '읽음을 표시하지 못했습니다. 읽기표에서 표시해 주세요.'; return; }
+  renderAfterTalk();
+  void loadDailyReadingPlan();
+};
+$('#talkJourney').onclick = journeyFromTalk;
+$('#talkNext').onclick = () => { const [next, ...rest] = anchor.next || []; if (next) void startTalk({ ...next, next: rest }); };
+window.addEventListener('pagehide', () => player.stop());
 $('#newJourney').onclick = () => {
   const form = $('#journeyForm');
   form.reset();
@@ -492,22 +704,28 @@ $('#shareForm').onsubmit = async event => {
 renderTopics();
 applyGuide();
 renderIdentity();
-await initBibleReader().catch(error => console.error('Bible reader init', error));
+await initBibleReader({ onTalk: startTalk }).catch(error => console.error('Bible reader init', error));
 const pathParts = location.pathname.split('/').filter(Boolean);
 const initial = pathParts[0] === 'bible' ? pathParts[1] : pathParts[0];
 const initialView = initial === 'search' ? 'reader' : initial;
 showView(['reader', 'conversation', 'journey', 'together'].includes(initialView) ? initialView : 'today', false);
 void loadDailyReadingPlan();
-await loadToday();
+// 다녀온 대화는 저장소 상태와 무관하게 먼저 연다.
+const savedTalk = loadTalk(sessionStorage);
+if (savedTalk) void openAnchor(savedTalk.anchor, savedTalk);
+await loadToday().catch(error => console.error('bible today', error));
+if (!anchor) void openTopic();
 if (enabled) {
   try { await handoff(); } catch (error) { console.error('bible auth handoff', error); }
   const { data } = await sb.auth.getSession();
   session = data.session;
   renderIdentity();
+  await forgetSignedOutTalk();
   await refreshPrivate();
   sb.auth.onAuthStateChange(async (_event, next) => {
     session = next;
     renderIdentity();
+    await forgetSignedOutTalk();
     await refreshPrivate();
   });
 }

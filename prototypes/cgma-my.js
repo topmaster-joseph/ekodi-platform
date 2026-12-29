@@ -35,6 +35,8 @@ const NEWSLETTER=Object.freeze({manage:{key:'sosik-admin',label:'소식지 관�
 const SITE_SETTINGS=Object.freeze({key:'site-services',label:'서비스 설정',href:'/cgma/admin/services'});
 // 2026-12-20 회장 지시: 관리자 화면(/cgma/admin)에만 있던 「관리자·권한」도 사이트관리 「사이트 운영」 줄로 모은다.
 const SITE_MEMBERS=Object.freeze({key:'site-members',label:'관리자 · 권한',href:'/cgma/admin/members'});
+// 2026-12-29 회장 지시: 계정 줄의 흐린 「청계패스」 링크를 마이페이지 옆 진한 탭으로. 쿠폰은 누구나 쓰므로 정회원이 아니어도 잠그지 않는다.
+const PASS_GROUP=Object.freeze({id:'pass',label:'청계패스',items:Object.freeze([{key:'my-pass',label:'청계패스',localPanel:'pass',always:true}])});
 const MINUTES_ADMIN=Object.freeze({key:'minutes-admin',label:'회의록 작성 · 승인',localPanel:'minutes-admin',href:'/cgma/my/?tab=minutes-admin'});
 // 2026-12-23 회장 지시: 임원은 사이트관리 「문서 검토」에서 공유된 문서 자체를 열어 보고 확인·검토 의견을 남긴다(서버 cgma-library 가 임원 여부를 다시 확인).
 const DOC_REVIEW=Object.freeze({key:'doc-review',label:'공유 문서 확인·검토',localPanel:'doc-review',href:'/cgma/my/#doc-review'});
@@ -47,7 +49,7 @@ const PLATFORM_ORIGIN='https://ekodi.kr';
 export function linkHref(href,host=location.hostname){return host==='cgma.or.kr'&&href.startsWith('/cgma/')?href.slice(5):href}
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
-let items=[],current='',section='my',sections={my:[],store:[],site:[]};
+let items=[],current='',section='my',sections={my:[],pass:[],store:[],site:[]};
 // 회원상태(서버 cgma-member-status): 정회원이 아니면 마이페이지의 다른 탭은 잠근다(서버도 각 화면에서 다시 확인한다).
 // 상태를 확인하지 못한 때(네트워크 등)는 잠그지 않는다 — 각 화면의 서버 권한 확인이 그대로 지킨다.
 let memberState=null,lockedFrom='';
@@ -74,7 +76,7 @@ async function consumeHandoff(){
 function show(id){for(const x of ['loading','login','home','error'])$(x).hidden=x!==id}
 // cgma.or.kr 에서는 상인회 회원 화면이 그 도메인 바로 아래(/member/)에 있으므로 프록시를 거치지 않고 직접 연다.
 function embedSrc(href){const u=new URL(href,location.origin);if(u.pathname.startsWith('/cgma/admin/'))u.searchParams.set('embed','my');if(location.hostname==='cgma.or.kr'&&u.pathname.startsWith('/cgma/member/'))u.pathname=u.pathname.slice(5);return u.pathname+u.search+u.hash}
-function sectionOf(key){for(const name of ['site','store'])if(sections[name].some(g=>g.items.some(i=>i.key===key)))return name;return 'my'}
+function sectionOf(key){for(const name of ['site','store','pass'])if(sections[name].some(g=>g.items.some(i=>i.key===key)))return name;return 'my'}
 function syncTopTabs(){for(const b of document.querySelectorAll('.my-top-tab[data-section]')){const on=b.dataset.section===section;b.setAttribute('aria-selected',String(on));if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}}
 // 2026-12-23 회장 지시: 사이트관리는 분류 이름을 먼저 보이고, 분류를 누르면 그 세부 탭이, 세부 탭을 누르면 내용이 아래에 열린다.
 function drawSubTabs(){
@@ -215,6 +217,7 @@ function showLocalPanel(kind,box){
   if(kind==='minutes')return memberMinutes(params.get('minutes')||'').then(node=>{done(node);node.querySelector?.('.my-min-item[open]')?.scrollIntoView?.({block:'nearest'})},error=>done(el('p',{class:'my-min-empty',text:error.status===403?'회의록은 청계면상인회 정회원만 볼 수 있습니다.':'회의록을 불러오지 못했습니다. '+error.message})));
   if(kind==='minutes-admin')return officerMinutes(box,run,params.get('minutes')||'');
   if(kind==='chair-proposals')return chairProposals(box,run);
+  if(kind==='pass')return done(passPanel());
   if(kind==='store')return storePanel(box,run);
   if(kind==='library')return memberLibrary().then(done,error=>done(el('p',{class:'my-min-empty',text:'자료실을 불러오지 못했습니다. '+error.message})));
   if(kind==='doc-review')return officerDocReview(box,run);
@@ -335,35 +338,44 @@ async function storePanel(box,run){
   if(run!==localRun)return;
   const me=await mk;if(run!==localRun)return;
   if(!d.stores?.length){
-    box.replaceChildren(el('div',{class:'my-min'},me?.enabled?marketingMaker(me,''):null,el('h2',{text:'아직 이 계정에 연결된 가게가 없습니다'}),
-      el('p',{class:'my-min-summary',text:'가게 AI에 가게를 등록하면 여기에 가게 이름 탭이 생기고, 구독 상품에 맞는 기능을 바로 쓸 수 있습니다.'}),
-      el('a',{class:'my-btn',href:d.serviceUrl||MARKETING_AI,target:'_blank',rel:'noopener',text:'가게 AI 시작하기 ↗'})));
+    box.replaceChildren(storeSoon());
     return;
   }
   // 가게 목록이 오면 임시 탭 하나를 가게 이름 탭들로 바꾼다.
   const group=sections.store[0];
   if(group.items[0]?.key==='my-store'){
     group.items=storeTabs(d.stores);
-    items=[...sections.my,...sections.store,...sections.site].flatMap(g=>g.items);
+    items=[...sections.my,...sections.pass,...sections.store,...sections.site].flatMap(g=>g.items);
   }
   const item=group.items.find(i=>i.key===current);
   if(!item){const pick=group.items.find(i=>i.key===wantedStore)||group.items[0];wantedStore='';select(pick.key);return}
-  box.replaceChildren(storeView(item.store,me));
+  box.replaceChildren(item.store.open===false?storeSoon(item.store.name):storeView(item.store,me));
 }
-// 상인회가 사이트관리에서 끈 구독 기능은 이 화면에서 숨긴다(산 구독은 「가게 AI 열기」에서 그대로 쓴다).
+// 상인회가 사이트관리에서 끈 구독 기능은 이 화면에서 숨긴다(산 구독은 「채널·요금제 관리」에서 그대로 쓴다).
 const SERVICE_SWITCH=Object.freeze({metered:'publish',schedule:'schedule',multichannel:'analytics',workspace:'homepage',domain:'homepage',automation:'schedule'});
 export function visibleServices(services,me){
   if(!me?.enabled||me.tier!=='premium')return services;
   const on=new Set(me.features.map(f=>f.key));
   return services.filter(x=>!SERVICE_SWITCH[x.key]||on.has(SERVICE_SWITCH[x.key]));
 }
+// 마케팅AI를 열 때 볼 탭을 같은 브라우저에 잠깐 남긴다(마케팅AI가 10분 안에 한 번 읽고 지운다).
+export const MARKETING_TAB_KEY='ekodi-marketing-open-tab';
+function marketingLink(st,tab,text){return el('a',{class:'my-lib-link',href:storeAiUrl(st.id),target:'_blank',rel:'noopener',text,onclick:()=>{try{localStorage.setItem(MARKETING_TAB_KEY,JSON.stringify({tab,at:Date.now()}))}catch{}}})}
+export const PASS_MENU=Object.freeze([['쿠폰 고르기','/cgma/my/pass','청계 상권에서 쓸 쿠폰을 고릅니다'],['내 쿠폰','/cgma/my/pass/my','잡아 둔 쿠폰과 쓴 내역을 봅니다'],['내 매장 · 판매 확인','/cgma/my/sales','매장 연결, 쿠폰 발행, 결제 확인']]);
+function passPanel(){return el('div',{class:'my-min'},el('h2',{text:'청계패스'}),el('nav',{class:'my-pass-menu','aria-label':'청계패스 메뉴'},...PASS_MENU.map(([label,href,note])=>el('a',{href},el('span',{},el('b',{text:label}),el('small',{text:note})),el('i',{'aria-hidden':'true',text:'›'})))))}
+// 무료 버전은 정회원 누구나 쓰게 하되 지금은 시범 가게만 연다(2026-12-29 회장 지시). 어느 가게가 열렸는지는 서버(cgma-my-store-api)가 정한다.
+function storeSoon(name=''){return el('div',{class:'my-min my-store'},el('section',{class:'my-min-card'},
+  el('div',{class:'my-min-head'},el('h2',{text:name||'내 가게AI'}),el('span',{class:'my-badge',text:'준비 중'})),
+  el('p',{class:'my-min-summary',text:'무료 버전은 상인회 정회원이면 누구나 쓰실 수 있도록 준비하고 있습니다. 열리면 여기서 바로 쓰실 수 있습니다.'}),
+  el('ul',{},el('li',{text:`매달 무료: ${Object.values(DRAFT_KINDS).map(k=>`${k.label} ${k.free}회`).join(', ')}`}),el('li',{text:'말투와 알릴 내용을 고르거나 직접 적어 홍보글 초안을 만듭니다'}))))}
 function storeView(st,me){
   const services=visibleServices(st.services,me);
   const has=key=>Boolean(services.find(x=>x.key===key)?.included),off=services.filter(x=>!x.included);
   const wrap=el('div',{class:'my-min my-store'},
     el('div',{class:'my-min-head'},el('h2',{},st.name+' ',el('span',{class:'my-badge',text:st.plan.label+(st.plan.status==='active'?' 이용 중':'')})),
-      el('a',{class:'my-lib-link',href:storeAiUrl(st.id),target:'_blank',rel:'noopener',text:'가게 AI 열기 ↗'})),
-    el('p',{class:'my-min-note',text:st.plan.summary+(st.plan.periodEnd?` · 다음 갱신 ${String(st.plan.periodEnd).slice(0,10)}`:'')+(st.plan.cancelAtPeriodEnd?' · 기간 끝에 해지 예정':'')}));
+      marketingLink(st,'channel','채널·요금제 관리 ↗')),
+    el('p',{class:'my-min-note',text:st.plan.summary+(st.plan.periodEnd?` · 다음 갱신 ${String(st.plan.periodEnd).slice(0,10)}`:'')+(st.plan.cancelAtPeriodEnd?' · 기간 끝에 해지 예정':'')}),
+    el('p',{class:'my-min-note',text:'여기서는 글을 만들고 올립니다. 채널 연결, 요금제, 도메인은 마케팅AI에서 관리합니다.'}));
   let useDraft=null;
   const publish=has('metered')?storePublish(st,{schedule:has('schedule'),repeat:has('multichannel')}):null;
   if(publish)useDraft=publish.setText;
@@ -371,13 +383,12 @@ function storeView(st,me){
   else if(has('draft'))wrap.append(storeDraft(st,useDraft));
   if(publish)wrap.append(publish.node);
   const more=[];
-  if(has('workspace'))more.push(st.workspaceUrl?['가게 전용 홈페이지',st.workspaceUrl,'홈페이지 열기 ↗']:['가게 전용 홈페이지',storeAiUrl(st.id),'개통하기 ↗']);
-  if(has('multichannel'))more.push(['채널 연결·성과 분석',storeAiUrl(st.id),'열기 ↗']);
-  if(has('domain'))more.push(['가게 자체 도메인 연결',storeAiUrl(st.id),'연결하기 ↗']);
-  if(has('automation'))more.push(['상시 자동 운영',storeAiUrl(st.id),'설정하기 ↗']);
-  if(more.length)wrap.append(el('section',{class:'my-min-card'},el('h3',{text:'가게 AI에서 여는 기능'}),...more.map(([label,href,text])=>el('div',{class:'my-store-row'},el('b',{text:label}),el('a',{class:'my-lib-link',href,target:'_blank',rel:'noopener',text})))));
-  if(off.length)wrap.append(el('section',{class:'my-min-card my-store-off'},el('h3',{text:'상위 상품에서 열리는 기능'}),
-    ...off.map(x=>el('div',{class:'my-store-row'},el('span',{text:'🔒 '+x.label}),el('a',{class:'my-lib-link',href:storeAiUrl(st.id,x.requiredPlan),target:'_blank',rel:'noopener','aria-label':`${x.label} — ${x.requiredPlan} 상품 보기`,text:x.requiredPlan+' 보기 ↗'})))));
+  if(has('workspace'))more.push(['가게 전용 홈페이지',st.workspaceUrl?el('a',{class:'my-lib-link',href:st.workspaceUrl,target:'_blank',rel:'noopener',text:'홈페이지 열기 ↗'}):marketingLink(st,'domain','개통하기 ↗')]);
+  if(has('multichannel'))more.push(['채널 연결·성과 분석',marketingLink(st,'channel','열기 ↗')]);
+  if(has('domain'))more.push(['가게 자체 도메인 연결',marketingLink(st,'domain','연결하기 ↗')]);
+  if(has('automation'))more.push(['상시 자동 운영',marketingLink(st,'publish','설정하기 ↗')]);
+  if(more.length)wrap.append(el('section',{class:'my-min-card'},el('h3',{text:'마케팅AI에서 관리하는 기능'}),...more.map(([label,link])=>el('div',{class:'my-store-row'},el('b',{text:label}),link))));
+  if(off.length)wrap.append(storeOffList(st,off));
   return wrap;
 }
 // ── 상인회 마케팅 AI(2026-12-24): 등급별 홍보글 만들기 + 임원 설정 ──
@@ -496,6 +507,25 @@ export function buildDraft(kind,name,focus,tone,topicKey='',toneText=''){
   if(kind==='post')return `${base}\n\n· 언제: \n· 어디서: ${name}\n· 문의: \n\n${tags}`;
   return `${base}\n\n${tags}`;
 }
+// 상위 상품 기능: 누르면 할 수 있는 일을 짧게 펼치고, 다른 기능을 누르면 앞의 것은 접는다. 자세한 것은 옆의 상품 단추로 본다.
+export const STORE_FEATURE_NOTES=Object.freeze({
+  metered:['월 기본료 없이 쓴 만큼만 냅니다','글 만들기와 1회 게시를 필요할 때 고릅니다','채널 1개를 연결합니다'],
+  schedule:['올릴 날짜와 시간을 정해 둡니다','채널 2개까지 연결합니다','매주 꾸준히 소식을 올릴 때 알맞습니다'],
+  workspace:['우리 가게 이름으로 된 전용 공간을 엽니다','가게 소식과 홍보글을 한곳에서 관리합니다'],
+  multichannel:['채널 5개까지 함께 운영합니다','정해 둔 주기로 반복해 올립니다','반응을 살펴 다음 홍보에 반영합니다'],
+  domain:['가게가 가진 인터넷 주소를 연결합니다','도메인 구입은 따로 하셔야 합니다'],
+  automation:['기획부터 글 만들기, 예약, 분석까지 이어집니다','채널 10개까지 연결합니다','미리 승인한 규칙 안에서만 움직입니다'],
+});
+function storeOffList(st,off){
+  const rows=off.map(x=>{
+    const notes=STORE_FEATURE_NOTES[x.key]||[],id='store-off-'+x.key;
+    const list=el('ul',{class:'my-off-notes',id,hidden:''},...notes.map(text=>el('li',{text})));
+    const head=el('button',{type:'button',class:'my-off-head','aria-expanded':'false','aria-controls':id,onclick:()=>{const open=list.hidden;for(const r of rows){r.list.hidden=true;r.head.setAttribute('aria-expanded','false')}if(open){list.hidden=false;head.setAttribute('aria-expanded','true')}}},el('span',{text:x.label}));
+    const plan=el('a',{class:'my-lib-link',href:storeAiUrl(st.id,x.requiredPlan),target:'_blank',rel:'noopener','aria-label':`${x.label} — ${x.requiredPlan} 상품 자세히 보기`,text:x.requiredPlan+' 보기 ↗'});
+    return {list,head,node:el('div',{class:'my-off-item'},el('div',{class:'my-off-row'},notes.length?head:el('span',{text:x.label}),plan),list)};
+  });
+  return el('section',{class:'my-min-card my-store-off'},el('h3',{text:'상위 상품에서 열리는 기능'}),...rows.map(r=>r.node));
+}
 function storeDraft(st,useDraft){
   const free=['free','basic'].includes(st.plan.id),store='ekodi-marketing-free-usage:'+new Date().toISOString().slice(0,7);
   const usage=()=>{try{return JSON.parse(localStorage.getItem(store)||'{}')||{}}catch{return {}}};
@@ -525,7 +555,7 @@ function storeDraft(st,useDraft){
   return el('section',{class:'my-min-card'},el('h3',{text:'가게 소식·홍보글 초안 만들기'}),form,msg,result);
 }
 function storeField(label,input){return el('label',{class:'my-min-field'},el('span',{text:label}),input)}
-const PUBLISH_ERROR=Object.freeze({SUBJECT_FORBIDDEN:'이 가게의 전용 공간이 아직 열리지 않았거나 게시 권한이 없습니다. 「가게 AI 열기」에서 확인해 주세요.',SUBJECT_READ_ONLY:'이 계정은 이 가게를 조회만 할 수 있습니다.',AUTH_REQUIRED:'로그인이 만료되었습니다. 다시 로그인해 주세요.',CHANNEL_PLAN_SCHEDULE_NOT_ALLOWED:'지금 구독 상품에서는 쓸 수 없는 게시 방식입니다.',CHANNEL_PLAN_LIMIT_REACHED:'구독 상품의 채널 수를 넘었습니다. 채널을 줄여 주세요.',NO_OWNED_CHANNELS:'게시할 수 있는 채널이 없습니다. 채널 연결을 확인해 주세요.',INVALID_SCHEDULE:'예약 시간을 확인해 주세요.',JOB_NOT_CANCELLABLE:'이미 게시되었거나 취소된 글입니다.'});
+const PUBLISH_ERROR=Object.freeze({SUBJECT_FORBIDDEN:'이 가게의 전용 공간이 아직 열리지 않았거나 게시 권한이 없습니다. 「채널·요금제 관리」에서 확인해 주세요.',SUBJECT_READ_ONLY:'이 계정은 이 가게를 조회만 할 수 있습니다.',AUTH_REQUIRED:'로그인이 만료되었습니다. 다시 로그인해 주세요.',CHANNEL_PLAN_SCHEDULE_NOT_ALLOWED:'지금 구독 상품에서는 쓸 수 없는 게시 방식입니다.',CHANNEL_PLAN_LIMIT_REACHED:'구독 상품의 채널 수를 넘었습니다. 채널을 줄여 주세요.',NO_OWNED_CHANNELS:'게시할 수 있는 채널이 없습니다. 채널 연결을 확인해 주세요.',INVALID_SCHEDULE:'예약 시간을 확인해 주세요.',JOB_NOT_CANCELLABLE:'이미 게시되었거나 취소된 글입니다.'});
 const JOB_STATE=Object.freeze({queued:'게시 대기',scheduled:'예약됨',publishing:'게시 중',retrying:'다시 시도 중',published:'게시 완료',failed:'실패',cancelled:'취소됨',credentials_required:'채널 재연결 필요'});
 async function publishFetch(id,path,options={}){
   const s=session();if(!s)throw new Error(PUBLISH_ERROR.AUTH_REQUIRED);
@@ -540,7 +570,7 @@ function storePublish(st,can){
     el('span',{},el('b',{text:j.title||String(j.caption||'').slice(0,30)||'게시글'}),el('small',{text:` ${j.display_name||j.provider} · ${new Date(j.scheduled_at).toLocaleString('ko-KR',{dateStyle:'short',timeStyle:'short'})} · ${JOB_STATE[j.status]||j.status}`})),
     ['queued','scheduled','retrying'].includes(j.status)?el('button',{type:'button',class:'my-tab',text:'취소',onclick:async e=>{e.target.disabled=true;try{await publishFetch(st.id,`/v1/jobs/${Number(j.id)}/cancel`,{method:'POST'});await loadJobs()}catch(error){msg.textContent=error.message;e.target.disabled=false}}}):null)):[el('p',{class:'my-min-note',text:'아직 게시·예약한 글이 없습니다.'})]))}catch(error){jobs.replaceChildren(el('p',{class:'my-min-note',text:error.message}))}};
   publishFetch(st.id,'/v1/channels').then(d=>{const list=(d.channels||[]).filter(c=>c.status==='active');
-    channels.replaceChildren(...(list.length?list.map(c=>el('label',{class:'my-lib-choice'},el('input',{type:'checkbox',value:c.id}),el('span',{text:c.display_name||c.provider}))):[el('span',{class:'my-min-note',text:'연결된 채널이 없습니다.'}),el('a',{class:'my-lib-link',href:storeAiUrl(st.id),target:'_blank',rel:'noopener',text:'채널 연결하기 ↗'})]))},
+    channels.replaceChildren(...(list.length?list.map(c=>el('label',{class:'my-lib-choice'},el('input',{type:'checkbox',value:c.id}),el('span',{text:c.display_name||c.provider}))):[el('span',{class:'my-min-note',text:'연결된 채널이 없습니다.'}),marketingLink(st,'publish','채널 연결하기 ↗')]))},
     error=>channels.replaceChildren(el('span',{class:'my-min-note',text:error.message})));
   loadJobs();
   // 응답을 못 받고 다시 누를 때 두 번 게시되지 않도록, 같은 내용이면 같은 요청 번호를 쓴다.
@@ -957,7 +987,7 @@ export function menuGroups(data){
   const list=found.filter(i=>{const r=route(i);if(seen.has(r))return false;seen.add(r);return true});
   const known=new Set(SITE_CATEGORIES.flatMap(c=>c.keys));
   const site=SITE_CATEGORIES.map(c=>({id:c.id,label:c.label,items:[...c.keys.map(k=>list.find(i=>i.key===k)).filter(Boolean),...(c.id==='site-manage'?list.filter(i=>!known.has(i.key)):[])]})).filter(g=>g.items.length);
-  return {my:[{...MY_GROUP,items:[...MY_GROUP.items]}],store:[{...STORE_GROUP,items:[...STORE_GROUP.items]}],site};
+  return {my:[{...MY_GROUP,items:[...MY_GROUP.items]}],pass:[{...PASS_GROUP,items:[...PASS_GROUP.items]}],store:[{...STORE_GROUP,items:[...STORE_GROUP.items]}],site};
 }
 export function initialTab(query,groups){
   const tab=query.get('tab');
@@ -976,7 +1006,7 @@ function pinTopTabs(){const head=document.querySelector('header.cgma-shared-head
   const set=()=>{const pos=getComputedStyle(head).position;document.documentElement.style.setProperty('--cgma-my-head',`${pos==='sticky'||pos==='fixed'?Math.ceil(head.getBoundingClientRect().height):0}px`)};
   set();try{new ResizeObserver(set).observe(head)}catch{}addEventListener('resize',set,{passive:true})}
 function render(data,user){
-  const menu=data.memberMenu||{};sections=menuGroups(data);items=[...sections.my,...sections.store,...sections.site].flatMap(g=>g.items);
+  const menu=data.memberMenu||{};sections=menuGroups(data);items=[...sections.my,...sections.pass,...sections.store,...sections.site].flatMap(g=>g.items);
   const role=data.platformAdmin?'최고관리자':(menu.role&&ROLE[menu.role]?ROLE[menu.role]:'회원');
   $('whoName').textContent=user?.email||'';$('whoRole').textContent='· '+role;
   const top=$('topTabs');top.replaceChildren();
@@ -984,6 +1014,7 @@ function render(data,user){
   // 2026-12-19 회장 요청: 마이페이지 버튼에는 등급(최고관리자 등) 문구를 붙이지 않는다(등급은 위 계정 줄에 보인다).
   // 2026-12-23 회장 지시: 탭 이름 「내 가게AI」, 같은 말을 되풀이하는 세부 탭·제목은 두지 않는다.
   tab('my','마이페이지');
+  tab('pass','청계패스');
   tab('store','내 가게AI');
   if(sections.site.length)tab('site','사이트관리');
   if(data.platformAdmin){const a=document.createElement('a');a.className='my-top-tab my-top-link';a.textContent='플랫폼관리 ↗';a.href=platformAdminUrl(menu.platformAdminHref);a.target='_blank';a.rel='noopener';a.setAttribute('aria-label','플랫폼관리 (새 창)');top.appendChild(a)}
@@ -992,6 +1023,7 @@ function render(data,user){
   const asked=initialTab(params,sections),wanted=MY_ALIASES[asked]||asked;
   if(wanted&&items.some(i=>i.key===wanted))select(wanted,{push:true});
   else if(wanted==='site'||wanted==='admin'||params.get('section')==='site')selectSection('site',{push:true});
+  else if(wanted==='pass'||params.get('section')==='pass')selectSection('pass',{push:true});
   else if(wanted==='store'||wanted?.startsWith('store-')||params.get('section')==='store'){wantedStore=wanted||'';selectSection('store',{push:true})}
   else selectSection('my',{push:false});
 }

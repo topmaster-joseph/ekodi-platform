@@ -1,4 +1,5 @@
 import { detailOf, detailOrder, NEWS_CATEGORIES, NEWS_SOURCES, isNewsCategory, ensureNewsTables, feedFor, findLink, isRelayLink, newsLink, plain } from './local-news-core.js';
+import { issueReward, markReward, rewardNotice, rewardStates } from './news-rewards.js';
 const DAILY = 5, WAITING = 300;
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 const need = (ok, message, status) => { if (!ok) throw fail(message, status); };
@@ -31,7 +32,7 @@ export async function readNews(db, now = Date.now()) {
   const turn = new Map();
   for (const x of items) { turn.set(x.category, (turn.get(x.category) || 0) + 1); x.turn = turn.get(x.category); }
   const [run] = await all('SELECT max(checked) checked FROM local_news_runs');
-  return { categories: NEWS_CATEGORIES.map((c) => ({ ...c, details: detailOrder(c.id) })), items, channels, checked: run?.checked || '' };
+  return { categories: NEWS_CATEGORIES.map((c) => ({ ...c, details: detailOrder(c.id) })), items, channels, checked: run?.checked || '', reward: await rewardNotice(db) };
 }
 export async function submitNews(db, request, body, now = Date.now()) {
   await ensureNewsTables(db);
@@ -56,7 +57,9 @@ export async function submitNews(db, request, body, now = Date.now()) {
   if (channel) await db.prepare("INSERT INTO local_news_channels(id,link,name,category,summary,feed,state,sender,created) VALUES(?,?,?,?,?,?,'pending',?,?)").bind(id, link, title, body.category, summary, feedFor(link), from, at).run();
   else await db.prepare("INSERT INTO local_news_items(id,link,source,source_name,category,title,summary,published,state,origin,sender,created,event_date) VALUES(?,?,'submit',?,?,?,?,?,'pending','submit',?,?,?)")
     .bind(id, link, text(body.source, 40, '출처 이름'), body.category, title, summary, koreaDay(now), from, at, event).run();
-  return { ok: true };
+  // 보상 코드 오류가 소식 등록을 막지 않는다.
+  const code = channel ? '' : await issueReward(db, { id, event, today: koreaDay(now), now }).catch((e) => { console.error('news reward', e?.message); return ''; });
+  return code ? { ok: true, code } : { ok: true };
 }
 export async function readNewsAdmin(db) {
   await ensureNewsTables(db);
@@ -66,10 +69,11 @@ export async function readNewsAdmin(db) {
   const names = new Map(NEWS_SOURCES.map((s) => [s.id, s.name]));
   const channels = await all('SELECT ' + chan + " FROM local_news_channels ORDER BY state!='pending',created DESC LIMIT 300");
   for (const c of channels) names.set(c.id, c.title);
+  const rewards = await rewardStates(db), withReward = (rows) => rows.map((x) => (rewards.has(x.id) ? { ...x, reward: rewards.get(x.id) } : x));
   return {
     categories: NEWS_CATEGORIES, channels,
-    pending: await all('SELECT ' + item + " FROM local_news_items WHERE state='pending' ORDER BY created LIMIT 300"),
-    recent: await all('SELECT ' + item + " FROM local_news_items WHERE state!='pending' ORDER BY created DESC,published DESC LIMIT 100"),
+    pending: withReward(await all('SELECT ' + item + " FROM local_news_items WHERE state='pending' ORDER BY created LIMIT 300")),
+    recent: withReward(await all('SELECT ' + item + " FROM local_news_items WHERE state!='pending' ORDER BY created DESC,published DESC LIMIT 100")),
     runs: (await all('SELECT * FROM local_news_runs ORDER BY source')).map((r) => ({ ...r, name: names.get(r.source) || r.source })),
   };
 }
@@ -83,6 +87,7 @@ export async function reviewNews(db, body, email) {
   need(isNewsCategory(category), '분류를 골라 주세요.');
   await db.prepare('UPDATE ' + table + ' SET state=?,category=?,' + name + "=?,summary=?,reviewer=?,sender='' WHERE id=?")
     .bind(body.state, category, body.title === undefined ? row.title : text(body.title, 160, '제목'), body.summary === undefined ? row.summary : text(body.summary, 200, '내용'), String(email || ''), String(body.id)).run();
+  if (body.type === 'item' && (body.state === 'hidden' || typeof body.reward === 'boolean')) await markReward(db, String(body.id), body.state === 'public' && body.reward === true, email);
   return { ok: true };
 }
 /** /api/local-operations/cheonggye/news[/submit|/admin|/actions]. access는 관리 권한 확인 함수다. */
