@@ -1,6 +1,7 @@
 import { principalFromSupabaseRequest } from './ekodi-principal.js';
 import { isChristmasMessagePath, handleChristmasMessages } from './christmas-2026-message-board.js';
 import { syncApprovedChurchWeeklyNotices } from './church-monthly-official-news.js';
+import { syncMissionOfficialNotices } from './mission-official-notices.js';
 import { MISSION_YEAREND_SATURDAY, handleMissionSaturdayEvent, isMissionSaturdayEventPath, missionSaturdayGuestJoin, purgeMissionEventRsvps } from './mission-saturday-event.js';
 
 const CENTRAL_SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
@@ -1099,6 +1100,11 @@ export async function handleSiteBoardRequest(request,env){
   const instance=await ensureInstance(env,route);
   if(!instance)return new Response('Board unavailable',{status:503,headers:{'cache-control':'no-store'}});
   const method=request.method.toUpperCase(),sub=route.subPath.replace(/\/+$/,'')||'/';
+  // Reviewed Mission notices are stored before the login gate; reading them still needs a login.
+  // A failed sync must never take the board down.
+  if(route.siteId==='ekodimission'&&method==='GET'&&(sub==='/'||sub==='/api/posts')){
+    await syncMissionOfficialNotices(env,instance).catch(error=>console.error('mission_notice_sync_failed',error?.message));
+  }
   const who=await actor(request,env,instance);
   if(['ekodichurch','ekodimission'].includes(route.siteId)&&isChristmasMessagePath(sub))return handleChristmasMessages(request,env,{siteId:route.siteId,sub,who,instance});
   if(['ekodichurch','ekodimission'].includes(route.siteId)&&sub==='/api/shared-schedules'){

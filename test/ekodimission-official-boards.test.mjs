@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFile} from 'node:fs/promises';
 import {handleSiteBoardRequest} from '../site-board-control.js';
+import {MISSION_OFFICIAL_NOTICES} from '../mission-official-notices.js';
 
 test('Mission homepage shows notices and schedules after the Saturday gathering',async()=>{
   const page=await readFile(new URL('../space/ekodimission.page',import.meta.url),'utf8');
@@ -91,13 +92,16 @@ test('Mission official categories are board-manager-only and filtered independen
     assert.equal((await f.call('/api/posts?category=mission-notice')).status,401,'Mission details need a login');
     const noticeList=await f.call('/api/posts?category=mission-notice','GET',null,'other-secret');
     assert.equal(noticeList.status,200);
-    assert.equal(noticeList.data.items.length,1);
-    assert.equal(noticeList.data.items[0].id,notice.data.id);
-    assert.equal(noticeList.data.items[0].categoryId,'mission-notice');
+    // Reviewed source notices (mission-official-notices.js) share this category with manager posts.
+    const official=new Set(MISSION_OFFICIAL_NOTICES.map(item=>item.title));
+    const manual=noticeList.data.items.filter(item=>!official.has(item.title));
+    assert.equal(manual.length,1);
+    assert.equal(manual[0].id,notice.data.id);
+    assert.ok(noticeList.data.items.every(item=>item.categoryId==='mission-notice'));
     const scheduleList=await f.call('/api/posts?category=mission-schedule','GET',null,'other-secret');
     assert.deepEqual(scheduleList.data.items.map(p=>p.id),[event.data.id]);
     const all=await f.call('/api/posts','GET',null,'other-secret');
-    assert.equal(all.data.items.length,3);
+    assert.equal(all.data.items.filter(item=>!official.has(item.title)).length,3);
 
     const noticesPage=await f.call('/?category=mission-notice','GET',null,'other-secret');
     assert.equal(noticesPage.status,200);
