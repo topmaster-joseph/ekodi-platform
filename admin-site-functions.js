@@ -41,7 +41,7 @@ const KEY_FUNCTION = Object.freeze({
   // AI 기능
   marketing: 'ai', growth: 'ai', meet: 'ai', meetings: 'ai', minutes: 'ai', 'meeting-minutes': 'ai',
   // 재무·문서
-  finance: 'finance', ledger: 'finance', accounting: 'finance', offerings: 'finance', banking: 'finance', receipts: 'finance',
+  finance: 'finance', ledger: 'finance', accounting: 'finance', offerings: 'finance', banking: 'finance', receipts: 'finance', 'tax-filing': 'finance',
   budget: 'finance', edocs: 'finance', documents: 'finance', bylaws: 'finance', 'ip-archive': 'finance',
   // 매장·몰
   products: 'commerce', suppliers: 'commerce', sourcing: 'commerce', analytics: 'commerce', pos: 'commerce', mobile: 'commerce',

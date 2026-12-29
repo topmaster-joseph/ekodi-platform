@@ -15,6 +15,7 @@ import { isStoreOrdersApiPath, handleStoreOrders } from './store-orders-api.js';
 import { isMokdaehumunChannelPath, handleMokdaehumunChannel } from './mokdaehumun-channel-api.js';
 import { isEdocApiPath, handleCgmaEdocs } from './cgma-edoc-api.js';
 import { isWorkspaceDocumentsPath, handleWorkspaceDocuments } from './workspace-documents-api.js';
+import { isTaxFilingPath, handleTaxFiling } from './tax-filing-api.js';
 import { isWorkspaceMinutesPath, handleWorkspaceMinutes } from './workspace-minutes-api.js';
 import { isVillageApiPath, handleVillageApi, purgeExpiredVillageProposals } from './village-space-api.js';
 import { handleCustomerMemberDirectory } from './customer-member-directory.js';
@@ -316,6 +317,9 @@ export default {
     }
     if (isWorkspaceDocumentsPath(path)) {
       return handleWorkspaceDocuments(request, env);
+    }
+    if (isTaxFilingPath(path)) {
+      return handleTaxFiling(request, env);
     }
     if (isWorkspaceMinutesPath(path)) {
       return handleWorkspaceMinutes(request, env);

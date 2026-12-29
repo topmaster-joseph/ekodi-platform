@@ -8,7 +8,7 @@ import { createStaffPayroll, mountStaffPanel, STORE_STAFF_CSS } from './store-st
 import { createStaffContract } from './store-staff-contract.js';
 import { TENANT_AUTOMATION_CSS, tenantAutomationOverviewModel, tenantAutomationOverviewHtml, bindTenantAutomationOverview } from './tenant-automation-overview-ui.js';
 
-const STORE_SECTION_CAPABILITY=Object.freeze({staff:TENANT_ADMIN_CAPABILITIES.access,overview:TENANT_ADMIN_CAPABILITIES.dashboard,site:TENANT_ADMIN_CAPABILITIES.site,chrome:TENANT_ADMIN_CAPABILITIES.site,delivery:TENANT_ADMIN_CAPABILITIES.orders,pos:TENANT_ADMIN_CAPABILITIES.orders,mobile:TENANT_ADMIN_CAPABILITIES.orders,menu:TENANT_ADMIN_CAPABILITIES.catalog,orders:TENANT_ADMIN_CAPABILITIES.orders,customers:TENANT_ADMIN_CAPABILITIES.customers,reviews:TENANT_ADMIN_CAPABILITIES.reviews,sales:TENANT_ADMIN_CAPABILITIES.sales,inventory:TENANT_ADMIN_CAPABILITIES.inventory,marketing:TENANT_ADMIN_CAPABILITIES.marketing,publishing:TENANT_ADMIN_CAPABILITIES.marketing,work:TENANT_ADMIN_CAPABILITIES.operations,finance:TENANT_ADMIN_CAPABILITIES.finance,connections:TENANT_ADMIN_CAPABILITIES.connections,members:TENANT_ADMIN_CAPABILITIES.access});
+const STORE_SECTION_CAPABILITY=Object.freeze({'tax-filing':TENANT_ADMIN_CAPABILITIES.access,staff:TENANT_ADMIN_CAPABILITIES.access,overview:TENANT_ADMIN_CAPABILITIES.dashboard,site:TENANT_ADMIN_CAPABILITIES.site,chrome:TENANT_ADMIN_CAPABILITIES.site,delivery:TENANT_ADMIN_CAPABILITIES.orders,pos:TENANT_ADMIN_CAPABILITIES.orders,mobile:TENANT_ADMIN_CAPABILITIES.orders,menu:TENANT_ADMIN_CAPABILITIES.catalog,orders:TENANT_ADMIN_CAPABILITIES.orders,customers:TENANT_ADMIN_CAPABILITIES.customers,reviews:TENANT_ADMIN_CAPABILITIES.reviews,sales:TENANT_ADMIN_CAPABILITIES.sales,inventory:TENANT_ADMIN_CAPABILITIES.inventory,marketing:TENANT_ADMIN_CAPABILITIES.marketing,publishing:TENANT_ADMIN_CAPABILITIES.marketing,work:TENANT_ADMIN_CAPABILITIES.operations,finance:TENANT_ADMIN_CAPABILITIES.finance,connections:TENANT_ADMIN_CAPABILITIES.connections,members:TENANT_ADMIN_CAPABILITIES.access});
 export function storeAdminCanAccess(role,section){const policy=tenantAdminPolicySnapshot();const allowed=policy.roleCapabilities[String(role||'').trim().toLowerCase()]||[];const capability=STORE_SECTION_CAPABILITY[String(section||'overview').toLowerCase()];return Boolean(capability&&(allowed.includes('*')||allowed.includes(capability)));}
 export function storeAdminSectionsForRole(role){return Object.keys(STORE_SECTION_CAPABILITY).filter(section=>storeAdminCanAccess(role,section));}
 
@@ -157,7 +157,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     {id:'sales',label:'판매관리',items:[['pos','POS 통합화면'],['mobile','모바일 주문'],['delivery','배달플랫폼'],['menu','메뉴 · 가격'],['orders','주문 · 채널'],['sales','매출']]},
     {id:'customers',label:'고객 · 마케팅',items:[['customers','고객'],['reviews','리뷰'],['marketing','Marketing AI'],['publishing','채널관리']]},
     {id:'operations',label:'매장운영',items:[['inventory','재고'],['work','매장업무']]},
-    {id:'finance',label:'정산관리',items:[['finance','비용 · 정산'],...(SLUG==='pizzamaru'?[['staff','직원 · 급여']]:[])]},
+    {id:'finance',label:'정산관리',items:[['finance','비용 · 정산'],...(['jadam','pizzamaru'].includes(SLUG)?[['tax-filing','세금신고']]:[]),...(SLUG==='pizzamaru'?[['staff','직원 · 급여']]:[])]},
     {id:'access',label:'연결 · 권한',items:[['connections','연결관리'],['site','사용자 사이트'],['members','권한 · 구성원'],['chrome','헤더 · 푸터']]}
   ];
   const DELEGATED_GROUPS=FIRST_STORE_SLUGS.has(SLUG)&&!IS_PORTFOLIO?FIRST_STORE_DELEGATED_GROUPS:DEFAULT_GROUPS;
@@ -208,6 +208,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     marketing:['마케팅 AI','이 점포 전용 Marketing AI 운영공간으로 연결합니다.'],
     publishing:['채널관리','이 점포의 SNS 게시계정을 등록하고 계정별 OAuth 인증·예약게시·자동게시 상태를 관리합니다.'],
     work:['매장업무','점포 운영업무와 승인 필요 행동을 관리합니다.'],
+    'tax-filing':['세금신고','자담치킨·피자마루 공통 세금신고 자료를 모아 내려받거나 세무사에게 전달합니다.'],
     staff:['직원 · 급여','근무시간·시급·월 급여·인건비율을 관리합니다. 매장 관리자만 볼 수 있습니다.'],
     finance:['비용 · 정산','비용·광고비·마진 집계 연결 상태를 확인합니다.'],
     connections:['연결관리','POS·배달플랫폼·EKODI Orders 연결 상태를 관리합니다.']
@@ -240,7 +241,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
   const section=(IS_PORTFOLIO?PATH_PARTS[3]:PATH_PARTS[2])||'overview';
   const page=META[section]||META.overview;
   const state={mobileTab:(()=>{try{const t=new URLSearchParams(location.search).get('tab');return['new','active','done','promo','pay'].includes(t)?t:''}catch{return''}})(),session:null,snapshot:null,menu:null,connector:null,site:null,delivery:null,commerce:null,smsOrders:null,localAgent:null,localAgentError:'',localAgentProbed:false,posLive:null,posLiveLoading:false,posLiveTimer:null,role:''};
-  const SECTION_CAPABILITY={staff:POLICY.capabilities.access,overview:POLICY.capabilities.dashboard,site:POLICY.capabilities.site,chrome:POLICY.capabilities.site,delivery:POLICY.capabilities.orders,pos:POLICY.capabilities.orders,mobile:POLICY.capabilities.orders,menu:POLICY.capabilities.catalog,orders:POLICY.capabilities.orders,customers:POLICY.capabilities.customers,reviews:POLICY.capabilities.reviews,sales:POLICY.capabilities.sales,inventory:POLICY.capabilities.inventory,marketing:POLICY.capabilities.marketing,publishing:POLICY.capabilities.marketing,work:POLICY.capabilities.operations,finance:POLICY.capabilities.finance,connections:POLICY.capabilities.connections,members:POLICY.capabilities.access};
+  const SECTION_CAPABILITY={'tax-filing':POLICY.capabilities.access,staff:POLICY.capabilities.access,overview:POLICY.capabilities.dashboard,site:POLICY.capabilities.site,chrome:POLICY.capabilities.site,delivery:POLICY.capabilities.orders,pos:POLICY.capabilities.orders,mobile:POLICY.capabilities.orders,menu:POLICY.capabilities.catalog,orders:POLICY.capabilities.orders,customers:POLICY.capabilities.customers,reviews:POLICY.capabilities.reviews,sales:POLICY.capabilities.sales,inventory:POLICY.capabilities.inventory,marketing:POLICY.capabilities.marketing,publishing:POLICY.capabilities.marketing,work:POLICY.capabilities.operations,finance:POLICY.capabilities.finance,connections:POLICY.capabilities.connections,members:POLICY.capabilities.access};
 
   function card(label,value,small=''){return `<article class="card"><small>${esc(label)}</small><strong>${esc(value)}</strong><span>${esc(small)}</span></article>`}
   function setState(text,kind=''){const el=$('pageState');el.textContent=text;el.className=`state ${kind}`.trim()}
@@ -1269,6 +1270,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
     document.documentElement.dataset.storeId=STORE_ID;const storeNameEl=$('storeName'),scopeStoreNameEl=$('scopeStoreName');if(storeNameEl)storeNameEl.textContent=STORE_NAME;if(scopeStoreNameEl)scopeStoreNameEl.textContent=STORE_NAME;document.title=page[0]+' \u00B7 '+STORE_NAME;publishTenantContext(role);
     state.menu=menu;if(!canSection(section,role))return permissionPanel();
     if(section==='members')return memberAccessPanel();
+    if(section==='tax-filing'&&['jadam','pizzamaru'].includes(SLUG)&&!IS_PORTFOLIO){$('summaryCards').hidden=true;setState('자료 확인 중');const {mountTaxFiling}=await import('/api/tax-filing/app.js?v=20261229');return mountTaxFiling({root:$('mainPanel'),site:SLUG,accessToken,setState,rpc,pay:STAFF_PAYROLL})}
     if(section==='staff'&&['bbqcg','pizzamaru'].includes(SLUG)&&!IS_PORTFOLIO){$('summaryCards').hidden=true;return STAFF_PANEL({root:$('mainPanel'),rpc,esc,setState,slug:SLUG,storeName:'BBQ 무안청계점 · 피자마루 목포대점',pay:STAFF_PAYROLL,contract:STAFF_CONTRACT(STAFF_PAYROLL.MIN_WAGE),accessToken,shared:true})}
     if(section==='site'){setState('\uC0AC\uC6A9\uC790 \uC0AC\uC774\uD2B8 \uD655\uC778 \uC911');state.site=await rpc('store_user_site_admin_snapshot_v3',{p_slug:workspaceSlug});return render()}
     if(section==='publishing')return publishingPanel();
@@ -1333,7 +1335,7 @@ function clientMain(POLICY,CHANNEL_CATALOG,ORDER_MODEL,TERMINAL,OVERVIEW_MODEL,O
   boot();
 }
 
-const STORE_SECTIONS='overview|pos|site|members|chrome|delivery|menu|orders|customers|reviews|sales|inventory|marketing|publishing|work|finance|staff|connections|mobile';
+const STORE_SECTIONS='overview|pos|site|members|chrome|delivery|menu|orders|customers|reviews|sales|inventory|marketing|publishing|work|finance|tax-filing|staff|connections|mobile';
 
 const BOOTSTRAP_STORE_PROFILES=Object.freeze({jadam:{slug:'jadam',name:'자담치킨 목포대점',id:'4b1e5933-b9ae-4cb9-9d31-dcbb0a5b25aa',mark:'JD',brand:'JADAM CHICKEN'},pizzamaru:{slug:'pizzamaru',name:'피자마루 목포대점',id:'6b1b6ae0-8641-4ee1-8e6a-7cb6019fab27',mark:'PM',brand:'PIZZAMARU'},yogurt:{slug:'yogurt',name:'요거트퍼플 목포대점',id:'43ef7c9c-5932-46b9-b31e-4ab4ee6a60ce',mark:'YP',brand:'YOGURT PURPLE'}});
 const ROUTE_CACHE=new Map();
@@ -1428,6 +1430,7 @@ export function storeAdminPage(profile){const p=profile||{slug:'store',name:'점
   marketing:['마케팅 AI','이 점포 전용 Marketing AI 운영공간으로 연결합니다.'],
   publishing:['채널관리','이 점포의 SNS 게시계정을 등록하고 계정별 OAuth 인증·예약게시·자동게시 상태를 관리합니다.'],
   work:['매장업무','점포 운영업무와 승인 필요 행동을 관리합니다.'],
+  'tax-filing':['세금신고','자담치킨·피자마루 공통 세금신고 자료를 모아 내려받거나 세무사에게 전달합니다.'],
   staff:['직원 · 급여','근무시간·시급·월 급여·인건비율을 관리합니다. 매장 관리자만 볼 수 있습니다.'],
   finance:['비용 · 정산','비용·광고비·마진 집계 연결 상태를 확인합니다.'],
   connections:['연결관리','POS·배달플랫폼·EKODI Orders 연결 상태를 관리합니다.'],
