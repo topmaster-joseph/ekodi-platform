@@ -10,7 +10,7 @@ const PLACE = { events: 'events', jobs: 'jobs', commerce: 'shops', directory: 'p
 export const newsCategoryForModule = (id) => (id === 'news' ? 'all' : PLACE[id] || '');
 
 export function newsSection(initial = 'all') {
-  return `${style}<section class="section news-page" id="news" data-news="${initial}" aria-label="청계 지역소식"><div class="section-head"><div><h2>청계 지역소식</h2><p class="section-note">대학, 공공기관, 상가의 공개 소식을 모았습니다. 제목을 누르면 원문으로 갑니다.</p></div></div>
+  return `${style}<section class="section news-page" id="news" data-news="${initial}" aria-label="청계 지역소식"><div class="section-head"><div><h2>청계 지역소식</h2><p class="section-note">대학, 공공기관, 상가의 공개 소식을 모았습니다. 제목을 누르면 원문이나 원문을 찾는 검색 화면으로 갑니다.</p></div></div>
 <div class="news-tabs" role="tablist" aria-label="소식 분야">${TABS.map((t) => `<button type="button" role="tab" data-tab="${t.id}" aria-controls="news-list" aria-selected="${t.id === initial}">${t.label}</button>`).join('')}</div>
 <div class="news-list" id="news-list" role="tabpanel" aria-live="polite"><p>소식을 불러오고 있습니다.</p></div><button type="button" class="button light news-more" hidden>더 보기</button>
 <details class="news-form"><summary>소식이나 우리 가게 채널 등록하기</summary><form><label>무엇을 등록하나요<select name="type"><option value="item">소식 한 건</option><option value="channel">홈페이지·블로그·SNS 채널</option></select></label><label>분류<select name="category" required><option value="">골라 주세요</option>${options}</select></label><label><span data-title>제목</span><input name="title" maxlength="100" required></label><label>내용<textarea name="summary" maxlength="200" rows="3" required placeholder="200자 이내로 간단히"></textarea></label><label data-source>출처 이름<input name="source" maxlength="40" required placeholder="예: 청계면사무소"></label><label>출처 주소<input name="link" inputmode="url" maxlength="500" required placeholder="https://"></label><label class="news-hp" aria-hidden="true">비워 두세요<input name="website" tabindex="-1" autocomplete="off"></label><small>로그인 없이 등록할 수 있습니다. 담당자가 분류, 내용, 출처를 검토한 뒤 공개합니다. 전화번호 같은 개인정보는 적지 마세요.</small><button class="button">등록하기</button></form></details><p class="news-msg" role="status" hidden></p></section><script src="/cgconnect/local-news.js" defer></script>`;
@@ -35,7 +35,7 @@ function publicClient() {
       card.append(h);
       if (x.summary) card.append(el('p', x.summary));
       let host = ''; try { host = new URL(x.link).hostname.replace(/^www\./, ''); } catch {}
-      card.append(el('small', label[x.category] + ' · 출처 ' + (channels ? host : x.source + ' · ' + x.date.slice(2).replaceAll('-', '.'))));
+      card.append(el('small', label[x.category] + ' · 출처 ' + (channels ? host : x.source + ' · ' + x.date.slice(2).replaceAll('-', '.') + (x.find ? ' · 검색으로 원문 찾기' : ''))));
       return card;
     }));
     if (!rows.length) list.append(el('p', '아직 등록된 소식이 없습니다. 아래에서 첫 소식을 등록해 주세요.'));

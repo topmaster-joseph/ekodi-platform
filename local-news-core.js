@@ -33,6 +33,7 @@ export const NEWS_SOURCES = Object.freeze([
   { id: 'muan-notice', name: '무안군청 공지사항', kind: 'table', category: 'public', page: MUAN + 'new/notice', feed: MUAN + 'new/notice' },
   { id: 'muan-announcement', name: '무안군청 고시공고', kind: 'table', category: 'public', page: MUAN + 'new/announcement', feed: MUAN + 'new/announcement' },
   { id: 'muan-jobs', name: '무안군청 구인·구직', kind: 'table', category: 'jobs', page: MUAN + 'participation/job_offer', feed: MUAN + 'participation/job_offer' },
+  { id: 'mss-notice', name: '중소벤처기업부 사업공고', kind: 'rss', category: 'support', page: 'https://www.mss.go.kr/site/smba/ex/bbs/List.do?cbIdx=310', feed: 'https://mss.go.kr/rss/smba/board/310.do' },
   market('support', '소상공인 지원사업', 'support'),
   market('finance', '소상공인 자금·대출', 'support'),
   market('education', '소상공인 교육·컨설팅', 'grow'),
@@ -83,8 +84,8 @@ export function snippet(v) {
   return s.length > 90 ? s.slice(0, 90).replace(/\s+\S*$/, '') + '…' : s;
 }
 export function newsDate(v) {
-  // 목포대 피드는 20261229처럼 구분 없이 적는다.
-  const s = plain(v, 60), m = s.match(/(20\d\d)[-./]\s?(\d{1,2})[-./]\s?(\d{1,2})/) || s.match(/^(20\d\d)([01]\d)([0-3]\d)$/);
+  // 목포대는 20261229, 중소벤처기업부는 20261229091552처럼 구분 없이 적는다.
+  const s = plain(v, 60), m = s.match(/(20\d\d)[-./]\s?(\d{1,2})[-./]\s?(\d{1,2})/) || s.match(/^(20\d\d)([01]\d)([0-3]\d)(?:\d{6})?$/);
   if (m) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
   const t = Date.parse(s);
   return Number.isFinite(t) ? new Date(t + 9 * 3600000).toISOString().slice(0, 10) : '';
@@ -121,6 +122,10 @@ const NOT_NOTICE = /부서안내|직원안내|결과보고|수질현황|별지|�
 const SKIP_NOTICE = /공시송달|개인정보|처리명령|체납|압류|반송|과태료|합격자|면접 대상|징계|입찰결과|통지서/;
 const SKIP_NEWS = /사망|숨진|숨져|시신|살해|살인|성폭|성추행|추행|음주운전|구속|피의자|체포|자살|극단적|마약|폭행|횡령|참사|추락|탄핵|후보|선거|공천|정당|고소|고발|기소|혐의/;
 const HERE = /무안|목포대|청계면|도림리|승달/;
+
+/** 구글 뉴스 중계 주소는 방문자에게 막히는 일이 있어(2026-12-29 확인) 제목으로 원문을 찾는 검색 주소를 준다. */
+export const isRelayLink = (link) => /^https?:\/\/news\.google\.com\//i.test(link);
+export const findLink = (title, source) => 'https://search.naver.com/search.naver?query=' + encodeURIComponent((title.slice(0, 80) + ' ' + source).trim());
 
 const field = (block, name) => block.match(new RegExp('<' + name + '(?:\\s[^>]*)?>([\\s\\S]*?)</' + name + '>', 'i'))?.[1] || '';
 export function parseFeed(xml, source) {
