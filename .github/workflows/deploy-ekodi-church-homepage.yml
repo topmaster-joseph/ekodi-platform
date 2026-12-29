@@ -1,6 +1,6 @@
 name: Deploy EKODI Church Homepage
 # Release reconciliation marker: church-operating-space-20260924
-# Reconcile Church public Pages to source commit 697c9c4049b80cbde5138ece3c1777ad42c6ec5e (주소 전남광주통합특별시 표기, #364)
+# Reconcile Church public Pages to source commit 253e8dd0bacb9e9189ee8cabd1d06d0f6a2c3a80 (1월 3일 주보 엘림전원교회 연합예배 공지, #365)
 
 on:
   workflow_dispatch:
