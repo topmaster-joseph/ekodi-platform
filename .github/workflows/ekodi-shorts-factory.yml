@@ -2,6 +2,7 @@ name: EKODI Shorts Factory
 
 # OWNED-SHORTS-AUTOPILOT-009 · 직영 사이트(교회·선교회·상인회)의 특성별 쇼츠를 매일 만든다.
 # DEVOTION-SHORTS-001 · 교회·선교회는 그날의 에코디 매일묵상 30초 영상(시작·끝에 목사님 사진)으로 만든다.
+# 낭독 음성은 config/devotion-shorts-voice.json의 status가 approved일 때만 넣는다(목사님이 견본을 듣고 확인한 뒤).
 # 영상은 에코디 서버에 저장하지 않고 공개 저장소의 media/shorts 브랜치에 14일만 두며,
 # marketing-growth 자동게시 루프가 채널이 연결된 사이트에만 등록·업로드한다.
 on:
@@ -31,6 +32,7 @@ jobs:
             scripts/ekodi-shorts
             config/common-scripture
             config/devotional-activities
+            config/devotion-shorts-voice.json
             education/study/live/img
       - name: Install ffmpeg and Korean font
         run: |
@@ -38,6 +40,18 @@ jobs:
           # 시스템 파이썬 패키지로 설치(python3 -I 실행에서도 보이도록; pip --user는 -I에서 제외됨)
           sudo apt-get install -y -q --no-install-recommends ffmpeg fonts-noto-cjk python3-pil
           python3 -I -c 'import PIL; print("Pillow", PIL.__version__)'
+      - name: Prepare approved narration voice
+        # 받지 못해도 영상은 음성 없이 만든다.
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          CONF=config/devotion-shorts-voice.json; get() { python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$CONF" "$1"; }
+          [ "$(get status)" = approved ] || { echo "voice not approved yet"; exit 0; }
+          sudo python3 -m pip install -q --break-system-packages numpy sherpa-onnx==2.0.4
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/voice.tar.bz2" "$(get archive)"
+          echo "$(get sha256)  $RUNNER_TEMP/voice.tar.bz2" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/voice"; tar xjf "$RUNNER_TEMP/voice.tar.bz2" -C "$RUNNER_TEMP/voice" --strip-components=1
+          echo "VOICE_MODEL=$RUNNER_TEMP/voice" >> "$GITHUB_ENV"
       - name: Render shorts
         env:
           INPUT_DATE: ${{ inputs.date }}
@@ -47,7 +61,7 @@ jobs:
           echo "DAY=$DAY" >> "$GITHUB_ENV"
           python3 -I scripts/ekodi-shorts/render_shorts.py --packs scripts/ekodi-shorts/content-packs.json \
             --font /usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc --serif /usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc \
-            --root . --portrait education/study/live/img/instructor.jpg --out "$RUNNER_TEMP/shorts" --date "$DAY"
+            --root . --portrait education/study/live/img/instructor.jpg --voice-model "${VOICE_MODEL:-}" --out "$RUNNER_TEMP/shorts" --date "$DAY"
       - name: Publish to media/shorts branch (keep 14 days)
         run: |
           set -euo pipefail
