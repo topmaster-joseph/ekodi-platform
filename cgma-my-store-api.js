@@ -26,6 +26,14 @@ export const STORE_AI_SERVICES = Object.freeze([
   Object.freeze({ key:'domain', label:'가게 자체 도메인 연결', min:'pro' }),
   Object.freeze({ key:'automation', label:'승인 규칙 안에서 상시 자동 운영', min:'auto' }),
 ]);
+// 무료 버전은 상인회 정회원 누구나 대상이지만 지금은 아래 시범 가게만 연다(2026-12-29 회장 지시). 나머지는 화면에 「준비 중」.
+// 유료 상품을 이용 중인 가게는 목록과 관계없이 계속 연다.
+export const STORE_AI_PILOT = new Set([
+  'c7836cd8-52f8-46f8-8ffd-bb8d6283b5f0', // 에코디비즈
+  'ba050000-c8a3-4c79-8e91-e74ac5da44cb', // BBQ 무안청계점
+  '6b1b6ae0-8641-4ee1-8e6a-7cb6019fab27', // 피자마루 목포대점(매장 운영)
+  'cdbb1481-aaec-427b-bac2-14e624091744', // 피자마루 목포대점(상가명부)
+]);
 const PLAN = new Map(STORE_AI_PLANS.map(p => [p.id, p]));
 const rankOf = id => PLAN.get(id)?.rank ?? 0;
 
@@ -52,6 +60,7 @@ export function storeAiView(store, subscription, workspace) {
   return {
     id:String(store.store_id || ''), name:String(store.store_name || store.workspace_name || '내 가게'), role:String(store.role || ''),
     plan:{ id:plan.id, label:plan.label, summary:plan.summary, status:active ? 'active' : (status || 'none'), periodEnd:active ? String(subscription?.current_period_end || '') : '', cancelAtPeriodEnd:active && Boolean(Number(subscription?.cancel_at_period_end || 0)) },
+    open:active || STORE_AI_PILOT.has(String(store.store_id || '').toLowerCase()),
     services, next:next ? { id:next.id, label:next.label, summary:next.summary } : null,
     workspaceUrl:workspace?.status === 'active' && workspace?.canonical_domain ? `https://${workspace.canonical_domain}${workspace.landing_path && workspace.landing_path !== '/' ? workspace.landing_path : ''}` : '',
     serviceUrl:MARKETING_AI_URL,

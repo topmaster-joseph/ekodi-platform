@@ -335,9 +335,7 @@ async function storePanel(box,run){
   if(run!==localRun)return;
   const me=await mk;if(run!==localRun)return;
   if(!d.stores?.length){
-    box.replaceChildren(el('div',{class:'my-min'},me?.enabled?marketingMaker(me,''):null,el('h2',{text:'아직 이 계정에 연결된 가게가 없습니다'}),
-      el('p',{class:'my-min-summary',text:'가게 AI에 가게를 등록하면 여기에 가게 이름 탭이 생기고, 구독 상품에 맞는 기능을 바로 쓸 수 있습니다.'}),
-      el('a',{class:'my-btn',href:d.serviceUrl||MARKETING_AI,target:'_blank',rel:'noopener',text:'가게 AI 시작하기 ↗'})));
+    box.replaceChildren(storeSoon());
     return;
   }
   // 가게 목록이 오면 임시 탭 하나를 가게 이름 탭들로 바꾼다.
@@ -348,22 +346,31 @@ async function storePanel(box,run){
   }
   const item=group.items.find(i=>i.key===current);
   if(!item){const pick=group.items.find(i=>i.key===wantedStore)||group.items[0];wantedStore='';select(pick.key);return}
-  box.replaceChildren(storeView(item.store,me));
+  box.replaceChildren(item.store.open===false?storeSoon(item.store.name):storeView(item.store,me));
 }
-// 상인회가 사이트관리에서 끈 구독 기능은 이 화면에서 숨긴다(산 구독은 「가게 AI 열기」에서 그대로 쓴다).
+// 상인회가 사이트관리에서 끈 구독 기능은 이 화면에서 숨긴다(산 구독은 「채널·요금제 관리」에서 그대로 쓴다).
 const SERVICE_SWITCH=Object.freeze({metered:'publish',schedule:'schedule',multichannel:'analytics',workspace:'homepage',domain:'homepage',automation:'schedule'});
 export function visibleServices(services,me){
   if(!me?.enabled||me.tier!=='premium')return services;
   const on=new Set(me.features.map(f=>f.key));
   return services.filter(x=>!SERVICE_SWITCH[x.key]||on.has(SERVICE_SWITCH[x.key]));
 }
+// 마케팅AI를 열 때 볼 탭을 같은 브라우저에 잠깐 남긴다(마케팅AI가 10분 안에 한 번 읽고 지운다).
+export const MARKETING_TAB_KEY='ekodi-marketing-open-tab';
+function marketingLink(st,tab,text){return el('a',{class:'my-lib-link',href:storeAiUrl(st.id),target:'_blank',rel:'noopener',text,onclick:()=>{try{localStorage.setItem(MARKETING_TAB_KEY,JSON.stringify({tab,at:Date.now()}))}catch{}}})}
+// 무료 버전은 정회원 누구나 쓰게 하되 지금은 시범 가게만 연다(2026-12-29 회장 지시). 어느 가게가 열렸는지는 서버(cgma-my-store-api)가 정한다.
+function storeSoon(name=''){return el('div',{class:'my-min my-store'},el('section',{class:'my-min-card'},
+  el('div',{class:'my-min-head'},el('h2',{text:name||'내 가게AI'}),el('span',{class:'my-badge',text:'준비 중'})),
+  el('p',{class:'my-min-summary',text:'무료 버전은 상인회 정회원이면 누구나 쓰실 수 있도록 준비하고 있습니다. 열리면 여기서 바로 쓰실 수 있습니다.'}),
+  el('ul',{},el('li',{text:`매달 무료: ${Object.values(DRAFT_KINDS).map(k=>`${k.label} ${k.free}회`).join(', ')}`}),el('li',{text:'말투와 알릴 내용을 고르거나 직접 적어 홍보글 초안을 만듭니다'}))))}
 function storeView(st,me){
   const services=visibleServices(st.services,me);
   const has=key=>Boolean(services.find(x=>x.key===key)?.included),off=services.filter(x=>!x.included);
   const wrap=el('div',{class:'my-min my-store'},
     el('div',{class:'my-min-head'},el('h2',{},st.name+' ',el('span',{class:'my-badge',text:st.plan.label+(st.plan.status==='active'?' 이용 중':'')})),
-      el('a',{class:'my-lib-link',href:storeAiUrl(st.id),target:'_blank',rel:'noopener',text:'가게 AI 열기 ↗'})),
-    el('p',{class:'my-min-note',text:st.plan.summary+(st.plan.periodEnd?` · 다음 갱신 ${String(st.plan.periodEnd).slice(0,10)}`:'')+(st.plan.cancelAtPeriodEnd?' · 기간 끝에 해지 예정':'')}));
+      marketingLink(st,'channel','채널·요금제 관리 ↗')),
+    el('p',{class:'my-min-note',text:st.plan.summary+(st.plan.periodEnd?` · 다음 갱신 ${String(st.plan.periodEnd).slice(0,10)}`:'')+(st.plan.cancelAtPeriodEnd?' · 기간 끝에 해지 예정':'')}),
+    el('p',{class:'my-min-note',text:'여기서는 글을 만들고 올립니다. 채널 연결, 요금제, 도메인은 마케팅AI에서 관리합니다.'}));
   let useDraft=null;
   const publish=has('metered')?storePublish(st,{schedule:has('schedule'),repeat:has('multichannel')}):null;
   if(publish)useDraft=publish.setText;
@@ -371,11 +378,11 @@ function storeView(st,me){
   else if(has('draft'))wrap.append(storeDraft(st,useDraft));
   if(publish)wrap.append(publish.node);
   const more=[];
-  if(has('workspace'))more.push(st.workspaceUrl?['가게 전용 홈페이지',st.workspaceUrl,'홈페이지 열기 ↗']:['가게 전용 홈페이지',storeAiUrl(st.id),'개통하기 ↗']);
-  if(has('multichannel'))more.push(['채널 연결·성과 분석',storeAiUrl(st.id),'열기 ↗']);
-  if(has('domain'))more.push(['가게 자체 도메인 연결',storeAiUrl(st.id),'연결하기 ↗']);
-  if(has('automation'))more.push(['상시 자동 운영',storeAiUrl(st.id),'설정하기 ↗']);
-  if(more.length)wrap.append(el('section',{class:'my-min-card'},el('h3',{text:'가게 AI에서 여는 기능'}),...more.map(([label,href,text])=>el('div',{class:'my-store-row'},el('b',{text:label}),el('a',{class:'my-lib-link',href,target:'_blank',rel:'noopener',text})))));
+  if(has('workspace'))more.push(['가게 전용 홈페이지',st.workspaceUrl?el('a',{class:'my-lib-link',href:st.workspaceUrl,target:'_blank',rel:'noopener',text:'홈페이지 열기 ↗'}):marketingLink(st,'domain','개통하기 ↗')]);
+  if(has('multichannel'))more.push(['채널 연결·성과 분석',marketingLink(st,'channel','열기 ↗')]);
+  if(has('domain'))more.push(['가게 자체 도메인 연결',marketingLink(st,'domain','연결하기 ↗')]);
+  if(has('automation'))more.push(['상시 자동 운영',marketingLink(st,'publish','설정하기 ↗')]);
+  if(more.length)wrap.append(el('section',{class:'my-min-card'},el('h3',{text:'마케팅AI에서 관리하는 기능'}),...more.map(([label,link])=>el('div',{class:'my-store-row'},el('b',{text:label}),link))));
   if(off.length)wrap.append(storeOffList(st,off));
   return wrap;
 }
@@ -543,7 +550,7 @@ function storeDraft(st,useDraft){
   return el('section',{class:'my-min-card'},el('h3',{text:'가게 소식·홍보글 초안 만들기'}),form,msg,result);
 }
 function storeField(label,input){return el('label',{class:'my-min-field'},el('span',{text:label}),input)}
-const PUBLISH_ERROR=Object.freeze({SUBJECT_FORBIDDEN:'이 가게의 전용 공간이 아직 열리지 않았거나 게시 권한이 없습니다. 「가게 AI 열기」에서 확인해 주세요.',SUBJECT_READ_ONLY:'이 계정은 이 가게를 조회만 할 수 있습니다.',AUTH_REQUIRED:'로그인이 만료되었습니다. 다시 로그인해 주세요.',CHANNEL_PLAN_SCHEDULE_NOT_ALLOWED:'지금 구독 상품에서는 쓸 수 없는 게시 방식입니다.',CHANNEL_PLAN_LIMIT_REACHED:'구독 상품의 채널 수를 넘었습니다. 채널을 줄여 주세요.',NO_OWNED_CHANNELS:'게시할 수 있는 채널이 없습니다. 채널 연결을 확인해 주세요.',INVALID_SCHEDULE:'예약 시간을 확인해 주세요.',JOB_NOT_CANCELLABLE:'이미 게시되었거나 취소된 글입니다.'});
+const PUBLISH_ERROR=Object.freeze({SUBJECT_FORBIDDEN:'이 가게의 전용 공간이 아직 열리지 않았거나 게시 권한이 없습니다. 「채널·요금제 관리」에서 확인해 주세요.',SUBJECT_READ_ONLY:'이 계정은 이 가게를 조회만 할 수 있습니다.',AUTH_REQUIRED:'로그인이 만료되었습니다. 다시 로그인해 주세요.',CHANNEL_PLAN_SCHEDULE_NOT_ALLOWED:'지금 구독 상품에서는 쓸 수 없는 게시 방식입니다.',CHANNEL_PLAN_LIMIT_REACHED:'구독 상품의 채널 수를 넘었습니다. 채널을 줄여 주세요.',NO_OWNED_CHANNELS:'게시할 수 있는 채널이 없습니다. 채널 연결을 확인해 주세요.',INVALID_SCHEDULE:'예약 시간을 확인해 주세요.',JOB_NOT_CANCELLABLE:'이미 게시되었거나 취소된 글입니다.'});
 const JOB_STATE=Object.freeze({queued:'게시 대기',scheduled:'예약됨',publishing:'게시 중',retrying:'다시 시도 중',published:'게시 완료',failed:'실패',cancelled:'취소됨',credentials_required:'채널 재연결 필요'});
 async function publishFetch(id,path,options={}){
   const s=session();if(!s)throw new Error(PUBLISH_ERROR.AUTH_REQUIRED);
@@ -558,7 +565,7 @@ function storePublish(st,can){
     el('span',{},el('b',{text:j.title||String(j.caption||'').slice(0,30)||'게시글'}),el('small',{text:` ${j.display_name||j.provider} · ${new Date(j.scheduled_at).toLocaleString('ko-KR',{dateStyle:'short',timeStyle:'short'})} · ${JOB_STATE[j.status]||j.status}`})),
     ['queued','scheduled','retrying'].includes(j.status)?el('button',{type:'button',class:'my-tab',text:'취소',onclick:async e=>{e.target.disabled=true;try{await publishFetch(st.id,`/v1/jobs/${Number(j.id)}/cancel`,{method:'POST'});await loadJobs()}catch(error){msg.textContent=error.message;e.target.disabled=false}}}):null)):[el('p',{class:'my-min-note',text:'아직 게시·예약한 글이 없습니다.'})]))}catch(error){jobs.replaceChildren(el('p',{class:'my-min-note',text:error.message}))}};
   publishFetch(st.id,'/v1/channels').then(d=>{const list=(d.channels||[]).filter(c=>c.status==='active');
-    channels.replaceChildren(...(list.length?list.map(c=>el('label',{class:'my-lib-choice'},el('input',{type:'checkbox',value:c.id}),el('span',{text:c.display_name||c.provider}))):[el('span',{class:'my-min-note',text:'연결된 채널이 없습니다.'}),el('a',{class:'my-lib-link',href:storeAiUrl(st.id),target:'_blank',rel:'noopener',text:'채널 연결하기 ↗'})]))},
+    channels.replaceChildren(...(list.length?list.map(c=>el('label',{class:'my-lib-choice'},el('input',{type:'checkbox',value:c.id}),el('span',{text:c.display_name||c.provider}))):[el('span',{class:'my-min-note',text:'연결된 채널이 없습니다.'}),marketingLink(st,'publish','채널 연결하기 ↗')]))},
     error=>channels.replaceChildren(el('span',{class:'my-min-note',text:error.message})));
   loadJobs();
   // 응답을 못 받고 다시 누를 때 두 번 게시되지 않도록, 같은 내용이면 같은 요청 번호를 쓴다.
