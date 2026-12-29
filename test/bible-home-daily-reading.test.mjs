@@ -24,3 +24,7 @@ test('header shows one login entry owned by the page and the shared account in t
   assert.doesNotMatch(app, /textContent = .*로그아웃/, 'a page-owned logout label removes the shared logout');
   assert.match(plan, /<div class="plan-account" data-ekodi-header-actions><\/div>/);
 });
+test('the shared home folding never hides the tab screens', () => {
+  // 공통 「더보기」 접기는 첫 구역 뒤를 숨긴다. 이 화면은 구역이 곧 탭이라, 켜져 있으면 탭을 눌러도 빈 화면이 된다.
+  assert.match(html, /<html lang="ko" data-ekodi-progressive-home="off">/);
+});
