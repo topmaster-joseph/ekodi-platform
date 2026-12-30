@@ -1,6 +1,6 @@
 name: EKODI Live Shorts
 
-# LIVE-SHORTS-001 · 에코디선교회·에코디교회 모임·행사 라이브방송이 끝나면 녹화본에서 10초 쇼츠를 만든다.
+# LIVE-SHORTS-001 · 에코디선교회·에코디교회 모임·행사 라이브방송이 끝나면 녹화본의 핵심으로 최대 30초 쇼츠를 만든다(여는 화면·핵심·홈페이지 안내).
 # LIVE-CORE-SHORTS-001 · 청계면상인회 방송은 핵심 말만 골라 30초 이내로 만들고 앞뒤에 상인회 로고·회장 사진 화면을 붙인다.
 # 말을 글로 옮기는 일도 이 러너 안에서만 한다(외부 유료 서비스 없음). 옮긴 글은 저장하지 않는다.
 # 녹화본은 GitHub OIDC로 확인된 이 작업만 읽고, 러너 임시 폴더에서 바로 지운다. 완성된 쇼츠만 media/shorts에 14일 둔다.
@@ -60,9 +60,26 @@ jobs:
           sudo apt-get install -y -q --no-install-recommends python3-venv espeak-ng
           /usr/bin/python3 -m venv --system-site-packages "$RUNNER_TEMP/speech"
           "$RUNNER_TEMP/speech/bin/pip" install -q faster-whisper==1.1.1 || echo "::warning::speech recognition unavailable; using the liveliest scene instead"
+      - name: Prepare speech recognition for church and mission
+        # 방송 내용은 외부 AI로 보내지 않고 이 작업 서버 안에서만 글로 옮긴다. 받지 못하면 활기찬 장면으로 만든다.
+        if: steps.check.outputs.new != '0' || inputs.selftest
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          sudo /usr/bin/python3 -m pip install -q --break-system-packages sherpa-onnx==2.0.4
+          BASE=https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models; cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o sense.tar.bz2 "$BASE/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2"
+          mkdir -p sense; curl -fsSL --retry 3 -o sense/silero_vad.onnx "$BASE/silero_vad.onnx"
+          echo '7d1efa2138a65b0b488df37f8b89e3d91a60676e416f515b952358d83dfd347e  sense.tar.bz2' | sha256sum -c -
+          echo '9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6  sense/silero_vad.onnx' | sha256sum -c -
+          tar xjf sense.tar.bz2 -C sense --strip-components=1
+          echo "SPEECH_MODEL=$RUNNER_TEMP/sense" >> "$GITHUB_ENV"
       - name: Self-test core shorts
         if: inputs.selftest
         run: '"$RUNNER_TEMP/speech/bin/python" -I scripts/ekodi-shorts/live_core.py /usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc education/study/live/img/instructor.jpg "$RUNNER_TEMP/selftest"'
+      - name: Self-test church and mission speech recognition
+        if: inputs.selftest
+        run: /usr/bin/python3 -I scripts/ekodi-shorts/live_story.py "$RUNNER_TEMP/selftest/test.mkv" "$SPEECH_MODEL"
       - name: Make shorts
         if: steps.check.outputs.new != '0'
         id: make
@@ -70,7 +87,8 @@ jobs:
           set -euo pipefail
           PY=/usr/bin/python3; [ -x "$RUNNER_TEMP/speech/bin/python" ] && PY="$RUNNER_TEMP/speech/bin/python"
           "$PY" -I scripts/ekodi-shorts/live_highlight.py --portrait education/study/live/img/instructor.jpg --pending "$RUNNER_TEMP/pending.json" --manifest "$RUNNER_TEMP/manifest.json" \
-            --packs scripts/ekodi-shorts/content-packs.json --font /usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc --out "$RUNNER_TEMP/shorts" --api "$API"
+            --packs scripts/ekodi-shorts/content-packs.json --font /usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc --serif /usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc \
+            --speech-model "${SPEECH_MODEL:-}" --out "$RUNNER_TEMP/shorts" --api "$API"
           echo "changed=$(jq -r .changed "$RUNNER_TEMP/shorts/result.json")" >> "$GITHUB_OUTPUT"
       - name: Publish to media/shorts branch (keep 14 days)
         if: steps.make.outputs.changed == 'true'

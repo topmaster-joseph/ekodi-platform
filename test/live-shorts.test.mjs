@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { liveShortsSource, handleRealtimeControl } from '../realtime-control.js';
 import { EKODI_LIVE_SHORTS_OIDC } from '../github-actions-oidc.js';
 import { ingestShortsManifest, isLiveHighlight, runOwnedTenantAutopostCycle, shortsAssetAllowed } from '../owned-tenant-autopost-loop.js';
@@ -89,4 +90,24 @@ test('merchant association broadcasts become a core short of at most 30 seconds 
   assert.match(py, /PRIVATE\.search\(text\)/); assert.doesNotMatch(py, /print\([^)]*text/);
   const wf = readFileSync(new URL('../.github/workflows/ekodi-live-shorts.yml', import.meta.url), 'utf8');
   assert.match(wf, /--portrait education\/study\/live\/img\/instructor\.jpg/); assert.match(wf, /faster-whisper==/);
+});
+
+test('shorts follow the broadcast length, never exceed 30 seconds, and end with the homepage notice', () => {
+  const story = readFileSync(new URL('../scripts/ekodi-shorts/live_story.py', import.meta.url), 'utf8');
+  const py = readFileSync(new URL('../scripts/ekodi-shorts/live_highlight.py', import.meta.url), 'utf8');
+  assert.match(story, /return 15 if total < 600 else 20 if total < 1800 else 25 if total < 3600 else 30/);
+  assert.match(py, /min\(30\.0, at\)/); assert.match(py, /홈페이지에서 확인하세요/); assert.match(py, /church-logo\.png/);
+  const wf = readFileSync(new URL('../.github/workflows/ekodi-live-shorts.yml', import.meta.url), 'utf8');
+  assert.match(wf, /education\/study\/live\/img/); assert.match(wf, /sha256sum -c/); assert.match(wf, /timeout-minutes: 120/);
+});
+
+test('private circumstances are recognised even when speech recognition scatters the spacing', t => {
+  const dir = new URL('../scripts/ekodi-shorts/', import.meta.url).pathname;
+  const code = `import sys;sys.dont_write_bytecode=True;sys.path.insert(0,${JSON.stringify(dir)})
+import live_story as l
+core='진리 와 사랑 을 함께 붙들 고 걸어가 기를 하나님 이 원하 십니다.'
+parts=[(100+i*8,105+i*8,x) for i,x in enumerate([core,'김 집사 님께서 병 원에 입 원하 셔서 수 술을 앞두 고 계십 니다.','마 이크 소리 가 잘 들리 시나 요 화 면은요.','교회 는 진리 를 지키 며 사랑 으로 이웃 을 품 습니다.'])]
+print([a for a,b in l.pick(parts,900,'주일예배',22)])`;
+  try { execFileSync('python3', ['-c', 'import numpy']); } catch { return t.skip('numpy 없음'); }
+  assert.deepEqual(JSON.parse(execFileSync('python3', ['-c', code], { encoding:'utf8' })), [99.8, 123.8]);
 });
