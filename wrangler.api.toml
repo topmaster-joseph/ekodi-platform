@@ -127,6 +127,12 @@ service = "ekodi-personal-finance-api"
 binding = "INSURANCE_API"
 service = "ekodi-insurance-api-green"
 
+# EKODI-LIVE-RELAY-CLOUD-001: 방송 동시송출 중계장치(RPC 전용, 공개되지 않는 입구).
+[[services]]
+binding = "LIVE_RELAY_CONTROL"
+service = "ekodi-live-relay"
+entrypoint = "LiveRelayControl"
+
 [observability.logs]
 enabled = true
 invocation_logs = true

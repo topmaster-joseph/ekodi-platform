@@ -105,8 +105,10 @@ function destinationReason(value){return ({channel_connection_required:'채널 �
 function engineMissing(channel){return Boolean(channel.connected)&&['youtube','facebook'].includes(channel.provider)&&!channel.distributionReady}
 function pendingReason(channel){return engineMissing(channel)?'distribution_engine_pending':channel.reason}
 function openEncoderSimulcast(){selectStudioTab('송출');document.querySelector('[data-live-simulcast]')?.scrollIntoView({behavior:'smooth',block:'center'})}
-function renderExternalDestinations(channels=[]){
+function renderExternalDestinations(channels=[],cloud=false){
   const root=$('externalDestinations');if(!root)return;
+  // 클라우드 중계장치를 쓰면 채널 켜고 끄기는 아래 「동시송출」 한 곳에서만 한다.
+  root.hidden=cloud;if($('refreshDestinationsButton'))$('refreshDestinationsButton').closest('.external-head').hidden=cloud;if(cloud){root.replaceChildren();return}
   root.replaceChildren();
   if(!channels.length){const empty=document.createElement('small');empty.textContent='연결된 외부 방송 채널이 없습니다. 사이트 관리자에서 채널을 연결한 뒤 다시 확인하세요.';root.append(empty);return}
   for(const channel of channels){
@@ -130,6 +132,7 @@ function connectionSteps(channel){
 }
 function renderConnectionCheck(data){
   const box=$('connectionCheck'),body=$('connectionCheckBody'),summary=$('connectionCheckSummary');if(!box||!body)return;
+  if(data?.cloudRelay){renderCloudConnectionCheck(data,{box,body,summary});return}
   const channels=Array.isArray(data?.channels)?data.channels:[];
   const ready=channels.filter(channel=>channel.selectable).length;
   box.hidden=false;
@@ -151,12 +154,26 @@ function renderConnectionCheck(data){
   links.append(...(channels.some(engineMissing)?[encoder]:[]),...(cfg.channelAdmin?[connect]:[]),manage);body.append(links);
   if(box.dataset.state!=='ready'&&!state.connectionCheckOpened&&!connectionCheckFolded()){state.connectionCheckOpened=true;setConnectionCheckOpen(true)}
 }
+// EKODI-LIVE-RELAY-CLOUD-001: 유튜브·페이스북은 스트림 키만 등록하면 방송 시작과 함께 나간다.
+function renderCloudConnectionCheck(data,{box,body,summary}){
+  const saved=data.cloudRelay.destinations||[],on=saved.filter(d=>d.enabled);
+  box.hidden=false;box.dataset.state=on.length?'ready':'partial';
+  summary.textContent=on.length?`EKODI 방송 정상 · ${on.map(d=>PROVIDER_NAMES[d.platform]||d.label).join('·')} 함께 송출`:'EKODI 방송 정상 · 외부 채널은 스트림 키 등록 필요';
+  const row=(name,detail,ok)=>{const item=document.createElement('div');item.className='connection-row';item.dataset.ok=String(ok);const mark=document.createElement('span');mark.className='connection-mark';mark.textContent=ok?'✓':'!';mark.setAttribute('aria-label',ok?'정상':'확인 필요');const copy=document.createElement('div'),strong=document.createElement('strong'),small=document.createElement('small');strong.textContent=name;small.textContent=detail;copy.append(strong,small);item.append(mark,copy);return item};
+  body.replaceChildren(row(data?.internal?.label||'EKODI 내부 방송 · 자동 저장','항상 켜짐 · 방송과 녹화는 EKODI에 저장됩니다',true));
+  for(const id of [...new Set(['youtube','facebook',...saved.map(d=>d.platform)])]){
+    const mine=saved.filter(d=>d.platform===id),active=mine.filter(d=>d.enabled);
+    body.append(row(PROVIDER_NAMES[id]||mine[0]?.label||id,active.length?`스트림 키 등록됨 (${active[0].keyHint}) · 방송을 시작하면 함께 나갑니다`:mine.length?'등록됐지만 꺼져 있습니다 · 송출 탭에서 켜세요':'스트림 키를 아직 등록하지 않았습니다',active.length>0));
+  }
+  const links=document.createElement('div');links.className='connection-links';const open=document.createElement('button');open.type='button';open.textContent=on.length?'송출 채널 관리':'스트림 키 등록하기';open.addEventListener('click',openDeliveryTab);links.append(open);body.append(links);
+}
+function openDeliveryTab(){const tab=document.querySelector('.studio-tab[data-tab="송출"]');if(!tab)return;tab.click();tab.scrollIntoView({block:'start',behavior:'smooth'})}
 // 한 번 접으면 이 기기에서는 다음에도 접힌 채로 시작한다.
 function connectionCheckFolded(){try{return localStorage.getItem('ekodi-live-connection-folded')==='1'}catch{return false}}
 function setConnectionCheckOpen(open){const body=$('connectionCheckBody'),toggle=$('connectionCheckToggle');if(!body||!toggle)return;body.hidden=!open;toggle.setAttribute('aria-expanded',String(open));toggle.textContent=open?'접기':'자세히'}
 async function loadExternalDestinations(){
   if(!(await ensureFreshToken())){renderExternalDestinations([]);const root=$('externalDestinations');if(root)root.querySelector('small').textContent='외부 방송 채널은 로그인 후 선택할 수 있습니다.';return false}
-  try{const data=await api(`/destinations/catalog?tenant=${encodeURIComponent(cfg.tenant)}`);state.destinationCatalogLoaded=true;renderExternalDestinations(data.channels||[]);renderConnectionCheck(data);return true}
+  try{const data=await api(`/destinations/catalog?tenant=${encodeURIComponent(cfg.tenant)}`);state.destinationCatalogLoaded=true;renderExternalDestinations(data.channels||[],Boolean(data.cloudRelay));renderConnectionCheck(data);return true}
   catch(error){state.destinationCatalogLoaded=false;if((error.status===401||error.status===403)&&$('connectionCheck'))$('connectionCheck').hidden=true;const root=$('externalDestinations');if(root){const auth=error.status===401||error.status===403;root.innerHTML='';const msg=document.createElement('small');msg.textContent=auth?'로그인 세션이 만료됐거나 이 계정에 방송 관리 권한이 없습니다. 아래에서 다시 로그인하면 외부 채널을 불러옵니다. (내부 방송·자동 저장은 정상)':`외부 채널을 불러오지 못했습니다(${error.message}). 내부 방송과 자동 저장은 정상적으로 사용할 수 있습니다.`;root.append(msg);if(auth){const a=document.createElement('a');a.className='studio-host-login';a.rel='nofollow';a.textContent='다시 로그인 · 진행자 권한 확인';a.href=`/auth/?site=${encodeURIComponent(cfg.authSite||cfg.tenant)}&select_account=1&return_to=${encodeURIComponent(location.href)}`;root.append(a)}}note(`외부 채널 확인 실패: ${error.message}`);return false}
 }
 // Site identity and permission remain server-owned. Query parameters only choose
@@ -399,7 +416,7 @@ async function recoverHostPublish(){
 }
 window.addEventListener('online',()=>{if(state.room&&(state.isLive||state.hosting)&&state.pc&&state.pc.connectionState!=='connected')void recoverHostPublish()});
 async function startHost(){if(state.room&&state.session&&state.pc)return true;if(state.hosting)return false;state.hosting=true;show('studioView');note('연결 중');try{if(!state.room){const created=await createRoom();if(!created){state.hosting=false;return false}state.room=created.room}$('roomTitle').textContent=state.room.title;$('shareLink').value=viewerRoomLink(state.room.id);$('roomLinks').classList.remove('hidden');const stream=state.local||await acquireCamera(),program=ensureProgram()||stream;await api(`/rooms/${state.room.id}/status`,{method:'POST',body:JSON.stringify({status:'starting'})});await createSession(state.room.id,'owner');await publishStream(program,'program');watchHostConnection();startChatPolling();startParticipantMonitoring();await refreshManagementCameraPairs();note('송출 준비 완료');window.dispatchEvent(new CustomEvent('ekodi:live:room',{detail:{tenant:cfg.tenant,roomId:state.room.id,role:'host'}}));return true}catch(error){state.hosting=false;$('goLiveButton').disabled=false;note(`연결 실패: ${error.message}`);return false}}
-async function goLive(){if(!state.room)return;try{await api(`/rooms/${state.room.id}/status`,{method:'POST',body:JSON.stringify({status:'live'})});state.isLive=true;void keepAwake(true);showLiveShare(true);$('programBadge').textContent='LIVE';$('liveState').textContent='방송 중';$('goLiveButton').disabled=true;$('goLiveButton').textContent='방송 중';$('endLiveButton').disabled=false;$('endLiveButton').classList.remove('hidden');startLiveElapsed();note('방송 중 · 자동 녹화');await startRecording()}catch(error){$('goLiveButton').disabled=false;note(`방송 시작 실패: ${error.message}`)}}
+async function goLive(){if(!state.room)return;try{await api(`/rooms/${state.room.id}/status`,{method:'POST',body:JSON.stringify({status:'live'})});state.isLive=true;void keepAwake(true);showLiveShare(true);window.dispatchEvent(new CustomEvent('ekodi:live:room-live',{detail:{stream:state.program||state.local}}));$('programBadge').textContent='LIVE';$('liveState').textContent='방송 중';$('goLiveButton').disabled=true;$('goLiveButton').textContent='방송 중';$('endLiveButton').disabled=false;$('endLiveButton').classList.remove('hidden');startLiveElapsed();note('방송 중 · 자동 녹화');await startRecording()}catch(error){$('goLiveButton').disabled=false;note(`방송 시작 실패: ${error.message}`)}}
 // Church-only local rehearsal. No realtime room, WebRTC session, API broadcast or uploads.
 let localRehearsalRecorder=null,localRehearsalPieces=[],localRehearsalObjectUrl=null;
 function localRehearsalStatus(message){const el=$('localRehearsalStatus');if(el)el.textContent=message}
@@ -567,6 +584,7 @@ $('localRehearsalStart')?.addEventListener('click',startLocalRehearsal);
 $('localRehearsalStop')?.addEventListener('click',stopLocalRehearsal);
 $('hostButton')?.addEventListener('click',prepareStudio);$('joinButton')?.addEventListener('click',()=>joinViewer());$('goLiveButton')?.addEventListener('click',startBroadcast);$('endLiveButton')?.addEventListener('click',()=>{if(state.isLive&&!confirm('현재 방송을 종료할까요?'))return;void endLive()});$('screenButton')?.addEventListener('click',shareScreen);$('cameraButton')?.addEventListener('click',async()=>{try{const live=state.local?.getVideoTracks?.().find(track=>track.readyState==='live');if(live){live.enabled=!live.enabled;$('cameraButton').textContent=live.enabled?'카메라':'카메라 꺼짐';setControlState('camera',live.enabled,live.enabled?'카메라 켜짐':'카메라 꺼짐');return note(live.enabled?'카메라를 켰습니다.':'카메라를 껐습니다.')}await acquireCamera();await refreshCameraDevices();note('카메라 준비 완료')}catch(error){setControlState('camera',false,'카메라 사용 불가');note(cameraErrorText(error))}});$('micButton')?.addEventListener('click',()=>{const track=state.local?.getAudioTracks?.()[0];if(!track)return note('먼저 카메라·마이크를 준비해 주세요.');track.enabled=!track.enabled;$('micButton').textContent=track.enabled?'마이크':'마이크 꺼짐';setControlState('mic',track.enabled,track.enabled?'마이크 켜짐':'마이크 꺼짐')});$('copyLinkButton')?.addEventListener('click',async()=>{await navigator.clipboard?.writeText?.($('shareLink').value);note('링크 복사됨')});$('openViewerButton')?.addEventListener('click',openViewerWindow);addEventListener('pagehide',hostExitCleanup);addEventListener('beforeunload',event=>{if(!state.hosting||!state.isLive||state.closing)return;event.preventDefault();event.returnValue='' });
 window.addEventListener('resize',syncOverlayHandles);
+window.addEventListener('ekodi:live:relay-changed',()=>{if(token())void loadExternalDestinations()});
 if(cfg.cameraPair){state.managementDeviceKey=managementDeviceKey(cfg.cameraPair);note('대기','managementCameraDeviceStatus');addEventListener('pagehide',()=>{clearTimeout(state.managementCameraTimer);state.managementDevicePc?.close();state.managementDeviceStream?.getTracks?.().forEach(track=>track.stop())})}else{void bootstrapAuthHandoff().catch(error=>note(`로그인 연결 실패: ${error.message}`,'entryNote')).finally(()=>{if(params.get('mode')==='studio'){/* 관리자는 카메라를 켜기 전에도 연결 설정을 바로 본다. 권한 없는 계정은 서버가 403으로 막고 패널은 숨겨진 채 유지. */if(token())void loadExternalDestinations();prepareStudio();}
 else if(churchInlineViewer || params.get('mode')==='viewer' || params.get('room')){
   void joinViewer(params.get('room')||'');
@@ -600,6 +618,8 @@ function showLiveShare(on){const box=document.getElementById('liveShare');if(!bo
   const wantTab={delivery:'송출',worship:'예배',chat:'채팅'}[new URLSearchParams(location.search).get('studioTab')||''];
   const wanted=wantTab?buttons.findIndex(b=>b.dataset.tab===wantTab):-1;
   select(wanted>=0?wanted:saved?Math.max(0,start):(worshipTab>=0?worshipTab:0));
+  // 「송출 채널 · 스트림 키」로 들어오면 연결 설정이 길어도 그 탭이 바로 보이게 한다.
+  if(wanted>=0)setTimeout(()=>{if(!document.getElementById('studioView')?.classList.contains('hidden'))buttons[wanted].scrollIntoView({block:'start'})},1200);
 })();
 
 

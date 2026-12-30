@@ -11,6 +11,7 @@ import { runWorkersAi } from './ekodi-workers-ai.js';
 // Stream keys never reach viewers. Destination keys are forwarded to Cloudflare
 // Stream once and never stored by EKODI; only a masked hint is kept.
 
+import { LIVE_RELAY_INGEST_PATH } from './live-relay-policy.js';
 import { SIMULCAST_RELAY_CAPABILITY, SIMULCAST_RELAY_COMMANDS, SIMULCAST_RELAY_FFMPEG, SIMULCAST_RELAY_INGEST, SIMULCAST_RELAY_MAX_DESTINATIONS, SIMULCAST_RELAY_POLICY_ID, sanitizeSimulcastRelayPayload, summarizeSimulcastRelayResult } from './simulcast-relay-policy.js';
 
 export const LIVE_TRANSLATION_MODEL = '@cf/meta/m2m100-1.2b';
@@ -207,7 +208,7 @@ function catalog(){
 export async function handleLiveInterpretation(request,env,url,input,deps){
   const {json,tenantAdminAccess,subjectOf,realtimeTenant,evaluate}=deps;
   const path=url.pathname;
-  if(!/^\/api\/realtime\/(captions|interpretation|simulcast|relay)(\/|$)/.test(path))return null;
+  if(!/^\/api\/realtime\/(captions|interpretation|simulcast|relay|cloud-relay)(\/|$)/.test(path))return null;
   if(!env.DB)return json(request,env,{ok:false,error:'database_not_configured'},503);
 
   const tenantOf=value=>realtimeTenant(clean(value,80)||'');
@@ -405,8 +406,45 @@ export async function handleLiveInterpretation(request,env,url,input,deps){
     }catch(error){return json(request,env,{ok:false,error:error.code||'stream_provider_error',message:error.message},error.status||502)}
   }
   // ---------- EKODI-SIMULCAST-RELAY-001 (EKODI-owned simulcast, no paid service) ----------
+  if(path.startsWith('/api/realtime/cloud-relay'))return cloudRelayRoute({request,env,url,input,json,requireHost});
   if(path.startsWith('/api/realtime/relay'))return relayRoute({request,env,url,input,json,requireHost,tenantOf,isPlatformOwner:deps.isPlatformOwner});
   return json(request,env,{ok:false,error:'live_addon_endpoint_not_found'},404);
+}
+
+// ---------- EKODI-LIVE-RELAY-CLOUD-001: 브라우저 방송 → 에코디 클라우드 중계장치 → 유튜브·페이스북 ----------
+// 진행자 권한은 여기서 확인하고, 키 보관과 송출은 중계장치(서비스 바인딩 RPC)만 한다. 키는 D1·기록·응답에 남기지 않는다.
+export async function cloudRelayRoute({request,env,url,input,json,requireHost}){
+  const path=url.pathname,method=request.method;
+  const host=await requireHost(['GET','DELETE'].includes(method)?url.searchParams.get('tenant'):input?.tenant);if(host.response)return host.response;
+  const relay=env.LIVE_RELAY_CONTROL;
+  if(!relay)return json(request,env,{ok:false,error:'cloud_relay_not_ready'},503);
+  const tenant=host.config.apiTenant;
+  const log=(action,detail)=>env.DB.prepare(`INSERT INTO realtime_audit_log(id,tenant_id,room_id,actor_user_id,action,outcome,detail_json,created_at) VALUES(?,?,?,?,?,?,?,?)`).bind(newId('audit'),tenant,null,host.actor||null,action,'allowed',JSON.stringify(detail||{}).slice(0,2000),nowIso()).run().catch(()=>{});
+  const done=(result,status=200)=>json(request,env,result,result.ok===false?(result.error==='simulcast_destination_not_found'?404:409):status);
+  try{
+    if(path==='/api/realtime/cloud-relay'&&method==='GET'){
+      const status=await relay.status(tenant);
+      return json(request,env,{ok:true,engine:'ekodi-cloud-relay',tenant,...status,platforms:Object.entries(PLATFORM_RULES).map(([id,rule])=>({id,label:rule.label,defaultUrl:rule.defaultUrl,keyHelpUrl:rule.keyHelp}))});
+    }
+    if(path==='/api/realtime/cloud-relay/destinations'&&method==='POST'){
+      const check=validateSimulcastDestination(input||{});
+      if(!check.ok)return json(request,env,{ok:false,error:check.error},400);
+      if(!/^[A-Za-z0-9_\-.=?&~:%+]{4,256}$/.test(check.streamKey))return json(request,env,{ok:false,error:'invalid_stream_key'},400);
+      const result=await relay.addDestination(tenant,{platform:check.preset,label:check.label,url:check.url,host:check.host,streamKey:check.streamKey,keyHint:check.keyHint});
+      if(result.ok)await log('cloud-relay.destination.save',{platform:check.preset,host:check.host});
+      return done(result,201);
+    }
+    const match=path.match(/^\/api\/realtime\/cloud-relay\/destinations\/(cloud_[a-f0-9]{16,40})$/);
+    if(match&&method==='POST'){const enabled=input?.enabled!==false,result=await relay.toggleDestination(tenant,match[1],enabled);if(result.ok)await log('cloud-relay.destination.toggle',{id:match[1],enabled});return done(result)}
+    if(match&&method==='DELETE'){const result=await relay.removeDestination(tenant,match[1]);if(result.ok)await log('cloud-relay.destination.delete',{id:match[1]});return done(result)}
+    if(path==='/api/realtime/cloud-relay/ticket'&&method==='POST'){
+      const result=await relay.issueTicket(tenant);if(!result.ok)return done(result);
+      await log('cloud-relay.start',{});
+      return json(request,env,{ok:true,ingestUrl:`wss://ekodi.kr${LIVE_RELAY_INGEST_PATH}?tenant=${encodeURIComponent(tenant)}&ticket=${result.ticket}`});
+    }
+    if(path==='/api/realtime/cloud-relay/stop'&&method==='POST'){await relay.stop(tenant);await log('cloud-relay.stop',{});return json(request,env,{ok:true})}
+  }catch(error){console.error('cloud relay call failed',String(error?.message||'').slice(0,120));return json(request,env,{ok:false,error:'cloud_relay_not_ready'},503)}
+  return json(request,env,{ok:false,error:'relay_endpoint_not_found'},404);
 }
 
 const RELAY_ONLINE_MS=3*60*1000;

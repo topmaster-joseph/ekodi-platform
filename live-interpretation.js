@@ -25,7 +25,7 @@ async function api(path,{method='GET',payload}={}){
   return data;
 }
 const q=`tenant=${encodeURIComponent(tenant)}`;
-const ERR={authentication_required:'로그인 세션이 만료됐습니다. 다시 로그인해 주세요.',tenant_host_permission_required:'이 사이트의 방송 관리자 권한이 필요합니다.',stream_not_configured:'동시송출 엔진(Cloudflare Stream)이 아직 켜지지 않았습니다.',invalid_stream_key:'스트림 키를 다시 확인해 주세요.',ingest_host_not_allowed_for_platform:'선택한 플랫폼의 송출 주소가 아닙니다.',ingest_url_must_be_rtmp:'송출 주소는 rtmp:// 또는 rtmps:// 로 시작해야 합니다.',ingest_url_must_be_rtmps:'이 채널은 rtmps:// 주소만 사용할 수 있습니다.',target_language_required:'통역할 언어를 하나 이상 고르세요.',caption_session_ended:'통역 자막이 종료되었습니다.',speech_recognition_unavailable:'서버 음성 인식을 쓸 수 없습니다. 직접 입력하세요.',caption_audio_invalid:'음성 조각이 너무 깁니다. 잠시 뒤 다시 시도하세요.',stream_input_not_created:'먼저 송출 주소를 만드세요.',simulcast_destination_limit:'동시송출 채널은 최대 10개입니다.',relay_device_not_bound:'먼저 송출 PC를 지정하세요.',relay_binding_super_admin_required:'송출 PC 지정은 에코디 플랫폼 소유자 계정만 할 수 있습니다.',relay_device_not_found:'송출 PC를 찾을 수 없습니다.'};
+const ERR={cloud_relay_not_ready:'중계장치가 잠시 응답하지 않습니다. 에코디 방송은 정상입니다.',relay_no_enabled_destination:'켜 둔 외부 채널이 없습니다.',authentication_required:'로그인 세션이 만료됐습니다. 다시 로그인해 주세요.',tenant_host_permission_required:'이 사이트의 방송 관리자 권한이 필요합니다.',stream_not_configured:'동시송출 엔진(Cloudflare Stream)이 아직 켜지지 않았습니다.',invalid_stream_key:'스트림 키를 다시 확인해 주세요.',ingest_host_not_allowed_for_platform:'선택한 플랫폼의 송출 주소가 아닙니다.',ingest_url_must_be_rtmp:'송출 주소는 rtmp:// 또는 rtmps:// 로 시작해야 합니다.',ingest_url_must_be_rtmps:'이 채널은 rtmps:// 주소만 사용할 수 있습니다.',target_language_required:'통역할 언어를 하나 이상 고르세요.',caption_session_ended:'통역 자막이 종료되었습니다.',speech_recognition_unavailable:'서버 음성 인식을 쓸 수 없습니다. 직접 입력하세요.',caption_audio_invalid:'음성 조각이 너무 깁니다. 잠시 뒤 다시 시도하세요.',stream_input_not_created:'먼저 송출 주소를 만드세요.',simulcast_destination_limit:'동시송출 채널은 최대 10개입니다.',relay_device_not_bound:'먼저 송출 PC를 지정하세요.',relay_binding_super_admin_required:'송출 PC 지정은 에코디 플랫폼 소유자 계정만 할 수 있습니다.',relay_device_not_found:'송출 PC를 찾을 수 없습니다.'};
 const say=error=>ERR[error?.message]||ERR[error?.data?.error]||'처리하지 못했습니다. 잠시 뒤 다시 시도하세요.';
 
 /* ---------------- viewer captions ---------------- */
@@ -211,7 +211,7 @@ function setupSimulcast(){
   // 플랫폼 큰 버튼 하나 → ① 그 플랫폼의 라이브 관리 화면 열기 ② 스트림 키 복사 ③ 붙여넣고 저장. 서버 주소는 자동(필요한 곳만 입력).
   const GUIDE={
     youtube:{icon:'▶',steps:['아래 「YouTube 라이브 관리 열기」를 누릅니다.','「스트림 키」 옆 복사 버튼을 누릅니다.','돌아와서 「붙여넣기」 → 「저장」을 누릅니다.']},
-    facebook:{icon:'f',steps:['컴퓨터에서 「Facebook 라이브 관리 열기」를 누릅니다. 휴대폰에서는 바로 방송하는 화면이 열려 키가 보이지 않습니다.','「스트리밍 소프트웨어」를 고르고 스트림 키를 복사합니다.','컴퓨터의 이 화면으로 돌아와 「붙여넣기」 → 「저장」을 누릅니다.']},
+    facebook:{icon:'f',steps:['컴퓨터에서 「Facebook 라이브 관리 열기」를 누릅니다. 휴대폰에서는 바로 방송하는 화면이 열려 키가 보이지 않습니다.','게시할 페이지를 고르고 「스트리밍 소프트웨어」를 선택합니다.','고급 설정에서 「영구 스트림 키」를 켜고 스트림 키를 복사합니다. 켜 두면 다음 방송에도 같은 키를 씁니다.','컴퓨터의 이 화면으로 돌아와 「붙여넣기」 → 「저장」을 누릅니다.','방송하는 날에는 이 화면에서 방송을 시작한 뒤, Facebook 화면에서도 「라이브 방송하기」를 한 번 더 눌러야 공개됩니다.']},
     instagram:{icon:'◎',steps:['컴퓨터에서 「Instagram 라이브 관리 열기」를 누릅니다(프로페셔널 계정).','「스트림 URL」과 「스트림 키」를 하나씩 복사합니다.','돌아와서 두 칸에 붙여넣고 「저장」을 누릅니다. 인스타그램 키는 방송마다 새로 받습니다.']},
   };
   const channelForm=(platforms,onAdded,enabled=true)=>{
@@ -296,8 +296,88 @@ function setupSimulcast(){
     nodes.push(list,channelForm(r.platforms||[],addRelay,true),el('div',{class:'live-console-actions'},[armed?act('모든 채널 한 번에 끄기','/relay/disarm'):act('모든 채널 한 번에 켜기','/relay/arm','primary'),act('상태 확인','/relay/status')]),obs);
     content.replaceChildren(...nodes);
   }
+  /* EKODI-LIVE-RELAY-CLOUD-001: 이 브라우저가 방송 화면을 에코디 중계장치로 보내고, 중계장치가 켜 둔 채널로 함께 내보낸다. */
+  const STATE={live:'송출 중',connecting:'연결 중',retrying:'다시 연결 중',stalled:'신호 끊김',ended:'종료',idle:'대기'};
+  const sender={stream:null,recorder:null,ws:null,on:false,tries:0,timer:0,outputs:[],message:''};
+  const relayMime=()=>['video/webm;codecs=h264,opus','video/webm;codecs=avc1.42E01F,opus','video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/mp4;codecs=avc1.42E01F,opus'].find(t=>globalThis.MediaRecorder?.isTypeSupported?.(t))||'';
+  let cloud=null;
+  const errorHint=o=>/refused|timed? ?out|resolve/i.test(o.error||'')?'채널에 연결하지 못했습니다':'스트림 키가 맞는지, 채널에서 라이브를 쓸 수 있는지 확인하세요';
+  function relayBanner(){
+    const on=(cloud?.destinations||[]).filter(d=>d.enabled);
+    if(!on.length)return ['off','○ 켜 둔 외부 채널이 없습니다. 아래에서 채널을 연결하세요.'];
+    if(!sender.on)return ['wait',`◐ 준비됨 — 「방송 시작」을 누르면 ${on.map(d=>d.label).join('·')}(으)로 함께 나갑니다.`];
+    if(sender.message)return ['bad','⚠ '+sender.message];
+    const live=sender.outputs.filter(o=>o.state==='live').length,bad=sender.outputs.find(o=>['retrying','stalled'].includes(o.state));
+    if(bad){const d=on.find(x=>x.id===bad.id);return ['bad',`⚠ ${d?.label||'외부 채널'}: 다시 연결 중 — ${errorHint(bad)}`]}
+    return live&&live===sender.outputs.length?['ok',`● 지금 ${on.map(d=>d.label).join('·')}(으)로 함께 나가고 있습니다.`]:['wait','◐ 외부 채널에 연결하고 있습니다. 처음에는 30초쯤 걸립니다.'];
+  }
+  function paintRelay(){
+    const node=content.querySelector('.live-simulcast-banner');if(!node||!cloud)return;
+    const [tone,text]=relayBanner();node.className=`live-simulcast-banner live-simulcast-banner--${tone}`;if(node.textContent!==text)node.textContent=text;
+    for(const small of content.querySelectorAll('[data-relay-state]')){const o=sender.outputs.find(x=>x.id===small.dataset.relayState);small.textContent=sender.on&&o?STATE[o.state]||o.state:''}
+  }
+  function stopSender(){
+    sender.on=false;clearTimeout(sender.timer);sender.outputs=[];sender.message='';
+    const {recorder,ws}=sender;sender.recorder=sender.ws=null;
+    try{if(recorder&&recorder.state!=='inactive')recorder.stop()}catch{}
+    setTimeout(()=>{try{ws?.close(1000)}catch{}},800);paintRelay();
+  }
+  async function connectSender(){
+    clearTimeout(sender.timer);if(!sender.on)return;
+    const retry=text=>{if(!sender.on)return;sender.message=text;paintRelay();clearTimeout(sender.timer);sender.timer=setTimeout(connectSender,Math.min(15000,1500*2**Math.min(sender.tries++,4)))};
+    let ticket;
+    try{ticket=await api('/cloud-relay/ticket',{method:'POST',payload:{tenant}})}
+    catch(error){if(error.message==='relay_no_enabled_destination'){sender.on=false;paintRelay();return}retry('중계장치에 연결하지 못해 다시 시도합니다. 에코디 방송은 계속됩니다.');return}
+    if(!sender.on)return;
+    const ws=new WebSocket(ticket.ingestUrl);sender.ws=ws;
+    const lost=()=>{if(sender.ws!==ws)return;sender.ws=null;const r=sender.recorder;sender.recorder=null;try{if(r&&r.state!=='inactive')r.stop()}catch{}retry('중계 연결이 끊겨 다시 연결합니다. 에코디 방송은 계속됩니다.')};
+    ws.onclose=lost;ws.onerror=()=>{try{ws.close()}catch{}};
+    ws.onmessage=event=>{let m;try{m=JSON.parse(event.data)}catch{return}if(m.type!=='status'||sender.ws!==ws)return;sender.outputs=m.outputs||[];if(m.receiving){sender.tries=0;sender.message=''}paintRelay()};
+    ws.onopen=()=>{
+      if(!sender.on||sender.ws!==ws){ws.close();return}
+      sender.message='';
+      const recorder=new MediaRecorder(sender.stream,{mimeType:relayMime(),videoBitsPerSecond:3000000,audioBitsPerSecond:128000,videoKeyFrameIntervalDuration:2000});sender.recorder=recorder;
+      let chain=Promise.resolve();
+      recorder.ondataavailable=event=>{if(!event.data?.size)return;chain=chain.then(async()=>{const bytes=await event.data.arrayBuffer();if(ws.readyState!==1)return;
+        // 인터넷이 느려 밀리면 묵은 신호를 버리고 지금 화면부터 다시 보낸다.
+        if(ws.bufferedAmount>8*1024*1024){ws.close();return}
+        ws.send(bytes)}).catch(()=>{})};
+      recorder.onerror=()=>{try{ws.close()}catch{}};
+      recorder.start(500);paintRelay();
+    };
+  }
+  async function startSender(stream){
+    if(!stream||sender.on)return;
+    try{cloud=await api(`/cloud-relay?${q}`)}catch{return}
+    if(!cloud.destinations?.some(d=>d.enabled))return;
+    sender.stream=stream;sender.on=true;sender.tries=0;
+    if(!relayMime()){sender.message='이 브라우저는 외부 동시송출을 지원하지 않습니다. PC의 Chrome 또는 Edge로 방송해 주세요.';paintRelay();return}
+    void connectSender();
+  }
+  // 방송 중에 채널을 켜고 끄면 곧바로 새 목록으로 다시 연결한다.
+  async function relayChanged(){window.dispatchEvent(new CustomEvent('ekodi:live:relay-changed'));const stream=liveStream;if(stream){const had=sender.on;if(had){stopSender();await new Promise(r=>setTimeout(r,1000))}await startSender(stream)}await load()}
+  let liveStream=null;
+  window.addEventListener('ekodi:live:room-live',event=>{liveStream=event.detail?.stream||null;void startSender(liveStream)});
+  window.addEventListener('ekodi:live:room-ended',()=>{liveStream=null;stopSender()});
+  function renderCloud(){
+    const [tone,text]=relayBanner();status.textContent='';
+    const list=el('div',{class:'destination-options'});
+    for(const d of cloud.destinations){
+      const toggle=el('input',{type:'checkbox',checked:d.enabled,onchange:async e=>{e.target.disabled=true;try{await api(`/cloud-relay/destinations/${encodeURIComponent(d.id)}`,{method:'POST',payload:{tenant,enabled:e.target.checked}});await relayChanged()}catch(error){e.target.checked=!e.target.checked;e.target.disabled=false;status.textContent=say(error)}}});
+      list.append(el('div',{class:'live-simulcast-row'},[el('label',{},[toggle,el('b',{text:d.label}),el('small',{text:`키 ${d.keyHint}`}),el('small',{'data-relay-state':d.id})]),el('button',{type:'button',text:'삭제',onclick:async()=>{if(!confirm(`${d.label} 채널을 삭제할까요?`))return;try{await api(`/cloud-relay/destinations/${encodeURIComponent(d.id)}?${q}`,{method:'DELETE'});await relayChanged()}catch(error){status.textContent=say(error)}}})]));
+    }
+    if(!cloud.destinations.length)list.append(el('small',{text:'아직 연결된 채널이 없습니다.'}));
+    const add=channelForm(cloud.platforms||[],async payload=>{await api('/cloud-relay/destinations',{method:'POST',payload:{tenant,...payload}});await relayChanged()},true);
+    content.replaceChildren(banner(tone,text),el('p',{class:'live-addon-note',text:'스트림 키를 한 번 등록하면, 「방송 시작」을 누를 때 켜 둔 채널로 함께 나갑니다. PC의 Chrome 또는 Edge를 쓰세요.'}),list,add);
+    paintRelay();
+  }
   async function load(retried=false){
     status.textContent='확인 중';
+    try{cloud=await api(`/cloud-relay?${q}`);renderCloud();return}
+    catch(error){
+      if(!retried&&error?.status===401){await new Promise(r=>setTimeout(r,1200));try{await window.EKODI_LIVE_AUTH?.()}catch{}return load(true)}
+      if(error?.status===401||error?.status===403){fail(error);return}
+    }
     let data;
     try{data=await api(`/simulcast?${q}`)}catch(error){
       // The panel can open before the login handoff finishes; refresh once and retry before showing re-login.
