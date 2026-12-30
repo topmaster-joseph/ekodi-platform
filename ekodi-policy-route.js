@@ -72,16 +72,16 @@ export function projectCabinet(raw={}){
 export const POLICY_TOPICS=Object.freeze([
  ['sme','중소기업·소상공인',['소상공인','중소','벤처','창업','모태펀드','전통시장','상권','중견기업']],
  ['digital','과학기술·AI·디지털',['인공지능','AI','디지털','정보통신','데이터','소프트웨어','반도체','과학기술','연구개발','우주','전파','방송통신','클라우드']],
- ['energy','에너지·환경·기후',['전기사업','에너지','원자력','탄소','기후','환경','폐기물','대기','수질','재생']],
+ ['energy','에너지·환경·기후',['전기사업','에너지','원자력','탄소','기후','환경','폐기물','대기','수질','재생','태양광','자원안보','공기질','요금제']],
  ['fiscal','재정·조세·조달',['예산','기금','세법','조세','국세','지방세','관세','재정','국가를 당사자로 하는 계약','지방자치단체를 당사자로 하는 계약','조달','부담금']],
  ['land','국토·교통·해양',['국토','도시','주택','건축','토지','교통','도로','철도','항공','공항','선박','항만','해운','항로','해양','입항','물류','자동차','공간정보','택시','운송','도로명']],
  ['agri','농림·수산·지역',['농지','농업','농촌','농어','산림','어업','수산','축산','지방자치','지역','균형발전','인구감소']],
- ['welfare','복지·보건',['복지','보건','의료','건강','국민연금','장애','아동','노인','그냥드림','감염','식품','약사','돌봄','기초생활','저출산','보육','영유아']],
+ ['welfare','복지·보건',['복지','보건','의료','건강','국민연금','장애','아동','노인','그냥드림','감염','식품','약사','돌봄','기초생활','저출산','보육','영유아','어린이','식생활','혜택']],
  ['edu_labor','교육·노동·청년',['교육','학교','대학','고용','노동','근로','청년','직업','산업안전']],
- ['justice','법무·안전·행정',['법무','촉법','형사','범죄','경찰','소방','재난','안전','공무원','행정','개인정보','정부조직','선거','민원','감사','재해']],
- ['foreign','외교·국방·보훈',['외교','조약','협정','국방','국군','군인','병역','파견','통일','재외','방위','보훈','유공자']],
+ ['justice','법무·안전·행정',['법무','촉법','형사','범죄','경찰','소방','재난','안전','공무원','행정','개인정보','정부조직','선거','민원','감사','재해','영예수여','기념일']],
+ ['foreign','외교·국방·보훈',['외교','조약','협정','국방','국군','군인','병역','파견','통일','재외','방위','보훈','유공자','정상회의','G20','APEC','아세안','순방']],
  ['culture','문화·관광·체육',['문화','관광','체육','예술','콘텐츠','저작권','국가유산','문화재','미디어']],
- ['economy','경제·산업·금융',['산업','기업','무역','통상','수출','공정거래','금융','자본시장','보험','바이오','특허','소비자','상법','판매','유통']]
+ ['economy','경제·산업·금융',['산업','기업','무역','통상','수출','공정거래','금융','자본시장','보험','바이오','특허','소비자','상법','판매','유통','경제정책','민생','경제자유구역']]
 ].map(([id,label,keywords])=>Object.freeze({id,label,keywords:Object.freeze(keywords)})));
 export const TOPIC_UNKNOWN=Object.freeze({id:'etc',label:'기타·확인필요'});
 const TOPIC_LABEL=Object.fromEntries([...POLICY_TOPICS,TOPIC_UNKNOWN].map(t=>[t.id,t.label]));
@@ -97,11 +97,20 @@ export function projectContents(details=[]){
   if(!d||!d.ok)continue;const sourceUrl=cabinetLink(d.url);if(!sourceUrl)continue;
   const date=/^\d{4}-\d{2}-\d{2}$/.test(d.date||'')?d.date:null;const round=String(d.title||'').replace(/\s*브리핑$/,'');
   const base={round,publishedDate:date,sourceUrl,collectedAt:Number.isFinite(Date.parse(d.fetchedAt||''))?d.fetchedAt:null,verification:'official_source_auto',actualImplementationVerified:false};
-  const fromSummary=[];const seg=(/또한,?([^。]*?)에\s*대한\s*부처보고/.exec(String(d.summary||''))||[])[1]||'';for(const m of seg.matchAll(/△\s*([^△]+?)\(([^()]{1,20})\)/g))fromSummary.push({title:m[1].replace(/[,\s]+$/,'').trim(),ministry:m[2].trim()});
+  const fromSummary=[];const seg=(/또한,?([^。]*?)에\s*대한\s*부처보고/.exec(String(d.summary||''))||[])[1]||'';for(const m of seg.matchAll(/△\s*([^△]+)\(([^()]{1,20})\)/g))fromSummary.push({title:m[1].replace(/[,\s]+$/,'').trim(),ministry:m[2].trim()});
   for(const r of [...fromSummary,...(Array.isArray(d.reports)?d.reports:[])]){const title=String(r?.title||'').trim().slice(0,160);if(!title||seen.has(title))continue;seen.add(title);out.push({...base,title,ministry:String(r.ministry||'').slice(0,20)||null,kind:'부처보고',stage:'meeting_briefing',stageLabel:'국무회의 부처보고',topic:classifyTopic(title),lawSearchUrl:null})}
   for(const raw of Array.isArray(d.agenda)?d.agenda:[]){const title=String(raw||'').trim().slice(0,160);if(!title||seen.has(title))continue;seen.add(title);const kind=agendaKind(title);const legal=/법률|령안|규칙안|공포안/.test(kind+title);out.push({...base,title:title.replace(/\s*\u2024\s*/g,' · '),ministry:null,kind,stage:'meeting_briefing',stageLabel:'국무회의 심의·의결',topic:classifyTopic(title),lawSearchUrl:legal?lawSearch(title):null,lawName:legal?lawName(title):null})}
  }
  return out;
+}
+// Stored snapshots/caches keep the rules of the day they were built; re-apply today's classification on read and repair
+// report rows where an older parser took the "(안)" suffix for the ministry (dropping the duplicate when the full title exists).
+export function reviseContents(items=[]){
+ const titles=new Set(items.map(it=>it&&it.title));
+ return items.filter(it=>it&&!(it.kind==='부처보고'&&it.ministry==='안'&&titles.has(it.title+'(안)'))).map(it=>{
+  const fixed=it.kind==='부처보고'&&it.ministry==='안'?{...it,title:it.title+'(안)',ministry:null}:it;
+  return {...fixed,topic:classifyTopic(fixed.title)};
+ });
 }
 export function topicCounts(items){const c={};for(const it of items)c[it.topic]=(c[it.topic]||0)+1;return [...POLICY_TOPICS,TOPIC_UNKNOWN].filter(t=>c[t.id]).map(t=>({id:t.id,label:t.label,count:c[t.id]}))}
 export const POLICY_TABS=Object.freeze([['overview','종합 대시보드'],['contents','정책 내용'],['government','대통령·정부'],['legislation','국회·법령'],['national','국가정책'],['local','지역정책'],['international','국제정책'],['research','정책연구'],['studio','정책제안 스튜디오'],['support','지원사업'],['action','정책실행'],['evaluation','정책평가'],['internal','에코디정책'],['my','마이페이지']].map(([id,label])=>Object.freeze({id,label})));
@@ -207,7 +216,8 @@ export async function readContentsSnapshot(env={},now=Date.now()){
  snapshotMemo={at:now,value};return value;
 }
 function edgeCache(){try{return globalThis.caches?.default||null}catch{return null}}
-export async function loadContentsCached(raw,{ctx,env,loadItem=loadCabinetItem,cache=edgeCache(),now=()=>Date.now(),budgetMs,snapshot}={}){
+export async function loadContentsCached(raw,opts={}){const r=await loadContentsCachedRaw(raw,opts);return Array.isArray(r?.items)?{...r,items:reviseContents(r.items)}:r}
+async function loadContentsCachedRaw(raw,{ctx,env,loadItem=loadCabinetItem,cache=edgeCache(),now=()=>Date.now(),budgetMs,snapshot}={}){
  const ids=roundIds(raw);
  const sched=snapshot===undefined?await readContentsSnapshot(env,now()):snapshot;
  // The scheduled snapshot wins whenever it covers the current rounds (or the list itself is unavailable).
