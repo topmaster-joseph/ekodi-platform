@@ -473,7 +473,9 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px
 #msg:not(:empty){background:#fff1c8;padding:10px;border-radius:10px;margin-bottom:14px}.msgbox{position:sticky;top:5px;z-index:2}
 .shops{max-height:300px;overflow:auto;border:1px solid #dbe5e0;border-radius:12px;margin:0 0 10px}.shops label{display:flex;gap:10px;align-items:center;min-height:48px;padding:7px 10px;border-bottom:1px solid #e8efec;cursor:pointer}.shops label:has(:checked){background:#efe6d3}.shops input{width:20px;min-height:20px;margin:0;flex:none}.agree{display:flex;align-items:flex-start;margin:6px 0 12px}.agree input{flex:none;margin:2px 8px 0 0}[hidden]{display:none!important}
 #qr img,#qr canvas{max-width:100%;height:auto;margin:auto}#qr{padding:16px;background:white}
-@media print{body{background:white}body>*:not(main),main>*:not(.qrbox):not(#sheet),.qrbox>*:not(.print),#sheet .row{display:none!important}.qrbox{border:0;text-align:center}.print h2{font-size:34px}.print p{font-size:20px}}
+.print .page{border:1px solid #d9e2dc;border-radius:12px;padding:16px;margin:10px 0;background:#fff;text-align:center}.print .kicker{color:#5d7a6b;font-size:13px;margin:0}.print .big{font-size:22px;margin:6px 0}.print .parts{font-size:14px;color:#355;margin:0 0 8px}.print .steps{text-align:left;margin:10px auto;max-width:520px}.print .fine{font-size:12px;color:#667}.print table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}.print td{border-top:1px solid #e3e9e5;padding:6px 4px;vertical-align:top;text-align:left!important}.print td:first-child{white-space:nowrap;width:24%;font-weight:700}.print .staff{text-align:left}
+@media print{@page{size:A4;margin:14mm}body{background:white}body>*:not(main),main>*:not(.qrbox):not(#sheet),.qrbox>*:not(.print),#sheet .row{display:none!important}.qrbox{border:0;text-align:center}.qrbox:not([open])>.print{display:block!important}
+.print .page{border:0;margin:0;padding:0;page-break-after:always;break-after:page}.print .page:last-child{page-break-after:auto;break-after:auto}.print h2{font-size:34px;margin:8px 0}.print .big{font-size:30px}.print .parts{font-size:18px}.print .steps{font-size:19px;line-height:1.7;max-width:150mm}.print .staff .steps{font-size:16px}.print table{font-size:15px}.print .fine{font-size:13px}#qr{margin:8mm auto}}
 .ekodi-user-ui-footer{border-top:1px solid #ddd5c5;background:#143028;color:#f4f7f5;font-size:13px;line-height:1.7}.ekodi-user-ui-footer__inner{width:min(1120px,calc(100% - 32px));margin:auto;padding:28px 0 30px;display:grid;justify-items:center;gap:14px;text-align:center}.ekodi-user-ui-footer__copy{display:grid;gap:6px}.ekodi-user-ui-footer__brand{font-size:14px;letter-spacing:.12em}.ekodi-user-ui-footer__business,.ekodi-user-ui-footer__address,.ekodi-user-ui-footer__links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px}.ekodi-user-ui-footer a{color:#fff;font-weight:700;text-decoration:none}.ekodi-user-ui-footer__links a{min-height:44px;display:inline-flex;align-items:center}.ekodi-user-ui-footer__copyright,.ekodi-user-ui-footer__scope{color:#dbe5df}
 @media(max-width:760px){main,main.wide,#hero,#nav,.msgbox{width:calc(100% - 24px)}#hero{margin-top:12px}#hero .cg-hero{min-height:240px}#hero .cg-hero__go{display:none}#nav{margin-top:12px;margin-bottom:14px}#nav button{flex:1;padding:0 2px}.offers,.pics{grid-template-columns:minmax(0,1fr)}.empty{grid-template-columns:minmax(0,1fr);gap:0}.empty img{min-height:0;height:170px}.empty>div{padding:18px}.empty .go{display:flex}article,details{padding:16px}}
 </style></head><body>${cheonggyeHeader('pass', '/cgma/my/pass', { origin: MAIN })}
@@ -562,6 +564,21 @@ const clientScript = String.raw`(function client(){
       '<small>지금까지 우리 매장 부담 적립 '+digits(st.given||0)+'</small>'+
       '<p><small>이번 달 우리 매장에서 쓰인 적립금 '+digits(st.month_used||0)+' / 한도 '+digits(p.storeUseCap)+'</small></p>'+(st.cgma_used?'<p><small>손님이 우리 매장에서 쓴 상인회 적립금 누계 <b>'+digits(st.cgma_used)+'</b> — 상인회가 정산해 드립니다.</small></p>':''));
   }
+  // 2026-12-31: 가게가 정한 비율이 찍힌 계산대 QR 안내문(손님용) + 직원용 간편 매뉴얼. A4 두 쪽으로 인쇄.
+  function counterSheet(me){
+    const p=data.points,st=p&&p.stores.find(x=>x.id===me.id),on=p&&p.enabled;
+    const joined=st&&Number(st.bp)>0,extra=st?Number(st.extra)||0:0,base=joined?p.storeDefaultBp+p.cgmaBp:0,total=base+extra;
+    const head=on&&total?'결제 금액의 <b>'+pct(total)+'</b> 적립':'카메라로 찍고 할인받으세요';
+    const parts=on&&total?[joined?'우리 가게 '+pct(p.storeDefaultBp):'',joined?'청계면상인회 '+pct(p.cgmaBp):'',extra?'우리 가게 추가 '+pct(extra):''].filter(Boolean).join(' + '):'';
+    const guest='<div class="page guest"><p class="kicker">청계패스 · 청계면상인회</p><h2>'+esc(me.name)+'</h2><p class="big">'+head+'</p>'+(parts?'<p class="parts">'+parts+'</p>':'')+'<div id="qr"></div>'+
+      '<ol class="steps"><li>휴대폰 카메라로 QR을 찍어요</li><li>쿠폰을 고르거나 「쿠폰 없이 적립만 하기」에 금액을 넣어요</li><li>나온 화면을 직원에게 보여 주고 평소처럼 결제해요</li><li>직원이 확인하면 적립금이 바로 쌓여요</li></ol>'+
+      (on?'<p class="fine">적립금은 1년 동안 결제액의 '+p.useCap+'%까지 쓸 수 있어요. 상인회 적립금은 모든 정회원 가게에서, 가게 적립금은 이 가게에서 써요. 현금으로 바꿀 수 없어요.</p>':'')+'</div>';
+    const staff='<div class="page staff"><p class="kicker">'+esc(me.name)+' · 직원용 간편 매뉴얼</p><h2>청계패스 수납 확인</h2>'+
+      '<ol class="steps"><li>손님 휴대폰 화면의 <b>확인번호 4자리</b>와 <b>낼 금액</b>을 봅니다.</li><li>평소처럼 결제를 받습니다(카드·현금·계좌이체·지역상품권).</li><li>청계패스 「매장」 화면에서 같은 번호를 찾아 <b>「수납 확인」</b>을 누릅니다.</li><li><b>카드 결제</b>는 단말기 영수증의 <b>승인번호 끝 4자리</b>를 적습니다.</li><li>금액이 다르면 「금액이 달라요」를 누르고 손님과 다시 확인합니다.</li></ol>'+
+      '<table><tr><td>적립 비율</td><td>'+(on&&total?parts+' = <b>'+pct(total)+'</b>':on?'참여하지 않음':'상인회가 적립을 켜면 시작')+'</td></tr><tr><td>적립금 사용</td><td>손님 화면에 「적립금」이 빠진 금액만 받습니다'+(on?' · 이 가게 월 사용 한도 '+digits(p.storeUseCap):'')+'</td></tr><tr><td>환불</td><td>「매장」 화면에서 해당 거래 「환불」 — 적립과 사용이 자동으로 되돌아갑니다</td></tr><tr><td>정산</td><td>손님이 쓴 상인회 적립금은 상인회가 가게에 정산합니다</td></tr><tr><td>문의</td><td>청계면상인회 · 010-3501-8542</td></tr></table>'+
+      '<p class="fine">비율을 바꾸면 이 안내문을 다시 인쇄해 주세요. 인쇄일 '+new Date().toLocaleDateString('ko-KR')+'</p></div>';
+    return '<details class="qrbox"><summary>계산대 QR · 안내문 인쇄</summary><p><small>위 「손님 적립 참여」에서 정한 비율이 안내문에 그대로 찍힙니다. A4 두 쪽(손님용 안내문, 직원용 매뉴얼)으로 인쇄됩니다.</small></p><div class="print">'+guest+staff+'</div><div class="row">'+button('인쇄','print','','primary')+'<a id="link">손님 화면 보기</a></div></details>';
+  }
   function pointsManageCard(){
     const p=data.points;if(!p||!data.manager)return '';
     const led=(p.ledger||[]).map(x=>'<tr><td>'+esc(x.month)+' '+esc(x.name)+' <small>'+x.n+'건</small></td><td>'+digits(x.store_part)+'</td><td>'+digits(x.cgma_part)+'</td><td><b>'+digits(x.cgma_used||0)+'</b></td></tr>').join('');
@@ -634,7 +651,7 @@ const clientScript = String.raw`(function client(){
       if(due.length||bills.length)out+='<h2>받을 지원금</h2>'+(due.length?card(due.map(o=>'<div class="offer"><div>'+esc(o.payer)+'<br><small>'+esc(o.title)+' · '+o.count+'건 · 정산서 만들기 전</small></div><b>'+digits(o.amount)+'</b></div>').join('')):'')+bills.map(t=>bill(t,false)).join('');
     }
       if(live){
-        out+='<details class="qrbox"><summary>계산대 QR</summary><div class="print"><h2>'+esc(me.name)+'</h2><p>카메라로 찍고 할인받으세요</p><div id="qr"></div><p>청계패스 · 청계면상인회</p></div><div class="row">'+button('인쇄','print','','primary')+'<a id="link">손님 화면 보기</a></div></details>';
+        out+=counterSheet(me);
         out+='<details'+(running.length?'':' open')+'><summary>쿠폰 발행</summary>'+publishForm()+'</details>';
       }
       if(cp.length)out+='<details><summary>내 쿠폰 '+running.length+'개 진행 중</summary>'+running.map(o=>'<div class="offer"><div>'+esc(o.title)+'<br><small>'+digits(o.minimum)+' 이상 '+digits(o.discount)+' · '+o.taken+'/'+o.stock+'매 · '+day(o.expires)+'까지</small></div>'+button('그만하기','stop',o.id)+'</div><p></p>').join('')+
@@ -789,7 +806,7 @@ const clientScript = String.raw`(function client(){
     }
     if(tab==='관리'){main.innerHTML=data.manager||data.funds.length?manageView():card('권한이 없습니다.');if($('share'))share();return}
     main.innerHTML=storeView();if(data.member)loadShops();
-    if($('qr')){const url=location.origin+(location.hostname==='cgma.or.kr'?'/pass':'/cgma/my/pass')+'?store='+own;$('link').href=url;if(window.QRCode)new window.QRCode($('qr'),{text:url,width:224,height:224})}
+    if($('qr')){const url=location.origin+(location.hostname==='cgma.or.kr'?'/pass':'/cgma/my/pass')+'?store='+own;$('link').href=url;if(window.QRCode)new window.QRCode($('qr'),{text:url,width:256,height:256})}
   }
   async function run(action,fields={},quiet=false){
     if(busy)return;
