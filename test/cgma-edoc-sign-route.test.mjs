@@ -55,9 +55,11 @@ test('page has no inline script, keeps the token in the fragment and uses only t
   // 본인 확인 로그인(2026-12-30): 서명 토큰은 로그인하고 돌아올 때까지만 이 탭(sessionStorage)에 두고 바로 지운다.
   // localStorage에는 에코디 공통 로그인 세션만 있고 서명 토큰은 남지 않는다. 바깥 연결은 중앙 인증 하나뿐이다.
   assert.doesNotMatch(js,/document\.cookie/);
+  // 로그인하면 지금 화면으로 돌아온다. 돌아올 주소에는 서명 토큰을 넣지 않는다.
+  assert.match(js,/'\/auth\/\?direct=1&return_to='\+encodeURIComponent\(location\.origin\+location\.pathname\)/);
   assert.deepEqual([...js.matchAll(/localStorage\.(?:get|set|remove)Item\((\w+)/g)].map(m=>m[1]).filter(k=>k!=='SESSION_KEY'),[]);
   assert.deepEqual([...js.matchAll(/sessionStorage\.(\w+)\((\w+)/g)].map(m=>m[1]+':'+m[2]),['setItem:RETURN_KEY','getItem:RETURN_KEY','removeItem:RETURN_KEY']);
-  assert.deepEqual([...new Set(js.match(/https?:\/\/[^\/'"]+/g))].sort(),['http://www.w3.org','https://ekodi.kr','https://renzehysxirjilvdxacv.supabase.co']);
+  assert.deepEqual([...new Set(js.match(/https?:\/\/[^\/'"]+/g))].sort(),['http://www.w3.org','https://renzehysxirjilvdxacv.supabase.co']);
 });
 test('router delegates the signing page before publication guards, and build ships it',()=>{
   const router=read('platform-router-entry-worker.js');
