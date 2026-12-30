@@ -6,8 +6,8 @@ select jsonb_build_object(
   'member_rpcs_not_anon',not has_function_privilege('anon','public.mission_trip_apply(text,jsonb,boolean,text)','execute') and not has_function_privilege('anon','public.mission_trip_admin_state(text,text)','execute'),
   'member_rpcs_authenticated',has_function_privilege('authenticated','public.mission_trip_apply(text,jsonb,boolean,text)','execute'),
   'travel_cohosts',(select rowsecurity from pg_tables where schemaname='public' and tablename='mission_trip_cohosts') and has_function_privilege('anon','public.travel_public_list(text)','execute') and not has_function_privilege('anon','public.mission_trip_admin_set_cohost(text,text,boolean,text,text)','execute'),
-  -- Org codes map to workspace tenants (church tenant slug is ekodi-church); the Fukuoka seed is co-hosted by the church.
-  'travel_church_cohost',exists(select 1 from public.mission_trip_cohosts c join public.activities a on a.id=c.activity_id join public.tenants t on t.id=c.tenant_id where a.metadata->>'trip_slug'='2027-fukuoka' and t.slug in ('ekodi-church','ekodichurch')),
+  -- Org codes map to workspace tenants (church tenant slug is ekodi-church). Which orgs co-host is operator data, not checked here.
+  'travel_org_codes',to_regprocedure('public.travel_org_tenant(text)') is not null and to_regprocedure('public.travel_org_code(text)') is not null,
   'masked_applicants',has_function_privilege('anon','public.activity_public_applicants(text,text)','execute') and not has_function_privilege('anon','public.activity_mask_phone(text)','execute'),
   'guest_apply_anon_only',has_function_privilege('anon','public.mission_trip_guest_apply(text,jsonb,text)','execute') and not has_function_privilege('authenticated','public.mission_trip_guest_apply(text,jsonb,text)','execute'),
   'seed_text_clean',not exists(select 1 from public.activities a where a.metadata->>'series_key'='mission-trip' and position(chr(65533) in (a.metadata->'plan')::text)>0),

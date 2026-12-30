@@ -18,7 +18,7 @@ export function travelTripUrl(trip){
 }
 
 export function travelSeedTrips(){
-  return Object.entries(MISSION_TRIP_SEEDS).map(([slug,p])=>({slug,host:'ekodimission',cohosts:[{org:'ekodichurch',role:'cohost'}],status:'published',
+  return Object.entries(MISSION_TRIP_SEEDS).map(([slug,p])=>({slug,host:'ekodimission',cohosts:[],status:'published',
     title:p.basic.title,theme:p.basic.theme,dateLabel:p.basic.dateLabel,startDate:p.basic.startDate,endDate:p.basic.endDate,city:p.basic.city,
     country:p.basic.country,scope:p.basic.scope,kind:'mission',stage:p.basic.stage,stageLabel:p.basic.stageLabel}));
 }

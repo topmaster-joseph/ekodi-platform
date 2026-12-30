@@ -61,10 +61,5 @@ end; $$;
 revoke all on function public.mission_trip_admin_set_cohost(text,text,boolean,text,text) from public,anon;
 grant execute on function public.mission_trip_admin_set_cohost(text,text,boolean,text,text) to authenticated;
 
--- 2027 Fukuoka is organised by EKODI Mission with EKODI Church (seed basic.organizer).
-insert into public.mission_trip_cohosts(activity_id,tenant_id,role)
-select a.id,c.id,'cohost' from public.activities a
-join public.tenants h on h.id=a.workspace_tenant_id and h.slug='ekodimission'
-join public.tenants c on c.slug='ekodichurch'
-where a.metadata->>'series_key'='mission-trip' and a.metadata->>'trip_slug'='2027-fukuoka'
-on conflict do nothing;
+-- Co-hosts are operator data. The former Fukuoka church seed was removed on 2026-12-30 (owner: EKODI Mission only)
+-- because this lane re-applies the file and would silently bring a released co-host back.
