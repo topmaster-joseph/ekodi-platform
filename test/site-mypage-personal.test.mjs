@@ -33,7 +33,7 @@ test('마이페이지 대상: 모든 사이트(새 사이트 기본 있음), 사
   for (const every of ['hub', 'homepage', 'promotion', 'cmpmyi', 'business-coop', 'community', 'local-commerce', 'delivery', 'notifications', 'sosik',
     'ai', 'modu-ai', 'bible', 'books', 'publishing', 'journal', 'author', 'edu', 'education', 'learn', 'research', 'life', 'work', 'office', 'energy',
     'insurance', 'invest', 'money', 'ekodipay', 'trade', 'business', 'management', 'support', 'messenger', 'mail', 'live', 'video', 'cloud', 'social',
-    'stats', 'trend', 'admission', 'history', 'policy', 'pillars', 'cabinet', 'proposal', 'print', 'mall', 'ekodimall', 'funding', 'experience', 'travel',
+    'stats', 'trend', 'admission', 'history', 'policy', 'pillars', 'constitution', 'cabinet', 'proposal', 'print', 'mall', 'ekodimall', 'funding', 'experience', 'travel',
     'volunteer', 'developer', 'qtin', 'gongbang']) assert.equal(siteHasMyPage(every), true, every);
   // 남은 제외는 사이트가 아닌 주소(통합 계정 화면·별칭·비공개)뿐.
   assert.deepEqual(Object.keys(SITE_MYPAGE_EXCLUDED).sort(), ['cgconnect', 'cheonggye', 'ekodibooks', 'marketing', 'media', 'meet', 'my', 'org', 'pay', 'shop', 'space', 'stores']);

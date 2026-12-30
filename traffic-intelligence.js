@@ -86,7 +86,9 @@ export const ROOT_PATH_SITE_IDS = Object.freeze({
   // 2026-12-26: 마을공동체(/village) — 바닥글 방문 통계가 계속 '준비 중'이었다.
   village:'village',
   // 2026-12-28: 에코디입시(/admission) — 지역 대학 입시 무료 길잡이.
-  admission:'admission'
+  admission:'admission',
+  // 2026-12-31: 에코디헌법(/constitution) — 쉬운 헌법과 사이트별 적용 현황.
+  constitution:'constitution'
 });
 const KNOWN_SITE_IDS = new Set(Object.values(ROOT_PATH_SITE_IDS));
 

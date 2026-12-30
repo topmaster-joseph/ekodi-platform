@@ -950,6 +950,17 @@
       "purpose": "지난 지 1시간이 넘은 에코디교회·에코디선교회 모임 자료 가운데 아직 비공개인 것을 공개",
       "reason": "최고관리자 지시(2026-12-27): 모든 모임·행사는 지난 지 1시간 뒤 모두 검토 완료로 공개. 토·일이 아닌 날의 모임과 늦게 올린 자료를 위해 한 시간에 한 번(데이터베이스 안에서만 실행, Cloudflare 요청 없음)",
       "decided": "2026-12-27"
+    },
+    {
+      "id": "gha:ekodi-constitution-ai.yml:27 22 * * *",
+      "platform": "GitHub Actions",
+      "source": ".github/workflows/ekodi-constitution-ai.yml",
+      "name": "EKODI Constitution AI",
+      "cron": "27 22 * * *",
+      "timezone": "UTC",
+      "purpose": "에코디헌법AI가 공개 사이트의 첫 화면을 헌법 조항으로 점검해 결과를 ekodi.kr/constitution에 싣고, 고칠 점은 사이트AI 수리작업으로 등록·해결 시 종료",
+      "reason": "목사님 지시(2026-12-31): 헌법을 보여 주는 데 그치지 않고 사이트별로 실제 적용되게 자율 운영. 07:27 KST는 사이트AI 점검(05:47·06:17) 뒤, 배포 시간대(09:17~) 앞이며 정각 혼잡을 피한 시각",
+      "decided": "2026-12-31"
     }
   ]
 }
