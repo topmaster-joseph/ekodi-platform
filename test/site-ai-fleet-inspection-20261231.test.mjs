@@ -24,14 +24,16 @@ test('every admin screen is one the read-only role may open, and every task is r
   for (const id of Object.keys(config.sites)) {
     const site = fleetSite(config, id);
     for (const screen of site.admin) assert.equal(workspaceAdminCanAccess('site_ai_auditor', screen), true, `${id}/${screen}`);
-    for (const device of ['desktop', 'mobile-portrait']) {
-      const task = normalizeTask(fleetTask(id, site, device, 't'));
+    for (const scope of ['admin', 'public']) {
+      const raw = fleetTask(id, site, 'desktop', 't', scope);
+      if (!site[scope].length) { assert.equal(raw, null); continue; }
+      const task = normalizeTask(raw);
       assert.equal(task.allowMutation, false);
       assert.equal(task.mutationPolicy, '');
-      assert.equal(task.authenticated, site.admin.length > 0);
+      assert.equal(task.authenticated, scope === 'admin');
       assert.ok(task.actions.every(a => ['goto', 'waitFor', 'layoutAudit'].includes(a.type)));
-      assert.equal(task.actions.filter(a => a.type === 'layoutAudit').length, site.admin.length + site.public.length);
-      if (site.admin.length) assert.equal(task.actions[0].selector, 'html[data-ekodi-tenant-role="site_ai_auditor"]');
+      assert.equal(task.actions.filter(a => a.type === 'layoutAudit').length, site[scope].length);
+      if (scope === 'admin') assert.equal(task.actions[0].selector, 'html[data-ekodi-tenant-role="site_ai_auditor"]');
     }
   }
 });
