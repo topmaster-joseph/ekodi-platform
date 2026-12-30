@@ -54,5 +54,5 @@ test('stored list is the source; unsaved weeks fall back to the prepared page; f
   const down=await readBulletinWeeks({},{url:'https://db.test',apikey:'k',today:'2026-12-30',fetcher:async()=>{throw new Error('x')},now:2e9});
   assert.ok(Array.isArray(down));
   assert.equal(announceFromBulletinPage('<p></p>'),null);
-  assert.match(readFileSync(new URL('../site-board-control.js',import.meta.url),'utf8'),/mergeBulletinSchedule\(items,bulletinWeeks,today\)/);
+  assert.match(readFileSync(new URL('../site-board-control.js',import.meta.url),'utf8'),/mergeBulletinSchedule\(items,bulletinWeeks,from\)/);
 });
