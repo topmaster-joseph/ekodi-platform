@@ -529,3 +529,46 @@ test('an operator-confirmed retry places a pre-cutoff failed order; other pre-cu
     assert.equal(log.filter((x) => x.mode === 'setOrder').length, expected, `${status}/${orderStatus}/${mark}`);
   }
 });
+
+// EKODI-MALL-SUPPLY-IDEMPOTENCY-001
+test('ambiguous setOrder results are locked as unknown and never re-ordered', async () => {
+  const cases = { network: () => { throw new Error('reset'); }, http500: () => new Response('{"errors":{"message":"x"}}', { status: 500 }), html: () => new Response('<html>'), noNumber: () => new Response('{"domeggook":{"result":"SUCCESS"}}') };
+  for (const [name, reply] of Object.entries(cases)) {
+    const { db, env } = setup(); const log = []; const base = supplier({}, log);
+    const f = async (url, init) => { const res = await base(url, init); return log.at(-1).mode === 'setOrder' ? reply() : res; };
+    await placeSupplierOrders(env, f); await placeSupplierOrders(env, f);
+    assert.equal(db.prepare('SELECT status FROM supplier_orders').get().status, 'unknown', name);
+    assert.equal(log.filter((x) => x.mode === 'setOrder').length, 1, name);
+  }
+});
+
+test('overlapping runs order once; attempts are recorded without buyer PII; interrupted placing is locked', async () => {
+  const { MANUAL_RETRY_MARK } = await import('./domeggook-order.js');
+  const seed = (db, status, no = null) => db.prepare("INSERT INTO supplier_orders (id,order_id,product_id,provider,item_no,quantity,status,supplier_order_no,last_error,created_at,updated_at) VALUES ('so1','ord_1','prd_1','domeggook','55501234',2,?,?,?,'2026-01-01T00:00:00Z','2026-01-01T00:00:00Z')").run(status, no, MANUAL_RETRY_MARK);
+  const a = setup(); seed(a.db, 'failed'); const log = [];
+  await Promise.all([placeSupplierOrders(a.env, supplier({}, log)), placeSupplierOrders(a.env, supplier({}, log))]);
+  assert.equal(log.filter((x) => x.mode === 'setOrder').length, 1);
+  const events = a.db.prepare("SELECT action,metadata_json FROM mall_ops_audit WHERE request_id='ord_1' ORDER BY id").all();
+  assert.deepEqual(events.map((e) => e.action), ['order.supply.attempt', 'order.supply.placed']);
+  assert.ok(!JSON.stringify(events).includes('김철수') && !JSON.stringify(events).includes('1111-2222'));
+  const b = setup(); seed(b.db, 'failed', '9001'); const log2 = [];
+  await placeSupplierOrders(b.env, supplier({}, log2));
+  assert.equal(log2.some((x) => x.mode === 'setOrder'), false);
+  const c = setup(); seed(c.db, 'placing'); const log3 = [];
+  await placeSupplierOrders(c.env, supplier({}, log3));
+  assert.equal(c.db.prepare('SELECT status FROM supplier_orders').get().status, 'unknown');
+  assert.equal(log3.some((x) => x.mode === 'setOrder'), false);
+});
+
+test('migration 0033 re-queues only the approved failed order and only once', () => {
+  const sql = readFileSync(new URL('./migrations/0033_supply_retry_owner_approved.sql', import.meta.url), 'utf8');
+  const id = 'mall_mvqml8z9_mdJ9sVYfrQpDS3';
+  for (const [status, no, orderStatus, expected] of [['failed', null, 'paid', 1], ['failed', '9', 'paid', 0], ['placed', '9', 'paid', 0], ['failed', null, 'refunded', 0]]) {
+    const { db } = setup();
+    db.prepare('UPDATE orders SET id=?,status=?').run(id, orderStatus);
+    db.prepare("INSERT INTO supplier_orders (id,order_id,product_id,provider,item_no,quantity,status,supplier_order_no,last_error,created_at,updated_at) VALUES ('so1',?,'prd_1','domeggook','1',1,?,?,'AUTH_MEMBER_ERROR: 회원오류','t','t')").run(id, status, no);
+    db.exec(sql); db.exec(sql);
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM supplier_orders WHERE last_error='EMONEY_SHORT: manual retry'").get().n, expected);
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM mall_ops_audit WHERE request_id=?").get(id).n, expected);
+  }
+});
