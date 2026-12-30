@@ -42,3 +42,7 @@
 .oo-meta,.oo-supply,.oo-buyer{line-height:1.45!important}.oo-supply{padding:6px 8px}
 .oo-help{margin-top:2px}
 @media (max-width:720px){.oo-summary{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.oo-summary article{padding:6px 4px;text-align:center}.oo-summary small{font-size:11px;white-space:nowrap}}
+/* EKODI-MALL-SITE-ADMIN-INLINE-001: 사이트관리 메뉴 아래에 본문만 */
+[data-embed=my] body{background:transparent;padding:0;min-height:0}
+[data-embed=my] .header,[data-embed=my] .footer,[data-embed=my] .oo-back,[data-embed=my] .oo-sub,[data-embed=my] .notice:not([data-state=error]){display:none!important}
+[data-embed=my] .oo-main{width:auto!important;max-width:none!important;margin:0!important;padding:4px 4px 16px!important}
