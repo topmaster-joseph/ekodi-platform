@@ -2,7 +2,7 @@ import { principalFromSupabaseRequest } from './ekodi-principal.js';
 import { isChristmasMessagePath, handleChristmasMessages } from './christmas-2026-message-board.js';
 import { syncApprovedChurchWeeklyNotices } from './church-monthly-official-news.js';
 import { mergeBulletinSchedule, readBulletinWeeks } from './church-bulletin-schedule.js';
-import { mergePublishedMeetings, nameRegularMeetings, readPublishedMeetings, schedulePastStart } from './church-shared-meetings.js';
+import { dropRepeatedBulletinEvents, mergePublishedMeetings, nameRegularMeetings, readPublishedMeetings, schedulePastStart } from './church-shared-meetings.js';
 import { syncMissionOfficialNotices } from './mission-official-notices.js';
 import { isShareableSite,setPostShare,sharedPost,sharedPostPage,withShareInfo } from './board-post-share.js';
 import { MISSION_YEAREND_SATURDAY, handleMissionSaturdayEvent, isMissionSaturdayEventPath, missionSaturdayGuestJoin, purgeMissionEventRsvps } from './mission-saturday-event.js';
@@ -822,7 +822,7 @@ async function readSharedPublicSchedules(env,instance,{includeMission=true}={}){
     "SELECT meeting_date,starts_at,venue,title,status FROM ekodi_mission_saturday_events WHERE board_id=? AND meeting_date>=? AND status='scheduled' ORDER BY meeting_date LIMIT 4"
   ).bind(missionId,today).all();
   const held=await env.DB.prepare(
-    "SELECT meeting_date,starts_at,venue,title,status FROM ekodi_mission_saturday_events WHERE board_id=? AND meeting_date>=? AND meeting_date<? AND status='scheduled' ORDER BY meeting_date LIMIT 20"
+    "SELECT meeting_date,starts_at,venue,title,status FROM ekodi_mission_saturday_events WHERE board_id=? AND meeting_date>=? AND meeting_date<? AND status IN ('scheduled','completed') ORDER BY meeting_date LIMIT 20"
   ).bind(missionId,from,today).all();
   for(const event of [...(held.results||[]),...(weekly.results||[])]){
     const date=String(event.meeting_date||'');
@@ -849,6 +849,8 @@ async function readSharedPublicSchedules(env,instance,{includeMission=true}={}){
   items=mergeBulletinSchedule(items,bulletinWeeks,from);
   // 정기모임의 표시 이름을 하나로 맞추고, 공개된 모임 자료의 말씀 제목을 붙인다.
   items=mergePublishedMeetings(nameRegularMeetings(items),meetings,from);
+  // 주보 소식에서 읽은 행사가 정식 등록 일정과 다른 이름으로 겹치면 정식 일정만 남긴다.
+  items=dropRepeatedBulletinEvents(items,christmasEvents);
   const bySchedule=(a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.source.localeCompare(b.source);
   items.sort(bySchedule);
   // Preserve the established ordinary schedule window, and do not truncate any
