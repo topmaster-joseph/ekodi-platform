@@ -363,6 +363,7 @@ export function isBbqcgChromePublicRoute(pathname,upstreamRoute){
     (path==='/bbqcg/order'&&upstreamRoute==='bbqcg-qr-order');
 }
 const HOMEPAGE_AI_REFRESH_PATH=/^\/hp-[a-z0-9]{8}\/ai-refresh$/;
+const CHURCH_PREVIEW_HERO_PATH=/^\/churches\/preview\/ch-[abcdefghijkmnpqrstuvwxyz23456789]{10}\/hero$/;
 async function routePublicWorkspace(request,env){
   if(!env?.SPACE?.fetch)return workspaceServiceUnavailable();
   const workspacePath=new URL(request.url).pathname;
@@ -641,6 +642,7 @@ async function routePlatform(request,env,ctx){
     if(host===PUBLIC_HOST&&/^\/bbqcg\/marketing\/?$/i.test(url.pathname)&&['GET','HEAD'].includes(request.method))return new Response(null,{status:302,headers:{location:'https://ekodi.kr/bbqcg/?view=my&tab=site&admin=marketing','cache-control':'no-store','x-content-type-options':'nosniff'}});
     if(host===PUBLIC_HOST&&isPillarsPath(url.pathname)){const pillars=await routePillars(request);return injectEkodiShell(pillars,'ekodi','public');}
     // EKODI-CHURCHES-007: private church previews bypass the shared shell so no shared markup, script or metadata is added.
+    if(host===PUBLIC_HOST&&CHURCH_PREVIEW_HERO_PATH.test(url.pathname)&&['GET','HEAD'].includes(request.method)){if(!env?.SPACE?.fetch)return workspaceServiceUnavailable();return env.SPACE.fetch(request);}
     if(host===PUBLIC_HOST&&isChurchPreviewPath(url.pathname))return routeChurchPreview(request);
     if(host===PUBLIC_HOST&&isChurchesPath(url.pathname)){const churches=await routeChurches(request);return injectEkodiShell(churches,'ekodi','public');}
     // 에코디통계(공개 통계는 비로그인, 업로드 분석은 저장하지 않음): 공통 헤더·푸터(방문통계 포함)를 입힌다.

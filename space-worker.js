@@ -16,6 +16,7 @@ import { renderStorefrontPage, storefrontCss } from './storefront-page.js';
 import { isHomepageSubscriptionSlug, renderHomepageSubscriptionSite, fetchHomepageSite } from './homepage-subscription-site.js';
 import { serveHomepagePhoto } from './homepage-photo.js';
 import { HOMEPAGE_AI_ROUTE, serveHomepageAiRefresh } from './homepage-ai-update.js';
+import { CHURCH_PREVIEW_HERO_ROUTE, serveChurchPreviewHero } from './church-preview-hero.js';
 const HOMEPAGE_PHOTO_ROUTE=/^\/(hp-[a-z0-9]{8})\/photo\/(hero|g1|g2)$/;
 import { renderBbqCheonggyePage, bbqCheonggyeCss, bbqCheonggyeQrScript } from './bbq-cheonggye-site.js';
 import { renderBbqcgOrderPortal, bbqcgOrderPortalCss, bbqcgOrderClientScript } from './bbqcg-order-portal.js';
@@ -725,6 +726,9 @@ export default{
     // 홈페이지구독AI: 자료등록 저장 후 고객 본인 토큰으로 글 자동 업데이트(2026-12-29).
     const hpAi=url.pathname.match(HOMEPAGE_AI_ROUTE);
     if(hpAi)return serveHomepageAiRefresh(request,env,hpAi[1],{waitUntil:ctx?.waitUntil?.bind(ctx)});
+    // 사전 구축 교회 미리보기의 지역 경관 대표 사진(미리보기 토큰으로만, 2026-12-30).
+    const chHero=url.pathname.match(CHURCH_PREVIEW_HERO_ROUTE);
+    if(chHero)return serveChurchPreviewHero(request,env,chHero[1],{waitUntil:ctx?.waitUntil?.bind(ctx)});
     // BBQ 무안청계점 menu thumbnails: HQ official photos stored same-origin (owner-approved 2026-12-12).
     if(BBQCG_MENU_PHOTO.test(url.pathname)&&['GET','HEAD'].includes(request.method)){
       const file=url.pathname.replace('/bbqcg/assets/menu/','/store-menu/bbqcg/');

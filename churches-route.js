@@ -7,7 +7,7 @@
 // The existing ekodi.kr/church (에코디교회) site is a separate tenant and is not touched here.
 export const CHURCHES_ROUTE = 'churches';
 const PREFIX = '/churches';
-export const CHURCHES_VERSION = '2026-12-08.p1';
+export const CHURCHES_VERSION = '2026-12-30.hero1';
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -187,6 +187,7 @@ h2{font-size:1.45rem;margin:40px 0 12px;word-break:keep-all}.ch-note{color:var(-
 table{border-collapse:collapse;width:100%;min-width:560px}th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}thead th{background:#f3ede2;font-size:.9rem}
 .ch-foot{max-width:1120px;margin:0 auto;padding:24px 20px 40px;color:var(--muted);border-top:1px solid var(--line);font-size:.92rem}.ch-ver{font-size:.8rem}
 
+.ch-hero.has-photo{position:relative;overflow:hidden;min-height:clamp(320px,52vw,540px);display:flex;flex-direction:column;justify-content:flex-end;background:#1e2a26}.ch-hero-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}.ch-hero.has-photo::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,14,12,.28) 0%,rgba(10,14,12,.45) 40%,rgba(10,14,12,.8));z-index:1}.ch-hero.has-photo h1,.ch-hero.has-photo p{text-shadow:0 1px 3px rgba(0,0,0,.55)}.ch-hero.has-photo>:not(.ch-hero-img){position:relative;z-index:2}.ch-hero .ch-photo-note{margin:10px 0 0;font-size:.8rem;color:#e6e0d4}
 .ch-preview-banner{margin:0;padding:10px 16px;background:#24413a;color:#f3ede2;text-align:center;font-size:.95rem;word-break:keep-all}
 .ch-plans li{display:flex;flex-direction:column;gap:4px}
 @media(max-width:480px){.ch-hero{padding:36px 18px;border-radius:18px}main,.ch-top,.ch-foot{padding-left:14px;padding-right:14px}}`;

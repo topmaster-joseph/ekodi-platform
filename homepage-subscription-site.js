@@ -1,6 +1,6 @@
 import {resolveHomepageDesign} from './homepage-design-catalog.js';
 import {HOMEPAGE_DESIGN_CSS,designVariables,renderDesignModule} from './homepage-design-view.js';
-import {homepagePhotoPath,homepagePhotosEnabled,HOMEPAGE_PHOTO_NOTE} from './homepage-photo.js';
+import {homepagePhotoPath,homepagePhotosEnabled,HOMEPAGE_PHOTO_NOTE,isChurchSite,CHURCH_HERO_KEY} from './homepage-photo.js';
 // EKODIBIZ 홈페이지 구독으로 자동 개설되는 사이트(https://ekodi.kr/hp-xxxxxxxx) 공개 화면.
 // 데이터: public.homepage_site_public(p_slug) — 공개 전(준비 중)에는 이름·연락처를 노출하지 않는다.
 // 개인·매장·기관·단체·조직·행사 공용 한 페이지 템플릿 + 검색엔진용 구조화 데이터(JSON-LD).
@@ -106,7 +106,7 @@ export function renderHomepageSiteHtml(site, slug, mediaBase = '', { aiPhotos = 
   const ownHero = homepageMediaUrl(mediaBase, site.hero);
   const ownGallery = (Array.isArray(site.gallery) ? site.gallery : []).map((g) => ({ url: homepageMediaUrl(mediaBase, g?.path), caption: String(g?.caption || '') })).filter((g) => g.url);
   // 고객 사진이 없으면 사이트 맞춤 실사 연출 사진으로 채운다(고객 사진이 올라오면 그 사진이 항상 우선).
-  const hero = ownHero || (aiPhotos ? 'https://ekodi.kr' + homepagePhotoPath(slug, 'hero') : '');
+  const hero = ownHero || (aiPhotos ? 'https://ekodi.kr' + homepagePhotoPath(slug, 'hero') + (isChurchSite(site) ? `?k=${CHURCH_HERO_KEY}` : '') : '');
   const gallery = ownGallery.length ? ownGallery : (aiPhotos ? ['g1', 'g2'].map((r) => ({ url: 'https://ekodi.kr' + homepagePhotoPath(slug, r), caption: '' })) : []);
   const usesAiPhotos = aiPhotos && (!ownHero || !ownGallery.length);
   const posts = Array.isArray(site.posts) ? site.posts : [];
