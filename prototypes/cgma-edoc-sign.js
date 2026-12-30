@@ -51,20 +51,20 @@ function startLogin(){
   const here=location.origin+location.pathname+'#'+token;
   // 카카오톡 안에서는 구글 로그인이 막히므로, 링크 그대로 기본 브라우저에서 다시 연다.
   if(/KAKAOTALK/i.test(navigator.userAgent)){location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(here);return;}
-  try{sessionStorage.setItem(RETURN_KEY,JSON.stringify({path:location.pathname,token}))}catch{}
-  location.assign('/auth/?site=cgma&direct=1&return_to='+encodeURIComponent('https://ekodi.kr/cgma/sign/'));
+  // 돌아올 주소는 지금 이 화면이다. 로그인 화면은 같은 출처에 세션을 저장하고 토큰 없이 돌려보낸다(AUTH-RETURN-PREVIOUS-PAGE-001).
+  try{sessionStorage.setItem(RETURN_KEY,token)}catch{}
+  location.assign('/auth/?direct=1&return_to='+encodeURIComponent(location.origin+location.pathname));
 }
-/** 로그인하고 돌아온 화면이면 세션을 저장하고 원래 서명 링크로 되돌아간다. */
+/** 로그인하고 돌아온 화면이면 이 탭에 두었던 서명 링크를 이어서 연다. */
 async function finishLogin(){
   const h=new URLSearchParams(location.hash.slice(1)),proof=h.get('ekodi_token');
-  if(!proof)return false;
+  if(location.hash&&!proof)return;
   history.replaceState(null,'',location.pathname);
-  let back=null;try{back=JSON.parse(sessionStorage.getItem(RETURN_KEY)||'null');sessionStorage.removeItem(RETURN_KEY)}catch{}
-  await authCall('verify',{token_hash:proof,type:h.get('ekodi_type')||'email'});
-  if(!/^[A-Za-z0-9_-]{43}$/.test(back?.token||''))throw Object.assign(new Error('로그인되었습니다. 받으신 검토 링크를 다시 열어 주세요.'),{done:true});
-  if(back.path!==location.pathname&&back.path==='/edocs/sign/'){location.replace(back.path+'#'+back.token);return true;}
-  token=back.token;history.replaceState(null,'',location.pathname+'#'+token);
-  return false;
+  let back='';try{back=sessionStorage.getItem(RETURN_KEY)||'';sessionStorage.removeItem(RETURN_KEY)}catch{}
+  if(proof)await authCall('verify',{token_hash:proof,type:h.get('ekodi_type')||'email'});
+  token=/^[A-Za-z0-9_-]{43}$/.test(back)?back:'';
+  if(token)history.replaceState(null,'',location.pathname+'#'+token);
+  else if(proof)throw Object.assign(new Error('로그인되었습니다. 받으신 검토 링크를 다시 열어 주세요.'),{done:true});
 }
 const mask=email=>{const [id,host]=String(email||'').split('@');return host?`${id.slice(0,2)}***@${host}`:''};
 function identityBox(){
@@ -258,7 +258,7 @@ async function load(flash=''){
 }
 
 async function open(){
-  if(await finishLogin())return;
+  await finishLogin();
   if(!/^[A-Za-z0-9_-]{43}$/.test(token))app.replaceChildren(notice('서명 링크가 올바르지 않습니다. 받으신 링크 전체를 다시 열어 주세요.','error'));
   else await load();
 }
