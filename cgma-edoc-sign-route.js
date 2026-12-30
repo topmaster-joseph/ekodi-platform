@@ -6,7 +6,7 @@
 // enforces order and authority. The page shows the owning site's name from the API answer.
 const PREFIXES=Object.freeze(['/cgma/sign','/edocs/sign']);
 const ROUTE='cgma-edoc-sign';
-const CSP="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data: blob:; frame-src blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src blob:";
+const CSP="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data: blob:; frame-src blob:; connect-src 'self' https://renzehysxirjilvdxacv.supabase.co; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src blob:";
 const prefixOf=pathname=>PREFIXES.find(prefix=>pathname===prefix||pathname.startsWith(prefix+'/'))||'';
 export function isCgmaEdocSignPath(pathname){
   return Boolean(prefixOf(pathname));
