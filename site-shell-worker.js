@@ -137,7 +137,8 @@ function effectiveRequest(request, env) {
 }
 
 export function isEmbeddedLedgerPage(response){
-  return response?.headers.get('x-ekodi-route')==='ledger-roster'&&String(response.headers.get('x-frame-options')||'').toUpperCase()==='SAMEORIGIN';
+  // 'mall-verification-ops' + SAMEORIGIN 은 몰 주문·발주 관리의 사이트관리 프레임(?embed=my)뿐이다(그 밖의 몰 운영 화면은 DENY).
+  return ['ledger-roster','mall-verification-ops'].includes(response?.headers.get('x-ekodi-route')||'')&&String(response.headers.get('x-frame-options')||'').toUpperCase()==='SAMEORIGIN';
 }
 
 export default {
