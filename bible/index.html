@@ -65,8 +65,8 @@
         <label>번역본<select id="bibleProvider" name="provider"></select></label>
         <label>성경<select id="bibleBook" name="book"></select></label>
         <label>장<input id="bibleChapter" name="chapter" type="number" min="1" value="1" required></label>
-        <label>시작 절<input id="bibleVerseStart" name="verseStart" type="number" min="1" placeholder="전체"></label>
-        <label>끝 절<input id="bibleVerseEnd" name="verseEnd" type="number" min="1" placeholder="선택"></label>
+        <label>시작 절<input id="bibleVerseStart" name="verseStart" type="number" min="1" placeholder="–"></label>
+        <label>끝 절<input id="bibleVerseEnd" name="verseEnd" type="number" min="1" placeholder="–"></label>
         <button class="primary" type="submit">본문 보기</button>
       </form>
       <p id="bibleReaderNotice" class="notice"></p>
@@ -77,7 +77,12 @@
     </section>
 
     <section id="view-conversation" class="view">
-      <div class="section-head"><div><small>말씀대화 AI</small><h2 id="conversationTitle">삶에서 말씀으로</h2></div><span id="modeBadge" class="badge">무료 안내</span></div>
+      <div class="section-head"><div><small>말씀대화 AI</small><h2 id="conversationTitle">삶에서 말씀으로</h2></div><button id="modeBadge" class="badge" type="button" aria-expanded="false" aria-controls="modeHelp">AI 대화</button></div>
+      <div id="modeHelp" class="mode-help" hidden>
+        <label class="mode-switch"><input id="aiSwitch" type="checkbox" checked> AI로 답하기</label>
+        <p><strong>AI 대화</strong> · 에코디 무료 AI가 펼쳐 둔 본문을 근거로 답합니다. 한 분이 하루 20번까지 쓸 수 있습니다.</p>
+        <p><strong>기본 말씀대화</strong> · AI 없이, 미리 준비한 묵상 질문으로 안내합니다. 위 스위치를 끄거나, 오늘 AI 한도를 다 썼거나, 비밀번호 같은 정보가 들어 있으면 자동으로 바뀝니다. 한도는 매일 오전 9시에 다시 채워집니다.</p>
+      </div>
       <article id="talkPassage" class="talk-passage" aria-labelledby="talkLabel">
         <div class="talk-head">
           <strong id="talkLabel"></strong>
@@ -93,9 +98,9 @@
       <div id="chat" class="chat" aria-live="polite"></div>
       <div id="talkStarters" class="talk-starters" role="group" aria-label="대화를 여는 질문"></div>
       <form id="chatForm" class="composer">
-        <label for="message">이 말씀 앞에서 떠오르는 것을 이야기해 주세요</label>
-        <textarea id="message" name="message" rows="2" maxlength="4000" placeholder="예: 이 말씀이 왜 마음에 남는지 모르겠어요"></textarea>
-        <div class="composer-row"><span id="conversationScripture" class="scripture"></span><button class="primary" type="submit">대화하기</button></div>
+        <label for="message" id="conversationScripture" class="scripture"></label>
+        <textarea id="message" name="message" rows="1" maxlength="4000" placeholder="떠오르는 것을 적어 주세요"></textarea>
+        <button class="primary" type="submit">보내기</button>
       </form>
       <div class="talk-after">
         <button id="talkDone" class="ghost" type="button" hidden>읽음으로 표시</button>
