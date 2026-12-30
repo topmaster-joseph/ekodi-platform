@@ -45,6 +45,7 @@ jobs:
         with:
           sparse-checkout: |
             scripts/ekodi-shorts
+            config/devotion-shorts-voice.json
             education/study/live/img
       - name: Check for finished broadcasts
         id: check
@@ -131,6 +132,19 @@ jobs:
           /usr/bin/python3 -I scripts/ekodi-shorts/event_shorts.py --schedule "$RUNNER_TEMP"/schedule-*.json --manifest "$RUNNER_TEMP/manifest.json" --packs scripts/ekodi-shorts/content-packs.json \
             --font /usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc --portrait education/study/live/img/instructor.jpg --out "$RUNNER_TEMP/events"
           echo "changed=$(jq -r .changed "$RUNNER_TEMP/events/result.json")" >> "$GITHUB_OUTPUT"
+      - name: Prepare approved narration voice for worship shorts
+        # 받지 못해도 영상은 배경음만 넣어 만든다.
+        if: steps.worship.outputs.new != '0'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          CONF=config/devotion-shorts-voice.json
+          [ "$(jq -r .status "$CONF")" = approved ] || { echo "voice not approved yet"; exit 0; }
+          sudo /usr/bin/python3 -m pip install -q --break-system-packages sherpa-onnx==2.0.4
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/voice.tar.bz2" "$(jq -r .archive "$CONF")"
+          echo "$(jq -r .sha256 "$CONF")  $RUNNER_TEMP/voice.tar.bz2" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/voice"; tar xjf "$RUNNER_TEMP/voice.tar.bz2" -C "$RUNNER_TEMP/voice" --strip-components=1
+          echo "VOICE_MODEL=$RUNNER_TEMP/voice" >> "$GITHUB_ENV"
       - name: Make worship shorts
         if: steps.worship.outputs.new != '0'
         id: sermon
@@ -140,7 +154,7 @@ jobs:
           set -euo pipefail
           /usr/bin/python3 -I scripts/ekodi-shorts/worship_shorts.py --feed "$RUNNER_TEMP/worship-feed.json" --weekly "$RUNNER_TEMP/worship-weekly.json" --manifest "$RUNNER_TEMP/manifest.json" --want "$WANT" \
             --packs scripts/ekodi-shorts/content-packs.json --font /usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc --serif /usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc \
-            --portrait education/study/live/img/instructor.jpg --out "$RUNNER_TEMP/worship"
+            --portrait education/study/live/img/instructor.jpg --voice-model "${VOICE_MODEL:-}" --voice-config config/devotion-shorts-voice.json --out "$RUNNER_TEMP/worship"
           echo "changed=$(jq -r .changed "$RUNNER_TEMP/worship/result.json")" >> "$GITHUB_OUTPUT"
       - name: Publish to media/shorts branch (keep 14 days)
         if: steps.sermon.outputs.changed == 'true' || steps.make.outputs.changed == 'true' || steps.event.outputs.changed == 'true'

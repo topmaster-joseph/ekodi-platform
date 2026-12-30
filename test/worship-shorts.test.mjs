@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { ingestShortsManifest } from '../owned-tenant-autopost-loop.js';
 
 const dir = new URL('../scripts/ekodi-shorts', import.meta.url).pathname;
 const py = (code, data) => JSON.parse(execFileSync('python3', ['-I', '-c', `import sys,json,re,datetime\nsys.path.insert(0,${JSON.stringify(dir)})\nimport worship_shorts as w\nD=json.loads(sys.argv[1])\n${code}`, JSON.stringify(data)], { encoding:'utf8' }));
@@ -37,4 +38,30 @@ test('on-screen sentences are copied from the published sermon, never invented',
 test('worship videos are never downloaded', () => {
   const src = readFileSync(`${dir}/worship_shorts.py`, 'utf8') + readFileSync(new URL('../.github/workflows/ekodi-live-shorts.yml', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /yt-dlp|youtube-dl|googlevideo/);
+});
+
+test('naming a Sunday remakes its short; the hourly run never does', () => {
+  const manifest = { items:[{ key:'ekodi-church-worship-2026-12-27', date:'2026-12-27' }] };
+  assert.deepEqual(run('2026-12-30T23:00:00+09:00', { manifest, want:'2026-12-27' }), [['2026-12-27', '']]);
+});
+
+test('worship narration uses only the approved, disclosed AI voice', () => {
+  const voice = JSON.parse(readFileSync(new URL('../config/devotion-shorts-voice.json', import.meta.url), 'utf8'));
+  assert.equal(voice.status, 'approved'); assert.ok(voice.uses.includes('worship')); assert.equal(voice.portraits['instructor.jpg'], 'male'); assert.equal(voice.speakerCloning, false);
+  const src = readFileSync(`${dir}/worship_shorts.py`, 'utf8');
+  assert.match(src, /config\.get\('status'\) == 'approved' and 'worship' in/); assert.match(src, /목사님의 목소리가 아닙니다/);
+});
+
+test('a remade short refreshes its caption until it is uploaded', async () => {
+  const now = Date.parse('2026-12-30T14:30:00Z');
+  const entry = { site:'ekodi-church', key:'ekodi-church-worship-2026-12-27', live:true, title:'새 제목', caption:'낭독: 에코디 AI 음성', linkUrl:'https://ekodi.kr/x', createdAt:'2026-12-30T14:20:00Z',
+    assetUrl:'https://raw.githubusercontent.com/topmaster-joseph/ekodi-platform/media/shorts/ekodi-church/2026-12-27-110001.mp4' };
+  const cycle = async ({ content = '{}', state = 'auto_approved', used = null, updated = '2026-12-30T13:30:00Z' }) => {
+    const writes = [];
+    const DB = { prepare: sql => ({ bind: (...args) => ({ first: async () => /marketing_publication_jobs/.test(sql) ? used : /marketing_content_items/.test(sql) ? { id:7, title:'옛 제목', caption:'옛 설명', link_url:'', content_json:content, approval_state:state, updated_at:updated } : { id:1 },
+      run: async () => { writes.push({ sql, args }); return { meta:{} }; }, all: async () => ({ results:[] }) }) }) };
+    await ingestShortsManifest({ DB }, { fetcher: async () => new Response(JSON.stringify({ items:[entry] })), now }); return writes;
+  };
+  const [write, ...rest] = await cycle({}); assert.equal(rest.length, 0); assert.match(write.sql, /^UPDATE marketing_content_items/); assert.ok(write.args.includes(entry.caption));
+  for (const kept of [{ used:{ id:3 } }, { content:'{"edited":true}' }, { state:'rejected' }, { updated:'2026-12-30T14:25:00Z' }]) assert.equal((await cycle(kept)).length, 0);
 });

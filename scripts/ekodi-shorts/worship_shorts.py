@@ -1,6 +1,7 @@
 """EKODI 주일예배 쇼츠(WORSHIP-SHORTS-001) · 유튜브 예배 영상의 제목·날짜로 그 주일의 공개 말씀나눔 원고를 찾아 30초 이내 쇼츠를 한 편 만든다.
 유튜브에서 영상을 내려받지 않는다(약관). 화면 글은 교회 홈페이지에 공개된 원고의 문장을 그대로 옮긴 것이고 새 문장을 지어내지 않는다.
 사용: python -I worship_shorts.py --feed feed.json --weekly weekly.json --manifest manifest.json [--want 날짜|유튜브주소] [--count] [--font F --serif S --portrait J --out out]
+낭독은 매일묵상과 같은 에코디 AI 음성(config/devotion-shorts-voice.json, 2026-12-30 소유자 승인)이며, 음성을 쓸 수 없으면 배경음만 넣는다.
 녹화본으로 만든 라이브 쇼츠가 이미 있는 주일은 건너뛴다. 영상이 아직 없으면 월요일 정오까지 기다렸다가 원고 화면으로 연결한다."""
 import argparse, datetime, html, json, os, re, sys, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -41,7 +42,7 @@ def targets(feed, weekly, manifest, now, want=''):
   entries = manifest.get('items', []) + manifest.get('skipped', []); done = {i['key'] for i in entries}
   live = {i['date'] for i in manifest.get('items', []) if i['key'].startswith(f'live-{SITE}-')}; out = []
   for d in days:
-    if key_of(d) in done or d.isoformat() in live: continue
+    if not want and (key_of(d) in done or d.isoformat() in live): continue   # 직접 지정하면 다시 만든다(이미 올린 영상은 또 올리지 않는다)
     due = datetime.datetime.combine(d + datetime.timedelta(days=1), datetime.time(12), KST)
     if d in seen or want or now >= due: out.append((d, seen.get(d, '')))
   return out
@@ -74,7 +75,22 @@ def script(page, private):
   if not head['title'] or not head['passage'] or not key: return None
   return {**head, 'key': key, 'close': close if close != key else '', 'ask': ask[-1] if ask else ''}
 
-def make(day, url, item, pack, font, serif, portrait, out):
+def narration(item, voice, music, out):
+  """낭독을 얹은 소리와 {장면: 시작 간격(초)}. 30초에 안 들어가면 새기기 → 질문 화면을 빼고 다시 맞춘다. 그래도 넘치면 None."""
+  import numpy as np, narrate, wave
+  say = lambda t: re.sub(r'\d+', lambda m: narrate.sino(int(m[0])), re.sub(r'[‘’“”"\'()]', '', t)).strip()
+  end = lambda t: t if t[-1] in '.?!' else t + '.'
+  text = {'intro': f"{NAME} 주일예배. {end(say(item['title']))}", 'passage': narrate.spoken_passage(item['passage'].replace('–', '-')) + '.', 'key': say(item['key']),
+          'close': say(item['close']), 'question': say(item['ask']), 'outro': '자세한 내용은 홈페이지에서 확인하세요.'}
+  for drop in ((), ('close',), ('close', 'question')):
+    names = [n for n in text if text[n] and n not in drop]; planned = narrate.plan(voice, text, names, 30, lead=.35, tail=.25, least=2.4)
+    if planned and set(planned[1]) == set(names): break
+  else: return None
+  with wave.open(music) as w: low = np.frombuffer(w.readframes(w.getnframes()), '<i2').astype(np.float32) / 32768; rate = w.getframerate()
+  bed = np.interp(np.arange(30 * narrate.RATE) / narrate.RATE, np.arange(len(low)) / rate, low).astype(np.float32)
+  narrate.mix(out, bed, planned[0], planned[1], names, lead=.35 + .25); return dict(zip(names, planned[0]))
+
+def make(day, url, item, pack, font, serif, portrait, out, voice=None):
   from PIL import ImageDraw, Image
   import live_core as core, live_highlight as live, render_devotion as look
   at11 = datetime.datetime.combine(day, datetime.time(11), KST); tmp = os.path.join(out, 'worship'); s = look.SITES[SITE]
@@ -86,22 +102,29 @@ def make(day, url, item, pack, font, serif, portrait, out):
     d.text((look.W / 2, y - 130), label, font=art.font(46), fill=s['accent'], anchor='ma'); art.rule(d, y - 50); y = art.block(d, text, y, size, (255, 255, 255), True)
     if below: art.block(d, below, y + 36, 54, s['accent'], shrink=2)
     d.text((look.W / 2, 1480), NAME, font=art.font(38), fill=s['accent'], anchor='ma'); return im
-  scenes = [(edge('intro'), 3.2), (page('주일예배 말씀', item['passage'], 92, item['title']), 4.0), (page('말씀의 핵심', item['key'], 74), 6.2)]
-  if item['close']: scenes.append((page('마음에 새기기', item['close'], 74), 6.0))
-  if item['ask']: scenes.append((page('함께 나눌 질문', item['ask'], 70), 5.6))
-  scenes.append((edge('outro'), 4.6)); parts = []; rel = f'{SITE}/{day.isoformat()}-110001.mp4'; os.makedirs(os.path.join(out, SITE), exist_ok=True)
+  music = tmp + '.wav'; core.ambient(music); spoken, times = f'{tmp}-voice.wav', None
+  if voice:
+    try: times = narration(item, voice, music, spoken)
+    except Exception as x: print('::warning::음성 없이 만듭니다:', type(x).__name__)
+  pages = {'intro': lambda: edge('intro'), 'passage': lambda: page('주일예배 말씀', item['passage'], 92, item['title']), 'key': lambda: page('말씀의 핵심', item['key'], 74),
+           'close': lambda: page('마음에 새기기', item['close'], 74), 'question': lambda: page('함께 나눌 질문', item['ask'], 70), 'outro': lambda: edge('outro')}
+  if times: plan = [(n, sec + (core.FADE if n != 'outro' else 0)) for n, sec in times.items()]   # 겹쳐 넘어가는 만큼 더해 낭독과 화면을 맞춘다
+  else: plan = [(n, sec) for n, sec in (('intro', 3.2), ('passage', 4.0), ('key', 6.2), ('close', 6.0), ('question', 5.6), ('outro', 4.6)) if n not in ('close', 'question') or item['close' if n == 'close' else 'ask']]
+  scenes = [(pages[n](), sec) for n, sec in plan]; note = voice.c['disclosure'] if times else ''
+  if note: ImageDraw.Draw(scenes[-1][0]).text((look.W / 2, 1640), note, font=art.font(32), fill=s['accent'], anchor='ma')
+  parts = []; rel = f'{SITE}/{day.isoformat()}-110001.mp4'; os.makedirs(os.path.join(out, SITE), exist_ok=True)
   try:
     for n, (im, sec) in enumerate(scenes): parts.append(f'{tmp}{n}.mp4'); core.still(im, sec, parts[-1])
-    parts.append(tmp + '.wav'); core.ambient(parts[-1]); graph, last, at = [], '0:v', 0
+    parts.append(spoken if times else music); graph, last, at = [], '0:v', 0
     for n in range(1, len(scenes)): at += scenes[n - 1][1] - core.FADE; graph.append(f'[{last}][{n}:v]xfade=transition=fade:duration={core.FADE}:offset={at:.2f}[x{n}]'); last = f'x{n}'
     total = min(30, at + scenes[-1][1]); graph.append(f'[{len(scenes)}:a]aresample=48000,aformat=channel_layouts=stereo,afade=t=out:st={total - 1:.2f}:d=1[a]')
     core.run(['ffmpeg', '-v', 'error', '-y', *[x for p in parts for x in ('-i', p)], '-filter_complex', ';'.join(graph), '-map', f'[{last}]', '-map', '[a]', '-t', f'{total:.2f}', '-r', str(core.FPS), '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
               '-preset', 'medium', '-crf', '20', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', os.path.join(out, rel)])
   finally:
-    for p in parts:
+    for p in {*parts, music, spoken}:
       if os.path.exists(p): os.remove(p)
   sermon = f'{BASE}/{day.isoformat()}/sermon/'; tail = f" | {item['passage']} | 주일예배 {day.strftime('%y%m%d')}"
-  caption = '\n'.join(t for t in [item['key'], item['close'], '', item['ask'] and f"[함께 나눌 질문] {item['ask']}", f"{day.year}년 {day.month}월 {day.day}일 주일예배 · 말씀나눔 {item['preacher'] or NAME}", '공개된 말씀나눔 원고에서 뽑은 문장입니다.', '',
+  caption = '\n'.join(t for t in [item['key'], item['close'], '', item['ask'] and f"[함께 나눌 질문] {item['ask']}", f"{day.year}년 {day.month}월 {day.day}일 주일예배 · 말씀나눔 {item['preacher'] or NAME}", '공개된 말씀나눔 원고에서 뽑은 문장입니다.' + (f' {note}(목사님의 목소리가 아닙니다).' if note else ''), '',
                              f'말씀나눔 원고: {sermon}' if url else '', f"홈페이지: {pack['link']}", pack['hashtags'], '', '예배 영상 전체 보기' if url else '말씀나눔 원고 전체 보기'] if t is not None)
   return {'site': SITE, 'key': key_of(day), 'date': day.isoformat(), 'file': rel, 'live': True, 'title': item['title'][:95 - len(tail)] + tail, 'caption': re.sub(r'\n{3,}', '\n\n', caption)[:1900], 'linkUrl': url or sermon}
 
@@ -109,7 +132,7 @@ def main():
   ap = argparse.ArgumentParser()
   for k in ('feed', 'weekly', 'manifest'): ap.add_argument('--' + k, required=True)
   ap.add_argument('--want', default=''); ap.add_argument('--count', action='store_true')
-  for k in ('packs', 'font', 'serif', 'portrait', 'out', 'page'): ap.add_argument('--' + k)
+  for k in ('packs', 'font', 'serif', 'portrait', 'out', 'page', 'voice-model', 'voice-config'): ap.add_argument('--' + k)
   a = ap.parse_args()
   def load(p):
     try: return json.load(open(p, encoding='utf-8'))
@@ -117,7 +140,12 @@ def main():
   todo = targets(load(a.feed), load(a.weekly), load(a.manifest), datetime.datetime.now(KST), a.want.strip())
   if a.count: print(len(todo)); return
   import live_core
-  os.makedirs(a.out, exist_ok=True); made, errors = [], 0
+  os.makedirs(a.out, exist_ok=True); made, errors, voice = [], 0, None
+  if a.voice_model and a.voice_config:
+    config = load(a.voice_config)
+    if config.get('status') == 'approved' and 'worship' in config.get('uses', []):
+      try: import narrate; voice = narrate.Voice(a.voice_model, config, a.portrait)
+      except Exception as x: print('::warning::음성 없이 만듭니다:', type(x).__name__)
   for day, url in todo:
     try:
       if a.page: text = open(a.page, encoding='utf-8').read()
@@ -125,7 +153,7 @@ def main():
         with urllib.request.urlopen(urllib.request.Request(f'{BASE}/{day.isoformat()}/sermon/', headers={'user-agent': 'ekodi-worship-shorts'}), timeout=30) as r: text = r.read().decode()
       item = script(text, live_core.PRIVATE)
       if not item: raise ValueError('sermon page')
-      made.append(make(day, url, item, load(a.packs)[SITE], a.font, a.serif, a.portrait, a.out)); print('made', made[-1]['file'], 'video' if url else 'sermon page')
+      made.append(make(day, url, item, load(a.packs)[SITE], a.font, a.serif, a.portrait, a.out, voice)); print('made', made[-1]['file'], 'voice' if voice else 'music', 'video' if url else 'sermon page')
     except Exception as x: errors += 1; print('failed', day, type(x).__name__)
   json.dump(made, open(os.path.join(a.out, 'made.json'), 'w', encoding='utf-8'), ensure_ascii=False)
   json.dump({'changed': bool(made), 'errors': errors}, open(os.path.join(a.out, 'result.json'), 'w'))

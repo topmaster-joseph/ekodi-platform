@@ -306,10 +306,17 @@ export async function ingestShortsManifest(env, {rollout = OWNED_TENANT_AUTOPOST
       const channel = await env.DB.prepare(`SELECT id FROM marketing_publish_channels WHERE subject_type=? AND subject_key=? AND provider='youtube' AND status='active' LIMIT 1`).bind(subject.subjectType,subject.subjectKey).first();
       if (!channel) continue;
     }
-    const exists = await env.DB.prepare(`SELECT id,title,caption,link_url,content_json,approval_state FROM marketing_content_items WHERE subject_type=? AND subject_key=? AND content_json LIKE ? LIMIT 1`).bind(subject.subjectType,subject.subjectKey,`%"shortsKey":"${key}"%`).first();
+    const exists = await env.DB.prepare(`SELECT id,title,caption,link_url,content_json,approval_state,updated_at FROM marketing_content_items WHERE subject_type=? AND subject_key=? AND content_json LIKE ? LIMIT 1`).bind(subject.subjectType,subject.subjectKey,`%"shortsKey":"${key}"%`).first();
     if (exists) {
       // 관리자가 미리 고치거나 보류한 예정이면 그 줄에 오늘 영상을 붙인다. 고친 글은 그대로 두고, 삭제한 날은 만들지 않는다.
       const {planned,...data} = safeParse(exists.content_json,{});
+      // 아직 올리지 않은 라이브·예배 쇼츠를 다시 만들었으면 제목과 설명(음성 안내 등)도 새 것으로 맞춘다. 관리자가 고치거나 보류한 것은 그대로 둔다.
+      if (planned !== true && entry.live === true && data.edited !== true && exists.approval_state === 'auto_approved' && Date.parse(entry.createdAt) > Date.parse(exists.updated_at)) {
+        const used = await env.DB.prepare(`SELECT id FROM marketing_publication_jobs WHERE content_id=? AND status IN ('publishing','published') LIMIT 1`).bind(exists.id).first();
+        if (!used) await env.DB.prepare(`UPDATE marketing_content_items SET title=?,caption=?,link_url=?,asset_url=?,updated_at=? WHERE id=?`)
+          .bind(clean(entry.title,100),clean(entry.caption,2000),clean(entry.linkUrl,2048),clean(entry.assetUrl,2048),nowIso(),exists.id).run();
+        continue;
+      }
       if (planned !== true || exists.approval_state === 'rejected') continue;
       const keep = data.edited === true, at = nowIso();
       await env.DB.prepare(`UPDATE marketing_content_items SET title=?,caption=?,link_url=?,asset_url=?,content_json=?,created_at=?,updated_at=? WHERE id=?`)
