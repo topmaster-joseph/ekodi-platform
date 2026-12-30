@@ -137,10 +137,11 @@ function renderHero(){
 function stat(label,value,sub,extra){return h('div',{class:'mt-stat'},h('span',{class:'mt-stat-label',text:label}),h('strong',{text:value}),sub?h('small',{text:sub}):null,extra||null)}
 function readiness(){const tasks=plan().prep?.tasks||[];const done=tasks.filter(x=>x.status==='done').length;return{done,total:tasks.length,percent:tasks.length?Math.round(done/tasks.length*100):0}}
 function computeBudget(b,override={}){
-  const people=Math.max(1,Math.round(Number(override.people??b.people??10)));const subsidy=Math.max(0,Math.round(Number(override.subsidy??b.subsidyPerPerson??0)));const fx=Number(b.fx?.krwPer100Jpy)||0;
+  const people=Math.max(1,Math.round(Number(override.people??b.people??10)));const rate=override.subsidy==null?Math.max(0,Math.min(100,Math.round(Number(b.subsidyRate)||0))):0;const fx=Number(b.fx?.krwPer100Jpy)||0;
   const lines=(b.items||[]).map(i=>{let total=0,rooms=0;if(i.kind==='fixed')total=Number(i.amount)||0;else if(i.kind==='room'){const cap=Math.max(1,Number(i.roomCapacity)||2);rooms=Math.ceil(people/cap);total=rooms*(Number(i.nights)||0)*(Number(i.amount)||0)}else total=(Number(i.amount)||0)*people;return{...i,total,rooms,perPerson:Math.round(total/people)}});
-  const total=lines.reduce((s,l)=>s+l.total,0),per=Math.round(total/people),fee=Math.max(0,per-subsidy);
-  return{people,lines,total,perPerson:per,subsidy,fee,feePerPerson:fee,feePerPersonJpy:fx?Math.round(fee/fx*100):null,perPersonJpy:fx?Math.round(per/fx*100):null,fx};
+  const total=lines.reduce((s,l)=>s+l.total,0),per=Math.round(total/people);
+  const subsidy=rate?Math.round(per*rate/100000)*1000:Math.max(0,Math.round(Number(override.subsidy??b.subsidyPerPerson??0)));const fee=rate?Math.ceil((per-subsidy)/1000)*1000:Math.max(0,per-subsidy);
+  return{people,lines,total,perPerson:per,rate,subsidy,fee,feePerPerson:fee,feePerPersonJpy:fx?Math.round(fee/fx*100):null,perPersonJpy:fx?Math.round(per/fx*100):null,fx};
 }
 
 // ── tabs ──
@@ -267,17 +268,19 @@ function tabBudget(){
   const people=h('input',{type:'number',min:'1',max:'500',value:String(b.people||10),'aria-label':t('capacity')});
   const subsidy=h('input',{type:'number',min:'0',step:'10000',value:String(b.subsidyPerPerson||0),'aria-label':t('subsidy')});
   const out=h('div');
-  const draw=()=>{const c=computeBudget(b,{people:people.value,subsidy:subsidy.value});
+  let edited=false;
+  const draw=()=>{const c=computeBudget(b,{people:people.value,subsidy:edited||!b.subsidyRate?subsidy.value:null});if(!edited)subsidy.value=String(c.subsidy);
     out.replaceChildren(h('div',{class:'mt-table-wrap'},h('table',{class:'mt-table'},h('thead',{},h('tr',{},h('th',{text:t('item')}),h('th',{text:''}),h('th',{text:t('perPerson')}),h('th',{text:t('total')}))),
-      h('tbody',{},...c.lines.map(l=>h('tr',{},h('td',{text:tx(l.label)}),h('td',{class:'mt-muted',text:t('kind.'+l.kind)+(l.rooms?` · ${l.rooms}실`:'')}),h('td',{text:won(l.perPerson)}),h('td',{text:won(l.total)})))),
+      h('tbody',{},...c.lines.map(l=>h('tr',{},h('td',{text:tx(l.label)}),h('td',{class:'mt-muted',text:l.rooms?`${l.rooms}실`:''}),h('td',{text:won(l.perPerson)}),h('td',{text:won(l.total)})))),
       h('tfoot',{},h('tr',{},h('th',{text:t('total')}),h('td'),h('td',{text:won(c.perPerson)}),h('td',{text:won(c.total)})),
-        h('tr',{},h('th',{text:t('subsidy')}),h('td',{},chip('proposed',t('proposed'))),h('td',{text:'-'+won(c.subsidy)}),h('td',{text:'-'+won(c.subsidy*c.people)})),
-        h('tr',{class:'mt-fee'},h('th',{text:t('feeLine')}),h('td',{},chip('proposed',t('proposed'))),h('td',{text:`${won(c.fee)} ${c.feePerPersonJpy?`(≈${yen(c.feePerPersonJpy)})`:''}`}),h('td',{text:won(c.fee*c.people)}))))),
+        h('tr',{},h('th',{text:t('subsidy')}),h('td',{},chip('proposed',t('proposed')),c.rate?` ${c.rate}%`:null),h('td',{text:'-'+won(c.subsidy)}),h('td',{text:'-'+won(c.subsidy*c.people)})),
+        h('tr',{class:'mt-fee'},h('th',{text:t('feeLine')}),h('td',{},chip('proposed',t('proposed'))),h('td',{text:won(c.fee)}),h('td',{text:won(c.fee*c.people)}))))),
+      ...c.lines.filter(l=>l.note).map(l=>h('p',{class:'mt-muted',text:`${tx(l.label)}: ${tx(l.note)}`})),
       h('p',{class:'mt-muted',text:`${t('fx')}: 100엔 = ${b.fx?.krwPer100Jpy||'—'}원 · ${tx(b.fx?.source)} · ${t('checked')} ${b.fx?.checkedAt||'—'}`}))};
-  people.addEventListener('input',draw);subsidy.addEventListener('input',draw);draw();
+  people.addEventListener('input',draw);subsidy.addEventListener('input',()=>{edited=true;draw()});draw();
   const pub=b.publicSummary||{};
   wrap.append(h('div',{class:'mt-row end'},editButton('budget')),section(t('calc'),h('div',{class:'mt-row'},h('label',{},t('capacity'),' ',people),h('label',{},t('subsidy'),' ',subsidy),
-    isOp()?h('button',{type:'button',class:'primary',onclick:async()=>{try{await savePlan(x=>{x.budget.people=Number(people.value);x.budget.subsidyPerPerson=Number(subsidy.value)},'예산 인원·지원금 변경');flash(content,t('saved'))}catch(e){flash(content,e.message,false)}}},t('save')):null),out),
+    isOp()?h('button',{type:'button',class:'primary',onclick:async()=>{try{await savePlan(x=>{x.budget.people=Number(people.value);x.budget.subsidyPerPerson=Number(subsidy.value);if(edited)delete x.budget.subsidyRate},'예산 인원·지원금 변경');flash(content,t('saved'))}catch(e){flash(content,e.message,false)}}},t('save')):null),out),
     section(t('publicTotals'),h('div',{class:'mt-grid three'},stat(t('income'),pub.income==null?t('notYet'):won(pub.income)),stat(t('expense'),pub.expense==null?t('notYet'):won(pub.expense)),stat(t('balance'),pub.income==null||pub.expense==null?t('notYet'):won(pub.income-pub.expense))),h('p',{class:'mt-muted',text:tx(pub.note)})));
   return wrap;
 }

@@ -32,7 +32,6 @@ const clampInt=(value,min,max,fallback)=>{const n=Math.round(Number(value));retu
 // Budget: per-person items scale with headcount, fixed items are split, room items follow room assignment.
 export function computeMissionTripBudget(budget={},overrides={}){
   const people=clampInt(overrides.people??budget.people,1,500,10);
-  const subsidy=clampInt(overrides.subsidyPerPerson??budget.subsidyPerPerson,0,100000000,0);
   const yenRate=Number(overrides.krwPer100Jpy??budget.fx?.krwPer100Jpy)||0;
   const lines=(Array.isArray(budget.items)?budget.items:[]).map(item=>{
     const kind=['per_person','fixed','room'].includes(item?.kind)?item.kind:'per_person';
@@ -48,10 +47,13 @@ export function computeMissionTripBudget(budget={},overrides={}){
   });
   const total=lines.reduce((sum,line)=>sum+line.total,0);
   const perPerson=Math.round(total/people);
-  const fee=Math.max(0,perPerson-subsidy);
+  // subsidyRate(%)가 있으면 1인당 비용의 비율로 지원하고, 지원금은 천원 단위 반올림·참가비는 천원 단위 올림으로 맞춘다.
+  const rate=overrides.subsidyPerPerson==null?clampInt(budget.subsidyRate,0,100,0):0;
+  const subsidy=rate?Math.round(perPerson*rate/100000)*1000:clampInt(overrides.subsidyPerPerson??budget.subsidyPerPerson,0,100000000,0);
+  const fee=rate?Math.ceil((perPerson-subsidy)/1000)*1000:Math.max(0,perPerson-subsidy);
   const actualTotal=lines.some(l=>l.actual!=null)?lines.reduce((s,l)=>s+(l.actual??0),0):null;
   const toJpy=krw=>yenRate>0?Math.round(krw/yenRate*100):null;
-  return{people,lines,total,perPerson,subsidyPerPerson:subsidy,subsidyTotal:subsidy*people,feePerPerson:fee,feeTotal:fee*people,
+  return{people,lines,total,perPerson,subsidyRate:rate||null,subsidyPerPerson:subsidy,subsidyTotal:subsidy*people,feePerPerson:fee,feeTotal:fee*people,
     actualTotal,variance:actualTotal==null?null:actualTotal-total,krwPer100Jpy:yenRate||null,perPersonJpy:toJpy(perPerson),feePerPersonJpy:toJpy(fee)};
 }
 
