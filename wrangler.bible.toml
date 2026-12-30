@@ -36,6 +36,11 @@ run_worker_first = true
 enabled = true
 invocation_logs = true
 
+# BIBLE-NARRATION-KRV-001: 미리 녹음한 성경 낭독(_bible/narration/krv/)만 읽는다.
+[[r2_buckets]]
+binding = "NARRATION"
+bucket_name = "ekodi-storage"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "ekodi-auth"

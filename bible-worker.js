@@ -15,6 +15,8 @@ const MAX_HISTORY = 8;
 import { chooseGrounds, ekodianInstructions, keepVerifiedReferences } from './bible-ekodian-voice.js';
 import { invitationCard, invitationInstruction, invitationKind } from './bible-invitation.js';
 import { freeBibleReply, hasProtectedInfo } from './bible-free-ai.js';
+import { CRISIS, SUGGESTION_INSTRUCTION, splitSuggestions } from './bible/talk-starters.js';
+import { NARRATION } from './bible/plan-audio.js';
 const USER_AI_URL = 'https://ekodi.kr/api/user-ai/assist';
 const CANONICAL_HOST = 'ekodi.kr';
 const CANONICAL_PREFIX = '/bible';
@@ -210,6 +212,7 @@ export function buildBiblePrompt({ topic, scriptureRef, scriptureText, history, 
     '가능하면 연결된 본문을 근거로 3~7문장 안에서 답하고 마지막에는 사용자가 답할 수 있는 질문 하나를 둔다.',
     ...(reading ? ['사용자는 이 본문을 읽고 대화하러 왔다. 뜻이나 배경을 물으면 본문 안에서 먼저 답하고, 확실하지 않은 역사·배경은 모른다고 말한다. 답을 마치면 본문으로 다시 돌아가게 돕는다.'] : []),
     '개인정보 공개를 권하지 않는다. 공동체 공유는 사용자의 명시적 선택이 있을 때만 권한다.',
+    ...(CRISIS.test(message) ? [] : [SUGGESTION_INSTRUCTION]),
     '자해·타해·학대·폭력·즉각적 위험이 드러나면 영적 조언만 하지 말고 지역 응급지원, 신뢰할 수 있는 사람, 전문기관의 도움을 함께 권한다.',
   ].join('\n');
   const tail = `\n\n현재 사용자 이야기: ${clean(message, 1200)}`;
@@ -273,11 +276,11 @@ async function readingPassage(request, env, input) {
 
 // 기본 말씀대화: AI 없이, 고른 질문에 맞춰 미리 준비한 묵상 길잡이를 건넨다.
 const BASIC_GUIDES = [
-  [/(쉽게|풀어|무슨 뜻|의미)/, ref => `${ref}을 소리 내어 두 번 읽어 보세요. 첫 번째는 누가 누구에게 무엇을 말하는지, 두 번째는 되풀이되는 말이 무엇인지 살펴보세요. 이 말씀을 한 문장으로 옮긴다면 어떻게 쓰시겠어요?`],
-  [/(배경|당시|역사)/, ref => `${ref}의 바로 앞과 뒤를 한 문단씩 더 읽어 보세요. 누가 말하고 있는지, 어떤 일이 막 지나갔는지가 배경을 알려 줍니다. 앞뒤 이야기에서 새로 보이는 것이 있나요?`],
-  [/(실천|내 삶|이어질|적용)/, ref => `${ref}을 오늘 하루에 놓아 보세요. 오늘 만날 사람, 해야 할 일, 미뤄 둔 말 가운데 이 말씀이 닿는 곳은 어디인가요? 십 분 안에 할 수 있는 한 가지로 적어 보세요.`],
+  [/(쉽게|풀어|무슨 뜻|의미|핵심|한 문장|줄이면|정리|어려운 곳)/, ref => `${ref}을 소리 내어 두 번 읽어 보세요. 첫 번째는 누가 누구에게 무엇을 말하는지, 두 번째는 되풀이되는 말이 무엇인지 살펴보세요. 이 말씀을 한 문장으로 옮긴다면 어떻게 쓰시겠어요?`],
+  [/(배경|당시|역사|앞뒤|누가 누구|왜 하셨|바로 앞)/, ref => `${ref}의 바로 앞과 뒤를 한 문단씩 더 읽어 보세요. 누가 말하고 있는지, 어떤 일이 막 지나갔는지가 배경을 알려 줍니다. 앞뒤 이야기에서 새로 보이는 것이 있나요?`],
+  [/(실천|내 삶|제 삶|이어질|적용|어떻게 살|오늘 해|한 걸음|첫걸음|십 분)/, ref => `${ref}을 오늘 하루에 놓아 보세요. 오늘 만날 사람, 해야 할 일, 미뤄 둔 말 가운데 이 말씀이 닿는 곳은 어디인가요? 십 분 안에 할 수 있는 한 가지로 적어 보세요.`],
   [/기도/, ref => `${ref}의 한 구절을 그대로 기도의 첫 문장으로 삼아 보세요. 이어서 감사한 것 하나, 맡기고 싶은 것 하나를 천천히 말씀드려 보세요. 지금 가장 먼저 떠오르는 것은 무엇인가요?`],
-  [/(마음을 먼저|들어 주세요)/, () => '네, 먼저 듣겠습니다. 오늘 마음에 가장 오래 머문 일은 무엇이었나요? 정리되지 않은 말이어도 괜찮습니다.'],
+  [/(마음을 먼저|들어 주세요$|이야기를 더|마음부터)/, () => '네, 먼저 듣겠습니다. 오늘 마음에 가장 오래 머문 일은 무엇이었나요? 정리되지 않은 말이어도 괜찮습니다.'],
 ];
 function readingFallbackReply(scriptureRef, message = '') {
   const guide = BASIC_GUIDES.find(([pattern]) => pattern.test(message));
@@ -332,13 +335,19 @@ async function handleAssist(request, env, ctx) {
   context.grounds = grounds;
   context.invite = invitationKind(message, { invited: body?.invited === true });
   const invitation = invitationCard(context.invite);
-  const verifiedText = text => keepVerifiedReferences(text, [passage?.citation || scriptureRef, ...grounds.map(ground => ground.ref)]);
+  let suggestions = [];
+  const verifiedText = raw => {
+    const split = splitSuggestions(raw);
+    if (split.suggestions.length) suggestions = split.suggestions;
+    return keepVerifiedReferences(split.reply, [passage?.citation || scriptureRef, ...grounds.map(ground => ground.ref)]);
+  };
   const answer = ai => json({
     ok: true,
     mode: 'ai',
     degraded: false,
     authenticated: true,
     reply: ai.text,
+    suggestions,
     scriptureRef,
     grounds,
     invitation,
@@ -552,6 +561,38 @@ export async function publicDevotionNarration(request,env,internalPath) {
   return new Response(request.method==='HEAD'?null:asset.body,{status:asset.status,headers});
 }
 
+// BIBLE-NARRATION-KRV-001: 미리 녹음한 개역한글 낭독(기본 제공 AI 음성). 요청 때 음성을 만들지 않는다.
+// 휴대폰 재생기가 절 위치로 건너뛸 수 있도록 부분 요청(Range)에 답한다.
+export async function bibleNarration(request, env, internalPath, release = NARRATION) {
+  if (!['GET', 'HEAD'].includes(request.method)) return json({ ok: false, error: 'method_not_allowed' }, 405);
+  const match = internalPath.match(/^\/narration\/krv\/((?:male|female)\/[A-Z0-9]{3}\/[1-9]\d{0,2}\.(mp3|json))$/);
+  if (!match || !release.ready || !env.NARRATION?.get) return json({ ok: false, error: 'not_available' }, 404);
+  const key = `_bible/narration/krv/v1/${match[1]}`;
+  const wanted = match[2] === 'mp3' && request.method === 'GET' ? String(request.headers.get('range') || '').match(/^bytes=(\d*)-(\d*)$/) : null;
+  let range;
+  if (wanted && (wanted[1] || wanted[2])) {
+    const size = (await env.NARRATION.head(key))?.size;
+    if (!size) return json({ ok: false, error: 'not_available' }, 404);
+    const from = wanted[1] ? Number(wanted[1]) : Math.max(0, size - Number(wanted[2]));
+    const to = wanted[1] && wanted[2] ? Math.min(Number(wanted[2]), size - 1) : size - 1;
+    if (from > to) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${size}`, ...SECURITY_HEADERS } });
+    range = { from, to, size };
+  }
+  const object = request.method === 'HEAD' ? await env.NARRATION.head(key)
+    : await env.NARRATION.get(key, range ? { range: { offset: range.from, length: range.to - range.from + 1 } } : undefined);
+  if (!object) return json({ ok: false, error: 'not_available' }, 404);
+  const length = range ? range.to - range.from + 1 : object.size;
+  return new Response(object.body || null, {
+    status: range ? 206 : 200,
+    headers: {
+      'content-type': match[2] === 'mp3' ? 'audio/mpeg' : 'application/json; charset=utf-8',
+      'content-length': String(length), 'accept-ranges': 'bytes', etag: object.httpEtag || '',
+      ...(range ? { 'content-range': `bytes ${range.from}-${range.to}/${range.size}` } : {}),
+      'cache-control': 'public, max-age=86400', ...SECURITY_HEADERS,
+    },
+  });
+}
+
 export default {
   // DEVOTION-AUTO-AUTHOR-001: 공통본문이 등록된 날짜 가운데 묵상 원고가 없는 날을 미리 써 둔다.
   async scheduled(controller, env, ctx) {
@@ -589,6 +630,7 @@ export default {
         headers: { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-store', ...SECURITY_HEADERS },
       });
     }
+    if (internalUrl.pathname.startsWith('/narration/krv/')) return bibleNarration(request, env, internalUrl.pathname);
     if (internalUrl.pathname.startsWith('/narration/')) return publicDevotionNarration(request, env, internalUrl.pathname);
     if (internalUrl.pathname.startsWith('/api/bible/')) return handleBibleApi(request, env, internalUrl, ctx);
     if (internalUrl.pathname === '/api/assist' && request.method === 'POST') return handleAssist(request, env, ctx);
