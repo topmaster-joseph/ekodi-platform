@@ -271,18 +271,32 @@ async function uploadRecordingPart(request,env,url){
     .bind(recording.id,part.partNumber,part.etag,size,new Date().toISOString()).run();
   return json(request,env,{ok:true,recordingId:recording.id,partNumber:part.partNumber,etag:part.etag});
 }
+// 이어진 조각만, 크기가 같은 데까지만 합친다(저장소 규칙). 중간이 비면 그 앞까지라도 살린다.
+export function joinableRecordingParts(rows){
+  const parts=[];let size=0;
+  for(const row of rows||[]){
+    const bytes=Number(row.size_bytes)||0;
+    if(Number(row.part_number)!==parts.length+1||(size&&bytes>size))break;
+    parts.push({partNumber:Number(row.part_number),etag:String(row.etag)});
+    if(size&&bytes&&bytes<size)break;
+    size=size||bytes;
+  }
+  return parts;
+}
+async function completeRecording(env,recording){
+  const rows=await env.DB.prepare('SELECT part_number,etag,size_bytes FROM realtime_recording_parts WHERE recording_id=? ORDER BY part_number').bind(recording.id).all();
+  const parts=joinableRecordingParts(rows.results);
+  if(!parts.length)return false;
+  await env.LIVE_RECORDINGS_BUCKET.resumeMultipartUpload(recording.storage_key,recording.upload_id).complete(parts);
+  const object=await env.LIVE_RECORDINGS_BUCKET.head(recording.storage_key);
+  await env.DB.prepare(`UPDATE realtime_recordings SET status='ready',upload_id=NULL,byte_size=?,archive_status='pending',updated_at=? WHERE id=?`).bind(Number(object?.size||0),new Date().toISOString(),recording.id).run();
+  return true;
+}
 async function finalizeRecording(request,env,room,recording,auth){
   if(!env.LIVE_RECORDINGS_BUCKET)return json(request,env,{ok:false,error:'recording_storage_not_configured'},503);
   if(recording.status==='ready')return json(request,env,{ok:true,recording:safeRecording(recording),alreadyFinalized:true});
   if(recording.status!=='recording'||!recording.upload_id)return json(request,env,{ok:false,error:'recording_not_uploading'},409);
-  const rows=await env.DB.prepare('SELECT part_number,etag,size_bytes FROM realtime_recording_parts WHERE recording_id=? ORDER BY part_number').bind(recording.id).all();
-  const parts=(rows.results||[]).map(row=>({partNumber:Number(row.part_number),etag:String(row.etag)}));
-  if(!parts.length)return json(request,env,{ok:false,error:'recording_has_no_parts'},409);
-  const upload=env.LIVE_RECORDINGS_BUCKET.resumeMultipartUpload(recording.storage_key,recording.upload_id);
-  await upload.complete(parts);
-  const object=await env.LIVE_RECORDINGS_BUCKET.head(recording.storage_key);
-  const stamp=new Date().toISOString();
-  await env.DB.prepare(`UPDATE realtime_recordings SET status='ready',upload_id=NULL,byte_size=?,archive_status='pending',updated_at=? WHERE id=?`).bind(Number(object?.size||0),stamp,recording.id).run();
+  if(!await completeRecording(env,recording))return json(request,env,{ok:false,error:'recording_has_no_parts'},409);
   const ready=await recordingById(env,recording.id);
   const archive=await archiveRecordingToSharedDrive(env,ready,room,auth.access);
   const fresh=await recordingById(env,recording.id);
@@ -924,10 +938,12 @@ export async function runRealtimeRecordingRetention(env,{limit=10}={}){
   if(!env.DB)return {expired:0,stale:0,skipped:'db_missing'};
   const now=new Date(),stamp=now.toISOString(),max=Math.max(1,Math.min(50,Number(limit)||10));
   let expired=0,stale=0;
-  const oldCutoff=new Date(now.getTime()-6*60*60*1000).toISOString();
-  const staleRows=await env.DB.prepare(`SELECT * FROM realtime_recordings WHERE status='recording' AND updated_at<? ORDER BY updated_at LIMIT ?`).bind(oldCutoff,max).all();
+  const oldCutoff=new Date(now.getTime()-2*60*60*1000).toISOString();
+  const staleRows=await env.DB.prepare(`SELECT * FROM realtime_recordings WHERE status='recording' AND updated_at<? AND NOT EXISTS(SELECT 1 FROM realtime_recording_parts p WHERE p.recording_id=realtime_recordings.id AND p.uploaded_at>=?) ORDER BY updated_at LIMIT ?`).bind(oldCutoff,oldCutoff,max).all();
   for(const recording of staleRows.results||[]){
     if(recording.upload_id&&env.LIVE_RECORDINGS_BUCKET){
+      // 진행자가 「방송 종료」를 못 누르고 창이 닫힌 방송: 이미 올라온 조각을 합쳐 녹화본을 살린다.
+      if(await completeRecording(env,recording).catch(error=>{console.error('recording salvage',recording.id,error?.message||error);return false})){stale++;continue}
       await env.LIVE_RECORDINGS_BUCKET.resumeMultipartUpload(recording.storage_key,recording.upload_id).abort().catch(()=>{});
     }
     await env.DB.prepare(`UPDATE realtime_recordings SET status='failed',archive_status='failed',upload_id=NULL,updated_at=? WHERE id=?`).bind(stamp,recording.id).run();

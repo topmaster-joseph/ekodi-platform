@@ -323,25 +323,36 @@ async function publishStream(stream,source='camera'){for(const track of stream.g
 
 const RECORD_PART_TARGET=6*1024*1024;
 function recordingMime(){for(const type of ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'])if(globalThis.MediaRecorder?.isTypeSupported?.(type))return type;return 'video/webm'}
-async function uploadRecordingBlob(rec,blob){
-  const part=rec.part++;
+async function uploadRecordingBlob(rec,blob,part){
   await ensureFreshToken();
   const response=await fetch(`${API}/rooms/${encodeURIComponent(state.room.id)}/recordings/${encodeURIComponent(rec.id)}/parts/${part}`,{method:'PUT',headers:{authorization:`Bearer ${token()}`,'content-type':rec.mime},body:blob});
   const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||`recording_part_${response.status}`);return data;
 }
+// LIVE-RECORDING-002 (2026-12-30): 저장소는 마지막을 뺀 모든 조각의 크기가 같아야 합쳐진다. 남는 부분은 다음 조각으로 넘기고,
+// 올리기가 끊기면 몇 번 다시 보내며, 그래도 안 된 조각은 방송이 끝날 때 한 번 더 보낸다.
+async function sendRecordingPart(rec,item,waits=[1000,3000,8000,20000]){
+  for(let tries=0;;tries++){
+    try{await uploadRecordingBlob(rec,item.blob,item.part);rec.sent++;return true}
+    catch(error){if(tries>=waits.length)return false;await new Promise(done=>setTimeout(done,waits[tries]))}
+  }
+}
 function flushRecordingPart(rec,force=false){
   if(!rec||!rec.pending.length||(!force&&rec.pendingBytes<RECORD_PART_TARGET))return;
-  const blob=new Blob(rec.pending,{type:rec.mime});rec.pending=[];rec.pendingBytes=0;
-  rec.queue=rec.queue.then(()=>uploadRecordingBlob(rec,blob)).catch(error=>{rec.failed=true;note('녹화 저장 지연 · 방송 계속')});
+  let rest=new Blob(rec.pending,{type:rec.mime});
+  while(rest.size>=RECORD_PART_TARGET||(force&&rest.size)){
+    const item={part:rec.part++,blob:rest.slice(0,RECORD_PART_TARGET,rec.mime)};rest=rest.slice(RECORD_PART_TARGET,rest.size,rec.mime);
+    rec.queue=rec.queue.then(()=>sendRecordingPart(rec,item)).then(ok=>{if(!ok){rec.missing.push(item);note('녹화 저장 지연 · 방송 계속')}});
+  }
+  rec.pending=rest.size?[rest]:[];rec.pendingBytes=rest.size;
 }
 async function startRecording(){
   if(!state.room||!(state.program||state.local)||!globalThis.MediaRecorder)return false;
   try{
     const mime=recordingMime(),created=await api(`/rooms/${state.room.id}/recordings`,{method:'POST',body:JSON.stringify({mimeType:mime,title:state.room.title,retentionDays:180})});
-    const rec={id:created.recording.id,mime,part:1,pending:[],pendingBytes:0,queue:Promise.resolve(),failed:false,media:null};
+    const rec={id:created.recording.id,mime,part:1,pending:[],pendingBytes:0,queue:Promise.resolve(),missing:[],sent:0,media:null};
     const media=new MediaRecorder(state.program||state.local,{mimeType:mime});rec.media=media;state.recording=rec;
     media.ondataavailable=event=>{if(!event.data?.size)return;rec.pending.push(event.data);rec.pendingBytes+=event.data.size;flushRecordingPart(rec,false)};
-    media.onerror=event=>{rec.failed=true;note(`녹화 오류: ${event.error?.message||'recording_error'}. 방송은 계속됩니다.`)};
+    media.onerror=event=>{note(`녹화 오류: ${event.error?.message||'recording_error'}. 방송은 계속됩니다.`)};
     media.start(5000);note('방송 중 · 녹화 중');return true;
   }catch(error){note('녹화 준비 실패 · 방송 계속');return false}
 }
@@ -349,8 +360,9 @@ async function stopRecording(){
   const rec=state.recording;if(!rec)return null;
   if(rec.media?.state!=='inactive')await new Promise(resolve=>{rec.media.addEventListener('stop',resolve,{once:true});rec.media.stop()});
   flushRecordingPart(rec,true);await rec.queue;
+  for(const item of rec.missing.splice(0))if(!await sendRecordingPart(rec,item,[2000,5000]))rec.missing.push(item);
   try{
-    if(rec.failed){await api(`/rooms/${state.room.id}/recordings/${rec.id}/abort`,{method:'POST',body:'{}'}).catch(()=>{});return null}
+    if(!rec.sent){await api(`/rooms/${state.room.id}/recordings/${rec.id}/abort`,{method:'POST',body:'{}'}).catch(()=>{});return null}
     const done=await api(`/rooms/${state.room.id}/recordings/${rec.id}/finalize`,{method:'POST',body:'{}'});
     note(done.archive?.ok?'종료 · 녹화 보관 완료':'종료 · 녹화 저장 완료');return done;
   }catch(error){note('종료 · 녹화 확인 필요');return null}
