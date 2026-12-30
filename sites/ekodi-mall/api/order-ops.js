@@ -81,14 +81,20 @@ export async function handleOrderOpsRequest(request, env) {
     await audit(env, auth.actor, 'order.buyer.viewed', detail[1]);
     return { status: 200, body: { buyer } };
   }
+  const history = url.pathname.match(/^\/api\/internal\/operations\/orders\/([A-Za-z0-9_-]{4,80})\/history$/);
+  if (request.method === 'GET' && history) {
+    const rows = await env.DB.prepare("SELECT actor,action,metadata_json,created_at FROM mall_ops_audit WHERE request_id=? AND action LIKE 'order.%' ORDER BY id DESC LIMIT 50").bind(history[1]).all();
+    return { status: 200, body: { events: (rows.results || []).map((r) => { let meta = {}; try { meta = JSON.parse(r.metadata_json || '{}'); } catch {} return { actor: r.actor, action: r.action, meta, at: r.created_at }; }) } };
+  }
   const retry = url.pathname.match(/^\/api\/internal\/operations\/orders\/([A-Za-z0-9_-]{4,80})\/retry-supply$/);
   if (request.method === 'POST' && retry) {
     // 실패(failed)만 재시도한다. 응답불명(unknown)은 이중 발주 위험이 있어 도매꾹 구매내역 확인 후 수동 처리.
-    const row = await env.DB.prepare('SELECT s.id,s.status,o.status AS order_status FROM supplier_orders s JOIN orders o ON o.id=s.order_id WHERE s.order_id=?').bind(retry[1]).first();
+    const row = await env.DB.prepare('SELECT s.id,s.status,s.supplier_order_no,o.status AS order_status FROM supplier_orders s JOIN orders o ON o.id=s.order_id WHERE s.order_id=?').bind(retry[1]).first();
     if (!row) return { status: 404, body: { error: '발주 기록이 없습니다. 결제완료 주문은 10분 안에 자동 발주됩니다.' } };
     if (row.status !== 'failed') return { status: 409, body: { error: row.status === 'unknown' ? '응답불명 발주는 이중 발주 방지를 위해 도매꾹 구매내역을 먼저 확인해 주세요.' : `재시도할 수 없는 상태입니다(${row.status}).` } };
+    if (row.supplier_order_no) return { status: 409, body: { error: '이미 도매꾹 주문번호가 있는 주문입니다. 중복 발주를 막았습니다.' } };
     if (row.order_status !== 'paid') return { status: 409, body: { error: '결제완료 상태인 주문만 다시 발주할 수 있습니다.' } };
-    const marked = await env.DB.prepare("UPDATE supplier_orders SET last_error=?,updated_at=? WHERE id=? AND status='failed'").bind(MANUAL_RETRY_MARK, isoNow(), row.id).run();
+    const marked = await env.DB.prepare("UPDATE supplier_orders SET last_error=?,updated_at=? WHERE id=? AND status='failed' AND supplier_order_no IS NULL").bind(MANUAL_RETRY_MARK, isoNow(), row.id).run();
     if (marked?.meta && marked.meta.changes === 0) return { status: 409, body: { error: '발주 상태가 방금 바뀌었습니다. 새로고침 후 확인해 주세요.' } };
     await audit(env, auth.actor, 'order.supply.retry_requested', retry[1]);
     return { status: 202, body: { ok: true, message: '다음 자동 실행(10분 이내)에 다시 발주합니다.' } };

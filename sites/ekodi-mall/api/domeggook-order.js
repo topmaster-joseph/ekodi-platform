@@ -6,7 +6,7 @@
 // 확인필요: setOrder item[] 칸 의미는 연동 가이드(docx)에만 있어 문서 예시 형식을 기본값으로 쓰고,
 //          DOMEGGOOK_ORDER_ITEM_TEMPLATE 변수로 바꿀 수 있게 했다. 발주 직후 실제 주문을 조회해 수량을 대조한다.
 import { fetchDomeggookItem, PROVIDER } from './domeggook-import.js';
-import { raiseAlert } from './ops-alerts.js';
+import { raiseAlert, resolveAlerts } from './ops-alerts.js';
 import { approvedMemberBindingReady, autoOrderEnabled, pilotOrderIds, pilotBudgetKrw, pilotReady } from './domeggook-gates.js';
 export { approvedMemberBindingReady, autoOrderEnabled, pilotOrderIds } from './domeggook-gates.js';
 
@@ -201,6 +201,25 @@ async function setRow(env, id, fields) {
     .bind(...keys.map((k) => fields[k]), isoNow(), id).run();
 }
 
+// EKODI-MALL-SUPPLY-IDEMPOTENCY-001: 발주 시도 기록(추가만 함). 구매자 정보·키·세션은 절대 남기지 않는다.
+export async function recordSupplyEvent(env, orderId, productId, action, meta = {}, actor = 'system:auto-order') {
+  await env.DB.prepare('INSERT INTO mall_ops_audit (actor,action,seller_id,store_id,product_id,request_id,metadata_json,created_at) VALUES (?,?,?,?,?,?,?,?)')
+    .bind(actor, `order.supply.${action}`, null, null, productId, orderId, JSON.stringify(meta).slice(0, 2000), isoNow()).run()
+    .catch((error) => console.error('supply event', error?.message));
+}
+
+/** 발주 도중 실행이 끊겨 15분 넘게 '발주중'으로 남은 주문은 결과를 알 수 없으므로 '응답불명'으로 잠근다. 자동 재발주하지 않는다. */
+export async function lockStalePlacing(env) {
+  const cutoff = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+  const rows = (await env.DB.prepare(`UPDATE supplier_orders SET status='unknown',last_error='INTERRUPTED: 발주 처리 중 중단됨 — 도매꾹 구매내역 확인 필요',updated_at=?
+    WHERE provider=? AND status='placing' AND updated_at<? RETURNING order_id,product_id`).bind(isoNow(), PROVIDER, cutoff).all()).results || [];
+  for (const r of rows) {
+    await recordSupplyEvent(env, r.order_id, r.product_id, 'unknown', { reason: 'interrupted' });
+    await raiseAlert(env, { severity: 'error', kind: 'supply.auto_order_unknown', orderId: r.order_id, message: '발주 처리가 중간에 끊겼습니다. 도매꾹 구매내역에서 확인해 주세요. 중복 방지를 위해 자동 재발주하지 않습니다.' });
+  }
+  return rows.length;
+}
+
 /** 결제 완료된 위탁 주문을 발주한다. 한 번의 cron 에서 최대 limit 건. */
 // 상시 자동발주 1건 상한(공급원가+배송비). 없거나 잘못되면 0 → 모든 상시 발주가 멈춘다(fail-closed). 최대 300,000원.
 // EKODI-MALL-ORDER-OPS-MANUAL-RETRY-001: 운영자가 확인 후 직접 누른 재발주 표시. 이 표시가 있는 실패 주문만 기준 시각 이전이어도 1회 발주한다.
@@ -220,6 +239,7 @@ export async function placeSupplierOrders(env, fetchImpl = fetch, limit = 3) {
   // Both full automation and supervised pilots must pass the same PII/forwarding gates.
   const full = autoOrderEnabled(env);
   if ((!full && !pilotReady(env)) || !env.DB) return { skipped: 'disabled' };
+  await lockStalePlacing(env);
   const pilot = full ? [] : pilotOrderIds(env);
   // EKODI-MALL-DOMEGGOOK-AUTO-ORDER-ON-001: 상시 모드는 켠 시각 이후 결제분만 발주한다.
   // 그 전 결제분은 대표가 수동 발주했을 수 있어 이중 발주를 막는다. 기준 시각이 없으면 상시 발주하지 않는다.
@@ -247,9 +267,14 @@ export async function placeSupplierOrders(env, fetchImpl = fetch, limit = 3) {
           .bind(soId, o.id, o.product_id, PROVIDER, o.supply_item_no, o.quantity, now, now).run();
       } catch { continue; } // 다른 실행이 이미 잡은 주문
     } else {
-      await setRow(env, soId, { status: 'placing', last_error: '' });
+      // 원자적 선점: 실행이 겹쳐도 한 쪽만 발주한다. 도매꾹 주문번호가 이미 있으면 절대 다시 발주하지 않는다.
+      const claimed = await env.DB.prepare(`UPDATE supplier_orders SET status='placing',last_error='',updated_at=?
+        WHERE id=? AND status='failed' AND last_error=? AND supplier_order_no IS NULL RETURNING id`).bind(isoNow(), soId, o.last_error).first();
+      if (!claimed) continue;
     }
+    await recordSupplyEvent(env, o.id, o.product_id, 'attempt', { itemNo: o.supply_item_no, quantity: o.quantity, manual: o.last_error === MANUAL_RETRY_MARK });
     const fail = async (code, message, severity = 'error') => {
+      await recordSupplyEvent(env, o.id, o.product_id, 'failed', { code });
       await setRow(env, soId, { status: 'failed', last_error: `${code}: ${message}`.slice(0, 300) });
       await raiseAlert(env, { severity, kind: 'supply.auto_order_failed', orderId: o.id, productId: o.product_id, message: `${o.name}: ${message}` });
       summary.failed += 1;
@@ -281,6 +306,7 @@ export async function placeSupplierOrders(env, fetchImpl = fetch, limit = 3) {
     catch (error) { await fail('EMONEY_PROBE', redact(error.message, env)); continue; }
     if (balance === null) { await fail('EMONEY_UNKNOWN', '이머니 잔액 미확인: 발주를 중단했습니다'); continue; }
     if (balance < cost) {
+      await recordSupplyEvent(env, o.id, o.product_id, 'failed', { code: 'EMONEY_SHORT' });
       await setRow(env, soId, { status: 'failed', last_error: `EMONEY_SHORT: 잔액 ${balance} < 필요 ${cost}` });
       await raiseAlert(env, { severity: 'error', kind: 'supply.emoney_short', orderId: o.id, message: `도매꾹 이머니 충전 필요: 잔액 ${balance.toLocaleString('ko-KR')}원, 이 주문에 ${cost.toLocaleString('ko-KR')}원 필요. 충전되면 자동으로 발주합니다.` });
       summary.failed += 1;
@@ -294,15 +320,19 @@ export async function placeSupplierOrders(env, fetchImpl = fetch, limit = 3) {
         [`item[${o.supply_item_no}]`]: buildItemValue(env, { market: item.market, qty: o.quantity, deliMemo: buyer.memo, opt: chooseOptionCode(item.selectOpt) }),
         deliinfo: buildDeliInfo(buyer), ie: 'utf-8', oe: 'utf-8'
       }, fetchImpl);
-    } catch {
+    } catch { r = { ok: false, status: 0, root: {}, parsedJson: false, transport: 'network failure' }; }
+    const orderNoRaw = r.root?.order?.orderNo ?? (Array.isArray(r.root?.order) ? r.root.order[0]?.orderNo : undefined);
+    const succeeded = String(r.root?.result || '').toUpperCase() === 'SUCCESS';
+    const refusedRedirect = r.status >= 300 && r.status < 400;
+    if (!refusedRedirect && (!r.parsedJson || r.status >= 500 || (succeeded && !orderNoRaw))) {
       // 요청이 공급처에 도달했는지 알 수 없으므로 재시도하지 않는다(이중 발주 방지).
-      await setRow(env, soId, { status: 'unknown', last_error: 'NETWORK: 응답 없음' });
+      await setRow(env, soId, { status: 'unknown', last_error: `NETWORK: 발주 결과 불명(HTTP ${r.status})` });
+      await recordSupplyEvent(env, o.id, o.product_id, 'unknown', { httpStatus: r.status });
       await raiseAlert(env, { severity: 'error', kind: 'supply.auto_order_unknown', orderId: o.id, message: `${o.name}: 발주 응답을 받지 못했습니다. 도매꾹 구매내역에서 확인해 주세요.` });
       summary.unknown += 1;
       continue;
     }
-    const orderNoRaw = r.root?.order?.orderNo ?? (Array.isArray(r.root?.order) ? r.root.order[0]?.orderNo : undefined);
-    if (String(r.root?.result || '').toUpperCase() !== 'SUCCESS' || !orderNoRaw) {
+    if (!succeeded || !orderNoRaw) {
       // 옵션 형식 진단용: 해당 상품의 주문옵션 원문(공개 상품정보)을 남긴다.
       const error = apiError(r, env) || `응답 ${r.status}`;
       const memberError = /회원\s*오류|member\s*error|invalid\s*(member|user|login)|인증\s*오류/i.test(error);
@@ -319,6 +349,8 @@ export async function placeSupplierOrders(env, fetchImpl = fetch, limit = 3) {
     }
     const supplierOrderNo = String(orderNoRaw);
     await setRow(env, soId, { status: 'placed', supplier_order_no: supplierOrderNo, checked_at: isoNow() });
+    await recordSupplyEvent(env, o.id, o.product_id, 'placed', { supplierOrderNo, expectedCost: cost });
+    for (const kind of ['supply.auto_order_failed', 'supply.emoney_short']) await resolveAlerts(env, { kind, orderId: o.id });
     // 발주 직후 실제 주문서를 조회해 품목·수량을 대조한다.
     const view = await orderView(env, session, supplierOrderNo, fetchImpl).catch(() => null);
     if (view && (String(view.itemNo || '') !== String(o.supply_item_no) || Number(view.orderQty) !== Number(o.quantity))) {
