@@ -2,6 +2,7 @@ import { evaluateMissionAction } from './ai-governance-runtime.js';
 import { CHANNEL_AUTOMATION_TEMPLATES, channelAutomationEntitlement } from './channel-automation-policy.js';
 import { channelCredentialReady, channelStateHash, decryptChannelCredential, encryptChannelCredential, randomChannelId, randomChannelToken } from './channel-credential-vault.js';
 import { exchangeYoutubeCode, listYoutubeChannels, refreshYoutubeAccessToken, uploadYoutubeVideo, uploadYoutubeVideoBytes, youtubeAuthorizeUrl, youtubeOAuthConfigured } from './channel-youtube-adapter.js';
+import { listDevotionPlan, materializeDevotionPlan } from './channel-devotion-plan.js';
 import { defaultPolicyRow, deleteAutopostContent, listAutopostContents, siteAutopostDefault, updateAutopostContent } from './channel-autopost-manage.js';
 import { channelAutomationActor, resolveChannelAutomationSubject } from './channel-automation-subject.js';
 import { automationEntitlement, listAutomationProfiles, upsertAutomationProfile } from './channel-automation-runtime.js';
@@ -1110,10 +1111,11 @@ export default {
       await audit(env,subject,null,'publish_policy_reset','default',identity.email);
       return readPolicy(request,env,subject);
     }
-    if (url.pathname === '/v1/contents' && request.method === 'GET') return json(request,env,{contents:await listAutopostContents(env.DB,subject),defaults:siteAutopostDefault(subject)});
-    const contentMatch=url.pathname.match(/^\/v1\/contents\/(\d+)$/);
+    if (url.pathname === '/v1/contents' && request.method === 'GET') return json(request,env,{contents:await listAutopostContents(env.DB,subject),plan:await listDevotionPlan(env.DB,subject),defaults:siteAutopostDefault(subject)});
+    const contentMatch=url.pathname.match(/^\/v1\/contents\/(\d+|plan\/\d{4}-\d{2}-\d{2})$/);
     if (contentMatch && ['PUT','DELETE'].includes(request.method)) {
-      const id=Number(contentMatch[1]);
+      const id=contentMatch[1].startsWith('plan/')?await materializeDevotionPlan(env.DB,subject,contentMatch[1].slice(5)):Number(contentMatch[1]);
+      if(!id) return json(request,env,{error:'CONTENT_NOT_FOUND'},404);
       const result=request.method==='DELETE'?await deleteAutopostContent(env.DB,subject,id):await updateAutopostContent(env.DB,subject,id,await readJson(request));
       if(result.status===200)await audit(env,subject,null,request.method==='DELETE'?'autopost_content_deleted':'autopost_content_updated',safeJson(result.body),identity.email);
       return json(request,env,result.body,result.status);

@@ -62,7 +62,7 @@ test('화면: 검토 후 게시 사이트는 승인, 자율 게시 사이트는 
   assert.match(autopostManageHtml({ contents: [base], policy: { mode: 'review' }, channelReady: true }), /검토 필요.*data-apm="approve"/s);
   const auto = autopostManageHtml({ contents: [base], policy: { mode: 'autonomous' }, channelReady: true });
   assert.match(auto, /게시 대기.*data-apm="hold"/s); assert.doesNotMatch(auto, /<b>/);
-  const done = autopostManageHtml({ contents: [{ ...base, job: { status: 'published', publishedAt: T, url: 'https://youtu.be/x' } }] });
+  const done = autopostManageHtml({ contents: [{ ...base, job: { status: 'published', publishedAt: T, url: 'https://youtu.be/x' } }], view: 'history' });
   assert.match(done, /게시물 보기/); assert.doesNotMatch(done, /data-apm="delete"/);
   assert.doesNotMatch(autopostManageHtml({ contents: [{ ...base, assetUrl: 'javascript:alert(1)' }] }), /javascript:/);
 });

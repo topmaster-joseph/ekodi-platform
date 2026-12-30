@@ -62,6 +62,7 @@ export const isLiveHighlight = (row = {}) => safeParse(row.content_json,{}).live
 export function autopostContentEligible(row = {}, now = Date.now()) {
   if (!['approved','auto_approved'].includes(String(row.approval_state || ''))) return false;
   const data = safeParse(row.content_json,{});
+  if (data.planned === true) return false;   // 아직 영상이 만들어지지 않은 예정(DEVOTION-SHORTS-WEEK-001)
   if (data.shortsKey && row.created_at && now - Date.parse(row.created_at) > SHORTS_FRESH_MS) return false;
   if (data.eventUntil && String(data.eventUntil) < kstDay(now)) return false;   // 끝난 행사의 안내는 올리지 않는다.
   const day = shortsDay(data.shortsKey);
@@ -305,8 +306,17 @@ export async function ingestShortsManifest(env, {rollout = OWNED_TENANT_AUTOPOST
       const channel = await env.DB.prepare(`SELECT id FROM marketing_publish_channels WHERE subject_type=? AND subject_key=? AND provider='youtube' AND status='active' LIMIT 1`).bind(subject.subjectType,subject.subjectKey).first();
       if (!channel) continue;
     }
-    const exists = await env.DB.prepare(`SELECT id FROM marketing_content_items WHERE subject_type=? AND subject_key=? AND content_json LIKE ? LIMIT 1`).bind(subject.subjectType,subject.subjectKey,`%"shortsKey":"${key}"%`).first();
-    if (exists) continue;
+    const exists = await env.DB.prepare(`SELECT id,title,caption,link_url,content_json,approval_state FROM marketing_content_items WHERE subject_type=? AND subject_key=? AND content_json LIKE ? LIMIT 1`).bind(subject.subjectType,subject.subjectKey,`%"shortsKey":"${key}"%`).first();
+    if (exists) {
+      // 관리자가 미리 고치거나 보류한 예정이면 그 줄에 오늘 영상을 붙인다. 고친 글은 그대로 두고, 삭제한 날은 만들지 않는다.
+      const {planned,...data} = safeParse(exists.content_json,{});
+      if (planned !== true || exists.approval_state === 'rejected') continue;
+      const keep = data.edited === true, at = nowIso();
+      await env.DB.prepare(`UPDATE marketing_content_items SET title=?,caption=?,link_url=?,asset_url=?,content_json=?,created_at=?,updated_at=? WHERE id=?`)
+        .bind(keep ? exists.title : clean(entry.title,100),keep ? exists.caption : clean(entry.caption,2000),keep ? exists.link_url : clean(entry.linkUrl,2048),clean(entry.assetUrl,2048),safeJson({...data,templateId:subject.templateId}),at,at,exists.id).run();
+      inserted += 1;
+      continue;
+    }
     const at = nowIso();
     await env.DB.prepare(`INSERT INTO marketing_content_items(subject_type,subject_key,title,content_type,caption,asset_url,link_url,content_json,source,approval_state,created_by,created_at,updated_at)
       VALUES(?,?,?,'short_video',?,?,?,?,'ai','auto_approved','ekodi-shorts-factory',?,?)`)

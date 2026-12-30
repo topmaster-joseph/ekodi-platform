@@ -21,7 +21,7 @@ test('token-mediated merges of channel automation dispatch the guarded Marketing
   // Every deployable push path of the lane must also trigger the token-merge dispatch.
   for (const path of pushPaths) {
     if (path.startsWith('test/') || path === 'platform-boundaries.json' || path === 'wrangler.marketing-publishing.staging.toml') continue;
-    const covered = path === 'channel-*.js' ? block.includes('/^channel-[^/]+\\.js$/') : block.includes(`'${path}'`);
+    const covered = path === 'channel-*.js' ? block.includes('/^channel-[^/]+\\.js$/') : path.endsWith('/**') ? block.includes(`file.startsWith('${path.slice(0, -2)}')`) : block.includes(`'${path}'`);
     assert.ok(covered, `${path} must trigger the Marketing Publishing dispatch after a convergent merge`);
   }
   assert.match(script, /if\(marketingPublishingTouched\)\{\s*const dispatch=await api\('\/actions\/workflows\/deploy-marketing-publishing\.yml\/dispatches',\{\s*method:'POST',\s*body:JSON\.stringify\(\{ref:'main',inputs:\{release_branch_ref:branch,release_task_id:taskId\}\}\)/);
