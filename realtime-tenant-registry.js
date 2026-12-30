@@ -1,3 +1,4 @@
+import { EXPECTED_YOUTUBE_CHANNELS } from './channel-expected-accounts.js';
 const TENANTS = Object.freeze([
   {id:'ekodi-church',apiTenant:'ekodichurch',aliases:['ekodichurch','church'],name:'\uC5D0\uCF54\uB514\uAD50\uD68C',path:'/ekodichurch/live/',home:'/ekodichurch/',mode:'worship',title:'\uC5D0\uCF54\uB514\uAD50\uD68C \uC2E4\uC2DC\uAC04 \uC608\uBC30',authSite:'church',dedicated:true},
   {id:'ekodimission',apiTenant:'ekodimission',aliases:['mission'],name:'\uC5D0\uCF54\uB514\uC120\uAD50\uD68C',path:'/mission/live/',home:'/mission/',legacyPaths:['/ekodimission/live/'],mode:'public_broadcast',title:'\uC5D0\uCF54\uB514\uC120\uAD50\uD68C LIVE',authSite:'mission',robots:'index, follow',route:'ekodimission-public',publicationStatus:'published',independentSite:true,workspace:'ekodimission'},
@@ -33,3 +34,9 @@ export function realtimeTenantAliases(value='') {
 }
 export function realtimeTenantList(){return TENANTS.map(tenant=>({...tenant,aliases:[...tenant.aliases]}));}
 export const REALTIME_TENANT_REGISTRY=TENANTS;
+// 채널 연결은 최고관리자 화면이 아니라 그 사이트의 「사이트관리 › 채널관리」에서 한다(2026-12-30 소유자 지시).
+// 마이페이지 주소를 모르는 사이트는 사이트별 채널관리 주소로 보낸다. 채널관리 화면이 없는 연구소는 빈 값.
+export function realtimeChannelAdminPath(tenant){
+  if(!tenant||tenant.id==='ekodi-lab')return '';
+  return EXPECTED_YOUTUBE_CHANNELS[tenant.id]?.path||`${tenant.home}admin/publishing`;
+}

@@ -471,7 +471,11 @@ export async function runPendingYoutubeImports(env, items = PENDING_YOUTUBE_IMPO
     if (history.some(r=>r.action==='youtube_import_done')) { results.push({key:item.key,status:'done'}); continue; }
     const started = history.find(r=>r.action==='youtube_import_started');
     if (started && now - Date.parse(started.created_at) < 20*60*1000) { results.push({key:item.key,status:'in_progress'}); continue; }
-    if (history.filter(r=>r.action==='youtube_import_failed').length >= 6) { results.push({key:item.key,status:'gave_up'}); continue; }
+    // 유튜브 하루 업로드 한도는 기다리면 풀린다: 3시간마다만 다시 해 보고, 일반 실패(6번)보다 오래(10번) 기다린다.
+    const failed = history.filter(r=>r.action==='youtube_import_failed');
+    const limited = r => /YOUTUBE_UPLOAD_START_400(?:$|_uploadLimitExceeded$)/.test(String(safeParse(r?.detail,{}).error||''));
+    if (failed[0] && limited(failed[0]) && now - Date.parse(failed[0].created_at) < 3*60*60*1000) { results.push({key:item.key,status:'waiting_upload_limit'}); continue; }
+    if (failed.length >= (limited(failed[0]) ? 10 : 6)) { results.push({key:item.key,status:'gave_up'}); continue; }
     const marks = item.subjectKeys.map(()=>'?').join(',');
     const channel = await env.DB.prepare(`SELECT id,subject_type,subject_key,workspace_id,external_account_id,credential_ref,config_json FROM marketing_publish_channels
       WHERE provider='youtube' AND status='active' AND credential_ref LIKE 'oauth:%' AND subject_type=? AND subject_key IN (${marks}) ORDER BY id DESC LIMIT 1`).bind(item.subjectType,...item.subjectKeys).first();
