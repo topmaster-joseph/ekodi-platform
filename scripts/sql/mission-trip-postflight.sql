@@ -13,6 +13,7 @@ select jsonb_build_object(
   'seed_text_clean',not exists(select 1 from public.activities a where a.metadata->>'series_key'='mission-trip' and position(chr(65533) in (a.metadata->'plan')::text)>0),
   'fukuoka_dates_budget',not exists(select 1 from public.activities a where a.metadata->>'trip_slug'='2027-fukuoka' and a.metadata->>'revision'='2' and a.metadata->'plan'->'basic'->>'startDate' is distinct from '2027-01-03'),
   'fukuoka_new_year_sea',not exists(select 1 from public.activities a where a.metadata->>'trip_slug'='2027-fukuoka' and a.metadata->>'revision'='3' and a.metadata->'plan'->'basic'->>'startDate' is distinct from '2027-01-03'),
+  'fukuoka_train_saver',not exists(select 1 from public.activities a where a.metadata->>'trip_slug'='2027-fukuoka' and a.metadata->>'revision'='4' and a.metadata->'plan'->'budget'->>'subsidyPerPerson' is distinct from '205000'),
   'fukuoka_ferry_onsen',not exists(select 1 from public.activities a where a.metadata->>'trip_slug'='2027-fukuoka' and coalesce(a.metadata->>'revision','1')='1' and not (a.metadata->'plan'->'polls' @> '[{"key":"onsen"}]'::jsonb)),
   -- Read-only postflight role cannot execute RPCs; inspect the seed row directly.
   'seed_published',exists(select 1 from public.activities a join public.tenants t on t.id=a.workspace_tenant_id where t.slug='ekodimission' and a.metadata->>'series_key'='mission-trip' and a.metadata->>'trip_slug'='2027-fukuoka' and a.status='published' and a.visibility='public' and a.registration_open)
