@@ -323,3 +323,14 @@ test('돌봄 tab is removed from the contacts page and the script tolerates its 
   assert.match(app, /\$\('careDays'\)\?\.addEventListener/);
   assert.doesNotMatch(app, /'list','care'/);
 });
+
+test('signed-out contacts page says login is needed (not a permission error) and returns here after login', () => {
+  const app = readFileSync(new URL('../my/contacts/app.js', import.meta.url), 'utf8');
+  assert.match(app, /sb\.auth\.refreshSession\(\)/);
+  assert.match(app, /for\(const id of \['mhubLogout','switchAccount'\]\)\{const el=\$\(id\);if\(el\)el\.hidden=!signedIn\}/);
+  assert.match(app, /return_to','https:\/\/ekodi\.kr\/mail\/contacts\/'/);
+  assert.match(app, /if\(!signedIn\)\{[\s\S]{0,400}로그인이 필요합니다/);
+  assert.match(app, /SUPER_ADMIN_ONLY'\)\{status\('notice','에코디 주소록은 최고관리자 전용 페이지입니다/);
+  const html = readFileSync(new URL('../my/contacts/index.html', import.meta.url), 'utf8');
+  assert.match(html, /id="loginLink"[^>]*return_to=https%3A%2F%2Fekodi\.kr%2Fmail%2Fcontacts%2F/);
+});
