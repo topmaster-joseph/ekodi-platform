@@ -65,11 +65,11 @@ button { min-height: 44px; min-width: 44px; border-radius: 10px; border: 1px sol
 .plan-verse { cursor: pointer; border-radius: 6px; }
 .plan-verse.is-reading { background: var(--green-soft); box-shadow: 0 0 0 3px var(--green-soft); }
 
-.plan-player-panel { display: grid; gap: 8px; }
 .plan-player { position: sticky; top: 0; z-index: 2; display: grid; gap: 4px; margin: 8px 0; padding: 8px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }
 .plan-player-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.plan-player-row[hidden] { display: none; }
 .plan-player-row button { padding: 4px 10px; }
-.plan-player label { font-size: .85em; color: var(--muted); }
+#speedPanel button, #narratorButtons button { flex: 1 1 0; }
 .plan-player button[aria-pressed="true"] { background: var(--green); color: var(--on-green); border-color: var(--green); }
 
 .plan-verse.is-picked { background: var(--green-soft); outline: 2px solid var(--green); }
@@ -122,7 +122,9 @@ button { min-height: 44px; min-width: 44px; border-radius: 10px; border: 1px sol
   .plan-actions { flex: 0 0 auto; gap: 4px; }
   .plan-actions button { min-height: 40px; min-width: 44px; padding: 4px 8px; white-space: nowrap; }
   #playerStatus { flex: 1 0 100%; }
-  #speedButtons { display: grid; grid-template-columns: repeat(4, 1fr); }
+  /* 이전 · 듣기 · 다음 · 속도 · 처음으로를 한 줄에 */
+  .plan-player-row { gap: 4px; }
+  .plan-player-row button { flex: 1 1 auto; min-height: 42px; padding: 4px; font-size: .9rem; white-space: nowrap; }
 }
 @media (min-width: 1600px) { .plan-wrap { width: min(1280px, 100%); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }

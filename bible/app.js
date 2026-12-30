@@ -2,6 +2,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 import { BOOKS } from './books.js';
 import { initBibleReader } from './reader.js';
 import { createBiblePlayer, safeSpeed } from './plan-audio.js';
+import { talkStarters } from './talk-starters.js';
 import { PLAN_STORE_KEY, anchorFrom, clearTalk, isRead, loadTalk, markRead, saveTalk, todaySelection } from './reading-talk.js';
 
 const BASE_PATH = '/bible';
@@ -227,15 +228,14 @@ function bubble(role, text, follow = true, ai = false, grounds = [], invitation 
 
 // ---- 말씀 닻: 대화 위에 펼쳐 둔 본문 ----
 // anchor = { label, segments | reference, keys?, paceId?, next?, verse?, topic? }
-const READING_STARTERS = ['쉽게 풀어 주세요', '배경이 궁금해요', '내 삶에 어떻게 이어질까요?', '이 말씀으로 기도하고 싶어요'];
-const TOPIC_STARTERS = ['쉽게 풀어 주세요', '제 마음을 먼저 들어 주세요', '오늘 할 수 있는 작은 실천은?'];
 let anchor = null;
+let sending = false;
 let chapterAt = 0;
 let shownPassage = null;
 let passageToken = 0;
 const planStore = (() => { try { return JSON.parse(localStorage.getItem(PLAN_STORE_KEY) || '{}') || {}; } catch { return {}; } })();
 const player = createBiblePlayer(window, {
-  speed: safeSpeed(planStore.speed), voiceURI: planStore.voice || '',
+  speed: safeSpeed(planStore.speed), narrator: planStore.narrator,
   onChange: ({ status, index }) => {
     $('#talkListen').textContent = status === 'playing' ? '멈춤' : status === 'paused' ? '이어 듣기' : '듣기';
     const on = status === 'playing' || status === 'paused';
@@ -266,6 +266,7 @@ function renderFocus() {
     node.classList.toggle('is-picked', on);
     node.setAttribute('aria-pressed', String(on));
   });
+  if (anchor && !sending) renderStarters();
 }
 
 async function showChapter(index) {
@@ -300,7 +301,7 @@ async function showChapter(index) {
       return node;
     }));
     host.scrollTop = 0;
-    player.load(data.verses.map(verse => verse.text));
+    player.load(data.verses.map(verse => ({ text: verse.text, at: { book: data.book.id, chapter: data.chapter, verse: verse.verse } })));
     $('#talkListen').hidden = !player.supported;
     renderFocus();
     const picked = $('#talkVerses .is-picked');
@@ -326,12 +327,15 @@ function renderAfterTalk() {
 }
 
 function renderStarters() {
-  const starters = anchor.topic ? TOPIC_STARTERS : READING_STARTERS;
+  const starters = talkStarters({
+    topic: anchor.topic, verse: anchor.verse?.verse, label: shownPassage?.citation || anchor.label,
+    history: chatHistory, suggested: chatHistory.at(-1)?.suggestions,
+  });
   $('#talkStarters').replaceChildren(...starters.map(text => {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = text;
-    button.onclick = () => submitMessage(text);
+    button.onclick = () => submitMessage(text, true);
     return button;
   }));
 }
@@ -448,11 +452,11 @@ const AI_PREF_KEY = 'ekodi.bible.talk.ai';
 function aiOn() { try { return localStorage.getItem(AI_PREF_KEY) !== 'off'; } catch { return true; } }
 function showTalkMode(ai = aiOn()) { $('#modeBadge').textContent = ai ? '에코디언AI' : '기본 말씀대화'; }
 
-async function sendMessage(message) {
+async function sendMessage(message, starter = false) {
   if (enabled && !session) { loginGate(message); return; }
   const history = chatHistory.slice(-8);
   bubble('user', message);
-  chatHistory.push({ role: 'user', content: message });
+  chatHistory.push({ role: 'user', content: message, starter });
   rememberTalk();
   await saveMessage('user', message, focusLabel());
   const token = session?.access_token || '';
@@ -469,27 +473,27 @@ async function sendMessage(message) {
   const invitation = data.invitation || null;
   if (invitation) { try { localStorage.setItem(INVITED_KEY, String(Date.now())); } catch { /* 이번 대화 기록으로만 판단 */ } }
   bubble('assistant', reply, true, ai, grounds, invitation);
-  chatHistory.push({ role: 'assistant', content: reply, ai, grounds, invitation });
+  chatHistory.push({ role: 'assistant', content: reply, ai, grounds, invitation, suggestions: Array.isArray(data.suggestions) ? data.suggestions : [] });
   rememberTalk();
   await saveMessage('assistant', reply, data.scriptureRef || '');
   showTalkMode(ai);
   $('#aiNotice').textContent = data.notice || (Number.isInteger(data.remaining) ? `오늘 에코디언AI 대화 ${data.remaining}번 남음` : '');
 }
 
-let sending = false;
-async function submitMessage(message) {
+async function submitMessage(message, starter = false) {
   if (sending || !message) return;
   sending = true;
   const controls = [$('#message'), ...$$('#talkStarters button, #chatForm button, #talkNext')];
   controls.forEach(control => { control.disabled = true; });
   $('#message').value = '';
-  try { await sendMessage(message); }
+  try { await sendMessage(message, starter); }
   catch (error) {
     console.error(error);
     bubble('assistant', '대화를 연결하지 못했습니다. 잠시 후 다시 시도하거나 Journey에 직접 기록해 주세요.');
   } finally {
     sending = false;
     controls.forEach(control => { control.disabled = false; });
+    renderStarters();
   }
 }
 
@@ -498,7 +502,7 @@ function journeyFromTalk() {
   const form = $('#journeyForm');
   form.reset();
   form.classList.remove('hidden');
-  const mine = chatHistory.filter(item => item.role === 'user' && !READING_STARTERS.includes(item.content) && !TOPIC_STARTERS.includes(item.content)).map(item => item.content);
+  const mine = chatHistory.filter(item => item.role === 'user' && !item.starter).map(item => item.content);
   form.elements.title.value = `${focusLabel()} 묵상`.slice(0, 120);
   form.elements.topic.value = anchor.topic || '성경읽기';
   form.elements.scripture_ref.value = focusLabel().slice(0, 120);

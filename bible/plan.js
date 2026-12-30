@@ -1,6 +1,6 @@
 import { DEFAULT_TIMEZONE, PACE_IDS, addDays, buildPace, daysInMonth, isIsoDate, isPaceId, localDate, missedReadings, monthTable, paceMissed, paceProgress, paceReadingsForDate, progressSummary, readingsForDate, safeTimezone } from '/bible/reading-plan.js';
 import { anchorFrom, saveTalk } from '/bible/reading-talk.js';
-import { SPEEDS, createBiblePlayer, listeningMinutes, safeSpeed } from '/bible/plan-audio.js';
+import { NARRATION, SPEEDS, createBiblePlayer, listeningMinutes, safeNarrator, safeSpeed } from '/bible/plan-audio.js';
 
 const API = '/bible/api/bible';
 const STORE_KEY = 'ekodi.bible.plan.v1';
@@ -38,13 +38,13 @@ const state = {
   paces: readPaces(store.paces),
   paceId: isPaceId(store.paceId) && isIsoDate(store.paces?.[store.paceId]?.start) ? store.paceId : '',
   speed: safeSpeed(store.speed),
-  voice: typeof store.voice === 'string' ? store.voice : '',
+  narrator: safeNarrator(store.narrator),
 };
 
 function persist() {
   scheduleSettingsSync();
   writeStore({ mode: state.mode, startYear: state.startYear, tz: state.tz, done: [...state.done], font: state.font, theme: state.theme,
-    paceId: state.paceId, speed: state.speed, voice: state.voice,
+    paceId: state.paceId, speed: state.speed, narrator: state.narrator,
     paces: Object.fromEntries(Object.entries(state.paces).map(([id, p]) => [id, { start: p.start, run: p.run, done: [...p.done] }])) });
 }
 function options() { return { mode: state.mode, startYear: state.startYear }; }
@@ -152,7 +152,7 @@ async function fetchSegment(seg) {
 
 // ---- 본문과 낭독 ----
 const speech = { nodes: [], characters: 0, last: -1 };
-const player = createBiblePlayer(window, { speed: state.speed, voiceURI: state.voice, onChange: renderPlayer });
+const player = createBiblePlayer(window, { speed: state.speed, narrator: state.narrator, onChange: renderPlayer });
 let openToken = 0;
 let todays = []; // 오늘의 본문 (다음 본문 안내용)
 const opened = { readings: [], verse: null, node: null };
@@ -179,7 +179,8 @@ async function openReadings(readings, listen) {
     body.replaceChildren();
     for (const part of parts) {
       const heading = el('h3', {}, part.citation);
-      texts.push(spokenCitation(part)); nodes.push(heading);
+      const where = verse => ({ book: part.book.id, chapter: part.chapter, verse });
+      texts.push({ text: spokenCitation(part), at: where(0) }); nodes.push(heading);
       const p = el('p');
       for (const verse of part.verses) {
         const span = el('span', { class: 'plan-verse' });
@@ -190,7 +191,7 @@ async function openReadings(readings, listen) {
           if (player.status === 'playing' || player.status === 'paused') player.playFrom(at);
           else pickVerse(span, { book: part.book.id, chapter: part.chapter, verse: verse.verse, label: `${part.book.name} ${part.chapter}:${verse.verse}` });
         });
-        texts.push(verse.text); nodes.push(span);
+        texts.push({ text: verse.text, at: where(verse.verse) }); nodes.push(span);
         p.append(span);
       }
       body.append(heading, p);
@@ -198,7 +199,6 @@ async function openReadings(readings, listen) {
     $('officialLink').href = `https://bible.bskorea.or.kr/bible/NKRV/${segments[0].book}.${segments[0].chapter}`;
     setSpeech(texts, nodes);
     $('player').hidden = !player.supported;
-    renderVoices();
     renderAfter();
     $('readerAfter').hidden = false;
     if (listen) player.play();
@@ -261,18 +261,19 @@ function spokenCitation(part) {
 
 function setSpeech(texts, nodes) {
   speech.nodes = nodes;
-  speech.characters = texts.reduce((sum, t) => sum + t.length, 0);
+  speech.characters = texts.reduce((sum, t) => sum + t.text.length, 0);
   speech.last = -1;
   player.load(texts);
 }
 
-function renderPlayer({ status, index, total }) {
+function renderPlayer({ status, index, total, source }) {
   const playing = status === 'playing';
-  $('playerToggle').textContent = playing ? '일시정지' : status === 'paused' ? '이어 듣기' : status === 'done' ? '다시 듣기' : '듣기';
+  $('playerToggle').textContent = playing ? '멈춤' : status === 'paused' ? '계속' : status === 'done' ? '다시' : '듣기';
   const minutes = total ? `약 ${listeningMinutes(speech.characters, state.speed)}분 분량` : '';
+  const substitute = NARRATION.ready && playing && source === 'device' ? ' · 이 장은 녹음 준비 중이라 기기 음성으로 읽습니다' : '';
   $('playerStatus').textContent = status === 'error' ? '낭독이 중단되었습니다. 듣기를 다시 눌러 주세요.'
     : status === 'done' ? '낭독을 마쳤습니다.'
-      : playing || status === 'paused' ? `${index + 1} / ${total} · ${minutes}` : minutes;
+      : playing || status === 'paused' ? `${index + 1} / ${total} · ${minutes}${substitute}` : minutes;
   const at = playing || status === 'paused' ? index : -1;
   if (at === speech.last) return;
   const before = speech.nodes[speech.last];
@@ -289,39 +290,42 @@ function inView(node) {
   return box.bottom > 0 && box.top < window.innerHeight;
 }
 
-function renderVoices() {
-  const list = player.voices();
-  $('voiceLabel').hidden = list.length < 2;
-  const select = $('voiceSelect');
-  select.replaceChildren(el('option', { value: '' }, '자동'), ...list.map(v => el('option', { value: v.voiceURI || v.name }, v.name)));
-  select.value = list.some(v => (v.voiceURI || v.name) === state.voice) ? state.voice : '';
-}
-
 function showSpeed() {
-  $('speedToggle').textContent = `속도 ${state.speed}배 ${$('speedPanel').hidden ? '▾' : '▴'}`;
+  $('speedToggle').textContent = `${state.speed}배 ${$('speedPanel').hidden ? '▾' : '▴'}`;
+  $('speedToggle').setAttribute('aria-label', `낭독 속도 ${state.speed}배`);
   $('speedToggle').setAttribute('aria-expanded', String(!$('speedPanel').hidden));
+  for (const button of $('speedPanel').children) button.setAttribute('aria-pressed', String(Number(button.dataset.speed) === state.speed));
+}
+function showNarrator() {
+  for (const button of $('narratorButtons').children) button.setAttribute('aria-pressed', String(button.dataset.narrator === state.narrator));
 }
 
 function bindPlayer() {
   for (const speed of SPEEDS) {
-    const button = el('button', { type: 'button', 'data-speed': String(speed), 'aria-pressed': String(speed === state.speed) }, `${speed}배`);
-    button.addEventListener('click', () => {
-      state.speed = speed;
-      for (const other of $('speedButtons').children) other.setAttribute('aria-pressed', String(other === button));
-      player.setSpeed(speed);
-      showSpeed();
-      persist();
-    });
-    $('speedButtons').append(button);
+    const button = el('button', { type: 'button', 'data-speed': String(speed) }, `${speed}배`);
+    button.addEventListener('click', () => { state.speed = speed; player.setSpeed(speed); showSpeed(); persist(); });
+    $('speedPanel').append(button);
   }
   showSpeed();
+  $('narratorButtons').hidden = !NARRATION.ready;
+  for (const [id, label] of NARRATION.voices) {
+    const button = el('button', { type: 'button', 'data-narrator': id }, label);
+    button.addEventListener('click', () => { state.narrator = id; player.setNarrator(id); showNarrator(); persist(); });
+    $('narratorButtons').append(button);
+  }
+  showNarrator();
   $('speedToggle').addEventListener('click', () => { $('speedPanel').hidden = !$('speedPanel').hidden; showSpeed(); });
   $('playerToggle').addEventListener('click', () => { if (player.status === 'playing') player.pause(); else player.play(); });
   $('playerPrev').addEventListener('click', () => player.step(-1));
   $('playerNext').addEventListener('click', () => player.step(1));
-  $('playerStop').addEventListener('click', () => player.stop());
-  $('voiceSelect').addEventListener('change', () => { state.voice = $('voiceSelect').value; player.setVoice(state.voice); persist(); });
-  if (player.supported) window.speechSynthesis.addEventListener?.('voiceschanged', renderVoices);
+  // 처음으로: 속도는 1배로, 위치는 본문 맨 앞으로
+  $('playerReset').addEventListener('click', () => {
+    state.speed = 1;
+    player.reset();
+    showSpeed();
+    persist();
+    $('readerSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
   window.addEventListener('pagehide', () => player.stop());
 }
 
