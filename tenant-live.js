@@ -113,7 +113,7 @@ function renderExternalDestinations(channels=[]){
 }
 // 관리자 전용 연결 설정(2026-12-13): 송출 채널 카탈로그는 사이트 방송 관리자에게만 열리므로,
 // 불러오기에 성공했을 때만 스튜디오 위쪽에 채널별 연결 단계를 바로 보여 준다.
-const CHANNEL_CONNECT_URL='https://ekodi.kr/admin/?route=marketing-channels';
+// 채널 연결은 이 사이트의 사이트관리 › 채널관리에서 한다(서버가 사이트별 주소를 알려 준다).
 const PROVIDER_NAMES={youtube:'YouTube',facebook:'Facebook',instagram:'Instagram',naver:'네이버',kakao:'카카오',tiktok:'TikTok',x:'X'};
 function connectionSteps(channel){
   const live=['youtube','facebook'].includes(channel.provider);
@@ -141,11 +141,13 @@ function renderConnectionCheck(data){
     body.append(row(name,detail,Boolean(channel.selectable),channel.selectable?'':(firstMissing?.[2]||destinationReason(channel.reason))));
   }
   const links=document.createElement('div');links.className='connection-links';
-  const connect=document.createElement('a');connect.href=CHANNEL_CONNECT_URL;connect.target='_blank';connect.rel='noopener';connect.textContent=channels.length?'채널 연결 관리':'외부 채널 연결하기';
+  const connect=document.createElement('a');connect.href=cfg.channelAdmin||'';connect.target='_blank';connect.rel='noopener';connect.textContent=channels.length?'채널 연결 관리':'외부 채널 연결하기';
   const manage=document.createElement('a');manage.href=`${cfg.livePath||location.pathname}admin/`;manage.textContent='방송 관리 화면';
-  links.append(connect,manage);body.append(links);
-  if(box.dataset.state!=='ready'&&!state.connectionCheckOpened){state.connectionCheckOpened=true;setConnectionCheckOpen(true)}
+  links.append(...(cfg.channelAdmin?[connect]:[]),manage);body.append(links);
+  if(box.dataset.state!=='ready'&&!state.connectionCheckOpened&&!connectionCheckFolded()){state.connectionCheckOpened=true;setConnectionCheckOpen(true)}
 }
+// 한 번 접으면 이 기기에서는 다음에도 접힌 채로 시작한다.
+function connectionCheckFolded(){try{return localStorage.getItem('ekodi-live-connection-folded')==='1'}catch{return false}}
 function setConnectionCheckOpen(open){const body=$('connectionCheckBody'),toggle=$('connectionCheckToggle');if(!body||!toggle)return;body.hidden=!open;toggle.setAttribute('aria-expanded',String(open));toggle.textContent=open?'접기':'자세히'}
 async function loadExternalDestinations(){
   if(!(await ensureFreshToken())){renderExternalDestinations([]);const root=$('externalDestinations');if(root)root.querySelector('small').textContent='외부 방송 채널은 로그인 후 선택할 수 있습니다.';return false}
@@ -543,7 +545,7 @@ $('managementCameraConnect')?.addEventListener('click',()=>void connectManagemen
 $('managementCameraSwitch')?.addEventListener('click',()=>void switchManagementDeviceCamera());
 $('refreshDestinationsButton')?.addEventListener('click',()=>{if(!token())return login();loadExternalDestinations()});
 $('connectionCheckRefresh')?.addEventListener('click',()=>{if(!token())return login();$('connectionCheckSummary').textContent='확인 중';loadExternalDestinations()});
-$('connectionCheckToggle')?.addEventListener('click',()=>setConnectionCheckOpen($('connectionCheckBody')?.hidden));
+$('connectionCheckToggle')?.addEventListener('click',()=>{const open=Boolean($('connectionCheckBody')?.hidden);setConnectionCheckOpen(open);try{localStorage.setItem('ekodi-live-connection-folded',open?'0':'1')}catch{}});
 $('localRehearsalStart')?.addEventListener('click',startLocalRehearsal);
 $('localRehearsalStop')?.addEventListener('click',stopLocalRehearsal);
 $('hostButton')?.addEventListener('click',prepareStudio);$('joinButton')?.addEventListener('click',()=>joinViewer());$('goLiveButton')?.addEventListener('click',startBroadcast);$('endLiveButton')?.addEventListener('click',()=>{if(state.isLive&&!confirm('현재 방송을 종료할까요?'))return;void endLive()});$('screenButton')?.addEventListener('click',shareScreen);$('cameraButton')?.addEventListener('click',async()=>{try{const live=state.local?.getVideoTracks?.().find(track=>track.readyState==='live');if(live){live.enabled=!live.enabled;$('cameraButton').textContent=live.enabled?'카메라':'카메라 꺼짐';setControlState('camera',live.enabled,live.enabled?'카메라 켜짐':'카메라 꺼짐');return note(live.enabled?'카메라를 켰습니다.':'카메라를 껐습니다.')}await acquireCamera();await refreshCameraDevices();note('카메라 준비 완료')}catch(error){setControlState('camera',false,'카메라 사용 불가');note(cameraErrorText(error))}});$('micButton')?.addEventListener('click',()=>{const track=state.local?.getAudioTracks?.()[0];if(!track)return note('먼저 카메라·마이크를 준비해 주세요.');track.enabled=!track.enabled;$('micButton').textContent=track.enabled?'마이크':'마이크 꺼짐';setControlState('mic',track.enabled,track.enabled?'마이크 켜짐':'마이크 꺼짐')});$('copyLinkButton')?.addEventListener('click',async()=>{await navigator.clipboard?.writeText?.($('shareLink').value);note('링크 복사됨')});$('openViewerButton')?.addEventListener('click',openViewerWindow);addEventListener('pagehide',hostExitCleanup);addEventListener('beforeunload',event=>{if(!state.hosting||!state.isLive||state.closing)return;event.preventDefault();event.returnValue='' });
