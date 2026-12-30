@@ -12,6 +12,7 @@ import { devotionAdminSession, devotionOverride, devotionViewer, saveDevotionOve
 
 const MAX_MESSAGE = 4000;
 const MAX_HISTORY = 8;
+import { chooseGrounds, ekodianInstructions, keepVerifiedReferences } from './bible-ekodian-voice.js';
 import { freeBibleReply, hasProtectedInfo } from './bible-free-ai.js';
 const USER_AI_URL = 'https://ekodi.kr/api/user-ai/assist';
 const CANONICAL_HOST = 'ekodi.kr';
@@ -196,9 +197,10 @@ export function scriptureWindow(verses, focusVerse, max = 1500) {
   return lines.slice(from, to + 1).join('\n');
 }
 
-export function buildBiblePrompt({ topic, scriptureRef, scriptureText, history, message, reading = false }) {
+export function buildBiblePrompt({ topic, scriptureRef, scriptureText, history, message, reading = false, grounds = [], limit = 3900 }) {
   const instructions = [
     '역할: EKODI 말씀대화의 성경 묵상 대화 도우미. 목회자나 교회를 대체하지 않는다.',
+    ekodianInstructions(grounds),
     '한국어로 따뜻하고 간결하게 답한다. 설교문처럼 길게 설명하지 말고 사용자의 말을 먼저 듣는다.',
     '성경 본문과 해석을 엄격히 구분한다. 제공된 본문은 KRV1961 원문이며 수정·교정·의역하거나 AI 문장을 성경본문처럼 제시하지 않는다.',
     '성경본문은 별도 scripture 필드로 표시되므로 답변에서는 본문 전체를 재출력하지 않는다. 필요한 경우 짧은 표현만 인용하고 반드시 해석임을 분명히 한다.',
@@ -208,10 +210,12 @@ export function buildBiblePrompt({ topic, scriptureRef, scriptureText, history, 
     '개인정보 공개를 권하지 않는다. 공동체 공유는 사용자의 명시적 선택이 있을 때만 권한다.',
     '자해·타해·학대·폭력·즉각적 위험이 드러나면 영적 조언만 하지 말고 지역 응급지원, 신뢰할 수 있는 사람, 전문기관의 도움을 함께 권한다.',
   ].join('\n');
-  const head = `${instructions}\n\n주제: ${clean(topic, 60)}\n연결 본문: ${clean(scriptureRef, 120)}\n검증된 성경본문(KRV1961, 원문 그대로):\n${clean(scriptureText, 1500) || '(본문 조회 실패, 참조만 사용)'}\n최근 대화:\n`;
   const tail = `\n\n현재 사용자 이야기: ${clean(message, 1200)}`;
+  const lead = `${instructions}\n\n주제: ${clean(topic, 60)}\n연결 본문: ${clean(scriptureRef, 120)}\n검증된 성경본문(KRV1961, 원문 그대로):\n`;
+  const scriptureRoom = Math.max(300, Math.min(1500, limit - lead.length - tail.length - 60));
+  const head = `${lead}${clean(scriptureText, scriptureRoom) || '(본문 조회 실패, 참조만 사용)'}\n최근 대화:\n`;
   // 전체 한도 안에서 현재 이야기를 먼저 확보하고, 남는 자리에 최근 대화부터 채운다.
-  let room = 3900 - head.length - tail.length;
+  let room = limit - head.length - tail.length;
   const recent = [];
   for (const item of (Array.isArray(history) ? history : []).slice(-MAX_HISTORY).reverse()) {
     const line = `${item?.role === 'assistant' ? '말씀대화' : '사용자'}: ${clean(item?.content || item?.text, 600)}`;
@@ -259,6 +263,7 @@ async function readingPassage(request, env, input) {
   const focus = result.verses.find(verse => verse.verse === Number(input.verse));
   return {
     ref: focus ? `${result.book.name} ${result.chapter}:${focus.verse}` : result.citation,
+    citation: result.citation,
     text: scriptureWindow(result.verses, focus?.verse),
     reading: input.reading === true,
   };
@@ -317,6 +322,13 @@ async function handleAssist(request, env, ctx) {
     reading: Boolean(passage?.reading),
     history: Array.isArray(body?.history) ? body.history : [],
   };
+  const turn = context.history.filter(item => item?.role === 'user').length;
+  const grounds = (await Promise.all(chooseGrounds({ message, topic, scriptureRef, turn }).map(async ground => {
+    const verse = await readBibleReference(request, env, ground.ref, 'KRV1961').catch(() => null);
+    return verse?.ok ? { ...ground, text: verse.verses.map(item => item.text).join(' ') } : null;
+  }))).filter(Boolean);
+  context.grounds = grounds;
+  const verifiedText = text => keepVerifiedReferences(text, [passage?.citation || scriptureRef, ...grounds.map(ground => ground.ref)]);
   const answer = ai => json({
     ok: true,
     mode: 'ai',
@@ -324,6 +336,7 @@ async function handleAssist(request, env, ctx) {
     authenticated: true,
     reply: ai.text,
     scriptureRef,
+    grounds,
     scripture: scripture?.ok ? scripture : null,
     provider: ai.provider,
     funding: ai.funding,
@@ -335,12 +348,13 @@ async function handleAssist(request, env, ctx) {
   // 순서: 에코디 무료 AI → 회원 등급에 포함된 AI → 기본 말씀대화
   let reason = body?.ai === false ? 'off' : hasProtectedInfo(message) ? 'protected' : '';
   if (!reason) {
-    const free = await freeBibleReply(env, { userId: user.id, prompt: buildBiblePrompt(context), waitUntil: ctx?.waitUntil?.bind(ctx) });
+    const free = await freeBibleReply(env, { userId: user.id, prompt: buildBiblePrompt({ ...context, limit: 5000 }), check: verifiedText, waitUntil: ctx?.waitUntil?.bind(ctx) });
     if (free.state === 'ok') return answer({ ...free, provider: 'cloudflare-workers-ai', funding: 'ekodi-free' });
     reason = free.state;
     try {
       const ai = await centralAiReply(request, context);
-      if (ai) return answer(ai);
+      const text = ai ? verifiedText(ai.text) : '';
+      if (text) return answer({ ...ai, text });
     } catch (error) {
       console.error('Bible central AI gateway error', error);
     }
@@ -352,6 +366,7 @@ async function handleAssist(request, env, ctx) {
     degraded: true,
     authenticated: true,
     ...fallback,
+    grounds,
     scripture: scripture?.ok ? scripture : null,
     reason,
     notice: BASIC_NOTICES[reason] || 'AI가 잠시 응답하지 않아 기본 말씀대화로 이어갑니다. 조금 뒤 다시 물어보시면 AI가 답합니다.',
