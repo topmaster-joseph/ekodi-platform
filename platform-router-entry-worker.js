@@ -773,7 +773,13 @@ async function routePlatform(request,env,ctx){
     }
     const canonical=await routeCanonicalSurface(request,env,{legacyFetch:next=>legacyPlatformRouter.fetch(next,env,ctx)});
     if(canonical)return canonical;
-    if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&(['/control','/control/','/control.css','/control.js'].includes(url.pathname))){
+    // CONTROL-CANONICAL-URL-001: one visible Control address. The browser keeps query and hash.
+    if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&(url.pathname==='/control'||url.pathname==='/control/')){
+      return new Response(null,{status:308,headers:{location:`https://ekodi.kr/admin/control${url.search}`,
+        'cache-control':'no-store','x-content-type-options':'nosniff','x-robots-tag':'noindex, nofollow, noarchive',
+        'x-ekodi-canonical-surface':'control','x-ekodi-route':'control-surface'}});
+    }
+    if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&(['/control.css','/control.js'].includes(url.pathname))){
       const response=await legacyPlatformRouter.fetch(request,env,ctx);
       const out=new Response(response.body,response);
       out.headers.set('x-ekodi-canonical-surface','control');
