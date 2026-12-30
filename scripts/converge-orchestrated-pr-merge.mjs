@@ -520,6 +520,9 @@ const marketingPublishingTouched=changedFiles.some(file=>
   file==='marketing-publishing-worker.js'||
   file==='admin-service-catalog.js'||
   /^channel-[^/]+\.js$/.test(file)||
+  file.startsWith('config/common-scripture/')||
+  file.startsWith('config/devotional-activities/')||
+  ['devotional-activities.js','common-scripture-registry.js'].includes(file)||
   file==='migrations/0055_channel_automation_core.sql'||
   file==='migrations/0062_channel_service_bridge.sql'||
   file==='migrations/0111_channel_site_bindings.sql'||

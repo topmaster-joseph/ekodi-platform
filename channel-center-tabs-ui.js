@@ -97,7 +97,7 @@ export function mountChannelCenterTabs(workbench, { linkHtml = '', problems = 0,
     ['overview', '채널 계정', ['#channel-connect-guide', '.csb', '#channel-account-section', '#channel-overview']],
     ['live', '방송 송출', []],
     ['settings', '자동게시', ['#channel-autopost', '#channel-policy', '#channel-ai', '#channel-connections']],
-    ['jobs', '게시 기록', ['#channel-jobs']],
+    ['jobs', '게시 기록', ['#channel-published', '#channel-jobs']],
     ['links', '링크 확인', []],
     ['growth', '검색·홍보', ['#tenantAutoOverview']],
   ];
