@@ -5,7 +5,7 @@ import { CLOUDFLARE_WORKERS_AI_DEFAULTS, estimateWorkersAiNeurons } from './clou
 import { runWorkersAi } from './ekodi-workers-ai.js';
 
 export const BIBLE_TALK_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
-export const BIBLE_TALK_LIMITS = Object.freeze({ perMember: 20, serviceNeurons: 3500, outputTokens: 420 });
+export const BIBLE_TALK_LIMITS = Object.freeze({ perMember: 20, serviceNeurons: 3500, outputTokens: 480 });
 const SERVICE_LEDGER = 'bible-talk:neurons';
 // 비밀번호·주민등록번호·카드번호처럼 대화에 필요 없는 식별정보가 보이면 AI로 보내지 않는다.
 const PROTECTED_RE = /(비밀번호|패스워드|password|인증번호|cvv)|\d{6}\s*-?\s*[1-8]\d{6}|(?:\d{4}[\s-]?){3}\d{4}/i;
@@ -28,14 +28,14 @@ async function memberLedger(userId) {
 
 // 한국어 답만 통과시킨다. 다른 문자가 섞이거나 비어 있으면 기본 말씀대화로 돌린다.
 export function cleanTalkReply(value) {
-  const reply = String(value ?? '').normalize('NFC').replace(/\*\*|__|^#+\s*/gm, '').replace(/^\s*(말씀대화|AI|답변)\s*:\s*/, '').replace(/\n{3,}/g, '\n\n').trim();
+  const reply = String(value ?? '').normalize('NFC').replace(/\*\*|__|^#+\s*/gm, '').replace(/^\s*(말씀대화|에코디언AI|AI|답변)\s*:\s*/, '').replace(/\n{3,}/g, '\n\n').trim();
   const hangul = (reply.match(/[가-힣]/g) || []).length;
   if (hangul < 15 || hangul < reply.replace(/\s/g, '').length * 0.6) return '';
   if (/[\u3040-\u30ff\u3400-\u9fff\u0400-\u04ff\u0e00-\u0e7f\u0600-\u06ff]/u.test(reply)) return '';
   return reply.slice(0, 1500);
 }
 
-export async function freeBibleReply(env, { userId, prompt, waitUntil } = {}) {
+export async function freeBibleReply(env, { userId, prompt, waitUntil, check = text => text } = {}) {
   if (!env?.AI?.run || !env.DB?.prepare || !userId) return { state: 'unavailable' };
   const db = env.DB, day = new Date().toISOString().slice(0, 10);
   const estimate = estimateWorkersAiNeurons(BIBLE_TALK_MODEL, prompt.length + 200, BIBLE_TALK_LIMITS.outputTokens);
@@ -59,7 +59,7 @@ export async function freeBibleReply(env, { userId, prompt, waitUntil } = {}) {
       max_tokens: BIBLE_TALK_LIMITS.outputTokens,
       temperature: 0.4,
     }, { capability: 'reasoning', module: 'bible-talk', waitUntil });
-    const text = cleanTalkReply(result?.response);
+    const text = cleanTalkReply(check(cleanTalkReply(result?.response)));
     const usage = result?.usage || {};
     const actual = usage.prompt_tokens || usage.completion_tokens ? estimateWorkersAiNeurons(BIBLE_TALK_MODEL, usage.prompt_tokens, usage.completion_tokens) : estimate;
     await Promise.all(plan.slice(1).map(([id]) => adjust(db, id, day, actual - estimate))).catch(() => {});
