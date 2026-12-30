@@ -1,6 +1,6 @@
 {
  "generator": "ekodi-shorts-factory",
- "updatedAt": "2026-12-30T06:43:41.360561+00:00",
+ "updatedAt": "2026-12-30T13:21:01.856564+00:00",
  "items": [
   {
    "site": "cgma",
@@ -133,6 +133,18 @@
    "linkUrl": "https://ekodi.kr/cgma/",
    "assetUrl": "https://raw.githubusercontent.com/topmaster-joseph/ekodi-platform/media/shorts/cgma/2026-12-27.mp4",
    "createdAt": "2026-12-27T00:52:10.724316+00:00"
+  },
+  {
+   "site": "ekodi-church",
+   "key": "ekodi-church-worship-2026-12-27",
+   "date": "2026-12-27",
+   "file": "ekodi-church/2026-12-27-110001.mp4",
+   "live": true,
+   "title": "세상을 이기는 믿음 | 요한일서 5:1–5 | 주일예배 261227",
+   "caption": "믿음은 혼자 붙드는 것이 아니라 공동체 안에서 함께 살아내는 것입니다.\n세상을 이기신 주님을 믿는 믿음으로 새해를 맞이합시다.\n\n[함께 나눌 질문] 한 해를 마무리하며 내가 믿음으로 이겨야 할 세상의 것은 무엇입니까?\n2026년 12월 27일 주일예배 · 말씀나눔 정찬균 목사\n공개된 말씀나눔 원고에서 뽑은 문장입니다.\n\n홈페이지: https://ekodi.kr/ekodichurch/\n#에코디교회 #무안 #청계면 #교회 #말씀 #Shorts\n\n말씀나눔 원고 전체 보기",
+   "linkUrl": "https://ekodi.kr/ekodichurch/worship/2026-12-27/sermon/",
+   "assetUrl": "https://raw.githubusercontent.com/topmaster-joseph/ekodi-platform/media/shorts/ekodi-church/2026-12-27-110001.mp4",
+   "createdAt": "2026-12-30T13:21:01.856564+00:00"
   },
   {
    "site": "ekodi-church",
