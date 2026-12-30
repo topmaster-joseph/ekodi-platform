@@ -38,3 +38,15 @@ test('접기 hides the panel body, and 채널 연결 관리 opens this site\'s o
   assert.match(await page('mokdaehumun'), /data-channel-admin="\/mokdaehumun\/admin\/publishing"/);
   assert.match(await read('realtime-control.js'), /const connected=row\.status==='active';/);
 });
+
+test('without a distribution engine the panel never blames the channel and points to the working encoder path', async () => {
+  const live = await read('tenant-live.js');
+  const pick = name => live.match(new RegExp(`function ${name}\\([\\s\\S]*?\\n(?:\\}\\n)?(?=function|//|const)`))[0];
+  const steps = new Function(`${pick('engineMissing')};${pick('connectionSteps')};return connectionSteps`)();
+  const channel = { provider: 'youtube', connected: true, liveConfigured: false, distributionReady: false };
+  const pending = steps(channel);
+  assert.ok(!pending.some(step => step[0] === '실시간 권한'));
+  assert.match(pending.find(step => !step[1])[2], /채널은 정상입니다/);
+  assert.ok(steps({ ...channel, distributionReady: true }).some(step => step[0] === '실시간 권한' && !step[1]));
+  assert.match(live, /openEncoderSimulcast\(\)\{selectStudioTab\('송출'\)/);
+});
