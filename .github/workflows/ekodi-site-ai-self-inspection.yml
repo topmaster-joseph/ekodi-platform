@@ -28,6 +28,7 @@ on:
 permissions:
   contents: read
   issues: write
+  id-token: write   # signed identity for the AI 작업이력 intake; no stored secret
 
 concurrency:
   group: ekodi-site-ai-self-inspection-ekodichurch
@@ -201,6 +202,9 @@ jobs:
             node scripts/site-ai-self-repair.mjs rollback artifacts/repair.json "$SITE" "automatic rollback: ${REASON:-re-inspection failed}"
             jq --arg r "${REASON:-re-inspection failed}" '.central = true | .body += "\n\n사이트AI 자율 수리를 적용했지만 재점검에서 개선되지 않아 자동으로 되돌렸습니다(" + $r + "). 중앙 AI 검토가 필요합니다."' artifacts/findings.json > artifacts/f.json && mv artifacts/f.json artifacts/findings.json
           fi
+      - name: Record in the site AI work history
+        continue-on-error: true
+        run: node scripts/site-ai-inspection-submit.mjs artifacts/findings.json
       - name: File, update or close the site AI repair task
         env:
           GH_TOKEN: ${{ github.token }}

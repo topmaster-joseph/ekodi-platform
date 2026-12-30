@@ -279,6 +279,30 @@ async function trafficSnapshot(env,at=new Date()){
   }
 }
 
+// EKODI-IMPROVEMENT-STALL-001 (2026-12-31): 실행기가 사라져 claimed·queued·running 에 남은 지난 작업은 스스로 끝나지 않는다.
+// 하루가 지나면 실패로 닫고 다음 사이트로 순번을 넘긴다. PR·배포 확인 단계는 reconcileSiteImprovementRelease 가 맡으므로 건드리지 않는다.
+export const STALLED_RUN_HOURS=24;
+export async function releaseStalledSiteImprovement(env={},options={}){
+  const store=db(env);if(!store)return Object.freeze({released:false,reason:'state_store_unavailable'});
+  const at=options.now instanceof Date?options.now:new Date(options.now||Date.now());
+  const stamp=at.toISOString(),cutoff=new Date(at.getTime()-STALLED_RUN_HOURS*HOUR_MS).toISOString();
+  try{
+    const row=await store.prepare("SELECT * FROM ekodi_site_improvement_runs WHERE state IN ('claimed','queued','running') AND updated_at<? ORDER BY run_day ASC LIMIT 1").bind(cutoff).first();
+    if(!row)return Object.freeze({released:false,reason:'no_stalled_run'});
+    const closed=await store.prepare("UPDATE ekodi_site_improvement_runs SET state='failed',error='하루 넘게 멈춰 있어 닫고 다음 사이트로 넘김',updated_at=? WHERE run_day=? AND state IN ('claimed','queued','running') AND updated_at<?")
+      .bind(stamp,row.run_day,cutoff).run();
+    if(changes(closed)<1)return Object.freeze({released:false,reason:'stalled_run_moved'});
+    const sites=eligibleSiteImprovementTargets();
+    const next=sites.length?(Number(row.site_index||0)+1)%sites.length:0;
+    const statements=[store.prepare("UPDATE ekodi_site_improvement_state SET cursor_index=?,updated_at=? WHERE id='singleton'").bind(next,stamp)];
+    if(row.task_id)statements.push(
+      store.prepare("UPDATE ai_control_jobs SET state='failed',updated_at=? WHERE task_id=? AND state IN ('queued','leased','running')").bind(stamp,row.task_id),
+      store.prepare("UPDATE ai_control_tasks SET state='failed',error='stalled_over_24h',updated_at=? WHERE id=? AND created_by='ekodi-site-improvement-scheduler'").bind(stamp,row.task_id));
+    await store.batch(statements);
+    return Object.freeze({released:true,runDay:row.run_day,siteId:clean(row.site_id,120)});
+  }catch(error){return Object.freeze({released:false,reason:'stalled_release_failed',error:clean(error?.message||error,240)});}
+}
+
 export async function claimLowTrafficSiteImprovement(env={},options={}){
   const store=db(env);if(!store)return Object.freeze({claimed:false,reason:'state_store_unavailable'});
   if(String(env.EKODI_SITE_IMPROVEMENT_ENABLED||'true').toLowerCase()==='false')return Object.freeze({claimed:false,reason:'disabled'});

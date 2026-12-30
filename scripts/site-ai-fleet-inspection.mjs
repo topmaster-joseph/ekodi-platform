@@ -1,7 +1,8 @@
 // SITE-AI-FLEET-INSPECTION-001 (owner approval 2026-12-31): daily read-only self inspection for the EKODI sites.
 //   grant  <site>                          -> job-scoped site_ai_auditor row for the system verifier (admin sites only)
 //   revoke                                 -> removes every such row and proves zero remain
-//   task   <site> <device> <id> <out.json> -> writes the browser task (no network)
+//   task   <site> <device> <id> <out.json> <admin|public> -> writes the browser task, or nothing when that scope is empty
+//   merge  <out.json> <result.json...>     -> joins the receipts of both scopes for one device
 // The verifier never receives an administrator role here. If the read-only role is missing the run stops.
 import fs from 'node:fs/promises';
 import { SITE_AI_SYSTEM_IDENTITY } from '../site-admin-layout.js';
@@ -21,24 +22,23 @@ export function fleetSite(config, id) {
   return site;
 }
 
-export function fleetTask(id, site, device, taskId) {
+// scope: 'admin' (signed in, read-only role) or 'public' (logged out). Kept apart so a busy public page never hides
+// what the admin screens showed. Returns null when the site has no screen in that scope.
+export function fleetTask(id, site, device, taskId, scope) {
   const actions = [];
   const adminPath = screen => `/${id}/admin/${screen}`;
-  site.admin.forEach((screen, index) => {
-    if (index) actions.push({ type: 'goto', path: adminPath(screen) });
-    // The server-confirmed role is stamped on <html>; anything but the read-only role stops the run.
-    actions.push({ type: 'waitFor', selector: `html[data-ekodi-tenant-role="${FLEET_ROLE}"]`, timeoutMs: 15000 });
-    actions.push({ type: 'waitFor', selector: '#mainPanel > :not(.loading):not(.loading-shell)', timeoutMs: 15000 });
-    actions.push({ type: 'layoutAudit', label: screen });
+  const paths = scope === 'admin' ? site.admin.map(adminPath) : site.public;
+  if (!paths.length) return null;
+  paths.forEach((path, index) => {
+    if (index) actions.push({ type: 'goto', path });
+    if (scope === 'admin') {
+      // The server-confirmed role is stamped on <html>; anything but the read-only role stops the run.
+      actions.push({ type: 'waitFor', selector: `html[data-ekodi-tenant-role="${FLEET_ROLE}"]`, timeoutMs: 15000 });
+      actions.push({ type: 'waitFor', selector: '#mainPanel > :not(.loading):not(.loading-shell)', timeoutMs: 15000 });
+    }
+    actions.push({ type: 'layoutAudit', label: scope === 'admin' ? site.admin[index] : `public-${index + 1}` });
   });
-  site.public.forEach((path, index) => {
-    if (site.admin.length || index) actions.push({ type: 'goto', path });
-    actions.push({ type: 'layoutAudit', label: `public-${index + 1}` });
-  });
-  return {
-    taskId, deviceProfile: device, allowMutation: false, authenticated: site.admin.length > 0, timeoutMs: 120000,
-    path: site.admin.length ? adminPath(site.admin[0]) : site.public[0], actions,
-  };
+  return { taskId, deviceProfile: device, allowMutation: false, authenticated: scope === 'admin', timeoutMs: 120000, path: paths[0], actions };
 }
 
 export function grantSql(tenant) {
@@ -57,7 +57,12 @@ async function query(sql) {
 }
 
 async function main() {
-  const [cmd, id, device, taskId, out] = process.argv.slice(2);
+  const [cmd, id, device, taskId, out, scope] = process.argv.slice(2);
+  if (cmd === 'merge') {
+    const receipts = await Promise.all(process.argv.slice(4).map(async file => JSON.parse(await fs.readFile(file, 'utf8'))));
+    await fs.writeFile(id, JSON.stringify({ results: receipts.flatMap(r => r.results || []) }));
+    return;
+  }
   if (cmd === 'revoke') {
     const rows = await query(REVOKE_SQL);
     if (rows?.[0]?.remaining !== 0) throw new Error('read-only role rows remain');
@@ -72,7 +77,7 @@ async function main() {
     console.log(`${id}: read-only ${FLEET_ROLE} granted for this job`);
     return;
   }
-  if (cmd === 'task') { await fs.writeFile(out, JSON.stringify(fleetTask(id, site, device, taskId))); return; }
+  if (cmd === 'task') { const task = fleetTask(id, site, device, taskId, scope); if (task) await fs.writeFile(out, JSON.stringify(task)); return; }
   throw new Error('usage: grant|revoke|task');
 }
 

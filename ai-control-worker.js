@@ -11,7 +11,7 @@ import { LOCAL_EXECUTION_POLICY, compareLocalExecutionCandidates, localExecution
 import capabilityRegistry from './config/capability-registry.json' with { type: 'json' };
 import {normalizeCommonsChatInput,buildCommonsChatPrompt,selectCommonsChatProviders,commonsChatStatus} from './ai-commons-conversation.js';
 import {AI_COMMONS_POLICY,adminIdeaView,canFinalPublish,executionCatalogSnapshot,memberIdeaView,normalizeAiIdeaInput,publicRequestView,rankCommonCapabilities,rankPublicExecutionServices,requestSimilarity,resolveExecutionServiceEntry,suggestedIdeaState} from './ai-commons.js';
-import {attachSiteImprovementTask,buildSiteImprovementPrompt,claimLowTrafficSiteImprovement,completeSiteImprovementNodeJob,dispatchCloudSiteImprovement,failSiteImprovementClaim,failSiteImprovementTask,markSiteImprovementRunning,reconcileSiteImprovementRelease} from './ekodi-site-improvement-scheduler.js';
+import {attachSiteImprovementTask,buildSiteImprovementPrompt,claimLowTrafficSiteImprovement,completeSiteImprovementNodeJob,dispatchCloudSiteImprovement,failSiteImprovementClaim,failSiteImprovementTask,markSiteImprovementRunning,reconcileSiteImprovementRelease,releaseStalledSiteImprovement} from './ekodi-site-improvement-scheduler.js';
 // EKODI-SITE-AI-REPORT-001: 사이트마다 제 이름으로 선 AI 가 최고관리자에게 보고한다.
 import {buildSiteAiRoster,siteAiReport} from './ekodi-site-ai-roster.js';
 import {recordSiteAiReport} from './ekodi-site-ai-report-store.js';
@@ -381,6 +381,7 @@ async function completeDirectivesForReleasedSite(env,release={}){
 
 async function runScheduledSiteImprovement(env){
   if(env.AI_TASK_EXECUTION_ENABLED!=='true')return{started:false,reason:'task_execution_disabled'};
+  await releaseStalledSiteImprovement(env);
   const release=await reconcileSiteImprovementRelease(env);
   if(release.handled&&release.state!=='completed')return{started:false,reason:'release_reconciliation_active',release};
   // 릴리스가 끝났으면 그 사이트가 맡고 있던 지시를 완료로 적는다. 적지 않으면

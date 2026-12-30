@@ -134,6 +134,7 @@ import { handleSeonamMediMonitorApi } from './seonammedi-monitor.js';
 import { handleSiteBoardRequest } from './site-board-control.js';
 import { injectSitePublicationAdmin, resolvePublicationSiteForRequest, sitePublicationAdminAsset, sitePublicationGuard } from './site-publication-runtime.js';
 import { siteAiDeskAsset, injectSiteAiDesk } from './site-ai-desk-ui.js';
+import { siteAiHistoryAsset } from './site-ai-history-page.js';
 
 const PUBLIC_HOST='ekodi.kr';
 const CGMA_HOSTS=new Set(['cgma.or.kr','www.cgma.or.kr']);
@@ -1024,7 +1025,7 @@ const ekodiSharedSiteEntry=withChapelLive({
     if(canonicalQueryRedirect)return finalize(captureTrackedLanding(request,env,ctx,canonicalQueryRedirect));
     const publicationAsset=sitePublicationAdminAsset(request);
     if(publicationAsset)return finalize(publicationAsset);
-    const siteAiAsset=siteAiDeskAsset(request);
+    const siteAiAsset=siteAiDeskAsset(request)||siteAiHistoryAsset(request);
     if(siteAiAsset)return finalize(siteAiAsset);
     // The 2026 motor festival intake is a time-boxed event page with its own route policy. It must not be
     // replaced by the CGMA Shared Site publication status page (cgma is 'maintenance' on the Shared Site
