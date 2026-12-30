@@ -240,3 +240,40 @@ test('쿠폰 없이 적립만 하는 계산대 QR, 적립금 사용(어디서나
   assert.equal((await send(customer, 'read', {}, t0 + 8000)).points.fromCgma, 5000);
   assert.equal((await send(customer, 'read', {}, t0 + 365 * DAY + 9000)).points.fromCgma, 0, '1년 뒤 소멸');
 });
+
+test('기본 적립 비율은 상인회만, 가게는 참여 여부와 추가 적립(가게 단독, 월 상한 밖)만 (2026-12-31)', async () => {
+  const { send, store } = await fixture();
+  const t0 = Date.now();
+  await send(admin, 'points_program', { enabled: true, cgma_bp: 250, store_default_bp: 250, earn_month_cap: 10000, use_store_month_cap: 50000, verified: true }, t0);
+  // 가게는 기본 비율을 바꿀 수 없다: 참여만(어떤 값을 보내도 기본 비율로 적립)
+  await send(merchant, 'points_store', { store, join: true }, t0);
+  await assert.rejects(send(merchant, 'points_program', { enabled: true, cgma_bp: 0, store_default_bp: 500, earn_month_cap: 10000, use_store_month_cap: 50000, verified: true }, t0));
+  // 추가 적립 3%, 10% 초과·0.5% 단위 아님은 거부, 남의 가게 거부
+  await assert.rejects(send(merchant, 'points_extra', { store, bp: 1050 }, t0));
+  await assert.rejects(send(merchant, 'points_extra', { store, bp: 120 }, t0));
+  await assert.rejects(send(other, 'points_extra', { store, bp: 300 }, t0));
+  await send(merchant, 'points_extra', { store, bp: 300 }, t0);
+  const s1 = await send(customer, 'stamp', { store, gross: 20000, method: '현금' }, t0);
+  await send(merchant, 'complete', { id: s1.id, confirm: true, net: 20000 }, t0);
+  let me = await send(customer, 'read', {}, t0);
+  assert.equal(me.points.fromCgma, 500); assert.equal(me.points.fromStores, 500 + 600, '기본 2.5% + 추가 3%');
+  assert.equal(me.points.monthEarned, 1000, '월 상한은 기본 적립만 센다');
+  assert.ok(me.points.history.some(x => x.kind === 'bonus'));
+  const shop = (await send(merchant, 'read', {}, t0)).points.stores[0];
+  assert.equal(shop.extra, 300); assert.equal(shop.given, 1100);
+  // 관리자가 기본 비율을 바꾸면 참여 가게 모두에 그대로 적용
+  await send(admin, 'points_program', { enabled: true, cgma_bp: 200, store_default_bp: 100, earn_month_cap: 10000, use_store_month_cap: 50000, verified: true }, t0 + 1);
+  const s2 = await send(customer, 'stamp', { store, gross: 10000, method: '현금' }, t0 + 2);
+  await send(merchant, 'complete', { id: s2.id, confirm: true, net: 10000 }, t0 + 2);
+  me = await send(customer, 'read', {}, t0 + 3);
+  assert.equal(me.points.fromCgma, 700); assert.equal(me.points.fromStores, 1100 + 100 + 300);
+  // 참여를 그만두면 상인회·기본 몫은 없고 추가 적립만
+  await send(merchant, 'points_store', { store, join: false }, t0 + 4);
+  const s3 = await send(customer, 'stamp', { store, gross: 10000, method: '현금' }, t0 + 5);
+  await send(merchant, 'complete', { id: s3.id, confirm: true, net: 10000 }, t0 + 5);
+  me = await send(customer, 'read', {}, t0 + 6);
+  assert.equal(me.points.fromCgma, 700); assert.equal(me.points.fromStores, 1500 + 300);
+  // 환불하면 추가 적립도 되돌린다
+  await send(merchant, 'refund', { id: s3.id, confirm: true, net: 10000 }, t0 + 7);
+  assert.equal((await send(customer, 'read', {}, t0 + 8)).points.fromStores, 1500);
+});
