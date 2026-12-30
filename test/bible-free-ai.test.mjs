@@ -74,10 +74,13 @@ test('conversation uses free AI first and explains why it falls back', async t =
   assert.ok(AI.calls[0].input.messages[1].content.length <= 5000);
   assert.equal(answer.grounds.length, 2);
   for (const ground of answer.grounds) assert.ok(ground.text && AI.calls[0].input.messages[1].content.includes(ground.text), ground.ref);
+  assert.equal(answer.invitation, null);
+  assert.match(AI.calls[0].input.messages[1].content, /먼저 권하지 않는다/);
   const off = await ask({ message: '쉽게 풀어 주세요', ai: false });
   assert.deepEqual([off.mode, off.reason], ['free_assist', 'off']);
   assert.match(off.reply, /마태복음 6:27/);
   assert.notEqual(off.reply, (await ask({ message: '이 말씀으로 기도하고 싶어요', ai: false })).reply, 'each starter gets its own guidance');
+  assert.equal((await ask({ message: '모임에 참여하고 싶어요', ai: false })).invitation.contact.phone, '010-3501-8542');
   assert.equal((await ask({ message: '내 비밀번호는 1234' })).reason, 'protected');
   assert.equal(AI.calls.length, 1);
 });

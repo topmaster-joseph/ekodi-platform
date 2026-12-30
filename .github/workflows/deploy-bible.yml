@@ -107,11 +107,12 @@ jobs:
           node --check bible/reading-talk.js
           node --check bible-free-ai.js
           node --check bible-ekodian-voice.js
+          node --check bible-invitation.js
           node --check devotional-activities.js
           node --check scripts/validate-bible-core.mjs
           node --check scripts/vendor-krv-data.mjs
           node scripts/validate-bible-core.mjs
-          node --test test/bible-core.test.mjs test/bible-devotion.test.mjs test/devotional-viewer-roles.test.mjs test/bible-reading-plan.test.mjs test/bible-plan-audio.test.mjs test/bible-reading-talk.test.mjs test/bible-free-ai.test.mjs test/bible-ekodian-voice.test.mjs test/bible-home-daily-reading.test.mjs
+          node --test test/bible-core.test.mjs test/bible-devotion.test.mjs test/devotional-viewer-roles.test.mjs test/bible-reading-plan.test.mjs test/bible-plan-audio.test.mjs test/bible-reading-talk.test.mjs test/bible-free-ai.test.mjs test/bible-ekodian-voice.test.mjs test/bible-invitation.test.mjs test/bible-home-daily-reading.test.mjs
           node --check ekodi-service-manifest.js
           node -e "JSON.parse(require('fs').readFileSync('platform-boundaries.json','utf8'))"
           node -e "JSON.parse(require('fs').readFileSync('deploy/manifests/bible.worker.json','utf8'))"

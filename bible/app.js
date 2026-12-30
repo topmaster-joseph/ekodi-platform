@@ -176,11 +176,51 @@ function groundList(grounds) {
   return box;
 }
 
-function bubble(role, text, follow = true, ai = false, grounds = []) {
+// 모임 소개. 참여를 원한다고 하면 서버가 홈페이지 주소와 연락처까지 담아 보낸다.
+function invitationBox(card) {
+  const box = document.createElement('div');
+  box.className = 'invitation';
+  const line = (tag, text) => { const node = document.createElement(tag); node.textContent = text; return node; };
+  box.append(line('small', card.kind === 'join' ? '함께해 주세요' : '함께 읽고 나누는 자리'));
+  for (const item of card.gatherings) {
+    const row = document.createElement('p');
+    row.append(line('strong', `${item.name} · ${item.when}`), line('span', `${item.host} · ${item.about}`));
+    if (item.url) {
+      const link = line('a', item.url.replace('https://', ''));
+      link.href = item.url;
+      row.append(link);
+    }
+    box.append(row);
+  }
+  if (card.contact) {
+    const row = document.createElement('p');
+    const phone = line('a', card.contact.phone);
+    phone.href = `tel:${card.contact.phone.replaceAll('-', '')}`;
+    row.append(line('strong', `문의 · ${card.contact.name}`), phone, line('span', card.place), line('span', card.note));
+    box.append(row);
+  } else {
+    const button = line('button', '참여하고 싶어요');
+    button.type = 'button';
+    button.className = 'ghost';
+    button.onclick = () => submitMessage('모임에 참여하고 싶어요');
+    box.append(button);
+  }
+  return box;
+}
+
+// 소개는 한 대화에 한 번, 일주일에 한 번을 넘기지 않는다. 직접 물으시면 언제든 안내한다.
+const INVITED_KEY = 'ekodi.bible.talk.invited';
+function recentlyInvited() {
+  if (chatHistory.some(item => item.invitation)) return true;
+  try { return Date.now() - Number(localStorage.getItem(INVITED_KEY) || 0) < 7 * 86400000; } catch { return false; }
+}
+
+function bubble(role, text, follow = true, ai = false, grounds = [], invitation = null) {
   const node = document.createElement('div');
   node.className = `bubble ${role}`;
-  node.innerHTML = `<small>${role === 'user' ? '나' : ai ? '에코디언AI 해설' : '말씀대화'}</small>${esc(text).replace(/\n/g, '<br>')}`;
+  node.innerHTML = `<small>${role === 'user' ? '나' : ai ? '에코디언AI' : '말씀대화'}</small>${esc(text).replace(/\n/g, '<br>')}`;
   if (grounds.length) node.append(groundList(grounds));
+  if (invitation) node.append(invitationBox(invitation));
   $('#chat').append(node);
   if (follow) node.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
@@ -314,7 +354,7 @@ async function openAnchor(next, saved = null) {
   $('#talkLabel').textContent = anchor.label;
   $('#conversationTitle').textContent = anchor.topic ? `${anchor.topic}에서 말씀으로` : '읽은 말씀으로 대화하기';
   if (!chatHistory.length) chatHistory.push({ role: 'assistant', content: greeting() });
-  for (const item of chatHistory) bubble(item.role === 'user' ? 'user' : 'assistant', item.content, false, item.ai, item.grounds || []);
+  for (const item of chatHistory) bubble(item.role === 'user' ? 'user' : 'assistant', item.content, false, item.ai, item.grounds || [], item.invitation || null);
   const chapters = $('#talkChapters');
   const segments = anchor.segments || [];
   chapters.hidden = segments.length < 2;
@@ -419,15 +459,17 @@ async function sendMessage(message) {
   const response = await fetch(BASE_PATH + '/api/assist', {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify({ message, topic: anchor.topic || '성경읽기', passage: talkPassage(), history: history.map(({ role, content }) => ({ role, content })), ai: aiOn() }),
+    body: JSON.stringify({ message, topic: anchor.topic || '성경읽기', passage: talkPassage(), history: history.map(({ role, content }) => ({ role, content })), ai: aiOn(), invited: recentlyInvited() }),
   });
   const data = await response.json().catch(() => ({}));
   if (response.status === 401 && enabled) { loginGate(''); return; }
   const reply = data.reply || '지금은 AI 보조 기능 없이도 대화를 이어갈 수 있습니다. 이 이야기를 한 문장으로 더 말해 주시겠어요?';
   const ai = data.mode === 'ai';
   const grounds = Array.isArray(data.grounds) ? data.grounds : [];
-  bubble('assistant', reply, true, ai, grounds);
-  chatHistory.push({ role: 'assistant', content: reply, ai, grounds });
+  const invitation = data.invitation || null;
+  if (invitation) { try { localStorage.setItem(INVITED_KEY, String(Date.now())); } catch { /* 이번 대화 기록으로만 판단 */ } }
+  bubble('assistant', reply, true, ai, grounds, invitation);
+  chatHistory.push({ role: 'assistant', content: reply, ai, grounds, invitation });
   rememberTalk();
   await saveMessage('assistant', reply, data.scriptureRef || '');
   showTalkMode(ai);
