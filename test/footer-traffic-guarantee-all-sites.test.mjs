@@ -14,6 +14,7 @@ import {runFooterTrafficPostbuild, parseWorkerFirst, isWorkerFirst, cspAllowsFoo
 // route can only ship if it either applies the guarantee or is listed below
 // with a reason it never serves public HTML pages.
 const FOOTER_TRAFFIC_EXEMPT = {
+  'wrangler.live-relay.toml': '방송 신호 입력(WebSocket)과 상태 확인(JSON)만 있고 화면이 없음',
   'wrangler.biz-legacy.toml': 'redirect-only legacy domain (ekodibiz.kr → ekodi.kr/ekodibiz)',
   'wrangler.legacy-redirect.toml': 'redirect-only legacy domains → ekodi.kr apex paths',
   'wrangler.cgma-naver-proof.toml': 'single search-engine ownership verification file',

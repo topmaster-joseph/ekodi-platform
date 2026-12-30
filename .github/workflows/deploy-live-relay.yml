@@ -1,0 +1,95 @@
+name: Deploy EKODI Live Relay
+# EKODI-LIVE-RELAY-CLOUD-001: 브라우저 방송을 유튜브·페이스북으로 함께 내보내는 에코디 클라우드 중계장치.
+# deployment-guardrail: topology-workflow-manual-only
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_branch_ref:
+        description: 'Authorized EKODI orchestrator release branch'
+        required: true
+        type: string
+      release_task_id:
+        description: 'Exact authorized EKODI task ID'
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - 'live-relay-worker.js'
+      - 'live-relay-policy.js'
+      - 'tools/live-relay-container/**'
+      - 'wrangler.live-relay.toml'
+      - 'test/live-relay-cloud.test.mjs'
+      - '.github/workflows/deploy-live-relay.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ekodi-live-relay-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'production' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  WRANGLER_VERSION: '4.129.0'
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: '24' }
+      - name: Validate relay contracts
+        run: |
+          set -euo pipefail
+          node --check live-relay-policy.js
+          node --check tools/live-relay-container/relay.mjs
+          node --check tools/live-relay-container/server.mjs
+          node --test test/live-relay-cloud.test.mjs
+      - name: Build the relay image and check it answers
+        run: |
+          set -euo pipefail
+          docker build -t ekodi-live-relay:check tools/live-relay-container
+          docker run -d --rm --name relay-check -p 8080:8080 ekodi-live-relay:check
+          trap 'docker logs relay-check || true; docker rm -f relay-check >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8080/health && break; sleep 1; done
+          curl -fsS --max-time 20 http://127.0.0.1:8080/probe
+          docker exec relay-check ffmpeg -hide_banner -protocols | grep -qw rtmps
+
+  production:
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EKODI_RELEASE_BRANCH_REF: ${{ inputs.release_branch_ref }}
+      EKODI_RELEASE_TASK_ID: ${{ inputs.release_task_id }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: '24' }
+      - name: EKODI AI Orchestration Gate
+        run: node "$GITHUB_WORKSPACE/scripts/validate-ekodi-ai-change-orchestration.mjs" --release
+      - name: Check container permission before changing anything
+        # 읽기 전용: 배포 키에 컨테이너 권한이 없으면 아무것도 바꾸기 전에 멈춘다.
+        run: npx --yes wrangler@${WRANGLER_VERSION} containers list
+      - name: Deploy relay Worker and container image
+        run: npx --yes wrangler@${WRANGLER_VERSION} deploy --config wrangler.live-relay.toml
+      - name: Prove the relay reaches YouTube and Facebook ingest from EKODI Cloud
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 20); do
+            curl -sS --max-time 90 -o /tmp/relay.json 'https://ekodi.kr/api/realtime/cloud-relay/health' || true
+            cat /tmp/relay.json; echo
+            if jq -e '.ok == true and .service == "ekodi-live-relay" and (.targets | length) == 2' /tmp/relay.json >/dev/null 2>&1; then
+              code=$(curl -sS -o /dev/null -w '%{http_code}' 'https://ekodi.kr/api/realtime/cloud-relay/ingest?tenant=ekodichurch')
+              test "$code" = 426
+              exit 0
+            fi
+            sleep 30
+          done
+          exit 1
