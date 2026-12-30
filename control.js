@@ -667,6 +667,16 @@
     const status=$('#authState');
     if(!status)return;
     if(logged){status.textContent='최고관리자 세션';return;}
+    status.replaceChildren(adminLoginLink());
+  }
+  // Header status doubles as the visible login action on phones, where the rail is closed.
+  function renderRuntimeLogin(){
+    const runtime=$('#runtimeStatus');
+    if(!runtime)return;
+    runtime.classList.remove('ok');
+    runtime.replaceChildren(adminLoginLink());
+  }
+  function adminLoginLink(){
     // Identity is established by the existing Google Admin center. Never skip
     // its server-side allowlist or change the control API authorization.
     const auth=new URL('/auth/',API);
@@ -675,9 +685,11 @@
     auth.searchParams.set('return_to','https://ekodi.kr/admin/control');
     const link=document.createElement('a');
     link.href=auth.toString();
+    // Google sign-in cannot run inside the embedded Admin frame.
+    link.target='_top';
     link.textContent='로그인';
     link.setAttribute('aria-label','로그인 후 최고관리자 권한을 검증하고 EKODI Control로 복귀');
-    status.replaceChildren(link);
+    return link;
   }
   async function boot(){
     await acceptVerifiedAdminControlHandoff();
@@ -685,14 +697,14 @@
     bind();renderRecent();renderMessages();renderPanels();
     const logged=Boolean(token());renderAdminControlLogin(logged);
     const runtime=$('#runtimeStatus');
-    runtime.textContent=logged?'EKODI API 확인 중':'로그인 필요';
-    runtime.classList.remove('ok');
+    if(logged){runtime.textContent='EKODI API 확인 중';runtime.classList.remove('ok');}
+    else renderRuntimeLogin();
     if(logged){
       try{
         const session=await api('/api/session');
         if(session?.authenticated!==true||session.role!=='super_admin'){
           renderAdminControlLogin(false);
-          throw new Error('session_not_verified');
+          throw Object.assign(new Error('session_not_verified'),{auth:true});
         }
         const live=await api('/api/control/ai/provider-status');
         if(live?.ok!==true)throw new Error('provider_status_unavailable');
@@ -700,9 +712,9 @@
         runtime.textContent='EKODI API 연결됨 · 실행 검증 별도';
         runtime.classList.add('ok');
       }catch(error){
-        runtime.textContent=error?.auth?'관리자 재로그인 필요':'EKODI API 연결 확인 필요';
         runtime.classList.remove('ok');
-        if(error?.auth)renderAdminControlLogin(false);
+        if(error?.auth){renderAdminControlLogin(false);renderRuntimeLogin();toast('로그인이 만료되었습니다. 다시 로그인해 주세요.');}
+        else runtime.textContent='EKODI API 연결 확인 필요';
       }
     }
     if(!logged)toast('최고관리자 로그인 세션이 필요합니다.');

@@ -101,7 +101,7 @@ test('all thirteen panels ship in one page; only the selected one is visible and
 const DETAIL={ok:true,id:'148977478',url:'https://www.korea.kr/briefing/stateCouncilView.do?newsId=148977478',fetchedAt:'2026-12-13T06:24:36.600Z',title:'제52회 국무회의 브리핑',date:'2026-12-08',
  summary:'대통령 주재로 오늘(12.8) 제52회 국무회의를 개최하였습니다. △법률안 1건을 심의·의결 하였습니다. 또한, △촉법소년 연령 하향 논의 경과 및 추진방안(법무부), △벤처투자 활성화를 위한 모태펀드 성과확산 방안(중기부), △그냥드림 1주년 추진성과 보고(복지부)에 대한 부처보고를 진행하였습니다.',
  reports:[{title:'그냥드림 1주년 추진성과 보고',ministry:'복지부'}],
- agenda:['선박의 입항 및 출항 등에 관한 법률 일부개정법률안','전기사업법 시행령 일부개정령안\u2024분산에너지 활성화 특별법 시행령 일부개정령안','농지법 시행령 일부개정령안','국군부대의 소말리아 아덴만 해역 파견연장 동의안','국민 혜택 전달체계 현황']};
+ agenda:['선박의 입항 및 출항 등에 관한 법률 일부개정법률안','전기사업법 시행령 일부개정령안\u2024분산에너지 활성화 특별법 시행령 일부개정령안','농지법 시행령 일부개정령안','국군부대의 소말리아 아덴만 해역 파견연장 동의안','분류 규칙에 없는 시험 안건']};
 test('policy contents: each agenda item is classified by field and kind with its official source and law lookup',()=>{
  assert.equal(classifyTopic('벤처투자 활성화를 위한 모태펀드 성과확산 방안'),'sme');
  assert.equal(classifyTopic('전기사업법 시행령 일부개정령안'),'energy');

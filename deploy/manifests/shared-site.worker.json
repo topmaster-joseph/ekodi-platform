@@ -362,16 +362,12 @@
       {
         "url": "https://ekodi.kr/control",
         "statuses": [
-          200
+          308
         ],
         "redirect": "manual",
-        "expect": [
-          "EKODI Control",
-          "무엇을 수행할까요?",
-          "/control.css",
-          "/control.js"
-        ],
+        "expect": [],
         "headerExpect": [
+          "location: https://ekodi.kr/admin/control",
           "x-ekodi-canonical-surface: control",
           "x-ekodi-route: control-surface",
           "cache-control: no-store",
