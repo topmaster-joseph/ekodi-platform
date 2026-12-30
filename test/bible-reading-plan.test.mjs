@@ -215,3 +215,20 @@ test('plan page offers the whole-Bible paces and the read-aloud controls', () =>
   const script = fs.readFileSync(new URL('../bible/plan.js', import.meta.url), 'utf8');
   for (const [, id] of script.matchAll(/\$\('([A-Za-z]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
 });
+
+test('one release never mixes with cached files of another', async () => {
+  const get = path => worker.fetch(new Request(`https://ekodi.kr${path}`), env);
+  const page = await get('/bible/plan');
+  const html = await page.text();
+  const [, version] = html.match(/src="\/bible\/plan\.js\?v=([0-9a-f]{10})"/);
+  assert.ok(html.includes(`href="/bible/plan.css?v=${version}"`));
+  assert.equal(page.headers.get('cache-control'), 'no-cache');
+  const script = await get(`/bible/plan.js?v=${version}`);
+  assert.equal(script.headers.get('cache-control'), 'public, max-age=86400');
+  const imports = [...(await script.text()).matchAll(/^import .* from '([^']+)'/gm)].map(m => m[1]);
+  assert.equal(imports.length, 3);
+  for (const path of imports) assert.ok(path.endsWith(`?v=${version}`), path);
+  // 버전이 없거나 다른 배포의 주소는 저장되지 않는다.
+  assert.equal((await get('/bible/reading-talk.js')).headers.get('cache-control'), 'no-cache');
+  assert.equal((await get('/bible/plan.js?v=0000000000')).headers.get('cache-control'), 'no-cache');
+});
