@@ -7,12 +7,22 @@
   "unit": "bytes",
   "counts": "원본 바이트. 첫 경로 JS 는 압축하지 않으므로 주석 한 줄, 공백 하나까지 더해진다. CSS 주석은 postbuild 가 제거한 뒤 센다.",
   "warnHeadroomBytes": 300,
+  "transferMeasurement": {
+    "policyId": "EKODI-ADMIN-TRANSFER-BUDGET-001",
+    "method": "brotli",
+    "brotliQuality": 11,
+    "scope": "첫 경로 5개 자산을 각각 압축한 크기의 합(운영이 파일 단위로 보내므로 합쳐서 압축하지 않는다)",
+    "whyBothBudgets": "원본 바이트는 파싱·컴파일 비용의 대리값이고, 압축 후 크기는 실제로 내려받는 양이다. 둘은 다른 비용이라 상한도 따로 둔다. 전에는 원본 상한만 있어서, 내려받는 양과 2.8배 어긋난 숫자가 관리자 고침을 좌우했다.",
+    "knownGap": "2026-12-31 실측: 원본 45294B · 로컬 brotli(q11) 13673B · 운영이 실제로 보낸 양 16199B. 운영(Cloudflare)은 더 낮은 품질로 압축하므로 이 측정은 실제 전송량보다 약 18% 적게 나온다. 재현 가능한 대리값이지 전송량 자체가 아니다 — 원본 바이트의 2.8배 어긋남보다는 1.18배로 훨씬 가깝다.",
+    "minifierDecision": "2026-12-31 측정: esbuild 압축 시 원본 13% 절감(45294→39579B), 전송 10% 절감(1.6KB). admin-menu-layout.js 는 0%, admin-compact.js 는 3% — postbuild 가 이미 조밀하게 생성하기 때문이다. 전송 1.6KB 를 얻으려고 빌드 파이프라인에 압축기를 넣는 위험을 지지 않기로 했다. 앞선 '44KB→25KB' 추정은 틀렸다."
+  },
   "budgets": {
     "handoff": 9000,
     "compact": 5000,
     "menu": 10000,
     "demand": 14100,
     "firstPathJs": 45800,
+    "firstPathTransfer": 15000,
     "baseCss": 16000,
     "compactCss": 26000,
     "firstPathCss": 40000
