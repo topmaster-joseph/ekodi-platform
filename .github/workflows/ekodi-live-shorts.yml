@@ -3,6 +3,7 @@ name: EKODI Live Shorts
 # LIVE-SHORTS-001 · 에코디선교회·에코디교회 모임·행사 라이브방송이 끝나면 녹화본의 핵심으로 최대 30초 쇼츠를 만든다(여는 화면·핵심·홈페이지 안내).
 # LIVE-CORE-SHORTS-001 · 청계면상인회 방송은 핵심 말만 골라 30초 이내로 만들고 앞뒤에 상인회 로고·회장 사진 화면을 붙인다.
 # EVENT-SHORTS-001 · 청계면상인회 일정표에 공개된 행사가 7일 안으로 다가오면 안내 쇼츠를 행사마다 한 편 만든다.
+# WORSHIP-SHORTS-001 · 교회 유튜브 예배 영상의 제목·날짜로 그 주일의 공개 말씀나눔 원고를 찾아 주일마다 쇼츠 한 편을 만든다(영상 내려받기 없음).
 # 말을 글로 옮기는 일도 이 러너 안에서만 한다(외부 유료 서비스 없음). 옮긴 글은 저장하지 않는다.
 # 녹화본은 GitHub OIDC로 확인된 이 작업만 읽고, 러너 임시 폴더에서 바로 지운다. 완성된 쇼츠만 media/shorts에 14일 둔다.
 # 업로드는 기존 자동게시 루프(OWNED-SHORTS-AUTOPILOT-009)가 유튜브가 연결된 뒤에 한다.
@@ -19,6 +20,10 @@ on:
         description: 지난 며칠 방송까지 찾을지(최대 14)
         type: string
         default: '3'
+      worship:
+        description: 주일예배 쇼츠를 만들 날짜(YYYY-MM-DD)나 유튜브 주소(비우면 최근 주일, 14일 안)
+        type: string
+        default: ''
 
 permissions:
   contents: write
@@ -65,8 +70,19 @@ jobs:
           NEW=$(python3 -I scripts/ekodi-shorts/event_shorts.py --count --schedule "$RUNNER_TEMP"/schedule-*.json --manifest "$RUNNER_TEMP/manifest.json")
           echo "public schedule items: $(jq -s '[.[].items[]?]|length' "$RUNNER_TEMP"/schedule-*.json), new event shorts: $NEW"
           echo "new=$NEW" >> "$GITHUB_OUTPUT"
+      - name: Check for Sunday worship videos
+        id: worship
+        env:
+          WANT: ${{ inputs.worship }}
+        run: |
+          set -euo pipefail
+          curl -fsS --retry 3 --max-time 30 "https://ekodi.kr/social/api/feed?org=church" -o "$RUNNER_TEMP/worship-feed.json" || { echo "::warning::church video list unavailable"; echo '{}' > "$RUNNER_TEMP/worship-feed.json"; }
+          curl -fsS --retry 3 --max-time 30 "https://ekodi.kr/ekodichurch/worship/weekly.json" -o "$RUNNER_TEMP/worship-weekly.json" || { echo "::warning::worship list unavailable"; echo '{}' > "$RUNNER_TEMP/worship-weekly.json"; }
+          NEW=$(python3 -I scripts/ekodi-shorts/worship_shorts.py --count --feed "$RUNNER_TEMP/worship-feed.json" --weekly "$RUNNER_TEMP/worship-weekly.json" --manifest "$RUNNER_TEMP/manifest.json" --want "$WANT")
+          echo "new worship shorts: $NEW"
+          echo "new=$NEW" >> "$GITHUB_OUTPUT"
       - name: Install ffmpeg and Korean font
-        if: steps.check.outputs.new != '0' || steps.events.outputs.new != '0' || inputs.selftest
+        if: steps.check.outputs.new != '0' || steps.worship.outputs.new != '0' || steps.events.outputs.new != '0' || inputs.selftest
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends ffmpeg fonts-noto-cjk python3-pil python3-numpy
@@ -115,19 +131,30 @@ jobs:
           /usr/bin/python3 -I scripts/ekodi-shorts/event_shorts.py --schedule "$RUNNER_TEMP"/schedule-*.json --manifest "$RUNNER_TEMP/manifest.json" --packs scripts/ekodi-shorts/content-packs.json \
             --font /usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc --portrait education/study/live/img/instructor.jpg --out "$RUNNER_TEMP/events"
           echo "changed=$(jq -r .changed "$RUNNER_TEMP/events/result.json")" >> "$GITHUB_OUTPUT"
+      - name: Make worship shorts
+        if: steps.worship.outputs.new != '0'
+        id: sermon
+        env:
+          WANT: ${{ inputs.worship }}
+        run: |
+          set -euo pipefail
+          /usr/bin/python3 -I scripts/ekodi-shorts/worship_shorts.py --feed "$RUNNER_TEMP/worship-feed.json" --weekly "$RUNNER_TEMP/worship-weekly.json" --manifest "$RUNNER_TEMP/manifest.json" --want "$WANT" \
+            --packs scripts/ekodi-shorts/content-packs.json --font /usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc --serif /usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc \
+            --portrait education/study/live/img/instructor.jpg --out "$RUNNER_TEMP/worship"
+          echo "changed=$(jq -r .changed "$RUNNER_TEMP/worship/result.json")" >> "$GITHUB_OUTPUT"
       - name: Publish to media/shorts branch (keep 14 days)
-        if: steps.make.outputs.changed == 'true' || steps.event.outputs.changed == 'true'
+        if: steps.sermon.outputs.changed == 'true' || steps.make.outputs.changed == 'true' || steps.event.outputs.changed == 'true'
         run: |
           set -euo pipefail
           WORK="$RUNNER_TEMP/media"; mkdir -p "$WORK"; cd "$WORK"
           git init -q && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
           if git fetch -q --depth 1 origin media/shorts 2>/dev/null; then git checkout -q -b media/shorts FETCH_HEAD; else git checkout -q --orphan media/shorts; fi
-          for OUT in "$RUNNER_TEMP/shorts" "$RUNNER_TEMP/events"; do
+          for OUT in "$RUNNER_TEMP/shorts" "$RUNNER_TEMP/events" "$RUNNER_TEMP/worship"; do
             [ -f "$OUT/made.json" ] && python3 -I "$GITHUB_WORKSPACE/scripts/ekodi-shorts/publish_media.py" "$OUT" "$WORK" "$(TZ=Asia/Seoul date +%F)" || [ ! -f "$OUT/made.json" ]
           done
           git add -A
           git -c user.name="EKODI Shorts Factory" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "live shorts" || { echo "no change"; exit 0; }
           git push -q origin media/shorts
       - name: Report failed clips
-        if: steps.check.outputs.new != '0' || steps.events.outputs.new != '0'
-        run: for F in "$RUNNER_TEMP"/{shorts,events}/result.json; do [ ! -f "$F" ] || jq -e '.errors==0' "$F"; done
+        if: steps.check.outputs.new != '0' || steps.events.outputs.new != '0' || steps.worship.outputs.new != '0'
+        run: for F in "$RUNNER_TEMP"/{shorts,events,worship}/result.json; do [ ! -f "$F" ] || jq -e '.errors==0' "$F"; done

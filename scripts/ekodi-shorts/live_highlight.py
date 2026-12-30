@@ -113,7 +113,7 @@ def label(path, title, name, day, font_path):
   d.text((540, 1500), f"{name} · {day.strftime('%Y.%m.%d')}", font=small, fill=(255, 206, 120), anchor='mm', stroke_width=4, stroke_fill=(0, 0, 0, 170))
   im.save(path)
 
-def card(path, kind, site, name, title, day, fonts, portrait, assets):
+def card(path, kind, site, name, title, day, fonts, portrait, assets, note='라이브'):
   """여는·맺음 화면. 사진은 얼굴을 고치지 않고 흰 배경만 걷어 내 배경에 얹는다."""
   look = LOOKS[site]; mood = list(MOODS)[(day.toordinal() + (3 if kind == 'outro' else 0)) % len(MOODS)]; light = MOODS[mood][2]
   im = backdrop(mood, f'live-{day.date()}-{kind}'); photo = cutout(portrait); w = 980 if kind == 'intro' else 860
@@ -136,7 +136,7 @@ def card(path, kind, site, name, title, day, fonts, portrait, assets):
     im.paste((255, 255, 255), (x, top), plate); im.paste(mark, (x + 88 - mark.width // 2, top + 24)); d.text((x + 202, top + 88), name, font=small, fill=strong, anchor='lm')
   else: d.text((540, top + 88), name, font=font(66), fill=strong, anchor='mm')
   if kind == 'intro':
-    y = lines(title, 1370, 84, (255, 255, 255), serif); d.text((540, y + 14), day.strftime('%Y.%m.%d') + ' 라이브', font=font(42), fill=look['accent'], anchor='ma')
+    y = lines(title, 1370, 84, (255, 255, 255), serif); d.text((540, y + 14), day.strftime('%Y.%m.%d') + ' ' + note, font=font(42), fill=look['accent'], anchor='ma')
   else:
     y = lines('자세한 내용은\n홈페이지에서 확인하세요', 1250, 72, (255, 255, 255), limit=2)
     f = font(58); wide = d.textlength(HOMES[site], font=f) + 90; y += 22
