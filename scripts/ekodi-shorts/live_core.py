@@ -123,7 +123,7 @@ def render(src, clips, site, title, day, font, portrait, out, tmp, sound=True):
     first, end = starts[0] + .2, starts[-1]
     g.append(f"[{n + 3}:a]aresample=48000,aformat=channel_layouts=stereo,volume='if(between(t,{first:.2f},{end:.2f}),0.10,0.9)':eval=frame[bg]")
     g.append(''.join(voices) + f'[bg]amix=inputs={len(voices) + 1}:normalize=0:duration=longest,alimiter=limit=0.9,afade=t=out:st={total - .8:.3f}:d=0.8[a]')
-    run(cmd + ['-filter_complex', ';'.join(g), '-map', f'[{last}]', '-map', '[a]', '-t', f'{total:.3f}', '-r', str(FPS), '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-maxrate', '8M', '-bufsize', '16M', '-c:a', 'aac', '-ar', '48000', '-b:a', '160k', '-movflags', '+faststart', out])
+    run(cmd + ['-filter_complex', ';'.join(g), '-map', f'[{last}]', '-map', '[a]', '-t', f'{total:.3f}', '-r', str(FPS), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'medium', '-crf', '20', '-maxrate', '8M', '-bufsize', '16M', '-c:a', 'aac', '-ar', '48000', '-b:a', '160k', '-movflags', '+faststart', out])
     return total
   finally:
     for p in parts:
