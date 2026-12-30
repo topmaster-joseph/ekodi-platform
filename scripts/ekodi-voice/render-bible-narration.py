@@ -129,6 +129,7 @@ def main():
                 parts += [reader.say(f"{NUMBERS[n]}번 목소리입니다.", f"{prefix}{n}"), reader.quiet(0.5), reader.say(text, f"{prefix}{n}"), reader.quiet(1.1)]
             reader.encode(parts, out / f"lineup-{name}.mp3")
     first, _, last = o.chapters.partition("-")
+    failed = []
     for book_id in filter(None, o.books.split(",")):
         book = json.loads((ROOT / f"bible/data/krv/{book_id}.json").read_text(encoding="utf-8"))
         for chapter in book["chapters"]:
@@ -136,8 +137,14 @@ def main():
                 continue
             for pair in o.voices.split(","):
                 gender, voice = pair.split("=")
-                total += render_chapter(reader, book, chapter, voice, out / gender / book_id)
+                # 한 장이 실패해도 나머지 녹음은 살린다. 빠진 장은 화면이 기기 음성으로 읽고, 작업은 끝에 실패로 남는다.
+                try:
+                    total += render_chapter(reader, book, chapter, voice, out / gender / book_id)
+                except RuntimeError as error:
+                    failed.append(f"{gender}/{book_id}/{chapter['chapter']} {error}")
         print(json.dumps({"book": book_id, "audioSec": round(total), "wallSec": round(time.time() - began), "retried": reader.retried}), flush=True)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "failed.txt").write_text("\n".join(failed), encoding="utf-8")
 
 
 if __name__ == "__main__":
