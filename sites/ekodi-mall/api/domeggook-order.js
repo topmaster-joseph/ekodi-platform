@@ -5,7 +5,7 @@
 // 근거: 도매꾹 Private API 문서(setLogin 4.1, setOrder 4.3, getOrderView 4.1, setOrdDeny 1.0, getMyAsset 1.0), 2026-10-25 확인.
 // 확인필요: setOrder item[] 칸 의미는 연동 가이드(docx)에만 있어 문서 예시 형식을 기본값으로 쓰고,
 //          DOMEGGOOK_ORDER_ITEM_TEMPLATE 변수로 바꿀 수 있게 했다. 발주 직후 실제 주문을 조회해 수량을 대조한다.
-import { fetchDomeggookItem, PROVIDER } from './domeggook-import.js';
+import { deliveryFeeFor, fetchDomeggookItem, PROVIDER } from './domeggook-import.js';
 import { raiseAlert, resolveAlerts } from './ops-alerts.js';
 import { approvedMemberBindingReady, autoOrderEnabled, pilotOrderIds, pilotBudgetKrw, pilotReady } from './domeggook-gates.js';
 export { approvedMemberBindingReady, autoOrderEnabled, pilotOrderIds } from './domeggook-gates.js';
@@ -287,20 +287,30 @@ export async function placeSupplierOrders(env, fetchImpl = fetch, limit = 3) {
     const item = fetched.item;
     if (item.status && item.status !== '판매중') { await fail('ITEM_STOPPED', `공급처 판매상태 '${item.status}' — 고객 환불 필요`); continue; }
     if (item.inventory !== null && item.inventory < o.quantity) { await fail('ITEM_STOCK', `공급처 재고 ${item.inventory}개 — 고객 환불 필요`); continue; }
-    const cost = (item.cost || 0) * o.quantity + (item.shipping || 0);
+    if (item.moq > o.quantity) { await fail('ITEM_MOQ', `공급처 최소구매수량 ${item.moq}개 — 발주를 멈췄습니다`); continue; }
+    // 배송비는 주문 수량 기준으로 다시 계산하고, 제주 우편번호(63)는 공급처 추가배송비를 더한다.
+    const baseShipping = deliveryFeeFor(item.shippingRule, o.quantity);
+    const jeju = /^63\d{3}$/.test(String(buyer.postcode || '').trim());
+    const shipping = baseShipping == null || (jeju && item.jejuExtra == null) ? null : baseShipping + (jeju ? item.jejuExtra : 0);
+    const cost = (item.cost || 0) * o.quantity + (shipping || 0);
+    if (shipping != null && item.cost) await setRow(env, soId, { expected_cost: cost });
     // One-off pilot: fail closed if shipping or stock is uncertain, or all-in
     // cost exceeds the expressly approved limit. Never submit a paid request.
-    if (!full && (item.shipping == null || item.inventory == null || !Number.isFinite(cost)
+    if (!full && (shipping == null || item.inventory == null || !Number.isFinite(cost)
       || cost <= 0 || cost > pilotBudgetKrw(env))) {
       await fail('PILOT_BUDGET_OR_QUOTE', '시험주문 배송비·재고가 불명확하거나 승인 한도 초과로 발주를 중단했습니다');
       continue;
     }
     // EKODI-MALL-DOMEGGOOK-AUTO-ORDER-ON-001: 상시 자동발주도 배송비 불명확·1건 상한 초과면 돈이 나가기 전에 멈춘다.
-    if (full && (item.shipping == null || !Number.isFinite(cost) || cost <= 0 || cost > maxAutoOrderKrw(env))) {
-      await fail('AUTO_ORDER_LIMIT', `배송비 불명확 또는 1건 상한(${maxAutoOrderKrw(env).toLocaleString('ko-KR')}원) 초과로 발주를 멈췄습니다 — 직접 확인 필요`);
+    if (full && shipping == null) {
+      await fail('SHIPPING_UNKNOWN', `공급처 배송비를 계산할 수 없어 발주를 멈췄습니다(${[item.shippingRule?.pay, item.shippingRule?.type].filter(Boolean).join(' · ') || '배송비 정보 없음'})`);
       continue;
     }
-    if (!item.cost || cost > Number(o.seller_settlement_amount || 0)) { await fail('NEGATIVE_MARGIN', `공급비 ${cost.toLocaleString('ko-KR')}원이 정산액을 넘어 발주를 멈췄습니다`); continue; }
+    if (full && (!Number.isFinite(cost) || cost <= 0 || cost > maxAutoOrderKrw(env))) {
+      await fail('AUTO_ORDER_LIMIT', `1건 상한(${maxAutoOrderKrw(env).toLocaleString('ko-KR')}원) 초과로 발주를 멈췄습니다 — 직접 확인 필요`);
+      continue;
+    }
+    if (!item.cost || cost > Number(o.seller_settlement_amount || 0)) { await fail('NEGATIVE_MARGIN', `공급비 ${cost.toLocaleString('ko-KR')}원(상품 ${((item.cost || 0) * o.quantity).toLocaleString('ko-KR')} + 배송 ${shipping.toLocaleString('ko-KR')})이 정산액 ${Number(o.seller_settlement_amount || 0).toLocaleString('ko-KR')}원을 넘어 발주를 멈췄습니다`); continue; }
     let balance;
     try { balance = await emoneyBalance(env, session, fetchImpl); }
     catch (error) { await fail('EMONEY_PROBE', redact(error.message, env)); continue; }

@@ -54,13 +54,43 @@ function truthy(value) {
   return value === true || ['true', 'y', 'yes', '1'].includes(String(value ?? '').trim().toLowerCase());
 }
 
-function deliveryFee(part) {
-  if (!part || typeof part !== 'object') return null;
-  const type = clean(part.type, 40);
-  if (/무료|free/i.test(type)) return 0;
+// EKODI-MALL-SUPPLY-SHIPPING-001: 도매꾹 getItemView 4.6 배송비 규칙(2026-12-30 공식 문서 확인).
+//  고정배송비=fee / 수량별차등 tbl "1+2500|20+2350"(구간 금액) / 수량별비례 tbl "50+2500|100+2000"(50개까지 2,500, 이후 100개마다 2,000)
+//  금액비노출·착불·해석 불가는 null(발주·판매 차단). deli.supply 가 없으면 deli.dome 설정이 적용된다.
+function feeTable(tbl) {
+  const parts = String(tbl ?? '').split('|').map((v) => v.trim()).filter(Boolean);
+  const rows = parts.map((v) => v.match(/^(\d{1,7})\+(\d{1,8})$/));
+  return rows.length && rows.every(Boolean) ? rows.map((m) => [Number(m[1]), Number(m[2])]) : null;
+}
+
+export function deliveryRule(deli = {}, market = 'supply') {
+  const has = (v) => v && typeof v === 'object' && [v.type, v.fee, v.tbl, v.pay].some((x) => x != null && String(x).trim() !== '');
+  const part = market === 'supply' && has(deli.supply) ? deli.supply : (has(deli.dome) ? deli.dome : {});
+  const pay = clean((market === 'supply' && has(deli.supply) ? deli.supply.pay : null) ?? deli.pay, 40);
+  return { pay, type: clean(part.type, 40), fee: part.fee ?? null, tbl: part.tbl ?? null };
+}
+
+export function deliveryFeeFor(rule, quantity = 1) {
+  const qty = Math.trunc(Number(quantity));
+  if (!rule || !(qty > 0)) return null;
+  if (/착불/.test(rule.pay)) return null; // 고객이 문 앞에서 따로 내는 배송비는 위탁판매에 쓸 수 없다.
+  if (/무료|free/i.test(rule.pay) || /무료|free/i.test(rule.type)) return 0;
+  if (/비노출/.test(rule.type)) return null;
+  if (/차등|비례/.test(rule.type)) {
+    const table = feeTable(rule.tbl);
+    if (!table) return null;
+    if (/차등/.test(rule.type)) {
+      if (table.some(([from], i) => i && from <= table[i - 1][0]) || qty < table[0][0]) return null;
+      return table.filter(([from]) => qty >= from).at(-1)[1];
+    }
+    const [[baseQty, baseFee], step] = table;
+    if (!(baseQty > 0) || table.length > 2) return null;
+    if (qty <= baseQty) return baseFee;
+    return step && step[0] > 0 ? baseFee + Math.ceil((qty - baseQty) / step[0]) * step[1] : null;
+  }
   // A missing fee is NOT free shipping. Fail closed for paid orders and pilots.
-  if (part.fee == null || String(part.fee).trim() === '') return null;
-  const fee = num(part.fee);
+  if (rule.fee == null || String(rule.fee).trim() === '') return null;
+  const fee = num(rule.fee);
   return fee !== null && fee >= 0 ? Math.round(fee) : null;
 }
 
@@ -84,7 +114,8 @@ export function normalizeDomeggookDetail(payload) {
   const domeCost = firstPrice(price.dome);
   const market = supplyCost ? 'supply' : 'dome';
   const cost = supplyCost || domeCost;
-  const shipping = market === 'supply' ? deliveryFee(deli.supply) : deliveryFee(deli.dome);
+  const shippingRule = deliveryRule(deli, market);
+  const shipping = deliveryFeeFor(shippingRule, 1);
   const moq = num(market === 'supply' ? (qty.supplyMoq ?? qty.supplyUnit ?? 1) : (qty.domeMoq ?? 1));
   const resale = price.resale || {};
   return {
@@ -94,6 +125,7 @@ export function normalizeDomeggookDetail(payload) {
     market,
     cost,
     shipping,
+    shippingRule,
     moq: moq && moq > 0 ? moq : 1,
     inventory: num(qty.inventory),
     resaleMin: firstPrice(resale.minumum ?? resale.minimum),

@@ -14,6 +14,7 @@
   const SUPPLY = { placing: ['발주중', 'wait'], placed: ['발주완료', ''], shipping: ['배송중', ''], delivered: ['배송완료', ''], cancel_requested: ['구매취소 요청', 'bad'], cancelled: ['공급처 취소', 'bad'], failed: ['발주실패', 'bad'], unknown: ['응답불명·확인필요', 'bad'] };
   // 원문 오류 코드 옆에 쉬운 설명을 붙인다. 원문은 그대로 보여준다.
   const HELP = [[/^EMONEY_SHORT: manual retry/, '재발주 대기 중입니다. 10분 안에 자동으로 실행됩니다.'], [/^EMONEY_SHORT/, '도매꾹 이머니를 충전한 뒤 「발주 다시 시도」를 눌러 주세요.'],
+    [/^NEGATIVE_MARGIN/, '발주하면 손해가 나는 주문이라 멈췄습니다. 이머니는 빠지지 않았습니다. 고객 환불이 필요합니다.'], [/^SHIPPING_UNKNOWN/, '공급처 배송비를 확인할 수 없습니다. 도매꾹 상품 화면에서 배송비를 확인해 주세요. 이머니는 빠지지 않았습니다.'],
     [/^AUTH_MEMBER_ERROR/, '도매꾹이 주문을 거절했습니다. 발주되지 않았고 이머니도 빠지지 않았습니다. 도매매는 사업자 회원만 주문할 수 있습니다.'], [/^ITEM_ST/, '공급처에서 판매할 수 없는 상태입니다. 고객 환불이 필요합니다.']];
   const EVENTS = { 'order.supply.attempt': '발주 시도', 'order.supply.placed': '발주 성공', 'order.supply.failed': '발주 실패', 'order.supply.unknown': '결과 불명·잠금', 'order.supply.retry_requested': '재발주 요청', 'order.buyer.viewed': '받는 분 열람' };
   const eventText = (e) => `${when(e.at)} · ${EVENTS[e.action] || e.action}${e.meta?.supplierOrderNo ? ` · 도매꾹 주문 ${e.meta.supplierOrderNo}` : ''}${e.meta?.code ? ` · ${e.meta.code}` : ''} · ${String(e.actor || '').startsWith('system:') ? '자동' : e.actor}`;
