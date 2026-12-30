@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { brotliCompressSync, constants as zlibConstants } from 'node:zlib';
 import { copyFile, readFile, readdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
@@ -278,6 +279,12 @@ const baseCssBytes = Buffer.byteLength(await readFile(`${dist}admin-shell.css`, 
 const compactCssBytes = Buffer.byteLength(await readFile(`${dist}admin-compact.css`, 'utf8'));
 const postAuthBytes = bytes.shell + bytes.compact + bytes.menu + bytes.demand;
 const firstPathBytes = bytes.handoff + postAuthBytes;
+// EKODI-ADMIN-TRANSFER-BUDGET-001: 원본 바이트는 파싱 비용의 대리값이지 내려받는 양이 아니다.
+// 내려받는 양은 압축 후 크기다. 근거와 측정 격차는 config/admin-first-path-budget.json 에 있다.
+const firstPathTransferBytes = ['handoff', 'shell', 'compact', 'menu', 'demand']
+  .reduce((sum, key) => sum + brotliCompressSync(Buffer.from(files[key]), {
+    params: { [zlibConstants.BROTLI_PARAM_QUALITY]: adminBudgetPolicy.transferMeasurement.brotliQuality },
+  }).length, 0);
 const firstCssBytes = baseCssBytes + compactCssBytes;
 
 if (html.includes('control-center.js"></script>')) throw new Error('Legacy control-center.js leaked into admin first path');
@@ -295,6 +302,10 @@ const FIRST_PATH_JS_WARN_AT = adminBudgetPolicy.warnHeadroomBytes;
 if (firstPathBytes > FIRST_PATH_JS_BUDGET) throw new Error(`Admin first-path JavaScript budget exceeded: ${firstPathBytes} bytes`);
 const firstPathHeadroom = FIRST_PATH_JS_BUDGET - firstPathBytes;
 if (firstPathHeadroom < FIRST_PATH_JS_WARN_AT) console.warn(`[EKODI Admin] first-path JS headroom is ${firstPathHeadroom}B of ${FIRST_PATH_JS_BUDGET}B. Shrink the first path before adding to it; do not raise the budget to fit a change.`);
+// 내려받는 양에 대한 상한. 원본 상한(파싱 비용)과 둘 다 지켜야 한다.
+if (firstPathTransferBytes > adminBudgets.firstPathTransfer) throw new Error(`Admin first-path transfer budget exceeded: ${firstPathTransferBytes} compressed bytes`);
+const firstPathTransferHeadroom = adminBudgets.firstPathTransfer - firstPathTransferBytes;
+if (firstPathTransferHeadroom < FIRST_PATH_JS_WARN_AT) console.warn(`[EKODI Admin] first-path transfer headroom is ${firstPathTransferHeadroom}B of ${adminBudgets.firstPathTransfer}B.`);
 if (baseCssBytes > adminBudgets.baseCss) throw new Error(`Admin base CSS budget exceeded: ${baseCssBytes} bytes`);
 if (compactCssBytes > adminBudgets.compactCss) throw new Error(`Admin compact CSS budget exceeded: ${compactCssBytes} bytes`);
 if (firstCssBytes > adminBudgets.firstPathCss) throw new Error(`Admin first-path CSS budget exceeded: ${firstCssBytes} bytes`);
@@ -344,4 +355,4 @@ for (const required of ['admin-compact.js','remote-power-admin.js','remote-power
   if (!rootAsset.equals(mirroredAsset)) throw new Error(`Final Admin mirror is stale: ${required}`);
 }
 
-console.log(`Admin performance postbuild: version=${assetVersion} handoff=${bytes.handoff}B post-auth=${postAuthBytes}B first-path=${firstPathBytes}B(여유 ${firstPathHeadroom}B) CSS=${firstCssBytes}B; immutable versioning ready, shared menu modules published, retired runtime removed and polling guarded.`);
+console.log(`Admin performance postbuild: version=${assetVersion} handoff=${bytes.handoff}B post-auth=${postAuthBytes}B first-path=${firstPathBytes}B(여유 ${firstPathHeadroom}B) transfer=${firstPathTransferBytes}B(여유 ${firstPathTransferHeadroom}B) CSS=${firstCssBytes}B; immutable versioning ready, shared menu modules published, retired runtime removed and polling guarded.`);

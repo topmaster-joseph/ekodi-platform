@@ -152,6 +152,34 @@ test('예산 숫자는 한 곳에만 있다 — 빌드와 배포 레인이 같�
   assert.ok(policy.history.every((row) => row.at && row.reason && row.raisedBy), '이력에는 날짜·사유·주체가 있다');
 });
 
+test('내려받는 양에도 상한이 있다 — 원본 바이트만으로는 비용을 못 잰다', () => {
+  // 2026-12-31 실측: 원본 45294B 에 상한 45800B 를 걸고 있었지만, 운영이 실제로 보낸 양은
+  // 16199B 였다. 2.8배 어긋난 숫자가 관리자 고침을 좌우했다. 원본은 파싱 비용의 대리값으로
+  // 남기고, 내려받는 양에는 따로 상한을 둔다. 숫자는 바뀔 수 있으므로 장치만 고정한다.
+  const policy = JSON.parse(read('config/admin-first-path-budget.json'));
+  const perf = read('scripts/admin-performance-postbuild.mjs');
+  const lane = read('.github/workflows/deploy-admin-true-lazy.yml');
+
+  const m = policy.transferMeasurement;
+  assert.ok(m && m.method === 'brotli', '측정 방법이 선언되어 있다');
+  assert.ok(Number.isInteger(m.brotliQuality) && m.brotliQuality >= 1 && m.brotliQuality <= 11);
+  assert.ok(m.knownGap && /18%|운영/.test(m.knownGap), '운영과의 격차가 기록되어 있다 — 대리값임을 숨기지 않는다');
+  assert.ok(m.whyBothBudgets, '두 상한을 함께 두는 이유가 기록되어 있다');
+  assert.ok(Number.isInteger(policy.budgets.firstPathTransfer) && policy.budgets.firstPathTransfer > 0);
+
+  assert.match(perf, /const firstPathTransferBytes = \[/, '빌드가 전송량을 잰다');
+  assert.match(perf, /adminBudgetPolicy\.transferMeasurement\.brotliQuality/, '압축 품질도 설정에서 읽는다');
+  assert.match(perf, /if \(firstPathTransferBytes > adminBudgets\.firstPathTransfer\) throw new Error/, '넘기면 빌드를 막는다');
+  assert.match(perf, /transfer=\$\{firstPathTransferBytes\}B/, '매 빌드 로그에 전송량이 찍힌다');
+
+  assert.match(lane, /test "\$transfer_bytes" -le "\$\(limit firstPathTransfer\)"/, '배포 레인도 같은 상한을 지킨다');
+  assert.match(lane, /transferMeasurement\.brotliQuality/, '레인도 같은 설정을 읽는다');
+  assert.doesNotMatch(lane, new RegExp(`-le ${policy.budgets.firstPathTransfer}\\b`), '레인이 숫자를 직접 들고 있으면 안 된다');
+
+  // 원본 상한을 전송 상한으로 갈음해 버리면 파싱 비용을 놓친다.
+  assert.match(perf, /if \(firstPathBytes > FIRST_PATH_JS_BUDGET\) throw new Error/, '원본 상한도 그대로 남아 있다');
+});
+
 test('열화해도 화면은 드러난다 — 끝나지 않는 안내로 남지 않는다', () => {
   const fn = shell.match(/function enterDegradedBoot\(reason\)\{[^\n]*\}/)?.[0];
   assert.ok(fn);
