@@ -117,6 +117,9 @@ on:
       - 'modu-ai-status-route.js'
       - 'test/modu-ai-status-route.test.mjs'
       - 'pillars-route.js'
+      - 'constitution-route.js'
+      - 'constitution-ai-catalog.js'
+      - 'test/constitution-ai.test.mjs'
       - 'test/pillars-route.test.mjs'
       - 'checkin-route.js'
       - 'workspace-minutes-page.js'
@@ -775,6 +778,7 @@ jobs:
           node --test test/ekodi-policy-route.test.mjs
           node --test test/modu-ai-status-route.test.mjs
           node --test test/pillars-route.test.mjs
+          node --test test/constitution-ai.test.mjs
           node --test test/checkin-route.test.mjs test/presence-qr-approval.test.mjs test/participation-mypage.test.mjs
           node --test test/stats-engine-unified.test.mjs test/stats-kosis.test.mjs test/stats-ecos.test.mjs test/stats-sgis.test.mjs test/stats-datagokr.test.mjs test/stats-site-topic-20261227.test.mjs test/stats-route.test.mjs test/stats-analysis-engine.test.mjs test/stats-academic-engine.test.mjs test/stats-foundry-public-statistics.test.mjs
           node --test test/admission-route.test.mjs

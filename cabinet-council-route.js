@@ -115,8 +115,36 @@ export function parseCabinetList(html){
   return out.filter(x=>x.detail||!realRounds.has(`${x.round}${x.extraordinary?'t':''}`));
 }
 
+// 날짜를 아직 읽지 못한 회차(이전·다음 글로 찾은 원문)는 맨 뒤로 밀리지 않게, 같은 번호대에서
+// 원문 번호가 바로 아래인 날짜 있는 회차의 날짜를 정렬 기준으로 쓴다(표시 날짜는 비워 둔다).
+function sortDate(x,dated){
+  if(x.date)return x.date;
+  if(!/^\d+$/.test(String(x.id)))return '';
+  const id=Number(x.id);let best=null;
+  for(const d of dated)if(String(d.id).length===String(x.id).length&&Number(d.id)<id&&(!best||Number(d.id)>Number(best.id)))best=d;
+  return best?best.date:'';
+}
 export function sortCabinetItems(items){
-  return [...items].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.round||0)-(a.round||0)||(a.kind==='sign')-(b.kind==='sign')||String(b.id).localeCompare(String(a.id)));
+  const dated=items.filter(x=>x.date&&/^\d+$/.test(String(x.id))&&x.kind!=='sign');
+  const key=new Map(items.map(x=>[x,sortDate(x,dated)]));
+  return [...items].sort((a,b)=>key.get(b).localeCompare(key.get(a))||(b.round||0)-(a.round||0)||(a.kind==='sign')-(b.kind==='sign')||String(b.id).localeCompare(String(a.id)));
+}
+// 같은 회차 번호는 해마다 되풀이되므로(2025년 제56회 ≠ 2026년 제56회) 회차 식별에 연도를 넣는다.
+export const roundKey=x=>`${x.year||''}:${x.round}${x.extraordinary?'t':''}`;
+// 상단 '콘텐츠 영역'(newsId 없음, 날짜 있음)의 날짜로, 날짜를 못 읽은 같은 회차 원문의 날짜를 채운다.
+// 같은 회차 번호의 원문이 여럿이면 원문 번호가 가장 큰(가장 최근) 것에만 채운다.
+export function fillUndatedRounds(items){
+  const byRound=new Map();
+  for(const x of items)if(x.detail!==false&&x.kind==='briefing'&&!x.date&&x.round&&/^\d+$/.test(String(x.id))){const k=`${x.round}${x.extraordinary?'t':''}`;const cur=byRound.get(k);if(!cur||Number(x.id)>Number(cur.id))byRound.set(k,x)}
+  for(const r of items){
+    if(r.detail!==false||!r.date||!r.round)continue;
+    const x=byRound.get(`${r.round}${r.extraordinary?'t':''}`);
+    if(!x)continue;
+    const newerDated=items.some(y=>y!==x&&y.date&&y.kind==='briefing'&&/^\d+$/.test(String(y.id))&&String(y.id).length===String(x.id).length&&Number(y.id)>Number(x.id));
+    if(newerDated)continue;
+    x.date=r.date;x.year=Number(r.date.slice(0,4));
+  }
+  return items;
 }
 
 const AGENDA_KINDS=['법률공포안','법률안','대통령령안','총리령안','부령안','일반안건','보고안건','즉석안건','조약안','예산안'];
@@ -247,8 +275,12 @@ async function refreshCabinetList({fetcher,prev}){
     }
     try{for(const it of await discoverNewerRounds([...merged.values()],{fetcher}))merged.set(it.id,it)}catch{}
   }
-  const realRounds=new Set([...merged.values()].filter(x=>x.detail!==false&&x.kind!=='sign'&&x.round).map(x=>`${x.round}${x.extraordinary?'t':''}`));
-  for(const [k,x] of merged)if(x.detail===false&&realRounds.has(`${x.round}${x.extraordinary?'t':''}`))merged.delete(k);
+  fillUndatedRounds([...merged.values()]);
+  for(const x of [...merged.values()].filter(x=>x.detail!==false&&x.kind==='briefing'&&!x.date&&/^\d+$/.test(String(x.id))).sort((a,b)=>Number(b.id)-Number(a.id)).slice(0,2)){
+    try{const meta=parseCabinetItem(await fetcher(`${SOURCE_ORIGIN}/briefing/stateCouncilView.do?newsId=${x.id}`));if(meta.date){x.date=meta.date;x.year=Number(meta.date.slice(0,4))}}catch{}
+  }
+  const realRounds=new Set([...merged.values()].filter(x=>x.detail!==false&&x.kind!=='sign'&&x.round).map(roundKey));
+  for(const [k,x] of merged)if(x.detail===false&&realRounds.has(roundKey(x)))merged.delete(k);
   let videos=prev?.videos||[],videoSource='ok';
   try{let xml;try{xml=await fetcher(KTV_FEED_URL)}catch{xml=await fetcher(KTV_UPLOADS_FEED_URL)}const found=parseYoutubeFeed(xml);videos=mergeVideos(found,videos);if(!found.length)videoSource='feed_no_cabinet_videos'}
   catch(e){videos=mergeVideos([],videos);videoSource='feed_error:'+String(e?.message||e).slice(0,60)}

@@ -4,9 +4,9 @@
 > 자동 점검: `test/scheduled-jobs-registry.test.mjs` — 저장소의 모든 예약작업이 레지스트리에 있고, 목적·이유가 적혀 있으며, 이 문서가 최신인지 확인합니다.
 
 - 기준일: 2026-12-06
-- 전체 예약작업: **86건** (GitHub Actions 65 · Cloudflare Worker 17 · Supabase 4)
+- 전체 예약작업: **87건** (GitHub Actions 66 · Cloudflare Worker 17 · Supabase 4)
 - 이유가 아직 확인되지 않은 항목: **36건** (`확인필요`) — 알게 되는 대로 레지스트리의 `reason`을 채웁니다.
-- 하루 실행 횟수(대략): GitHub Actions **764회**, Cloudflare Worker·Supabase **1240회**
+- 하루 실행 횟수(대략): GitHub Actions **765회**, Cloudflare Worker·Supabase **1240회**
 - 자주 도는 작업(하루 96회 이상): Admin Availability Watch(96회/일), Reconcile EKODI Orchestrator Completions(96회/일), Watch EKODI Church Source(96회/일), ekodi-mall-api(144회/일), ekodi-auth-api-development(144회/일), ekodi-auth-api(144회/일), ekodi-marketing-domain-api-development(144회/일), ekodi-marketing-domain-api(144회/일), ekodi-marketing-publishing-api(288회/일) — Cloudflare 크론 실행이 무료 요금제 요청 한도에 얼마나 잡히는지는 공식 문서 확인필요
 - 시간은 모두 UTC로 설정되어 있고, 표의 "한국시간" 열은 +9시간으로 환산한 값입니다.
 
@@ -108,3 +108,4 @@
 | Supabase pg_cron | `supabase/migrations/20261226110000_church_worship_auto_publish.sql` | church-worship-auto-publish | `*/5 * * * 0,6` | 5분마다 | 82 | 에코디교회 주일모임·에코디선교회 토요모임 자료(주보·순서지·PPT·말씀나눔)를 당일 시작 1시간 전에 자동 공개 | 최고관리자 지시(2026-12-26): 교회 모임은 당일 1시간 전에는 항상 공개. 한국시간 주일이 UTC 토·일에 걸쳐 두 요일만, 모임 시각이 바뀌어도 5분 안에 열리도록 5분마다(데이터베이스 안에서만 실행, Cloudflare 요청 없음) |
 | Supabase pg_cron | `supabase/migrations/20261226150000_mission_saturday_auto_publish.sql` | mission-saturday-auto-publish-early | `*/5 15-23 * * 5` | 원문 UTC: */5 15-23 * * 5 | 15 | 토요일 이른 아침 모임의 1시간 전 자동 공개(한국시간 토요일 0~9시) | 최고관리자 승인(2026-12-26): 토요모임도 당일 1시간 전 자동 공개. 한국시간 토요일 0~9시는 UTC 금요일이라 토·일 예약이 돌지 않는 시간만 보충(데이터베이스 안에서만 실행) |
 | Supabase pg_cron | `supabase/migrations/20261227150000_meeting_publish_after.sql` | meeting-publish-after | `7 * * * *` | 매시 07분 | 24 | 지난 지 1시간이 넘은 에코디교회·에코디선교회 모임 자료 가운데 아직 비공개인 것을 공개 | 최고관리자 지시(2026-12-27): 모든 모임·행사는 지난 지 1시간 뒤 모두 검토 완료로 공개. 토·일이 아닌 날의 모임과 늦게 올린 자료를 위해 한 시간에 한 번(데이터베이스 안에서만 실행, Cloudflare 요청 없음) |
+| GitHub Actions | `.github/workflows/ekodi-constitution-ai.yml` | EKODI Constitution AI | `27 22 * * *` | 매일 07:27 | 1 | 에코디헌법AI가 공개 사이트의 첫 화면을 헌법 조항으로 점검해 결과를 ekodi.kr/constitution에 싣고, 고칠 점은 사이트AI 수리작업으로 등록·해결 시 종료 | 목사님 지시(2026-12-31): 헌법을 보여 주는 데 그치지 않고 사이트별로 실제 적용되게 자율 운영. 07:27 KST는 사이트AI 점검(05:47·06:17) 뒤, 배포 시간대(09:17~) 앞이며 정각 혼잡을 피한 시각 |

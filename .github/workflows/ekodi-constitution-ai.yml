@@ -1,0 +1,69 @@
+name: EKODI Constitution AI
+
+# EKODI-CONSTITUTION-AI-001 (owner instruction 2026-12-31): 헌법이 사이트별로 실제 적용되는지 매일 살핀다.
+#  * 공개 첫 화면만 비로그인 GET으로 읽는다. 로그인·쓰기·배포·헌법 수정 권한은 없다.
+#  * 화면의 글은 기록하지 않는다. 결과는 R2 한 파일에 게시하고 Shared Site Worker가 읽는다.
+#  * 고칠 점은 사이트마다 수리작업 하나로 등록하고, 다음 점검에서 해결되면 스스로 닫는다.
+on:
+  schedule:
+    - cron: '27 22 * * *'   # 07:27 KST daily
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: ekodi-constitution-ai
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      WRANGLER_VERSION: 4.119.0
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Inspect public sites
+        run: |
+          set -euo pipefail
+          node scripts/constitution-ai-inspection.mjs inspect constitution-snapshot.json
+          node scripts/constitution-ai-inspection.mjs tasks constitution-snapshot.json constitution-tasks
+      - name: Publish result to R2
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          npx --yes wrangler@${WRANGLER_VERSION} r2 object put "ekodi-storage/constitution/site-application.json" \
+            --remote --force --content-type application/json --file=constitution-snapshot.json
+          jq -c .summary constitution-snapshot.json >> "$GITHUB_STEP_SUMMARY"
+      - name: File, update or close site AI repair tasks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          label='site-ai-repair'
+          gh label create "$label" --repo "$GITHUB_REPOSITORY" --color 0E8A16 --description '사이트AI 자가점검이 등록한 수리작업' 2>/dev/null || true
+          gh issue list --repo "$GITHUB_REPOSITORY" --label "$label" --state open --limit 200 --json number,title > open.json
+          count="$(jq '.file|length' constitution-tasks/tasks.json)"
+          for ((i=0;i<count;i++)); do
+            title="$(jq -r ".file[$i].title" constitution-tasks/tasks.json)"
+            jq -r ".file[$i].body" constitution-tasks/tasks.json > body.md
+            open="$(jq -r --arg t "$title" '[.[]|select(.title==$t)][0].number // empty' open.json)"
+            if [ -n "$open" ]; then gh issue edit "$open" --repo "$GITHUB_REPOSITORY" --body-file body.md
+            else gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --label "$label" --body-file body.md; fi
+          done
+          jq -r '.close[]' constitution-tasks/tasks.json | while IFS= read -r title; do
+            open="$(jq -r --arg t "$title" '[.[]|select(.title==$t)][0].number // empty' open.json)"
+            if [ -n "$open" ]; then gh issue close "$open" --repo "$GITHUB_REPOSITORY" --comment "에코디헌법AI 재점검: 고칠 점 0건 ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"; fi
+          done

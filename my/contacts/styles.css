@@ -225,3 +225,5 @@ body.my-subpage[data-ekodi-feature="contacts-book"] #entryList button[data-edit]
 #cardInbox small{display:block}
 #cardGreeting{width:100%;box-sizing:border-box;font:inherit;border-radius:10px;padding:8px}
 #cardInbox .ct-row{gap:6px;flex-wrap:nowrap}
+/* 로그아웃 상태: 머리글 공통 서식(display:inline-flex!important)이 hidden 을 덮어쓰지 않게 */
+.mhub-account a[hidden]{display:none!important}
