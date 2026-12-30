@@ -572,3 +572,30 @@ test('migration 0033 re-queues only the approved failed order and only once', ()
     assert.equal(db.prepare("SELECT COUNT(*) n FROM mall_ops_audit WHERE request_id=?").get(id).n, expected);
   }
 });
+
+// EKODI-MALL-SUPPLY-SHIPPING-001
+test('supplier shipping follows every documented Domeggook fee type and fails closed otherwise', async () => {
+  const { deliveryRule, deliveryFeeFor } = await import('./domeggook-import.js');
+  const fee = (deli, qty = 1) => deliveryFeeFor(deliveryRule(deli, 'supply'), qty);
+  const prop = { pay: '선결제', supply: { type: '수량별비례', tbl: '50+2500|100+2000' } };
+  assert.deepEqual([1, 50, 51, 150, 151].map((q) => fee(prop, q)), [2500, 2500, 4500, 4500, 6500]);
+  const tier = { supply: { type: '수량별차등', tbl: '1+2500|20+2350|40+2100|60+2000' } };
+  assert.deepEqual([1, 19, 20, 45, 99].map((q) => fee(tier, q)), [2500, 2500, 2350, 2100, 2000]);
+  assert.equal(fee({ supply: { type: '고정배송비', fee: 3000 } }), 3000);
+  assert.equal(fee({ pay: '무료배송' , dome: { type: '고정배송비', fee: 0 } }), 0);
+  assert.equal(fee({ dome: { type: '수량별비례', tbl: '200+3000|200+3000' } }), 3000, 'supply 설정이 없으면 dome 설정');
+  for (const bad of [{}, { supply: { type: '금액비노출' } }, { pay: '착불', supply: { type: '고정배송비', fee: 3000 } }, { supply: { type: '수량별비례', tbl: 'x' } }, { supply: { type: '수량별비례' } }, { supply: { type: '고정배송비', fee: '' } }]) assert.equal(fee(bad), null, JSON.stringify(bad));
+});
+
+test('quantity-proportional shipping is charged into cost: profitable orders place, losing orders stop before setOrder', async () => {
+  for (const [settlement, orders, code] of [[100000, 1, ''], [2000, 0, 'NEGATIVE_MARGIN']]) {
+    const { db, env } = setup(); db.prepare('UPDATE orders SET seller_settlement_amount=?').run(settlement);
+    const log = []; const base = supplier({}, log);
+    const f = async (url, init) => { const res = await base(url, init); if (log.at(-1).mode !== 'getItemView') return res;
+      const j = await res.json(); j.domeggook.deli = { pay: '선결제', dome: { type: '수량별비례', tbl: '200+3000|200+3000' } }; return new Response(JSON.stringify(j)); };
+    await placeSupplierOrders(env, f);
+    assert.equal(log.filter((x) => x.mode === 'setOrder').length, orders);
+    const row = db.prepare('SELECT expected_cost,last_error FROM supplier_orders').get();
+    assert.equal(row.expected_cost, 19000); assert.ok(row.last_error.startsWith(code));
+  }
+});
