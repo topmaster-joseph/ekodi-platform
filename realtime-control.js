@@ -307,9 +307,9 @@ async function recordingMedia(request,env,url){
   headers.set('content-disposition',`${disposition}; filename="recording-${recording.id}.${ext}"`);
   return new Response(object.body,{status:200,headers});
 }
-// LIVE-SHORTS-001 (2026-12-30 소유자 지시): 선교회·교회 모임·행사 라이브가 끝나면 10초 쇼츠를 자동으로 만든다.
+// LIVE-SHORTS-001 (2026-12-30 소유자 지시): 선교회·교회 모임·행사 라이브가 끝나면 10초 쇼츠를, 청계면상인회는 핵심 30초 이내 쇼츠를 자동으로 만든다.
 // 누구나 볼 수 있게 연 방송의 녹화본만, 쇼츠 제작 작업(GitHub OIDC, main의 ekodi-live-shorts.yml)에만 읽기로 건넨다.
-export const LIVE_SHORTS_TENANTS=Object.freeze(['ekodimission','ekodichurch']);
+export const LIVE_SHORTS_TENANTS=Object.freeze(['ekodimission','ekodichurch','cgma']);
 // 방송 운영공간 이름 → 쇼츠·자동게시 사이트 이름(교회만 다르다).
 const LIVE_SHORTS_SITES=Object.freeze({ekodichurch:'ekodi-church'});
 const LIVE_SHORTS_WINDOW_MS=3*86400000;
