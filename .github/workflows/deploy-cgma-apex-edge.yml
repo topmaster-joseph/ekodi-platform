@@ -31,7 +31,7 @@ env:
   WRANGLER_VERSION: '4.119.0'
   CGMA_SOURCE_REPO: topmaster-joseph/cheonggye-market
   # 2026-10-20 owner decision: representative address cgma.or.kr (gateway canonical follows page path).
-  CGMA_SOURCE_REF: '4bf4cede10576fcd1605f5eb2ddf00a99c268d94'
+  CGMA_SOURCE_REF: 'f9e6184cd676cd8487242521cf77cc5041eb34c3'
   EKODI_RELEASE_BRANCH_REF: ${{ inputs.release_branch_ref || '' }}
   EKODI_RELEASE_TASK_ID: ${{ inputs.release_task_id || '' }}
 
@@ -330,6 +330,12 @@ jobs:
           check_cgma '/cgma/checkin/admin/' 'id="eventTabs"' 'cgma-checkin'
           # 상인회 마이페이지(업무 메뉴 탭): 게이트웨이가 EKODI 전용 라우트(cgma-my)로만 위임해야 한다.
           check_cgma '/cgma/my/' 'id="tabs"' 'cgma-my'
+          # 2026-12-31: 전자서명·청계패스·여행·가입 짧은 주소. 게이트웨이가 EKODI 화면으로만 위임해야 한다.
+          check_cgma '/cgma/sign/' '청계면상인회 전자서명' 'cgma-edoc-sign'
+          check_cgma '/cgma/pass' '청계패스 · 청계면상인회' 'cgma-my'
+          check_cgma '/cgma/travel' '청계패스 · 청계면상인회' 'cgma-my'
+          join_to=$(curl -sS --max-redirs 0 --max-time 20 -o /dev/null -w '%{http_code} %{redirect_url}' "https://ekodi.kr/cgma/join?edge_release=${GITHUB_SHA}" || true)
+          [[ "$join_to" == '302 https://cgma.or.kr/member/?apply=1' ]] || { echo "CGMA join redirect verification failed: ${join_to}"; exit 1; }
           check_board '/cgma/board'
           if ! check_protected_asset '/cgma/admin/assets/cgma-member-admin.js' 'mountCgmaMemberAdmin' 'admin-workspace-asset'; then
             echo '::warning::CGMA member admin JS asset verification is degraded; independent board release remains valid and asset repair is deferred.'
