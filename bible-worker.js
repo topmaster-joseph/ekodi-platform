@@ -86,12 +86,15 @@ const PLAN_FILES = {
   '/devotion-voice-catalog.js': ['voices', 'text/javascript; charset=utf-8'],
 };
 
-function planFileResponse(route) {
+function planFileResponse(route, version = '') {
   const entry = PLAN_FILES[route];
   if (!entry) return null;
   return new Response(PLAN_BUNDLE[entry[0]], {
     status: 200,
-    headers: { 'content-type': entry[1], 'cache-control': 'public, max-age=300', 'x-ekodi-bible-plan': READING_PLAN_POLICY_ID },
+    headers: { 'content-type': entry[1],
+      // 버전이 붙은 주소만 잠시 저장한다. 화면과 버전 없는 주소는 매번 새로 확인한다.
+      'cache-control': version && version === PLAN_BUNDLE.version ? 'public, max-age=86400' : 'no-cache',
+      'x-ekodi-bible-plan': READING_PLAN_POLICY_ID },
   });
 }
 
@@ -575,7 +578,7 @@ export default {
     const devotionMatch = route.match(/^\/devotion(?:\/([^/]+))?$/);
     if (devotionMatch) response = await devotionPage(request, env, devotionMatch[1] && isDevotionDate(devotionMatch[1]) ? devotionMatch[1] : (devotionMatch[1] ? 'invalid' : ''));
     else if (route === '/devotion.html') response = Response.redirect('https://ekodi.kr/bible/devotion', 308);
-    else if (PLAN_FILES[route]) response = planFileResponse(route);
+    else if (PLAN_FILES[route]) response = planFileResponse(route, internalUrl.searchParams.get('v'));
     else if (route === '/data/plans/mccheyne.json') response = planDataResponse(MCCHEYNE_PLAN);
     else if (['/today', '/reader', '/search', '/conversation', '/journey', '/together'].includes(route)) response = await assetFor(request, env, '/');
     else response = await env.ASSETS.fetch(requestAtPath(request, internalUrl.pathname));
