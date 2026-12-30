@@ -11,12 +11,13 @@ export const PHOTOS = Object.freeze({
   maker: { src: '/gongbang/img/partner.webp', width: 900, height: 675 },
   plan: { src: '/cgmurrc/img/hero.webp', width: 1344, height: 768 },
 });
-export const photo = (id, { eager = false } = {}) => { const p = PHOTOS[id]; return `<img src="${p.src}" width="${p.width}" height="${p.height}" alt="" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`; };
-export function cheonggyeHeader(site, path = '') {
-  const s = SITES[site];
-  return `<header class="cg-head" data-ekodi-user-header-root><div class="cg-head__in"><a class="cg-head__brand" href="${s.home}">${s.name}</a><nav class="cg-head__nav" aria-label="${s.name} 주요 메뉴">${s.nav.map(([t, h]) => `<a href="${h}"${h === path ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav><div class="cg-head__auth" data-ekodi-header-actions></div></div></header>`;
+// origin: 상인회 자체 주소(cgma.or.kr)로도 열리는 화면은 사진과 다른 서비스 링크를 ekodi.kr 전체 주소로 적는다.
+export const photo = (id, { eager = false, origin = '' } = {}) => { const p = PHOTOS[id]; return `<img src="${origin}${p.src}" width="${p.width}" height="${p.height}" alt="" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`; };
+export function cheonggyeHeader(site, path = '', { origin = '' } = {}) {
+  const s = SITES[site], to = h => h.startsWith('/cgma/') ? h : origin + h;
+  return `<header class="cg-head" data-ekodi-user-header-root><div class="cg-head__in"><a class="cg-head__brand" href="${to(s.home)}">${s.name}</a><nav class="cg-head__nav" aria-label="${s.name} 주요 메뉴">${s.nav.map(([t, h]) => `<a href="${to(h)}"${h === path ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav><div class="cg-head__auth" data-ekodi-header-actions></div></div></header>`;
 }
-export const cheonggyeHero = (id, body) => `<section class="cg-hero">${photo(id, { eager: true })}<div class="cg-hero__in">${body}</div><small class="cg-hero__note">연출 이미지</small></section>`;
+export const cheonggyeHero = (id, body, { origin = '' } = {}) => `<section class="cg-hero">${photo(id, { eager: true, origin })}<div class="cg-hero__in">${body}</div><small class="cg-hero__note">연출 이미지</small></section>`;
 export const cheonggyeStyle = `<style>
 .cg-head{width:100%;background:#fffdf9;border-bottom:1px solid #e4dfd3}.cg-head__in{width:min(1120px,calc(100% - 32px));min-height:68px;margin:0 auto;display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:28px}
 .cg-head a{text-decoration:none;color:#16312a}.cg-head__brand{min-height:44px;display:inline-flex;align-items:center;font-size:21px;font-weight:850;letter-spacing:-.04em;white-space:nowrap}
