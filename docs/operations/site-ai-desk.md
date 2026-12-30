@@ -66,3 +66,16 @@ Owner instruction (2026-12-01): 각 사이트 관리자가 **본인 AI 계정**(
 
 - 편집 대상 확장: 게시판 공지 초안, 사이트 소개 섹션 등 — 각 대상의 정규화·권한 계약을 먼저 확인한 뒤 추가.
 - ChatGPT 계정 로그인은 OpenAI client ID(`OPENAI_SIWC_CLIENT_ID`) 등록 후 자동 활성. 그 전에는 OpenAI API 키 연결로 사용.
+
+## 2026-12-31 확장 — 자율점검·자율개선 단계와 「AI 작업이력」 (SITE-AI-WORK-HISTORY-001)
+
+Owner instruction: 자율점검과 자율개선은 사이트별 AI가 일차적으로 진행하고, 필요하면 중앙 AI와 협업하고, 필요하면 최고관리자에게 보고하고 허락을 받는다.
+
+1. **사이트 AI**: 매일 자기 화면을 점검한다(교회 `ekodi-site-ai-self-inspection.yml`, 그 밖의 에코디 사이트 `ekodi-site-ai-fleet-inspection.yml`). 글·안내 사이트의 화면 모양·메뉴 문제는 스스로 개선 과제를 연다.
+2. **중앙 AI**: 금전·모임 사이트의 수정과 공통 엔진 문제를 함께 맡는다.
+3. **최고관리자**: 재정·권한 화면의 권한·데이터 오류는 결정 요청과 휴대폰 알림으로 올린다. 허락 전에는 진행하지 않는다.
+
+- 점검 결과 접수 `POST /api/site-ai/inspections`: 두 점검 작업의 GitHub Actions OIDC 서명만 받는다. 화면 경로와 문제 종류만 저장한다.
+- 이력 조회 `GET /api/site-ai/history?site=<key>`: 사이트관리 탭이 보이는 계정과 최고관리자만.
+- 화면 `/site-ai-history?site=<key>&embed=my`: 각 사이트 「사이트관리 › AI 작업이력」과 최고관리자 「사이트별 기능 › AI 기능」이 같은 주소를 연다.
+- 하루 넘게 멈춘 정기 개선은 실패로 닫고 다음 사이트로 넘긴다(EKODI-IMPROVEMENT-STALL-001).

@@ -17,6 +17,7 @@ import { isAllowedOrigin } from './auth-worker.js';
 import {
   canonicalSiteSubject,
   canManageSiteSubject,
+  canOpenSiteManagement,
   putSiteChromeSettings,
   readSiteChromeSettings,
   isPlatformAdminIdentity,
@@ -35,6 +36,7 @@ import {
   readSiteAiOperationsJournal,
   recordSiteAiActivity,
 } from './site-ai-change-governance.js';
+import { handleSiteInspectionIntake, readSiteAiHistory } from './site-ai-work-history.js';
 
 export const SITE_AI_DESK_POLICY_ID = 'EKODI-SITE-AI-DESK-001';
 export const SITE_AI_DESK_VERSION = '2026-12-06.1';
@@ -740,6 +742,7 @@ const DEFAULT_DEPS = Object.freeze({
   putChrome:putSiteChromeSettings,
   // 사이트 관리자 또는 최고관리자(2026-12-06 승인: 최고관리자는 모든 사이트의 사이트 AI를 쓸 수 있다).
   canManage:async (env, who, siteKey) => await canManageSiteSubject(env, who, siteKey) || await isPlatformAdminIdentity(who),
+  canOpenHistory:canOpenSiteManagement,
   connection:personalAiConnectionSummary,
   invokeAi:invokePersonalAiForIdentity,
   escalate:escalateToCentral,
@@ -760,11 +763,25 @@ export async function handleSiteAiDesk(request, env = {}, overrides = {}) {
     const preflight = json(request, env, {});
     return new Response(null, { status:204, headers:preflight.headers });
   }
+  // 자체점검 접수: 브라우저가 아니라 서명된 GitHub Actions 점검 작업만 보낸다(OIDC, 사이트별 허용 목록).
+  if (request.method === 'POST' && !origin && url.pathname === `${API_PREFIX}/inspections`) {
+    if (!env.DB?.prepare) return json(request, env, { ok:false, code:'SITE_AI_DATABASE_UNAVAILABLE' }, 503);
+    const received = await handleSiteInspectionIntake(request, env, { ingest:deps.ingestRepair, notifyOwner:deps.notifyOwner, ...(deps.verifyOidc ? { verify:deps.verifyOidc } : {}) });
+    return json(request, env, received.body, received.status);
+  }
   if (request.method === 'POST' && !origin) return json(request, env, { ok:false, code:'SITE_AI_ORIGIN_REQUIRED' }, 403);
   if (!env.DB?.prepare) return json(request, env, { ok:false, code:'SITE_AI_DATABASE_UNAVAILABLE' }, 503);
   if (request.method === 'POST' && url.pathname === `${API_PREFIX}/feedback`) return feedbackResponse(request, env, deps);
   const siteKey = canonicalSiteSubject(url.searchParams.get('site'));
   if (!siteKey || !/^[a-z0-9-]{1,80}$/.test(siteKey)) return json(request, env, { ok:false, code:'SITE_AI_SITE_REQUIRED' }, 400);
+  // AI 작업이력(SITE-AI-WORK-HISTORY-001): 머리글·바닥글 설정이 없는 사이트도 볼 수 있도록 권한만 확인한다.
+  if (request.method === 'GET' && url.pathname === `${API_PREFIX}/history`) {
+    const identity = await deps.resolveIdentity(request);
+    if (!identity?.email) return json(request, env, { ok:false, code:'SITE_AI_LOGIN_REQUIRED' }, 401);
+    if (!await deps.canOpenHistory(env, { email:String(identity.email).toLowerCase(), token:bearer(request) }, siteKey))
+      return json(request, env, { ok:false, code:'SITE_AI_SITE_ADMIN_REQUIRED' }, 403);
+    return json(request, env, { ok:true, ...await readSiteAiHistory(env.DB, siteKey) });
+  }
   await ensureSchema(env.DB);
   const auth = await authorize(request, env, siteKey, deps);
   if (!auth.ok) return json(request, env, { ok:false, code:auth.code }, auth.status);

@@ -584,7 +584,7 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
     if(service==='mall')return 'ekodimall';
     if(service==='trade')return 'ekoditrade';
     if(workspace==='cheonggye')return 'cheonggye-local';
-    const preferred={'ekodibiz':'ekodi-biz','ekodichurch':'ekodi-church','ekodilab':'ekodi-lab'};
+    const preferred={'ekodibiz':'ekodi-biz','ekodichurch':'ekodi-church','ekodilab':'ekodi-lab','ekodicafe':'ekodi-cafe'};
     return preferred[workspace]||workspace;
   }
   function workspaceSlugs(){
@@ -597,6 +597,9 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
     if(workspace==='ekodi-church')values.add('ekodichurch');
     if(workspace==='ekodilab')values.add('ekodi-lab');
     if(workspace==='ekodi-lab')values.add('ekodilab');
+    // 사이트AI 자체점검이 찾음(2026-12-31): 테넌트 이름이 달라 카페 관리자가 자기 관리 화면을 열지 못했다.
+    if(workspace==='ekodicafe')values.add('ekodi-cafe');
+    if(workspace==='ekodi-cafe')values.add('ekodicafe');
     if(workspace==='cgma')values.add('cheonggye');
     if(workspace==='cheonggye')values.add('cheonggye-local');
     return values;

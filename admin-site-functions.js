@@ -39,7 +39,7 @@ const KEY_FUNCTION = Object.freeze({
   // 채널·소식
   publishing: 'channels', sosik: 'channels', mail: 'channels', reviews: 'channels', channels: 'channels', notices: 'channels',
   // AI 기능
-  marketing: 'ai', growth: 'ai', meet: 'ai', meetings: 'ai', minutes: 'ai', 'meeting-minutes': 'ai',
+  'ai-history': 'ai', marketing: 'ai', growth: 'ai', meet: 'ai', meetings: 'ai', minutes: 'ai', 'meeting-minutes': 'ai',
   // 재무·문서
   finance: 'finance', ledger: 'finance', accounting: 'finance', offerings: 'finance', banking: 'finance', receipts: 'finance', 'tax-filing': 'finance',
   budget: 'finance', edocs: 'finance', documents: 'finance', bylaws: 'finance', 'ip-archive': 'finance',
