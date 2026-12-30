@@ -13,6 +13,7 @@ import { devotionAdminSession, devotionOverride, devotionViewer, saveDevotionOve
 const MAX_MESSAGE = 4000;
 const MAX_HISTORY = 8;
 import { chooseGrounds, ekodianInstructions, keepVerifiedReferences } from './bible-ekodian-voice.js';
+import { invitationCard, invitationInstruction, invitationKind } from './bible-invitation.js';
 import { freeBibleReply, hasProtectedInfo } from './bible-free-ai.js';
 const USER_AI_URL = 'https://ekodi.kr/api/user-ai/assist';
 const CANONICAL_HOST = 'ekodi.kr';
@@ -197,10 +198,11 @@ export function scriptureWindow(verses, focusVerse, max = 1500) {
   return lines.slice(from, to + 1).join('\n');
 }
 
-export function buildBiblePrompt({ topic, scriptureRef, scriptureText, history, message, reading = false, grounds = [], limit = 3900 }) {
+export function buildBiblePrompt({ topic, scriptureRef, scriptureText, history, message, reading = false, grounds = [], invite = '', limit = 3900 }) {
   const instructions = [
     '역할: EKODI 말씀대화의 성경 묵상 대화 도우미. 목회자나 교회를 대체하지 않는다.',
     ekodianInstructions(grounds),
+    invitationInstruction(invite),
     '한국어로 따뜻하고 간결하게 답한다. 설교문처럼 길게 설명하지 말고 사용자의 말을 먼저 듣는다.',
     '성경 본문과 해석을 엄격히 구분한다. 제공된 본문은 KRV1961 원문이며 수정·교정·의역하거나 AI 문장을 성경본문처럼 제시하지 않는다.',
     '성경본문은 별도 scripture 필드로 표시되므로 답변에서는 본문 전체를 재출력하지 않는다. 필요한 경우 짧은 표현만 인용하고 반드시 해석임을 분명히 한다.',
@@ -328,6 +330,8 @@ async function handleAssist(request, env, ctx) {
     return verse?.ok ? { ...ground, text: verse.verses.map(item => item.text).join(' ') } : null;
   }))).filter(Boolean);
   context.grounds = grounds;
+  context.invite = invitationKind(message, { invited: body?.invited === true });
+  const invitation = invitationCard(context.invite);
   const verifiedText = text => keepVerifiedReferences(text, [passage?.citation || scriptureRef, ...grounds.map(ground => ground.ref)]);
   const answer = ai => json({
     ok: true,
@@ -337,6 +341,7 @@ async function handleAssist(request, env, ctx) {
     reply: ai.text,
     scriptureRef,
     grounds,
+    invitation,
     scripture: scripture?.ok ? scripture : null,
     provider: ai.provider,
     funding: ai.funding,
@@ -367,6 +372,7 @@ async function handleAssist(request, env, ctx) {
     authenticated: true,
     ...fallback,
     grounds,
+    invitation,
     scripture: scripture?.ok ? scripture : null,
     reason,
     notice: BASIC_NOTICES[reason] || 'AI가 잠시 응답하지 않아 기본 말씀대화로 이어갑니다. 조금 뒤 다시 물어보시면 AI가 답합니다.',
