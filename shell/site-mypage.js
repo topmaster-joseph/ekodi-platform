@@ -392,7 +392,7 @@ function renderSite(data,s){
   let host=adoptPageAdminHub();
   if(!host){host=el('section','ekodi-admin-hub');host.dataset.ekodiSiteAdminHub=subject;state.panels.site.append(host);}
   if(data&&s?.user?.id)host.__ekodiHubAccess={user:s.user.id,data};
-  loadScript('/shell/site-admin-hub.js?v=20261226-2','adminHub');
+  loadScript('/shell/site-admin-hub.js?v=20261230-1','adminHub');
 }
 const loaded=new Set();
 function loadScript(src,key){

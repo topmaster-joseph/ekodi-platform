@@ -7,6 +7,9 @@ export const LIVE_MENU_KEYS = Object.freeze(['live-broadcast', 'live-channel']);
 // 에코디교회는 자체 마이페이지에 「방송설정」·「채널설정」 탭이 이미 있다(ekodi-church my/index.html).
 const CHANNEL_CENTER_KEYS = new Set(['publishing', 'channels']);
 const OWN_TABS = new Set(['ekodichurch']);
+// LIVE-STUDIO-FRAME-001 (2026-12-30): 준비실은 화면 높이(100dvh)를 기준으로 배치되므로, PC 2단 배치에서는 틀도 화면 높이에 맞춘다.
+// 이 표시가 없으면 틀이 360px에 갇혀 설정 칸이 잘린다. 한 줄로 쌓이는 휴대폰·태블릿은 내용 높이를 따른다.
+const STUDIO_VIEW = Object.freeze({ studio: 'wide' });
 
 export function siteLiveStudioPath(subjectKey) {
   const tenant = realtimeTenant(subjectKey);
@@ -19,14 +22,14 @@ export function withLiveMenu(adminHub, subjectKey) {
   if (!adminHub || !path || !Array.isArray(adminHub.groups)) return adminHub;
   if (adminHub.groups.some((g) => (g.items || []).some((i) => LIVE_MENU_KEYS.includes(i.key)))) return adminHub;
   const studio = `${path}?mode=studio&embed=my`;
-  const broadcast = { key: 'live-broadcast', label: '방송설정', href: studio, top: false };
+  const broadcast = { key: 'live-broadcast', label: '방송설정', href: studio, top: false, view: STUDIO_VIEW };
   // CHANNEL-CENTER-UNIFIED-001 (2026-12-24 소유자 지시): 채널 설정은 「채널관리」 한 곳으로 모으고,
   // 「방송설정」은 바로 그 옆에 둔다. 채널관리가 없는 사이트만 따로 「채널설정」을 남긴다.
   const home = adminHub.groups.find((g) => (g.items || []).some((i) => CHANNEL_CENTER_KEYS.has(i.key)));
   if (home) return Object.freeze({ ...adminHub, groups: adminHub.groups.map((g) => g !== home ? g : { ...g, items: g.items.flatMap((i) => CHANNEL_CENTER_KEYS.has(i.key) ? [i, broadcast] : [i]) }) });
   return Object.freeze({ ...adminHub, groups: [...adminHub.groups, { id: 'live', label: '라이브방송', items: [
     broadcast,
-    { key: 'live-channel', label: '채널설정', href: `${studio}&studioTab=delivery`, top: false },
+    { key: 'live-channel', label: '채널설정', href: `${studio}&studioTab=delivery`, top: false, view: STUDIO_VIEW },
   ] }] });
 }
 

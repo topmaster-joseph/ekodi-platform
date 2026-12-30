@@ -109,6 +109,8 @@ function mount(host,data,options={}){
   const SELECTOR=/^[^{}@;<\\]{1,240}$/;
   const viewOf=item=>item?.view&&typeof item.view==='object'?item.view:{};
   const query=(selector)=>{if(typeof selector!=='string'||!SELECTOR.test(selector))return null;try{return frame.contentDocument?.querySelector(selector)||null;}catch{return null;}};
+  // studio:true 는 항상, 'wide' 는 준비실이 2단으로 놓이는 PC 폭에서만 화면 높이를 쓴다(tenant-live.css 의 배치 기준과 같다).
+  const isStudio=()=>{const s=viewOf(current).studio;if(s!=='wide')return Boolean(s);try{const w=frame.contentWindow;return w.matchMedia('(min-width:901px)').matches&&!w.matchMedia('(pointer:coarse) and (orientation:portrait)').matches;}catch{return false;}};
   let viewDoc=null,viewSheet=null,scrolls=false,dialogTop=16;
   function paintView(){
     try{
@@ -116,7 +118,7 @@ function mount(host,data,options={}){
       if(viewDoc!==d){viewSheet=new w.CSSStyleSheet();d.adoptedStyleSheets=[...d.adoptedStyleSheets,viewSheet];viewDoc=d;}
       const view=viewOf(current),rules=[];
       for(const s of Array.isArray(view.hide)?view.hide:[])if(typeof s==='string'&&SELECTOR.test(s))rules.push(s+'{display:none!important}');
-      if(!view.studio){
+      if(!isStudio()){
         // 화면 전체 높이(100vh)를 기준으로 잡힌 여백을 풀어 내용만큼만 차지하게 하고, 스크롤은 바깥 페이지 하나만 쓴다.
         rules.push('html,body,.layout{height:auto!important;min-height:0!important}','html{overflow-y:'+(scrolls?'auto':'hidden')+'!important}','body:has(.ekodi-sai-fab){padding-bottom:64px!important}');
         // 프레임이 길어도 확인 창이 지금 보고 있는 자리에 뜨게 한다.
@@ -161,7 +163,7 @@ function mount(host,data,options={}){
   function allowScroll(on){if(scrolls===on)return;scrolls=on;paintView();}
   function fit(reset){
     try{const w=frame.contentWindow,doc=frame.contentDocument;if(!doc?.body||host.closest('[hidden]'))return;
-      if(viewOf(current).studio){frame.style.height=Math.max(560,window.innerHeight-headerOffset()-(72+(itemBar.hidden?0:52)+(subBar.hidden?0:46)))+'px';return;}
+      if(isStudio()){frame.style.height=Math.max(560,window.innerHeight-headerOffset()-(72+(itemBar.hidden?0:52)+(subBar.hidden?0:46)))+'px';return;}
       if(reset){grown=0;allowScroll(false);}
       const body=doc.body,gap=parseFloat(w.getComputedStyle(body).marginBottom)||0;
       let h=Math.ceil(Math.max(body.getBoundingClientRect().bottom+w.scrollY+gap,body.scrollHeight));
@@ -228,7 +230,7 @@ function mount(host,data,options={}){
     }catch{}
     if(picked){picked=false;requestAnimationFrame(keepInView);}
   });
-  window.addEventListener('resize',()=>{grown=0;fit(false);});
+  window.addEventListener('resize',()=>{grown=0;if(viewOf(current).studio==='wide')paintView();fit(false);});
   itemBar.hidden=true;
   function highlight(item,load){
     current=item;frame.dataset.hubItem=item.id;

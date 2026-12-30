@@ -132,7 +132,7 @@ html body .sidebar .admin-global-details[data-admin-site-classes="true"] .admin-
     if (!hubReady) {
       hubReady = new Promise((resolve, reject) => {
         const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/shell/site-admin-hub.css?v=20261226-1'; document.head.append(css);
-        const js = document.createElement('script'); js.src = '/shell/site-admin-hub.js?v=20261226-2';
+        const js = document.createElement('script'); js.src = '/shell/site-admin-hub.js?v=20261230-1';
         js.onload = () => (window.EKODISiteAdminHub?.mount ? resolve(window.EKODISiteAdminHub) : reject(new Error('SITE_HUB_UNAVAILABLE')));
         js.onerror = () => reject(new Error('SITE_HUB_UNAVAILABLE'));
         document.head.append(js);
