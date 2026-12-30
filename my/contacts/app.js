@@ -423,12 +423,20 @@ $('unlinkGoogle').addEventListener('click',async()=>{if(!confirm('구글 연동�
 async function start(){
   if(!sb){status('notice','지금은 운영 데이터가 연결되지 않은 환경입니다.','err');return}
   try{await handoff()}catch{}
-  const {data:{session}}=await sb.auth.getSession();
+  let {data:{session}}=await sb.auth.getSession();
+  // 저장된 세션이 만료 직전·직후면 한 번 갱신을 시도한다(갱신 토큰이 살아 있으면 다시 로그인하지 않아도 됨).
+  if(!session?.access_token){try{const r=await sb.auth.refreshSession();session=r?.data?.session||null}catch{}}
   const signedIn=Boolean(session?.access_token);
   $('loginLink').hidden=signedIn;$('tabs').hidden=!signedIn;
-  if(!signedIn){status('notice','에코디 주소록은 최고관리자 전용 페이지입니다. 최고관리자 계정으로 로그인해 주세요.');document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=true);return}
+  // 로그인 안 된 상태에서 머리글에 「로그아웃·계정 바꾸기」가 떠 있어 로그인된 것처럼 보이던 문제.
+  for(const id of ['mhubLogout','switchAccount']){const el=$(id);if(el)el.hidden=!signedIn}
+  if(!signedIn){
+    const u=new URL('https://ekodi.kr/auth/?site=my');u.searchParams.set('return_to','https://ekodi.kr/mail/contacts/'+(location.hash||''));
+    $('loginLink').href=u.toString();$('loginLink').textContent='다시 로그인';
+    status('notice','로그인이 필요합니다. 로그인이 만료되었을 수 있어요. 다시 로그인하면 이 화면으로 돌아옵니다.');
+    document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=true);return}
   const q=new URLSearchParams(location.search);
-  try{await load();status('notice','');loadSetup()}catch(error){status('notice',error.message,'err');if(error.code==='SUPER_ADMIN_ONLY'){$('tabs').hidden=true;$('loginLink').href=switchUrl();$('loginLink').textContent='최고관리자 계정으로 바꾸기';$('loginLink').hidden=false;document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=true)}return}
+  try{await load();status('notice','');loadSetup()}catch(error){status('notice',error.message,'err');if(error.code==='SUPER_ADMIN_ONLY'){status('notice','에코디 주소록은 최고관리자 전용 페이지입니다. 최고관리자 계정으로 바꿔 주세요.','err');$('tabs').hidden=true;$('loginLink').href=switchUrl();$('loginLink').textContent='최고관리자 계정으로 바꾸기';$('loginLink').hidden=false;document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=true)}return}
   const initial=['upcoming','list','google','card','command'].includes(location.hash.slice(1))?location.hash.slice(1):'upcoming';
   if(q.get('google')==='connected'){selectTab('google');status('notice','구글 주소록 권한이 연결되었습니다. 첫 동기화를 시작합니다.','ok');history.replaceState(null,'',location.pathname+'#google');await syncAll()}
   else if(q.get('contacts_error')){selectTab('google');status('notice',q.get('contacts_error'),'err');history.replaceState(null,'',location.pathname+'#google')}
