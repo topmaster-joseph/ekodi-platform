@@ -138,10 +138,11 @@
 .studio-tabbed .studio-tab-body>details>*:not(summary){margin-left:0;margin-right:0}
 .studio-tabbed .studio-tab-body{border:1px solid #dce5de;border-radius:11px;background:#fbfcfb;padding:9px}
 @media(min-width:901px){
-  .compact-panel.studio-tabbed{display:flex;flex-direction:column;max-height:calc(100dvh - 100px);overflow:hidden}
+  .compact-panel.studio-tabbed{display:flex;flex-direction:column;max-height:calc(100dvh - 100px);overflow-x:hidden;overflow-y:auto}
   .compact-panel.studio-tabbed>*{flex:none}
   .compact-panel.studio-tabbed .studio-tab-body{flex:1 1 auto;min-height:120px;overflow-y:auto;overscroll-behavior:contain}
-  .compact-panel.studio-tabbed .broadcast-actions{margin:8px 0 0}
+  /* LIVE-STUDIO-FRAME-001: 칸이 넘치면 스크롤하고, 아래 고정된 방송 버튼 뒤로 글자가 비치지 않게 한다. */
+  .compact-panel.studio-tabbed .broadcast-actions{bottom:-14px;margin:8px 0 0;padding-bottom:12px;background:#fff;box-shadow:0 -8px 12px -8px #18312326}
   .compact-panel.studio-tabbed .status{margin:6px 0 0;font-size:12px}
 }
 

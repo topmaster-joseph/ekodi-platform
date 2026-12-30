@@ -12,6 +12,7 @@
   "steps": 10,
   "speakerCloning": false,
   "disclosure": "낭독: 에코디 AI 음성",
-  "review": { "by": "최고관리자 정찬균", "at": "2026-12-30", "note": "남성(M4)·여성(F5) 견본을 전달받은 뒤 대화에서 매일묵상 쇼츠 사용을 승인" },
+  "uses": ["devotion", "worship"],
+  "review": { "by": "최고관리자 정찬균", "at": "2026-12-30", "note": "남성(M4)·여성(F5) 견본을 전달받은 뒤 대화에서 매일묵상 쇼츠 사용을 승인. 같은 날 주일예배 쇼츠에도 남성 음성을 넣으라고 지시" },
   "rule": "status가 approved일 때만 공개 영상에 음성을 넣는다. 목사님이 견본을 직접 듣고 확인한 날짜와 내용을 review에 적은 뒤 바꾼다(config/ekodi-voice-reuse-policy.json의 publicReleaseRequiresHumanAudioReview)."
 }

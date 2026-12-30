@@ -142,7 +142,8 @@ jobs:
             grep -Fq "$needle" "$body"
             rm -f "$body"
           }
-          check_upstream 'https://cheonggye-market.pages.dev/' 'OFFICIAL ARCHIVE'
+          # 2026-12-28: 자료실이 마이페이지로 옮겨 가 첫 화면의 옛 자료실 문구가 없어졌다(cheonggye-market 49e46b2). 배포 후 점검과 같은 첫 화면 제목을 확인한다.
+          check_upstream 'https://cheonggye-market.pages.dev/' '청계면상인회 | 오늘도 청계에서 만나요'
           # The CGMA admin console was redesigned (cheonggye-market d4b4577); assert the stable app shell + title.
           check_upstream 'https://cheonggye-market.pages.dev/admin' 'id="adminApp"'
           check_upstream 'https://cheonggye-market.pages.dev/admin' '<title>상인회 운영관리 | 청계면상인회</title>'
