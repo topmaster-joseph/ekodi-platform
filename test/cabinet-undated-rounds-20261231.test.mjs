@@ -25,3 +25,15 @@ test('이미 더 새 원문이 날짜와 함께 있으면 오래된 무날짜 �
  fillUndatedRounds(items);
  assert.equal(items[0].date,'');
 });
+
+test('원문 날짜 재확인이 실패해도 가장 최근 원문(제56회)이 12.24 회차보다 위에 온다',async()=>{
+ const items=[B('148978505',54,'2026-12-22'),{id:'r55t',title:'제55회 임시국무회의 결과 브리핑',date:'2026-12-24',year:2026,round:55,extraordinary:true,kind:'briefing',detail:false},
+  {id:'156795300',title:'영상 제55회 임시국무회의 결과 브리핑',date:'2026-12-24',year:2026,round:55,extraordinary:true,kind:'sign',detail:true},B('148978933',56,'')];
+ assert.equal(sortCabinetItems(items)[0].id,'148978933');
+});
+
+test('「영상 제N회 … 결과 브리핑」 문구는 별도 회차로 만들지 않는다',async()=>{
+ const {parseCabinetList}=await import('../cabinet-council-route.js');
+ const html='<div><a href="/briefing/policyBriefingView.do?newsId=156795300">영상 제55회 임시국무회의 결과 브리핑</a><span>2026.12.24</span></div><p>영상 제55회 임시국무회의 결과 브리핑 2026.12.24</p>';
+ assert.ok(!parseCabinetList(html).some(x=>x.kind==='briefing'));
+});
