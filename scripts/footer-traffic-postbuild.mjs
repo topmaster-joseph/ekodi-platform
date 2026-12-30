@@ -4,7 +4,7 @@
 // Worker-first paths are covered at runtime by footer-traffic-guarantee.js, so
 // they are left untouched here (avoids double boot next to the full Shell).
 // For pages whose static CSP forbids scripts, a page-scoped CSP that allows only
-// same-origin ('self' = https://ekodi.kr) scripts and telemetry is appended to
+// same-origin ('self' = https://ekodi.kr) scripts, telemetry and the shared footer stylesheet is appended to
 // dist/_headers. The global script-free default stays unchanged.
 import {readFile, writeFile, readdir} from 'node:fs/promises';
 import {join, relative, sep} from 'node:path';
@@ -69,12 +69,15 @@ export function cspAllowsFooterTraffic(csp) {
   const fallback = directive(csp, 'default-src');
   const script = directive(csp, 'script-src') || fallback;
   const connect = directive(csp, 'connect-src') || fallback;
-  return Boolean(allows(script) && allows(connect));
+  // The footer's look comes from the shared /shell/user-ui-shell.css; a page that blocks same-origin
+  // stylesheets showed the footer as one unstyled run of text (2026-12-31: /hub).
+  const style = directive(csp, 'style-src') || fallback;
+  return Boolean(allows(script) && allows(connect) && allows(style));
 }
 export function footerTrafficPageCsp(csp) {
   const parts = String(csp || "default-src 'none'").split(';').map(value => value.trim()).filter(Boolean);
   const map = new Map(parts.map(part => [part.split(/\s+/)[0].toLowerCase(), part]));
-  for (const name of ['script-src', 'connect-src']) {
+  for (const name of ['script-src', 'connect-src', 'style-src']) {
     const values = (map.get(name) || name).split(/\s+/).slice(1).filter(value => value !== "'none'");
     if (!values.includes("'self'")) values.unshift("'self'");
     map.set(name, `${name} ${values.join(' ')}`);

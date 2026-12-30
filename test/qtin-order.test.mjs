@@ -1077,6 +1077,7 @@ test('Church and Mission QTIN pages share one purchase engine but match the corr
       assert.match(page,/>연혁<\/a><a [^>]*>공지<\/a><a [^>]*>묵상<\/a><a [^>]*>예배<\/a><a [^>]*>일정<\/a><a [^>]*>동행<\/a>/);
       assert.match(page,/href="\/qtin\/church" aria-current="page"/);
       assert.match(page,/에코디교회 정찬균/);
+      assert.match(page,/min-width:761px\)\{\.qtin-site-menu::details-content\{content-visibility:visible\}/,'PC 가로 메뉴가 접힌 채 숨지 않는다');
       assert.match(page,/고유번호 307-82-82097/);
       assert.doesNotMatch(page,/사업자 소재지/);
     }else{
