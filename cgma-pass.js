@@ -6,6 +6,8 @@ import { sponsorTables, isSponsorAction, sponsorAction, readSponsors, linkSponso
 import { pointTables, isPointAction, pointAction, readPoints, earn, reverse, checkUse, hold, confirmUse, undoUse } from './cgma-pass-points.js';
 import { rewardTables, isRewardAction, rewardAction, readRewards } from './news-rewards.js';
 import { ownStoreRows } from './cgma-my-store-api.js';
+import { cheonggyeHeader, cheonggyeHero, cheonggyeStyle, photo } from './cheonggye-chrome.js';
+import { renderEkodiUserFooter } from './config/user-footer.js';
 export const passRoot = '/cgma/pass';
 // 확보만 하고 결제하지 않은 쿠폰을 다른 손님에게 돌려주기까지의 시간.
 export const HOLD_MS = 2 * 60 * 60 * 1000;
@@ -379,7 +381,7 @@ export async function routePass(req, env) {
     'referrer-policy': 'no-referrer',
     'x-content-type-options': 'nosniff',
     'content-security-policy':
-      "default-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+      "default-src 'self'; style-src 'unsafe-inline'; img-src 'self' data: https://ekodi.kr; connect-src 'self' https://renzehysxirjilvdxacv.supabase.co; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   };
   const reply = (body, status = 200) => Response.json(body, { status, headers });
   if (path === passRoot + '/api') {
@@ -424,29 +426,52 @@ export async function routePass(req, env) {
   headers['content-type'] = (js ? 'text/javascript' : 'text/html') + '; charset=utf-8';
   return new Response(req.method === 'HEAD' ? null : js ? clientScript : html, { headers });
 }
-const html = `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
-<title>청계패스 · 청계면상인회</title><style>
-*{box-sizing:border-box}body{margin:auto;max-width:720px;padding:12px 14px 60px;background:#f2f5f3;color:#183732;font:16px/1.5 system-ui;word-break:keep-all}
-header,nav,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{justify-content:space-between}header b{font-size:21px}a{color:#075c51;font-weight:650}
-nav{margin:12px 0;flex-wrap:nowrap}nav button{flex:1;padding:8px 2px}button,input,select{font:inherit;min-height:44px;border-radius:12px;border:1px solid #bdcfca;padding:8px 12px}
-button,.go{background:#fff;color:#17463c;cursor:pointer;font-weight:650}button.primary,button[aria-pressed=true],.go{background:#075749;color:white;border-color:#075749}
-.go{display:block;text-align:center;text-decoration:none;border-radius:12px;padding:11px}.wide{width:100%}
-button:disabled{opacity:.6}input,select{display:block;width:100%;margin:4px 0 10px;background:white;color:#153832}
-article,details{border:1px solid #dbe5e0;padding:14px;background:white;border-radius:16px;margin:10px 0;overflow-wrap:anywhere}
-h1,h2,h3,p{margin:0 0 8px}h1{font-size:23px}h2{font-size:18px}h3{font-size:17px}small{color:#49655e}strong{font-size:23px;color:#075749;display:block}summary{cursor:pointer;font-weight:bold;min-height:28px}
-.ticket{border:2px solid #075749;text-align:center}.ticket .code{font-size:46px;letter-spacing:.12em;line-height:1.2}.ticket .row{justify-content:center}
+// 청계패스 메인(/cgpass)과 같은 머리글·메뉴·사진 첫 화면(2026-12-30 회장 지시). 탭마다 사진이 다르고, 결제 중인 쿠폰이 있으면 사진을 접어 번호를 먼저 보인다.
+const MAIN = 'https://ekodi.kr';
+const hero = (tab, id, title, text, links = '') => `<template data-hero="${tab}">${cheonggyeHero(id, `<h1>${title}</h1><p>${text}</p>${links ? `<div class="cg-hero__go">${links}</div>` : ''}`, { origin: MAIN })}</template>`;
+const heroes = [
+  hero('쿠폰', 'shop', '우리 동네 매장 할인', '쿠폰을 고르고 매장에서 바로 결제하세요.', `<a href="/cgma/my/pass/help">쓰는 방법 보기</a><a href="${MAIN}/cgpass/sponsor">예산 참여 제안 보기</a>`),
+  hero('내역', 'shelf', '내 이용내역', '쓴 쿠폰과 적립금을 확인합니다.'),
+  hero('매장', 'maker', '내 매장', '쿠폰을 내고, 손님 결제를 확인합니다.'),
+  hero('관리', 'plan', '지원 쿠폰 · 정산', '지원사업과 정산서를 관리합니다.'),
+  hero('예산 참여', 'plan', '예산 참여 신청', '청계 매장 할인과 지역 행사에 예산을 보태 주세요.'),
+  hero('도움말', 'street', '이용 방법', '손님과 매장이 쿠폰을 쓰는 순서입니다.'),
+  hero('여행', 'street', '청계에서 한 끼', '무안을 여행하며 청계 매장 할인도 확인하세요.'),
+].join('');
+const guide = `<template id="guide"><section class="pics"><article>${photo('shelf', { origin: MAIN })}<h3>손님</h3><p>쿠폰을 고르고 직원에게 화면을 보여 준 뒤 매장에서 결제합니다.</p><a href="/cgma/my/pass/help">쓰는 방법 보기</a></article><article>${photo('maker', { origin: MAIN })}<h3>상인</h3><p>상인회 회원 매장이면 쿠폰을 내고 계산대 QR로 받을 수 있습니다.</p><a href="/cgma/my/sales">내 매장 연결</a></article><article>${photo('plan', { origin: MAIN })}<h3>기관·기업·단체</h3><p>할인 비용을 보태고, 실제로 쓰인 만큼만 매장에 지급합니다.</p><a href="${MAIN}/cgpass/sponsor">제안서 보기</a></article></section></template><template id="emptyPhoto">${photo('street', { origin: MAIN })}</template>`;
+const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>청계패스 · 청계면상인회</title>${cheonggyeStyle}<style>
+:root{color-scheme:only light}*{box-sizing:border-box}body{margin:0;background:#f6f2ea;color:#16312a;font:16px/1.65 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all}
+main,#hero,#nav,.msgbox{width:min(1120px,calc(100% - 32px));margin-inline:auto}#hero{margin-top:18px}#hero .cg-hero{min-height:clamp(250px,30vw,350px)}#hero[hidden]{display:none}
+main{min-height:36vh;padding-bottom:48px}main:not(.wide)>*{max-width:760px;margin-inline:auto}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}main a{color:#17503b;font-weight:650}
+button,input,select{font:inherit;min-height:46px;border-radius:10px;border:1px solid #bdc9c0;padding:8px 14px}
+button,.go{background:#fffdf9;color:#143d2e;cursor:pointer;font-weight:700}button.primary,main .go{background:#143d2e;color:#fff;border-color:#143d2e}
+.go{display:flex;align-items:center;justify-content:center;min-height:48px;text-decoration:none;border-radius:10px;padding:8px 18px}.wide{width:100%}main.wide{width:min(1120px,calc(100% - 32px))}
+#nav{display:flex;gap:4px;margin-top:22px;margin-bottom:22px;border-bottom:1px solid #ddd5c5}#nav button{flex:none;min-height:50px;padding:0 18px;border:0;border-radius:0;background:none;color:#3b5249;font-weight:650}#nav button[aria-pressed=true]{color:#0f3a2b;font-weight:850;box-shadow:inset 0 -3px #a8793b}
+.cg-head__auth{gap:14px}.cg-head__auth button{min-height:44px;padding:0;border:0;background:none;color:#3b5249;font-size:15px}.cg-head__auth a{min-height:44px;display:inline-flex;align-items:center}
+main button:focus-visible,#nav button:focus-visible,.cg-head button:focus-visible,main a:focus-visible,summary:focus-visible{outline:3px solid #c08a3e;outline-offset:2px}
+.offers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.offers>article{margin:0}.offers>article:has(form){grid-column:1/-1}
+.empty{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:center;gap:26px;padding:0;overflow:hidden}.empty img{display:block;width:100%;height:100%;min-height:210px;max-height:260px;object-fit:cover}.empty>div{padding:22px 22px 22px 0}.empty .go{display:inline-flex}
+.pics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:44px}.pics article{margin:0;padding:0;border:0;background:none;box-shadow:none}.pics img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:14px;margin-bottom:14px;background:#e7e0d2}.pics a{display:inline-flex;min-height:44px;align-items:center;font-weight:800;text-underline-offset:4px}
+input,select{display:block;width:100%;margin:4px 0 10px;background:white;color:#16312a}button:disabled{opacity:.6}
+article,details{border:1px solid #e4dfd3;padding:20px;background:#fffdf9;border-radius:14px;margin:12px 0;box-shadow:0 14px 34px -28px rgba(16,34,27,.5);overflow-wrap:anywhere}
+h1,h2,h3,p{margin:0 0 8px}h1{font-size:26px;letter-spacing:-.035em}h2{font-size:21px;letter-spacing:-.03em}h3{font-size:18px;letter-spacing:-.02em}main>h2{margin-top:26px}main small{color:#52645e}main strong{font-size:23px;color:#143d2e;display:block}summary{cursor:pointer;font-weight:bold;min-height:28px}
+.ticket{border:2px solid #143d2e;text-align:center}.ticket .code{font-size:46px;letter-spacing:.12em;line-height:1.2}.ticket .row{justify-content:center}
 .offer{display:flex;justify-content:space-between;align-items:center;gap:10px}.offer>div{min-width:0}.offer button,.offer .go{flex:none}
 .steps{padding-left:22px;margin:0}.steps li{margin:4px 0}.done{color:#49655e}
-.tag{display:inline-block;background:#e4f1ec;color:#075749;border-radius:8px;padding:1px 8px;font-size:13px;font-weight:700}.bar{height:8px;border-radius:8px;background:#e4ebe8;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:#075749}
+.tag{display:inline-block;background:#efe6d3;color:#143d2e;border-radius:8px;padding:1px 8px;font-size:13px;font-weight:700}.bar{height:8px;border-radius:8px;background:#e4ebe8;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:#143d2e}
 input[type=checkbox]{display:inline-block;width:20px;min-height:20px;margin:0 6px 0 0;vertical-align:middle}.need{border:2px solid #b7791f}#sheet td{white-space:pre-line;vertical-align:top}#sheet.paper td,#sheet.paper th{text-align:left;padding:8px 6px}#sheet.paper td:first-child{width:86px;font-weight:700}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px solid #dbe5e0;padding:5px 3px;text-align:right}td:first-child,th:first-child{text-align:left}
-#msg:not(:empty){background:#fff1c8;padding:10px;border-radius:10px;position:sticky;top:5px;z-index:2}
-.shops{max-height:300px;overflow:auto;border:1px solid #dbe5e0;border-radius:12px;margin:0 0 10px}.shops label{display:flex;gap:10px;align-items:center;min-height:48px;padding:7px 10px;border-bottom:1px solid #e8efec;cursor:pointer}.shops label:has(:checked){background:#e4f1ec}.shops input{width:20px;min-height:20px;margin:0;flex:none}.agree{display:flex;align-items:flex-start;margin:6px 0 12px}.agree input{flex:none;margin:2px 8px 0 0}[hidden]{display:none!important}
+#msg:not(:empty){background:#fff1c8;padding:10px;border-radius:10px;margin-bottom:14px}.msgbox{position:sticky;top:5px;z-index:2}
+.shops{max-height:300px;overflow:auto;border:1px solid #dbe5e0;border-radius:12px;margin:0 0 10px}.shops label{display:flex;gap:10px;align-items:center;min-height:48px;padding:7px 10px;border-bottom:1px solid #e8efec;cursor:pointer}.shops label:has(:checked){background:#efe6d3}.shops input{width:20px;min-height:20px;margin:0;flex:none}.agree{display:flex;align-items:flex-start;margin:6px 0 12px}.agree input{flex:none;margin:2px 8px 0 0}[hidden]{display:none!important}
 #qr img,#qr canvas{max-width:100%;height:auto;margin:auto}#qr{padding:16px;background:white}
 @media print{body{background:white}body>*:not(main),main>*:not(.qrbox):not(#sheet),.qrbox>*:not(.print),#sheet .row{display:none!important}.qrbox{border:0;text-align:center}.print h2{font-size:34px}.print p{font-size:20px}}
-</style><header><b>청계패스</b><a href="/cgma/my/">상인회 마이페이지</a></header>
-<nav id="nav"></nav><div id="msg" role="status"></div><main id="main"></main>
-<script defer src="/o2o-qr-vendor.js"></script><script defer src="/cgma/my/pass/app.js"></script></html>`;
+.ekodi-user-ui-footer{border-top:1px solid #ddd5c5;background:#143028;color:#f4f7f5;font-size:13px;line-height:1.7}.ekodi-user-ui-footer__inner{width:min(1120px,calc(100% - 32px));margin:auto;padding:28px 0 30px;display:grid;justify-items:center;gap:14px;text-align:center}.ekodi-user-ui-footer__copy{display:grid;gap:6px}.ekodi-user-ui-footer__brand{font-size:14px;letter-spacing:.12em}.ekodi-user-ui-footer__business,.ekodi-user-ui-footer__address,.ekodi-user-ui-footer__links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px}.ekodi-user-ui-footer a{color:#fff;font-weight:700;text-decoration:none}.ekodi-user-ui-footer__links a{min-height:44px;display:inline-flex;align-items:center}.ekodi-user-ui-footer__copyright,.ekodi-user-ui-footer__scope{color:#dbe5df}
+@media(max-width:760px){main,main.wide,#hero,#nav,.msgbox{width:calc(100% - 24px)}#hero{margin-top:12px}#hero .cg-hero{min-height:240px}#hero .cg-hero__go{display:none}#nav{margin-top:12px;margin-bottom:14px}#nav button{flex:1;padding:0 2px}.offers,.pics{grid-template-columns:minmax(0,1fr)}.empty{grid-template-columns:minmax(0,1fr);gap:0}.empty img{min-height:0;height:170px}.empty>div{padding:18px}.empty .go{display:flex}article,details{padding:16px}}
+</style></head><body>${cheonggyeHeader('pass', '/cgma/my/pass', { origin: MAIN })}
+<div id="hero"></div><nav id="nav" aria-label="내 청계패스"></nav><div class="msgbox"><div id="msg" role="status"></div></div><main id="main"></main>${renderEkodiUserFooter()}${heroes}${guide}
+<script defer src="/o2o-qr-vendor.js"></script><script defer src="/cgma/my/pass/app.js"></script></body></html>`;
 
 const clientScript = String.raw`(function client(){
   const $=id=>document.getElementById(id),main=$('main'),msg=$('msg');
@@ -480,7 +505,7 @@ const clientScript = String.raw`(function client(){
   }
   async function api(action,fields={}){
     const r=await fetch('/cgma/my/pass/api',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token()},body:JSON.stringify({action,...fields})});
-    const v=await r.json();if(!r.ok){if(r.status===401){data=null;render();preview()}throw Error(v.error)}return v;
+    const v=await r.json();if(!r.ok){if(r.status===401){signed=false;data=null;render();preview()}throw Error(v.error)}return v;
   }
   async function preview(){try{const r=await fetch('/cgma/my/pass/api');if(!r.ok)throw 0;open=await r.json()}catch{open={offers:[],shops:[],failed:true}}if(!data)render()}
   function ticket(o){
@@ -572,7 +597,7 @@ const clientScript = String.raw`(function client(){
     if(!usable.some(s=>s.id===own))own=(usable.find(s=>s.state==='active')||usable[0])?.id||'';
     const me=stores.find(s=>s.id===own),live=me?.state==='active',mine=sales.filter(o=>o.store===own),wait=mine.filter(o=>waiting.includes(o.state)),cp=coupons.filter(o=>o.store===own),now=Date.now();
     const running=cp.filter(o=>o.active&&o.expires>now),ended=cp.filter(o=>!(o.active&&o.expires>now));
-    let out='<h1>내 매장</h1>';
+    let out='';
     if(!data.member)return out+card('<p>상인회 회원 매장이 쿠폰을 낼 수 있습니다.</p><a class="go" href="/cgma/my/join">정회원 가입 신청</a>');
     if(me?.state!=='paused'&&!running.length)out+=card('<h2>시작하기</h2><ol class="steps"><li class="'+(stores.length?'done':'')+'">내 매장 연결'+(stores.length?' ✓':'')+'</li><li class="'+(usable.length?'done':'')+'">상인회 확인'+(usable.length?' ✓':stores.length?' · 기다리는 중':'')+'</li><li>쿠폰 고르기</li><li>QR을 계산대에 두기</li></ol>');
     if(own){
@@ -660,10 +685,10 @@ const clientScript = String.raw`(function client(){
   }
   const applied={new:'접수됨 · 검토 전',talking:'상의 중',accepted:'사업으로 등록됨',declined:'진행하지 않음'};
   function sponsorView(){
-    const back='<p><a href="/cgpass/sponsor">제안서 다시 보기</a></p>';
-    if(!data)return '<h1>예산 참여 신청</h1>'+card('<p>답변과 협약을 이 화면에서 이어 가기 위해 로그인이 필요합니다.</p><a class="go" href="'+loginTarget()+'">로그인하고 신청하기</a>')+back;
+    const back='<p><a href="https://ekodi.kr/cgpass/sponsor">제안서 다시 보기</a></p>';
+    if(!data)return card('<p>답변과 협약을 이 화면에서 이어 가기 위해 로그인이 필요합니다.</p><a class="go" href="'+loginTarget()+'">로그인하고 신청하기</a>')+back;
     const mine=data.mySponsors,option=v=>v.map(x=>'<option>'+x+'</option>').join(''),budget=Number(param.get('budget'))||'';
-    return '<h1>예산 참여 신청</h1>'+mine.map(x=>card('<span class="tag">'+applied[x.state]+'</span><h3>'+esc(x.org)+'</h3><small>'+esc(x.area)+' · 희망 예산 '+digits(x.budget)+(x.audience?' · '+esc(x.audience):'')+'</small>'+(x.note?'<p><b>상인회 답변:</b> '+esc(x.note)+'</p>':'')+(x.state==='accepted'?'<p>「관리」에서 제안서와 협약서를 보고 지급시기와 증빙방식을 정해 주세요.</p>':['new','talking'].includes(x.state)?'<p></p>'+button('신청 거두기','sponsor_cancel',x.id):''))).join('')+
+    return mine.map(x=>card('<span class="tag">'+applied[x.state]+'</span><h3>'+esc(x.org)+'</h3><small>'+esc(x.area)+' · 희망 예산 '+digits(x.budget)+(x.audience?' · '+esc(x.audience):'')+'</small>'+(x.note?'<p><b>상인회 답변:</b> '+esc(x.note)+'</p>':'')+(x.state==='accepted'?'<p>「관리」에서 제안서와 협약서를 보고 지급시기와 증빙방식을 정해 주세요.</p>':['new','talking'].includes(x.state)?'<p></p>'+button('신청 거두기','sponsor_cancel',x.id):''))).join('')+
       '<details'+(mine.length?'':' open')+'><summary>새로 신청하기</summary><form id="sponsor"><label>구분<select name="kind">'+option(['기업','공공기관·대학','단체','개인'])+'</select></label><label>기업·기관·단체 이름 (개인은 성명)<input name="org" maxlength="35" required></label><label>담당자 성명<input name="person" maxlength="20" required></label><label>연락처 (선택)<input name="phone" type="tel" inputmode="tel" maxlength="20"></label><label>참여하고 싶은 분야<select name="area">'+option(['청계패스 할인쿠폰','청계잇다 행사·프로그램','함께 상의'])+'</select></label><label>희망 예산 (원)<input name="budget" type="number" inputmode="numeric" min="1000" max="1000000000" value="'+budget+'" required></label><label>돕고 싶은 대상 (선택)<input name="audience" maxlength="35" placeholder="예: 대학생, 어르신"></label><label>하고 싶은 말 (선택)<input name="message" maxlength="300"></label><p><small>이름, 이메일, 연락처는 신청 검토와 답변에만 씁니다. 진행하지 않게 된 신청은 6개월 뒤 지우고, 직접 거두시면 바로 지웁니다. 사업으로 이어진 신청은 사업 기록과 함께 보관합니다. 동의하지 않으면 신청할 수 없습니다.</small></p><label><input type="checkbox" name="agree" required>개인정보 수집에 동의합니다.</label><p></p><button class="primary wide">신청 보내기</button></form></details>'+back;
   }
   function sponsorCard(x){
@@ -671,9 +696,9 @@ const clientScript = String.raw`(function client(){
   }
   function manageView(){
     const f=data.funds,ledger=data.ledger,todo=ledger.filter(t=>['open','confirmed','dispute'].includes(t.state)),past=ledger.filter(t=>!todo.includes(t));
-    let out='<h1>지원 쿠폰 · 정산</h1><p><small>청계패스는 돈을 맡지 않습니다. 부담 주체가 매장에 직접 지급하고, 여기에는 지급 사실만 기록합니다.</small></p>'+pointsManageCard()+newsManageCard();
+    let out='<p><small>청계패스는 돈을 맡지 않습니다. 부담 주체가 매장에 직접 지급하고, 여기에는 지급 사실만 기록합니다.</small></p>'+pointsManageCard()+newsManageCard();
     out+='<h2>처리할 정산서 '+(todo.length?todo.length+'건':'')+'</h2>'+(todo.map(t=>bill(t,true)).join('')||card('처리할 정산서가 없습니다.'));
-    if(data.manager){const s=data.sponsors,todo=s.filter(x=>['new','talking'].includes(x.state)),rest=s.filter(x=>!todo.includes(x));out+='<h2>예산 참여 신청 '+(todo.length?todo.length+'건':'')+'</h2>'+(todo.map(sponsorCard).join('')||card('검토할 신청이 없습니다.<br><a href="/cgpass/sponsor">공개 제안서 보기</a>'))+(rest.length?'<details><summary>지난 신청 '+rest.length+'건</summary>'+rest.map(sponsorCard).join('')+'</details>':'')}
+    if(data.manager){const s=data.sponsors,todo=s.filter(x=>['new','talking'].includes(x.state)),rest=s.filter(x=>!todo.includes(x));out+='<h2>예산 참여 신청 '+(todo.length?todo.length+'건':'')+'</h2>'+(todo.map(sponsorCard).join('')||card('검토할 신청이 없습니다.<br><a href="https://ekodi.kr/cgpass/sponsor">공개 제안서 보기</a>'))+(rest.length?'<details><summary>지난 신청 '+rest.length+'건</summary>'+rest.map(sponsorCard).join('')+'</details>':'')}
     out+='<h2>지원사업</h2>'+(f.map(fundCard).join('')||card('등록한 지원사업이 없습니다.'));
     if(data.manager)out+='<details id="fundbox"'+(edit||!f.length?' open':'')+'><summary>'+(edit?.id?'지원사업 고치기':'지원사업 등록')+'</summary>'+fundForm(edit)+'</details>';
     if(past.length)out+='<details><summary>지급한 정산서 '+past.length+'건</summary>'+past.map(t=>bill(t,true)).join('')+'</details>';
@@ -694,28 +719,51 @@ const clientScript = String.raw`(function client(){
     if(busy)return;busy=true;msg.textContent='확인 중…';
     try{const v=await api('statement',fields);if(v.rows.length){sheet=v;msg.textContent='';render();scrollTo(0,0)}else msg.textContent='아직 정산서에 담긴 거래가 없습니다.'}catch(e){msg.textContent=e.message}finally{busy=false}
   }
+  // 메인과 같은 자리의 로그인 표시. 이름은 마이페이지로 간다.
+  let signed=Boolean(token()),heroNow='',authNow='';
+  function chrome(){
+    let name='';
+    if(signed){try{const v=JSON.parse(localStorage.getItem('sb-renzehysxirjilvdxacv-auth-token')||'null'),u=(v?.currentSession||v?.session||v)?.user||{},m=u.user_metadata||{};name=[m.display_name,m.full_name,m.name,String(u.email||'').split('@')[0]].map(x=>String(x||'').trim()).find(x=>x&&!x.includes('@'))||''}catch{}}
+    const auth=signed?'<a href="/cgma/my/">'+esc([...(name||'마이페이지')].slice(0,12).join(''))+'</a><button type="button" data-act="logout">로그아웃</button>':'<a href="'+loginTarget()+'">로그인</a>';
+    if(auth!==authNow)document.querySelector('[data-ekodi-header-actions]').innerHTML=authNow=auth;
+    const live=tab==='쿠폰'&&data&&(selected||data.purchases.some(o=>waiting.includes(o.state)));
+    const key=(paper||sheet)&&data||live?'':tab,box=$('hero');box.hidden=!key;
+    if(key&&key!==heroNow){const t=document.querySelector('template[data-hero="'+key+'"]');box.replaceChildren(t.content.cloneNode(true));heroNow=key}
+    main.className=!((paper||sheet)&&data)&&tab==='쿠폰'&&!live?'wide':'';
+  }
+  async function logout(){
+    const t=token();
+    try{await fetch('https://renzehysxirjilvdxacv.supabase.co/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:'sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_',authorization:'Bearer '+t},keepalive:true,credentials:'omit'})}catch{}
+    try{for(const k of Object.keys(localStorage))if(/^sb-renzehysxirjilvdxacv-auth-token(?:\.\d+)?$/.test(k))localStorage.removeItem(k)}catch{}
+    try{for(const k of Object.keys(sessionStorage))if(k==='ekodi-auth-token'||/session/i.test(k))sessionStorage.removeItem(k)}catch{}
+    location.reload();
+  }
+  const none=(text,more='')=>card($('emptyPhoto').innerHTML+'<div><h2>'+text+'</h2>'+more+'</div>','empty');
+  const guide=()=>$('guide').innerHTML;
   function render(){
+    chrome();
     if(paper&&data){main.innerHTML=paperView();return}
     if(sheet&&data){main.innerHTML=sheetView();return}
     $('nav').innerHTML=['쿠폰','내역','매장',...(data&&(data.manager||data.funds.length)?['관리']:[]),'도움말'].map(t=>button(t,'tab',t).replace('<button','<button aria-pressed="'+(t===tab)+'"')).join('');
     document.title=(seen&&tab==='매장'?'('+seen+') ':'')+'청계패스 · 청계면상인회';
     if(tab==='예산 참여'){main.innerHTML=sponsorView();return}
     if(tab==='도움말'){main.innerHTML=help;return}
-    if(tab==='여행'){main.innerHTML=card('<h1>청계에서 한 끼</h1><p>2026 무안 반값여행 모집은 마감됐습니다. 청계패스 할인과 군 환급은 별도입니다.</p><a href="https://ekodi.kr/travel/muan">에코디여행 · 무안 반값여행 안내</a><p></p><a href="https://www.muan.go.kr/www/openmuan/new/announcement?idx=34797&amp;mode=view">2026 무안 반값여행 공고</a><p></p>'+button('매장 쿠폰 보기','tab','쿠폰','primary'));return}
+    if(tab==='여행'){main.innerHTML=card('<p>2026 무안 반값여행 모집은 마감됐습니다. 청계패스 할인과 군 환급은 별도입니다.</p><a href="https://ekodi.kr/travel/muan">에코디여행 · 무안 반값여행 안내</a><p></p><a href="https://www.muan.go.kr/www/openmuan/new/announcement?idx=34797&amp;mode=view">2026 무안 반값여행 공고</a><p></p>'+button('매장 쿠폰 보기','tab','쿠폰','primary'));return}
     if(!data){
       const login='<a class="go" href="'+loginTarget()+'">로그인</a>';
-      if(tab==='매장'){main.innerHTML='<h1>내 매장</h1>'+card('<p>쿠폰 발행과 수납 확인은 로그인 후 할 수 있습니다.</p>'+login)+help;return}
-      if(tab==='내역'){main.innerHTML='<h1>내 이용내역</h1>'+card(login);return}
+      if(tab==='매장'){main.innerHTML=card('<p>쿠폰 발행과 수납 확인은 로그인 후 할 수 있습니다.</p>'+login)+help;return}
+      if(tab==='내역'){main.innerHTML=card('<p>내 쿠폰과 적립금은 로그인 후 볼 수 있습니다.</p>'+login);return}
       const rows=(open?.offers||[]).filter(o=>!shop||o.store===shop);
-      main.innerHTML='<h1>우리 동네 매장 할인</h1><p>쿠폰을 고르고 매장에서 바로 결제하세요.</p>'+shopSelect(open?.shops||[])+(rows.map(o=>card(offerText(o)+'<a class="go" href="'+loginTarget()+'">로그인하고 쓰기</a>','offer')).join('')||card(!open?'쿠폰을 불러오는 중입니다.':open.failed?'쿠폰을 불러오지 못했습니다. 잠시 후 다시 열어 주세요.':'지금 쓸 수 있는 쿠폰이 없습니다.'))+(rows.length?'':card(login));return;
+      const go='<a class="go" href="'+loginTarget()+'">로그인</a>';
+      main.innerHTML=shopSelect(open?.shops||[])+(rows.length?'<div class="offers">'+rows.map(o=>card(offerText(o)+'<a class="go" href="'+loginTarget()+'">로그인하고 쓰기</a>','offer')).join('')+'</div>':!open?card('쿠폰을 불러오는 중입니다.'):open.failed?card('쿠폰을 불러오지 못했습니다. 잠시 후 다시 열어 주세요.'):none('지금 쓸 수 있는 쿠폰이 없습니다.','<p>참여 매장이 준비되는 대로 이곳에 올라옵니다.</p>'+go))+guide();return;
     }
     const {offers,shops,purchases}=data;
-    if(tab==='내역'){const live=purchases.filter(o=>waiting.includes(o.state)),past=purchases.filter(o=>!waiting.includes(o.state));main.innerHTML='<h1>내 이용내역</h1>'+pointsCard()+newsCard()+(live.map(ticket).join('')+past.map(history).join('')||card('아직 이용내역이 없습니다.'));return}
+    if(tab==='내역'){const live=purchases.filter(o=>waiting.includes(o.state)),past=purchases.filter(o=>!waiting.includes(o.state));main.innerHTML=pointsCard()+newsCard()+(live.map(ticket).join('')+past.map(history).join('')||card('아직 이용내역이 없습니다.'));return}
     if(tab==='쿠폰'){
       const live=purchases.filter(o=>waiting.includes(o.state)),held=live.some(o=>o.state==='held');
       const rows=offers.slice().sort((a,b)=>b.discount-a.discount).filter(o=>(!shop||o.store===shop)&&!o.used&&!o.mine&&o.taken<o.stock);
-      main.innerHTML=live.map(ticket).join('')+'<h1>쓸 수 있는 쿠폰</h1>'+shopSelect(shops)+(held&&rows.length?'<p><small>위 쿠폰을 먼저 쓰거나 취소하면 다른 쿠폰을 쓸 수 있습니다.</small></p>':'')+
-        (rows.map(o=>selected===o.id?card(offerText(o)+(o.locked?'<form id="redeem"><label>확인 코드<input name="code" autocomplete="off" autocapitalize="characters" maxlength="20" placeholder="ABCDE-23456" required></label><p><small>'+esc(o.payer)+'에서 받은 코드를 한 번만 입력하면 됩니다. 코드는 한 사람만 쓸 수 있습니다.</small></p><button class="primary wide">확인</button></form>':useForm(o))):card(offerText(o)+(o.locked?button('대상 확인','unlock',o.id):held?'':button('쓰기','choose',o.id,'primary')),'offer')).join('')||card('지금 쓸 수 있는 쿠폰이 없습니다.'));return;
+      main.innerHTML=live.map(ticket).join('')+(rows.length||live.length?'<h2>쓸 수 있는 쿠폰</h2>':'')+shopSelect(shops)+(held&&rows.length?'<p><small>위 쿠폰을 먼저 쓰거나 취소하면 다른 쿠폰을 쓸 수 있습니다.</small></p>':'')+
+        (rows.length?'<div class="offers">'+rows.map(o=>selected===o.id?card(offerText(o)+(o.locked?'<form id="redeem"><label>확인 코드<input name="code" autocomplete="off" autocapitalize="characters" maxlength="20" placeholder="ABCDE-23456" required></label><p><small>'+esc(o.payer)+'에서 받은 코드를 한 번만 입력하면 됩니다. 코드는 한 사람만 쓸 수 있습니다.</small></p><button class="primary wide">확인</button></form>':useForm(o))):card(offerText(o)+(o.locked?button('대상 확인','unlock',o.id):held?'':button('쓰기','choose',o.id,'primary')),'offer')).join('')+'</div>':live.length?card('지금 쓸 수 있는 쿠폰이 없습니다.'):none('지금 쓸 수 있는 쿠폰이 없습니다.','<p>참여 매장이 준비되는 대로 이곳에 올라옵니다.</p>'))+(live.length||selected?'':guide());return;
     }
     if(tab==='관리'){main.innerHTML=data.manager||data.funds.length?manageView():card('권한이 없습니다.');if($('share'))share();return}
     main.innerHTML=storeView();if(data.member)loadShops();
@@ -731,7 +779,7 @@ const clientScript = String.raw`(function client(){
       const n=data.sales.filter(o=>waiting.includes(o.state)).length;if(n>seen&&quiet&&navigator.vibrate)navigator.vibrate(200);seen=n;
       if(action==='reserve'){tab='쿠폰';scrollTo(0,0)}
       render();msg.textContent=action==='read'?'':({reserve:'쿠폰을 잡았습니다. 직원에게 화면을 보여 주세요.',complete:'수납을 확인했습니다.',publish:'쿠폰을 발행했습니다. 계산대 QR을 확인하세요.',apply:'신청했습니다. 상인회 확인 후 쿠폰을 낼 수 있습니다.',join:'참여했습니다. 손님에게 지원 쿠폰이 보입니다.',fund:'저장했습니다. 지급시기와 증빙방식이 정해지면 시작할 수 있습니다.',fund_terms:'지급시기와 증빙방식을 확정했습니다.',fund_note:'상인회에 요청을 남겼습니다.',fund_start:'사업을 시작했습니다. 매장이 참여하면 쿠폰이 나갑니다.',news_reward:'적립금을 받았습니다. 쿠폰을 쓸 때 함께 쓸 수 있습니다.',redeem:'대상을 확인했습니다. 이제 쿠폰을 쓸 수 있습니다.',sponsor:'신청을 받았습니다. 상인회가 검토한 뒤 이 화면에 답변을 남깁니다.',sponsor_cancel:'신청을 거두고 내용을 지웠습니다.',settle:'정산서를 만들었습니다. 매장이 금액을 확인할 수 있습니다.',pay:'지급 사실을 기록했습니다.'})[action]||'처리했습니다.';
-    }catch(e){if(!quiet)msg.textContent=e.message}
+    }catch(e){if(!quiet)msg.textContent=action==='read'&&!signed?'':e.message}
     finally{busy=false}
   }
   const field=n=>document.querySelector('#publish [name='+n+']');
@@ -768,6 +816,7 @@ const clientScript = String.raw`(function client(){
   };
   document.onclick=e=>{
     const {act,id}=e.target.dataset;if(!act||busy)return;
+    if(act==='logout'){if(confirm('로그아웃할까요?'))logout();return}
     if(act==='back'){sheet=null;paper=null;render();return}
     if(act==='proposal'||act==='agreement'){showPaper(act,id);return}
     if(act==='codes'){makeCodes(id);return}
