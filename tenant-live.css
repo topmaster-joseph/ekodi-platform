@@ -262,3 +262,7 @@ body[data-tenant="ekodichurch"] .church-rehearsal-playback{
   .live-header .header-actions{gap:9px}.live-header .brand{gap:8px}
   .mission-live-intro{min-height:calc(100svh - 300px)}
 }
+
+/* LIVE-CONNECTION-HONEST-001 (2026-12-30): 지금 쓸 수 있는 동시 송출 방법으로 바로 가는 단추. */
+.connection-links button{min-height:32px;padding:5px 12px;border:0;border-radius:999px;background:#173b2d;color:#fff;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.connection-links button~a{background:#fff;color:#173b2d;border:1px solid #c7d6cc}
