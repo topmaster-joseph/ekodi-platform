@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {mergePublishedMeetings,nameRegularMeetings,readPublishedMeetings,schedulePastStart} from '../church-shared-meetings.js';
+import {dropRepeatedBulletinEvents,mergePublishedMeetings,nameRegularMeetings,readPublishedMeetings,schedulePastStart} from '../church-shared-meetings.js';
 
 const base=[
   {source:'ekodimission',date:'2027-01-02',time:'11:00',title:'토요 성경토론과 함께하는 식사',kind:'recurring-meeting'},
@@ -46,4 +46,16 @@ test('past schedules are a separate list and never mixed into upcoming items',()
   assert.match(js,/items:visible,past\}/);
   assert.match(js,/upcomingOnly\(regular\)\.slice\(0,30\)/);
   assert.match(js,/pastOnly\(\[\.\.\.regular,\.\.\.christmasEvents\]\)\.filter\(allowed\)/);
+});
+test('bulletin news never repeats an officially listed event of the same day',()=>{
+  const b=(date,title,time='')=>({date,title,time,kind:'church-bulletin-event'});
+  const items=[{date:'2026-12-27',time:'12:30',title:'2026년 에코디교회 제3회 공동의회',kind:'official-post'},
+    {date:'2026-12-27',time:'11:00',title:'주일예배',label:'주일모임',kind:'recurring-worship'},
+    b('2026-12-27','주일모임 후 2026년 제3회 공동의회'),b('2026-12-27','주일모임 후 제3회 공동의회'),b('2026-12-25','성탄예배'),
+    b('2026-12-31','송구영신모임','23:30'),b('2026-12-31','송구영신예배'),b('2027-01-06','주현절'),b('2027-01-10','엘림전원교회 연합예배','11:00')];
+  const out=dropRepeatedBulletinEvents(items,[{date:'2026-12-25',time:'11:00',title:'2026 성탄축하예배 (언약교회 연합)'}]);
+  assert.deepEqual(out.map(x=>x.title),['2026년 에코디교회 제3회 공동의회','주일예배','송구영신모임','주현절','엘림전원교회 연합예배']);
+});
+test('completed Saturday meetings stay in the past list with their recorded time and place',()=>{
+  assert.match(readFileSync(new URL('../site-board-control.js',import.meta.url),'utf8'),/meeting_date<\? AND status IN \('scheduled','completed'\)/);
 });

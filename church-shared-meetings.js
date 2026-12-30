@@ -33,6 +33,18 @@ export function mergePublishedMeetings(items,rows,from){
   }
   return out;
 }
+// 주보 문장에서 읽은 행사는 이름이 조금씩 달라 같은 날 같은 행사가 여러 번 실릴 수 있다. 행사 종류가 같으면 하나만 남긴다.
+const SAME_EVENT=[/공동의회/,/제직회/,/당회/,/성탄\S*예배/,/연탄/,/송구영신/,/연합예배/];
+export function dropRepeatedBulletinEvents(items,others=[]){
+  const isBulletin=x=>x.kind==='church-bulletin-event',kinds=x=>SAME_EVENT.filter(re=>re.test(x.title));
+  const kept=[...items.filter(x=>!isBulletin(x)),...others],bulletin=[];
+  // 시간이 적힌 소식을 먼저 살린다.
+  for(const item of items.filter(isBulletin).sort((a,b)=>(b.time?1:0)-(a.time?1:0))){
+    if([...kept,...bulletin].some(x=>x.date===item.date&&(!item.time||!x.time||x.time===item.time)&&kinds(item).some(re=>re.test(x.title))))continue;
+    bulletin.push(item);
+  }
+  return items.filter(x=>!isBulletin(x)||bulletin.includes(x));
+}
 export async function readPublishedMeetings({url,apikey,from,fetcher=globalThis.fetch}){
   try{
     const query=new URLSearchParams({select:'service_type,service_date,service_time,title',is_published:'eq.true',
