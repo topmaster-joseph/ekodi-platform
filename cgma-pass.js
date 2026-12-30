@@ -3,7 +3,7 @@
 // 매장이 손님 신고를 기다리지 않고 바로 수납 확인, 중지 매장의 남은 거래 처리와 이용 재개.
 import { fundTables, FUND_JOIN, FUND_OPEN, FUND_PERSON, FUND_ELIGIBLE, domainKey, readFunds, isFundAction, fundAction, refundCleanup } from './cgma-pass-funds.js';
 import { sponsorTables, isSponsorAction, sponsorAction, readSponsors, linkSponsor } from './cgma-pass-sponsors.js';
-import { pointTables, isPointAction, pointAction, readPoints, earn, reverse, checkUse, hold, confirmUse, undoUse } from './cgma-pass-points.js';
+import { pointTables, isPointAction, pointAction, readPoints, earn, reverse, checkUse, hold, confirmUse, undoUse, stampOffer, STAMP_EXCLUDE } from './cgma-pass-points.js';
 import { rewardTables, isRewardAction, rewardAction, readRewards } from './news-rewards.js';
 import { ownStoreRows } from './cgma-my-store-api.js';
 import { cheonggyeHeader, cheonggyeHero, cheonggyeStyle, photo } from './cheonggye-chrome.js';
@@ -59,7 +59,7 @@ export async function browse(db, now = Date.now()) {
   return {
     offers: await rows(
       `SELECT o.id,o.store,o.title,o.minimum,o.discount,o.expires,s.name,f.payer,(SELECT audience FROM cp_fund_terms WHERE fund=f.id) audience FROM cp_offers o JOIN cp_stores s ON o.store=s.id ${FUND_JOIN}
-      WHERE s.state='active' AND o.active=1 AND o.expires>?
+      WHERE s.state='active' AND o.active=1 AND o.expires>? AND ${STAMP_EXCLUDE}
       AND o.stock>(SELECT count(*) FROM cp_orders WHERE offer=o.id AND (state NOT IN ('cancelled','held') OR (state='held' AND created>=?)))
       AND ${FUND_OPEN}
       ORDER BY o.discount DESC LIMIT 100`,
@@ -68,6 +68,7 @@ export async function browse(db, now = Date.now()) {
       now,
     ),
     shops: await rows("SELECT id,name FROM cp_stores WHERE state='active' AND ?=? ORDER BY name", 1, 1),
+    stamp: Boolean((await rows('SELECT enabled FROM cp_point_rules WHERE id=?', 'cheonggye'))[0]?.enabled),
   };
 }
 export async function transact(db, user, b, now = Date.now()) {
@@ -84,6 +85,8 @@ export async function transact(db, user, b, now = Date.now()) {
     );
   };
   const id = crypto.randomUUID();
+  // 쿠폰 없이 적립만 하는 계산대 거래(2026-12-29): 매장의 숨은 「적립 전용」 쿠폰(할인 0원)으로 같은 확인 흐름을 탄다.
+  if (b.action === 'stamp') b = { ...b, action: 'reserve', offer: await stampOffer({ sql, all, check }, word(b.store, 64), now) };
   const action = b.action;
   // 결제하지 않고 2시간이 지난 확보분은 자동 취소해 수량을 되돌린다(이력은 cp_log에 남는다).
   await sql(
@@ -92,7 +95,7 @@ export async function transact(db, user, b, now = Date.now()) {
     now - HOLD_MS,
   ).run();
   const list =
-    'SELECT r.id,r.gross,r.method,r.state,r.created,r.updated,o.discount,o.title,s.name,s.id store,s.state shop_state,f.payer,fo.support,COALESCE((SELECT store_amt+cgma_amt FROM cp_point_holds WHERE order_id=r.id),0) points,COALESCE((SELECT cgma_amt FROM cp_point_holds WHERE order_id=r.id),0) points_cgma FROM cp_orders r JOIN cp_offers o ON r.offer=o.id JOIN cp_stores s ON s.id=o.store ' + FUND_JOIN;
+    'SELECT r.id,r.gross,r.method,r.state,r.created,r.updated,o.discount,o.title,s.name,s.id store,s.state shop_state,f.payer,fo.support,(SELECT approval FROM cp_order_proofs WHERE order_id=r.id) approval,COALESCE((SELECT store_amt+cgma_amt FROM cp_point_holds WHERE order_id=r.id),0) points,COALESCE((SELECT cgma_amt FROM cp_point_holds WHERE order_id=r.id),0) points_cgma FROM cp_orders r JOIN cp_offers o ON r.offer=o.id JOIN cp_stores s ON s.id=o.store ' + FUND_JOIN;
   if (isPointAction(action)) return pointAction({ sql, one, check }, user, b, now);
   if (isRewardAction(action)) return rewardAction({ db, sql, all, one, check, word }, user, b, now);
   if (isSponsorAction(action)) return sponsorAction({ sql, all, one, check, word, num }, user, b, now, id);
@@ -108,7 +111,7 @@ export async function transact(db, user, b, now = Date.now()) {
       EXISTS(SELECT 1 FROM cp_orders WHERE offer=o.id AND buyer=? AND state!='cancelled') used,
       s.owner=? mine
       FROM cp_offers o JOIN cp_stores s ON o.store=s.id ${FUND_JOIN}
-      WHERE s.state='active' AND o.active=1 AND o.expires>? AND ${FUND_OPEN} AND ${FUND_PERSON} ORDER BY o.expires LIMIT 500`,
+      WHERE s.state='active' AND o.active=1 AND o.expires>? AND ${STAMP_EXCLUDE} AND ${FUND_OPEN} AND ${FUND_PERSON} ORDER BY o.expires LIMIT 500`,
       domainKey(user.email),
       uid,
       uid,
@@ -131,7 +134,7 @@ export async function transact(db, user, b, now = Date.now()) {
         ? await all(
             `SELECT o.id,o.store,o.title,o.minimum,o.discount,o.stock,o.expires,o.active,fo.fund,fo.support,f.payer,
             (SELECT count(*) FROM cp_orders WHERE offer=o.id AND state!='cancelled') taken
-            FROM cp_offers o JOIN cp_stores s ON o.store=s.id ${FUND_JOIN} WHERE s.owner=? ORDER BY o.active DESC,o.expires DESC LIMIT 100`,
+            FROM cp_offers o JOIN cp_stores s ON o.store=s.id ${FUND_JOIN} WHERE s.owner=? AND ${STAMP_EXCLUDE} ORDER BY o.active DESC,o.expires DESC LIMIT 100`,
             uid,
           )
         : [],
@@ -239,6 +242,9 @@ export async function transact(db, user, b, now = Date.now()) {
       action
     ];
     check(member && typeof target === 'string' && b.confirm === true, '실제 거래를 확인하세요.', 403);
+    // 카드 결제는 매장이 단말기 승인번호 끝 4자리를 적어야 완료된다(2026-12-29).
+    const card = action === 'complete' && (await all('SELECT method FROM cp_orders WHERE id=?', word(b.id, 64)))[0]?.method === '카드';
+    if (card) check(/^\d{4}$/.test(String(b.approval || '')), '카드 승인번호 끝 4자리를 적어 주세요.');
     const allowed = {
       // 매장이 실제 수납을 확인하는 것이 완료 기준이다. 손님이 「결제했습니다」를 누르지 않아도 된다.
       complete: ['held', 'reported', 'problem'],
@@ -261,6 +267,7 @@ export async function transact(db, user, b, now = Date.now()) {
       num(b.net),
       uid,
     );
+    if (card) await sql('INSERT OR REPLACE INTO cp_order_proofs VALUES(?,?,?,?)', word(b.id, 64), String(b.approval), uid, now).run();
     if (action === 'refund') await db.batch(refundCleanup(sql, word(b.id, 64), uid, now));
     // 적립금(2026-12-29): 수납 확인 완료 시 적립, 환불 기록 시 되돌림. 적립 실패가 수납 확인을 되돌리지 않는다.
     try {
@@ -510,25 +517,28 @@ const clientScript = String.raw`(function client(){
   async function preview(){try{const r=await fetch('/cgma/my/pass/api');if(!r.ok)throw 0;open=await r.json()}catch{open={offers:[],shops:[],failed:true}}if(!data)render()}
   function ticket(o){
     const net=o.gross-o.discount-(o.points||0);
-    return card(tag(o)+'<small>직원에게 이 화면을 보여 주세요</small><h2>'+esc(o.name)+'</h2><strong class="code">'+code(o)+'</strong><p>'+digits(o.gross)+' − '+digits(o.discount)+' 할인'+(o.points?' − 적립금 '+digits(o.points):'')+'</p><small>매장에서 결제할 금액 · '+esc(o.method)+'</small><strong>'+digits(net)+'</strong>'+
+    return card(tag(o)+'<small>직원에게 이 화면을 보여 주세요</small><h2>'+esc(o.name)+'</h2><strong class="code">'+code(o)+'</strong><p>'+digits(o.gross)+(o.discount?' − '+digits(o.discount)+' 할인':'')+(o.points?' − 적립금 '+digits(o.points):'')+'</p><small>매장에서 결제할 금액 · '+esc(o.method)+'</small><strong>'+digits(net)+'</strong>'+
       (o.state==='held'?'<p><small>'+time(o.created+7200000)+'까지 쓸 수 있습니다. '+(o.payer?'결제한 뒤 「결제했습니다」를 꼭 눌러 주세요.':'매장이 확인하면 자동으로 완료됩니다.')+'</small></p><div class="row">'+(o.method==='이체'?button('금액 복사','copy',net):'')+(o.payer||o.method==='이체'?button(o.method==='이체'?'이체했습니다':'결제했습니다','report',o.id,'primary'):'')+button('사용 안 함','release',o.id)+'</div>'
         :'<p>'+(o.state==='problem'?'매장에서 확인하고 있습니다.':'매장 확인을 기다리고 있습니다.')+' 다시 결제하지 마세요.</p>'),'ticket');
   }
   function history(o){return card('<small>'+esc(o.name)+' · '+code(o)+' · '+time(o.updated)+'</small><h3>'+state[o.state]+'</h3>'+digits(o.gross)+' − '+digits(o.discount)+(o.points?' − 적립금 '+digits(o.points):'')+' = <b>'+digits(o.gross-o.discount-(o.points||0))+'</b>')}
   function sale(o){
     const net=o.gross-o.discount-(o.points||0);
-    let body='<div class="offer"><div><small>'+state[o.state]+' · '+esc(o.method)+' · '+time(o.created)+'</small><strong>'+code(o)+'</strong></div><div><small>받을 금액</small><strong>'+digits(net)+'</strong></div></div><p><small>주문 '+digits(o.gross)+' − 할인 '+digits(o.discount)+(o.points?' − 적립금 '+digits(o.points)+(o.points_cgma?' (상인회 정산 '+digits(o.points_cgma)+')':''):'')+(o.payer?' · '+esc(o.payer)+' 지원 '+digits(o.support):'')+'</small></p>';
+    let body='<div class="offer"><div><small>'+state[o.state]+' · '+esc(o.method)+' · '+time(o.created)+'</small><strong>'+code(o)+'</strong></div><div><small>받을 금액</small><strong>'+digits(net)+'</strong></div></div><p><small>주문 '+digits(o.gross)+' − 할인 '+digits(o.discount)+(o.points?' − 적립금 '+digits(o.points)+(o.points_cgma?' (상인회 정산 '+digits(o.points_cgma)+')':''):'')+(o.payer?' · '+esc(o.payer)+' 지원 '+digits(o.support):'')+(o.approval?' · 카드 승인 끝 '+esc(o.approval):'')+'</small></p>';
     if(o.payer&&o.state==='held')body+='<p><small>지원 쿠폰은 손님이 「결제했습니다」를 눌러야 완료할 수 있습니다.</small></p>'+button('결제 안 함 · 취소','cancel',o.id);
     else if(waiting.includes(o.state))body+=button('수납 확인 · 완료','complete',o.id,'primary wide')+'<p></p><div class="row">'+(o.state!=='problem'?button('금액이 달라요','problem',o.id):'')+button('결제 안 함 · 취소','cancel',o.id)+'</div>';
     if(o.state==='done')body+=button('환불했음 기록','refund',o.id);
     return card(body);
   }
-  // 적립금(2026-12-29): 손님 잔액, 매장 부담 비율, 상인회 설정·장부
+  // 적립금(2026-12-29): 손님 잔액, 매장 부담 비율, 상인회 설정·장부. 비율은 0.5% 단위(bp=1/100%).
+  const pct=bp=>(Number(bp)/100).toLocaleString('ko-KR')+'%';
+  const bpOptions=(max,v,mark,zero)=>Array.from({length:Math.floor(max/50)+1},(_,i)=>i*50).map(b=>'<option value="'+b+'" '+(b===v?'selected':'')+'>'+pct(b)+(b===mark?' (상인회 권장)':'')+(b===0&&zero?' '+zero:'')+'</option>').join('');
   function pointsCard(){
     const p=data.points;if(!p||(!p.enabled&&!p.balance))return '';
-    const rows=p.history.slice(0,10).map(x=>'<tr><td>'+esc(x.name)+' <small>'+day(x.at)+(x.kind==='reverse'?' · 환불로 되돌림':'')+'</small></td><td>'+digits(x.store_part+x.cgma_part)+'</td></tr>').join('');
+    const rows=p.history.slice(0,10).map(x=>'<tr><td>'+esc(x.name)+' <small>'+day(x.at)+({reverse:' · 환불로 되돌림',use:' · 사용',unuse:' · 사용 취소'}[x.kind]||'')+'</small></td><td>'+digits(x.store_part+x.cgma_part)+'</td></tr>').join('');
     const where='<table><tr><td>모든 정회원 매장에서 <small>(상인회 적립)</small></td><td>'+digits(p.fromCgma)+'</td></tr>'+(p.storeWallets||[]).map(x=>'<tr><td>'+esc(x.name)+'에서만 <small>(매장 적립)</small></td><td>'+digits(x.amount)+'</td></tr>').join('')+'</table>';
-    return card('<small>내 청계 적립금</small><strong>'+digits(p.balance)+'</strong>'+where+'<p><small>쿠폰을 쓸 때 결제액의 '+p.useCap+'%까지 함께 쓸 수 있습니다. 적립일로부터 1년 동안 쓸 수 있습니다.'+(p.expiring&&p.expiring.at-Date.now()<31*86400000?' <b>'+day(p.expiring.at)+'에 '+digits(p.expiring.amount)+'이 사라집니다.</b>':'')+'</small></p>'+(p.enabled?'<p><small>매장에서 수납 확인이 끝난 결제액의 상인회 '+p.cgmaRate+'% + 참여 매장이 정한 비율만큼 쌓입니다. 현금으로 바꿀 수 없습니다.</small></p>':'<p><small>지금은 새 적립을 쉬고 있습니다.</small></p>')+(rows?'<details><summary>적립 내역</summary><table>'+rows+'</table></details>':''));
+    return card('<small>내 청계 적립금</small><strong>'+digits(p.balance)+'</strong>'+where+'<p><small>쿠폰을 쓰거나 「적립만 하기」로 결제할 때 결제액의 '+p.useCap+'%까지 함께 쓸 수 있습니다. 적립일로부터 1년 동안 쓸 수 있습니다.'+(p.expiring&&p.expiring.at-Date.now()<31*86400000?' <b>'+day(p.expiring.at)+'에 '+digits(p.expiring.amount)+'이 사라집니다.</b>':'')+'</small></p>'+
+      (p.enabled?'<p><small>적립에 참여한 매장에서 수납 확인이 끝난 결제액에 매장 몫과 상인회 몫('+pct(p.cgmaBp)+')이 함께 쌓입니다(최대 '+pct(p.totalBp)+'). 한 달에 '+digits(p.earnCap)+'까지 적립되며, 이번 달 '+digits(p.monthEarned)+' 적립했습니다. 현금으로 바꿀 수 없습니다.</small></p>':'<p><small>지금은 새 적립을 쉬고 있습니다.</small></p>')+(rows?'<details><summary>적립 내역</summary><table>'+rows+'</table></details>':''));
   }
   // 소식 등록 보상(2026-12-29): 코드 입력과 상인회 설정
   function newsCard(){
@@ -543,15 +553,21 @@ const clientScript = String.raw`(function client(){
   }
   function pointsStoreCard(){
     const p=data.points,st=p&&p.stores.find(x=>x.id===own);if(!p||!st)return '';
-    const cur=st.rate==null?null:st.rate,sel=cur==null?p.storeDefault:cur;
-    return card('<h2>손님 적립 참여</h2><p><small>수납 확인이 끝난 결제액에 손님 적립금이 쌓입니다. 상인회가 '+p.cgmaRate+'%를 부담하고, 우리 매장이 더 얹을 비율을 정합니다(0%면 상인회 몫만).'+(p.enabled?'':' 상인회가 적립을 켜면 시작됩니다.')+'</small></p><form id="pointsStore"><label>우리 매장 부담 비율<select name="rate">'+Array.from({length:p.max+1},(_,i)=>'<option value="'+i+'" '+(i===sel?'selected':'')+'>'+i+'%'+(i===p.storeDefault?' (상인회 권장)':'')+'</option>').join('')+'</select></label><button class="primary wide">'+(cur==null?'참여하기':'비율 바꾸기')+'</button></form><small>'+(cur==null?'아직 참여하지 않았습니다.':'지금 '+cur+'% 참여 중')+' · 지금까지 우리 매장 부담 적립 '+digits(st.given||0)+'</small>'+(st.cgma_used?'<p><small>손님이 우리 매장에서 쓴 상인회 적립금 <b>'+digits(st.cgma_used)+'</b> — 상인회가 정산해 드립니다.</small></p>':''));
+    const room=Math.max(0,p.totalBp-p.cgmaBp),cur=st.bp==null?null:Math.min(st.bp,room),sel=cur==null?Math.min(p.storeDefaultBp,room):cur;
+    return card('<h2>손님 적립 참여</h2><p><small>수납 확인이 끝난 결제액에 손님 적립금이 쌓입니다. 우리 매장이 적립해 주면 상인회도 같은 손님에게 '+pct(p.cgmaBp)+'를 함께 적립합니다(합계 '+pct(p.totalBp)+'까지). 우리 매장이 0%면 상인회 적립도 없습니다. 계산대 QR 하나로 쿠폰 손님도, 쿠폰 없이 적립만 하는 손님도 받을 수 있습니다.'+(p.enabled?'':' 상인회가 적립을 켜면 시작됩니다.')+'</small></p><form id="pointsStore"><label>우리 매장 부담 비율<select name="bp">'+bpOptions(room,sel,p.storeDefaultBp,'(참여 안 함 · 상인회 적립도 없음)')+'</select></label><button class="primary wide">'+(cur==null?'참여하기':'비율 바꾸기')+'</button></form><small>'+(cur==null?'아직 참여하지 않았습니다.':'지금 '+pct(cur)+' 참여 중')+' · 지금까지 우리 매장 부담 적립 '+digits(st.given||0)+'</small>'+
+      '<p><small>이번 달 우리 매장에서 쓰인 적립금 '+digits(st.month_used||0)+' / 한도 '+digits(p.storeUseCap)+'</small></p>'+(st.cgma_used?'<p><small>손님이 우리 매장에서 쓴 상인회 적립금 누계 <b>'+digits(st.cgma_used)+'</b> — 상인회가 정산해 드립니다.</small></p>':''));
   }
   function pointsManageCard(){
     const p=data.points;if(!p||!data.manager)return '';
-    const sel=(n,v)=>'<select name="'+n+'">'+Array.from({length:p.max+1},(_,i)=>'<option value="'+i+'" '+(i===v?'selected':'')+'>'+i+'%</option>').join('')+'</select>';
     const led=(p.ledger||[]).map(x=>'<tr><td>'+esc(x.month)+' '+esc(x.name)+' <small>'+x.n+'건</small></td><td>'+digits(x.store_part)+'</td><td>'+digits(x.cgma_part)+'</td><td><b>'+digits(x.cgma_used||0)+'</b></td></tr>').join('');
-    return '<h2>청계 적립금</h2>'+card('<p><small>완료된 결제액에 상인회 부담 + 매장 부담만큼 손님 적립금을 기록합니다. 상인회 적립금은 모든 정회원 매장에서, 매장 적립금은 적립해 준 매장에서만 쓰입니다(1년, 결제액의 50%까지). 청계패스는 돈을 맡지 않으며, 손님이 상인회 적립금을 쓴 매장에 상인회가 그 금액을 정산합니다.</small></p><form id="pointsProgram"><p><label><input type="checkbox" name="enabled" value="1" '+(p.enabled?'checked':'')+'><b>적립 켜기</b></label></p><label>상인회 부담 비율'+sel('cgma_rate',p.cgmaRate)+'</label><label>매장 권장 비율'+sel('store_default',p.storeDefault)+'</label><button class="primary wide">저장</button></form>',p.enabled?'':'need')+
+    const num=(n,l,v)=>'<label>'+l+'<input name="'+n+'" type="number" inputmode="numeric" min="0" step="1000" value="'+v+'" required></label>';
+    return '<h2>청계 적립금</h2>'+card('<p><small>적립에 참여한 매장(비율 0% 초과)의 완료된 결제액에만 매장 몫 + 상인회 몫을 함께 기록합니다(합계 최대 '+pct(p.totalBp)+'). 참여하지 않은 매장 거래에는 상인회도 적립하지 않습니다. 상인회 적립금은 모든 정회원 매장에서, 매장 적립금은 적립해 준 매장에서만 쓰입니다(1년, 결제액의 '+p.useCap+'%까지). 청계패스는 돈을 맡지 않으며, 손님이 상인회 적립금을 쓴 매장에 상인회가 그 금액을 정산합니다. 카드 결제는 매장이 승인번호 끝 4자리를 적어야 완료됩니다.</small></p><form id="pointsProgram"><p><label><input type="checkbox" name="enabled" value="1" '+(p.enabled?'checked':'')+'><b>적립 켜기</b></label></p><label>상인회 부담 비율<select name="cgma_bp">'+bpOptions(p.totalBp,p.cgmaBp)+'</select></label><label>매장 권장 비율<select name="store_default_bp">'+bpOptions(p.totalBp,p.storeDefaultBp)+'</select></label>'+num('earn_month_cap','한 손님 월 적립 상한 (원)',p.earnCap)+num('use_store_month_cap','한 가게 월 적립금 사용 한도 (원, 모든 손님 합계)',p.storeUseCap)+'<button class="primary wide">저장</button></form>',p.enabled?'':'need')+
       (led?'<details><summary>매장별·월별 적립 장부</summary><table><tr><th>월 · 매장</th><th>매장 적립</th><th>상인회 적립</th><th>상인회 적립 사용 (매장에 정산)</th></tr>'+led+'</table></details>':'');
+  }
+  // 쿠폰 없이 적립만 하기(계산대 QR로 들어온 매장)
+  function stampForm(store){
+    const o={store,discount:0},u=usable(o);
+    return card('<h2>쿠폰 없이 적립만 하기</h2><p><small>쿠폰이 없어도 이 매장에서 낸 금액에 적립금이 쌓입니다.</small></p><form id="stamp"><label>결제할 금액 (원)<input name="gross" id="sgross" type="number" inputmode="numeric" min="1000" max="10000000" required></label><label>결제 방법<select name="method"><option>카드</option><option>현금</option><option>이체</option><option>지역상품권</option></select></label>'+(u?'<label>적립금 사용 <small>(쓸 수 있는 적립금 '+digits(u)+' · 결제액의 '+data.points.useCap+'%까지)</small><input name="points" id="spoints" type="number" inputmode="numeric" min="0" step="1" value="0"></label>':'')+'<strong id="snet"></strong><button class="primary wide">적립 화면 만들기</button></form>');
   }
   function opts(rows,current){return rows.map(s=>'<option value="'+esc(s.id)+'" '+(current===s.id?'selected':'')+'>'+esc(s.name)+'</option>').join('')}
   function loginTarget(){
@@ -755,14 +771,15 @@ const clientScript = String.raw`(function client(){
       if(tab==='내역'){main.innerHTML=card('<p>내 쿠폰과 적립금은 로그인 후 볼 수 있습니다.</p>'+login);return}
       const rows=(open?.offers||[]).filter(o=>!shop||o.store===shop);
       const go='<a class="go" href="'+loginTarget()+'">로그인</a>';
-      main.innerHTML=shopSelect(open?.shops||[])+(rows.length?'<div class="offers">'+rows.map(o=>card(offerText(o)+'<a class="go" href="'+loginTarget()+'">로그인하고 쓰기</a>','offer')).join('')+'</div>':!open?card('쿠폰을 불러오는 중입니다.'):open.failed?card('쿠폰을 불러오지 못했습니다. 잠시 후 다시 열어 주세요.'):none('지금 쓸 수 있는 쿠폰이 없습니다.','<p>참여 매장이 준비되는 대로 이곳에 올라옵니다.</p>'+go))+guide();return;
+      main.innerHTML=(shop&&open?.stamp?card('<p>쿠폰이 없어도 로그인하면 이 매장에서 낸 금액에 청계 적립금이 쌓입니다.</p><a class="go" href="'+loginTarget()+'">로그인하고 적립받기</a>'):'')+shopSelect(open?.shops||[])+(rows.length?'<div class="offers">'+rows.map(o=>card(offerText(o)+'<a class="go" href="'+loginTarget()+'">로그인하고 쓰기</a>','offer')).join('')+'</div>':!open?card('쿠폰을 불러오는 중입니다.'):open.failed?card('쿠폰을 불러오지 못했습니다. 잠시 후 다시 열어 주세요.'):none('지금 쓸 수 있는 쿠폰이 없습니다.','<p>참여 매장이 준비되는 대로 이곳에 올라옵니다.</p>'+go))+guide();return;
     }
     const {offers,shops,purchases}=data;
     if(tab==='내역'){const live=purchases.filter(o=>waiting.includes(o.state)),past=purchases.filter(o=>!waiting.includes(o.state));main.innerHTML=pointsCard()+newsCard()+(live.map(ticket).join('')+past.map(history).join('')||card('아직 이용내역이 없습니다.'));return}
     if(tab==='쿠폰'){
       const live=purchases.filter(o=>waiting.includes(o.state)),held=live.some(o=>o.state==='held');
       const rows=offers.slice().sort((a,b)=>b.discount-a.discount).filter(o=>(!shop||o.store===shop)&&!o.used&&!o.mine&&o.taken<o.stock);
-      main.innerHTML=live.map(ticket).join('')+(rows.length||live.length?'<h2>쓸 수 있는 쿠폰</h2>':'')+shopSelect(shops)+(held&&rows.length?'<p><small>위 쿠폰을 먼저 쓰거나 취소하면 다른 쿠폰을 쓸 수 있습니다.</small></p>':'')+
+      const stampable=shop&&data.points&&data.points.enabled&&!held&&shops.some(x=>x.id===shop);
+      main.innerHTML=live.map(ticket).join('')+(stampable?stampForm(shop):'')+(rows.length||live.length?'<h2>쓸 수 있는 쿠폰</h2>':'')+shopSelect(shops)+(held&&rows.length?'<p><small>위 쿠폰을 먼저 쓰거나 취소하면 다른 쿠폰을 쓸 수 있습니다.</small></p>':'')+
         (rows.length?'<div class="offers">'+rows.map(o=>selected===o.id?card(offerText(o)+(o.locked?'<form id="redeem"><label>확인 코드<input name="code" autocomplete="off" autocapitalize="characters" maxlength="20" placeholder="ABCDE-23456" required></label><p><small>'+esc(o.payer)+'에서 받은 코드를 한 번만 입력하면 됩니다. 코드는 한 사람만 쓸 수 있습니다.</small></p><button class="primary wide">확인</button></form>':useForm(o))):card(offerText(o)+(o.locked?button('대상 확인','unlock',o.id):held?'':button('쓰기','choose',o.id,'primary')),'offer')).join('')+'</div>':live.length?card('지금 쓸 수 있는 쿠폰이 없습니다.'):none('지금 쓸 수 있는 쿠폰이 없습니다.','<p>참여 매장이 준비되는 대로 이곳에 올라옵니다.</p>'))+(live.length||selected?'':guide());return;
     }
     if(tab==='관리'){main.innerHTML=data.manager||data.funds.length?manageView():card('권한이 없습니다.');if($('share'))share();return}
@@ -777,8 +794,8 @@ const clientScript = String.raw`(function client(){
       const first=!data;data=await api('read');selected='';if(action!=='read')edit=null;
       if(first&&!data.manager&&!data.member&&data.funds.length&&tab==='쿠폰'&&!shop)tab='관리';
       const n=data.sales.filter(o=>waiting.includes(o.state)).length;if(n>seen&&quiet&&navigator.vibrate)navigator.vibrate(200);seen=n;
-      if(action==='reserve'){tab='쿠폰';scrollTo(0,0)}
-      render();msg.textContent=action==='read'?'':({reserve:'쿠폰을 잡았습니다. 직원에게 화면을 보여 주세요.',complete:'수납을 확인했습니다.',publish:'쿠폰을 발행했습니다. 계산대 QR을 확인하세요.',apply:'신청했습니다. 상인회 확인 후 쿠폰을 낼 수 있습니다.',join:'참여했습니다. 손님에게 지원 쿠폰이 보입니다.',fund:'저장했습니다. 지급시기와 증빙방식이 정해지면 시작할 수 있습니다.',fund_terms:'지급시기와 증빙방식을 확정했습니다.',fund_note:'상인회에 요청을 남겼습니다.',fund_start:'사업을 시작했습니다. 매장이 참여하면 쿠폰이 나갑니다.',news_reward:'적립금을 받았습니다. 쿠폰을 쓸 때 함께 쓸 수 있습니다.',redeem:'대상을 확인했습니다. 이제 쿠폰을 쓸 수 있습니다.',sponsor:'신청을 받았습니다. 상인회가 검토한 뒤 이 화면에 답변을 남깁니다.',sponsor_cancel:'신청을 거두고 내용을 지웠습니다.',settle:'정산서를 만들었습니다. 매장이 금액을 확인할 수 있습니다.',pay:'지급 사실을 기록했습니다.'})[action]||'처리했습니다.';
+      if(action==='reserve'||action==='stamp'){tab='쿠폰';scrollTo(0,0)}
+      render();msg.textContent=action==='read'?'':({reserve:'쿠폰을 잡았습니다. 직원에게 화면을 보여 주세요.',stamp:'적립 화면을 만들었습니다. 직원에게 화면을 보여 주고 결제하세요.',complete:'수납을 확인했습니다.',publish:'쿠폰을 발행했습니다. 계산대 QR을 확인하세요.',apply:'신청했습니다. 상인회 확인 후 쿠폰을 낼 수 있습니다.',join:'참여했습니다. 손님에게 지원 쿠폰이 보입니다.',fund:'저장했습니다. 지급시기와 증빙방식이 정해지면 시작할 수 있습니다.',fund_terms:'지급시기와 증빙방식을 확정했습니다.',fund_note:'상인회에 요청을 남겼습니다.',fund_start:'사업을 시작했습니다. 매장이 참여하면 쿠폰이 나갑니다.',news_reward:'적립금을 받았습니다. 쿠폰을 쓸 때 함께 쓸 수 있습니다.',redeem:'대상을 확인했습니다. 이제 쿠폰을 쓸 수 있습니다.',sponsor:'신청을 받았습니다. 상인회가 검토한 뒤 이 화면에 답변을 남깁니다.',sponsor_cancel:'신청을 거두고 내용을 지웠습니다.',settle:'정산서를 만들었습니다. 매장이 금액을 확인할 수 있습니다.',pay:'지급 사실을 기록했습니다.'})[action]||'처리했습니다.';
     }catch(e){if(!quiet)msg.textContent=action==='read'&&!signed?'':e.message}
     finally{busy=false}
   }
@@ -786,11 +803,12 @@ const clientScript = String.raw`(function client(){
   function burden(){const b=$('burden');if(b)b.textContent='매장 부담 최대 '+digits(Number(field('discount').value)*Number(field('stock').value))}
   function share(){const v=n=>Number(document.querySelector('#fund [name='+n+']').value),d=v('discount')-v('support');$('share').textContent=d<0?'지원금이 할인액보다 큽니다.':d?'매장 부담 '+digits(d):'매장 부담 없음'}
   function pmax(o,n){return Math.min(usable(o),Math.floor(Math.max(0,n-o.discount)*(data.points?data.points.useCap:0)/100))}
+  function snet(){const g=Number($('sgross').value)||0,pt=$('spoints')?Math.max(0,Math.floor(Number($('spoints').value)||0)):0,mx=pmax({store:shop,discount:0},g);if($('spoints'))$('spoints').max=String(mx);$('snet').textContent=!g?'':pt>mx?'적립금은 '+digits(mx)+'까지 쓸 수 있습니다.':'매장에 낼 금액 '+digits(g-pt)}
   function net(){const o=data.offers.find(x=>x.id===selected),n=Number($('gross').value),pt=$('points')?Math.max(0,Math.floor(Number($('points').value)||0)):0;
     if($('points'))$('points').max=String(pmax(o,n));
     $('net').textContent=n<o.minimum?digits(o.minimum)+' 이상부터 쓸 수 있습니다.':pt>pmax(o,n)?'적립금은 '+digits(pmax(o,n))+'까지 쓸 수 있습니다.':'결제할 금액 '+digits(n-o.discount-pt)}
   document.onchange=e=>{if(e.target.name==='kind'&&e.target.form.id==='fund'){const c=e.target.value==='cgma',o=$('officer');o.hidden=c;o.querySelector('input').required=!c}if(e.target.id==='shop'){shop=e.target.value;selected='';render()}if(e.target.id==='own'){own=e.target.value;render()}};
-  document.oninput=e=>{if(e.target.id==='shopFind'){findShop(e.target.value);return}if(e.target.id==='gross'||e.target.id==='points')net();if(e.target.closest?.('#publish'))burden();if(e.target.closest?.('#fund'))share()};
+  document.oninput=e=>{if(e.target.id==='shopFind'){findShop(e.target.value);return}if(e.target.id==='gross'||e.target.id==='points')net();if(e.target.id==='sgross'||e.target.id==='spoints')snet();if(e.target.closest?.('#publish'))burden();if(e.target.closest?.('#fund'))share()};
   document.onsubmit=e=>{
     e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
     for(const k of ['gross','minimum','discount','stock','days','support','budget','per_person','points'])if(k in f)f[k]=Number(f[k]);
@@ -805,8 +823,9 @@ const clientScript = String.raw`(function client(){
     if(e.target.id==='redeem'){run('redeem',{code:f.code});return}
     if(e.target.id==='newsReward'){run('news_reward',{code:f.code});return}
     if(e.target.id==='newsProgram'){const on=f.enabled==='1',a=Number(f.amount),p=Number(f.person),t=Number(f.budget);if(confirm('소식 등록 보상 '+(on?'켜기':'끄기')+'\n건당 '+digits(a)+' · 1인 월 '+p+'건 · 월 총액 '+digits(t)+'\n적립금이 쓰이면 상인회가 매장에 정산할 비용입니다. 저장할까요?'))run('news_program',{enabled:on,amount:a,person:p,budget:t,verified:true});return}
-    if(e.target.id==='pointsStore'){const r=Number(f.rate);if(confirm('우리 매장 부담 '+r+'%\n수납 확인한 결제액의 '+r+'%가 손님 적립금으로 기록됩니다. 저장할까요?'))run('points_store',{store:own,rate:r});return}
-    if(e.target.id==='pointsProgram'){const on=f.enabled==='1',c=Number(f.cgma_rate),d=Number(f.store_default);if(confirm('적립 '+(on?'켜기':'끄기')+'\n상인회 부담 '+c+'% · 매장 권장 '+d+'%\n상인회 부담분은 적립금이 쓰일 때 상인회가 매장에 정산할 비용입니다. 저장할까요?'))run('points_program',{enabled:on,cgma_rate:c,store_default:d,verified:true});return}
+    if(e.target.id==='pointsStore'){const r=Number(f.bp);if(confirm('우리 매장 부담 '+pct(r)+'\n수납 확인한 결제액의 '+pct(r)+'가 손님 적립금으로 기록됩니다. 저장할까요?'))run('points_store',{store:own,bp:r});return}
+    if(e.target.id==='stamp'){run('stamp',{store:shop,gross:f.gross,method:f.method,points:f.points||0});return}
+    if(e.target.id==='pointsProgram'){const on=f.enabled==='1',c=Number(f.cgma_bp),d=Number(f.store_default_bp),ec=Number(f.earn_month_cap),uc=Number(f.use_store_month_cap);if(c+d>data.points.totalBp){msg.textContent='상인회+매장 권장 비율이 '+pct(data.points.totalBp)+'를 넘습니다.';return}if(confirm('적립 '+(on?'켜기':'끄기')+'\n상인회 부담 '+pct(c)+' · 매장 권장 '+pct(d)+'\n한 손님 월 적립 상한 '+digits(ec)+' · 한 가게 월 사용 한도 '+digits(uc)+'\n상인회 부담분은 적립금이 쓰일 때 상인회가 매장에 정산할 비용입니다. 저장할까요?'))run('points_program',{enabled:on,cgma_bp:c,store_default_bp:d,earn_month_cap:ec,use_store_month_cap:uc,verified:true});return}
     if(e.target.className==='terms'){
       const list=[...e.target.querySelectorAll('[name=proof]:checked')].map(x=>x.value).concat(f.proof_etc.trim()||[]),when=f.when==='etc'?f.when_etc.trim():f.when;
       if(!when||!list.length){msg.textContent='지급시기와 증빙방식을 모두 정해 주세요.';return}
@@ -868,6 +887,11 @@ const clientScript = String.raw`(function client(){
     }
     const o=data.sales.find(x=>x.id===id),pay=o?o.gross-o.discount-(o.points||0):0;
     const prompt={approve:'정회원 자격과 계정, 점포 소유를 확인했습니까?',suspend:'이 매장의 새 쿠폰 사용을 중지할까요? 남은 거래는 매장이 계속 처리할 수 있습니다.',resume:'이 매장의 이용을 다시 시작할까요?',report:'매장 계좌로 이체하셨습니까?',release:'결제하지 않은 쿠폰만 취소하세요. 취소할까요?',stop:'새 손님에게 이 쿠폰을 그만 보여 줄까요? 이미 잡은 손님은 쓸 수 있습니다.',complete:digits(pay)+'을 실제로 받았습니까?',problem:'금액 확인이 필요한 거래로 표시할까요?',cancel:'돈을 받지 않은 것을 확인했습니까?',refund:'손님에게 실제로 환불했습니까?',agree:digits(amount)+' 정산이 맞습니까?',dispute:'상인회에 금액 확인을 요청할까요?',received:digits(Math.abs(amount))+(amount<0?' 반환을 확인했습니까?':'을 실제로 받았습니까?'),void:'이 정산서를 취소할까요? 거래는 다음 정산서에 다시 담깁니다.',unpay:'잘못 기록한 지급을 취소할까요?',fund_close:'새 손님의 사용을 끝낼까요? 이미 잡은 쿠폰과 정산은 그대로입니다.',fund_reopen:'다시 열까요?',sponsor_cancel:'신청을 거둘까요? 신청 내용과 연락처를 바로 지웁니다.',fund_start:(data.funds.find(x=>x.id===id)?.officer?'기관과 협약서에 서명을 마쳤습니까?\n':'')+'확정된 조건으로 사업을 시작할까요? 시작하면 금액을 고칠 수 없습니다.',fund_drop:'이 등록을 취소할까요?'};
+    if(act==='complete'&&o&&o.method==='카드'){
+      const ap=window.prompt(digits(pay)+' 카드 결제를 확인합니다.\n단말기 영수증의 승인번호 끝 4자리를 적어 주세요.');
+      if(ap===null)return;if(!/^\d{4}$/.test(ap.trim())){msg.textContent='승인번호 끝 4자리 숫자를 적어 주세요.';return}
+      run(act,{id,amount,net:pay,confirm:true,approval:ap.trim()});return;
+    }
     if(confirm(prompt[act]))run(act,{id,amount,net:pay,offer:id,store:id,confirm:true,verified:true});
   };
   render();if(token())run('read');else preview();

@@ -71,7 +71,7 @@ test('받은 적립금은 정회원 매장에서 쓰이고 상인회 정산 금�
   const { id: store } = await pass(shop, 'apply', { name: '청계분식' }); await pass(admin, 'approve', { store, verified: true });
   const { id: offer } = await pass(shop, 'publish', { store, title: '첫 방문', minimum: 10000, discount: 1000, stock: 5, days: 30 });
   const { id } = await pass(ann, 'reserve', { offer, gross: 10000, method: '카드', points: 2000 });
-  await pass(shop, 'complete', { id, confirm: true, net: 7000 });
+  await pass(shop, 'complete', { id, confirm: true, net: 7000, approval: '1234' });
   assert.equal((await pass(ann, 'read')).points.fromCgma, 0);
   assert.equal((await pass(admin, 'read')).points.ledger[0].cgma_used, 2000);
 });
