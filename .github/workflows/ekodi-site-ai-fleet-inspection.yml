@@ -21,6 +21,7 @@ on:
 permissions:
   contents: read
   issues: write
+  id-token: write   # signed identity for the AI 작업이력 intake; no stored secret
 
 concurrency:
   group: ekodi-site-ai-fleet-inspection
@@ -35,7 +36,7 @@ jobs:
       matrix:
         site: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.site != 'all' && format('["{0}"]', inputs.site) || '["ekodimission","ekodibiz","ekodicafe","ekoditrade","ekodilab","gongbang"]') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     environment: production
     env:
       SITE: ${{ matrix.site }}
@@ -65,22 +66,37 @@ jobs:
           mkdir -p artifacts
           failed=0
           for device in desktop mobile-portrait; do
-            node scripts/site-ai-fleet-inspection.mjs task "$SITE" "$device" "fleet-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$SITE-$device" "artifacts/task-$device.json"
-            if [ "$(jq -r .authenticated "artifacts/task-$device.json")" = true ]; then
-              hash="$(SUPABASE_MGMT_TOKEN="${TOKEN_A:-${TOKEN_B:-${TOKEN_C:-${TOKEN_D:-}}}}" node scripts/site-ai-self-repair.mjs mint | grep -Eo '[a-fA-F0-9]{20,128}$' | tail -1)"
-              echo "::add-mask::$hash"
-            else
-              hash=''
-            fi
-            # The browser process gets only the one-time login, never the management credentials.
-            if ! env -u TOKEN_A -u TOKEN_B -u TOKEN_C -u TOKEN_D EKODI_BROWSER_AUTH_HANDOFF_HASH="$hash" \
-              EKODI_BROWSER_TASK_FILE="artifacts/task-$device.json" EKODI_BROWSER_ARTIFACT_DIR="artifacts/$device" \
-              node scripts/ekodi-background-browser-worker.mjs; then failed=1; continue; fi
-            result="$(find "artifacts/$device" -name result.json -print -quit)"
-            jq -e '.ok == true and .canonicalOrigin == "https://ekodi.kr" and (.screenshots|length) == 0' "$result" >/dev/null
-            ! grep -Eq '[0-9a-f]{40,}|010-?[0-9]{3,4}-?[0-9]{4}' "$result"
-            node scripts/site-ai-inspection-report.mjs "$result" "$SITE" "$device" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > "artifacts/findings-$device.json"
-            jq -c '{site,device,audits,findings:(.findings|length),kinds:[.findings[]|{kind,where}]}' "artifacts/findings-$device.json"
+            receipts=()
+            for scope in admin public; do
+              task="artifacts/task-$device-$scope.json"
+              ok=0
+              # One calm retry: the traffic governor may rest scripted visits for a moment when the site is busy.
+              for attempt in 1 2; do
+                rm -f "$task"
+                node scripts/site-ai-fleet-inspection.mjs task "$SITE" "$device" "fleet-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$SITE-$device-$scope-$attempt" "$task" "$scope"
+                if [ ! -s "$task" ]; then ok=1; break; fi
+                hash=''
+                if [ "$scope" = admin ]; then
+                  hash="$(SUPABASE_MGMT_TOKEN="${TOKEN_A:-${TOKEN_B:-${TOKEN_C:-${TOKEN_D:-}}}}" node scripts/site-ai-self-repair.mjs mint | grep -Eo '[a-fA-F0-9]{20,128}$' | tail -1)"
+                  echo "::add-mask::$hash"
+                fi
+                # The browser process gets only the one-time login, never the management credentials.
+                if env -u TOKEN_A -u TOKEN_B -u TOKEN_C -u TOKEN_D EKODI_BROWSER_AUTH_HANDOFF_HASH="$hash" \
+                  EKODI_BROWSER_TASK_FILE="$task" EKODI_BROWSER_ARTIFACT_DIR="artifacts/$device/$scope-$attempt" \
+                  node scripts/ekodi-background-browser-worker.mjs; then
+                  result="$(find "artifacts/$device/$scope-$attempt" -name result.json -print -quit)"
+                  jq -e '.ok == true and .canonicalOrigin == "https://ekodi.kr" and (.screenshots|length) == 0' "$result" >/dev/null
+                  ! grep -Eq '[0-9a-f]{40,}|010-?[0-9]{3,4}-?[0-9]{4}' "$result"
+                  receipts+=("$result"); ok=1; break
+                fi
+                [ "$attempt" = 2 ] || sleep 45
+              done
+              [ "$ok" = 1 ] || failed=1
+            done
+            [ "${#receipts[@]}" -gt 0 ] || continue
+            node scripts/site-ai-fleet-inspection.mjs merge "artifacts/result-$device.json" "${receipts[@]}"
+            node scripts/site-ai-inspection-report.mjs "artifacts/result-$device.json" "$SITE" "$device" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > "artifacts/findings-$device.json"
+            jq -c '{site,device,audits,findings:(.findings|length),kinds:[.findings[]|{kind,where,marker}]}' "artifacts/findings-$device.json"
           done
           test "$failed" = 0
       - name: Revoke read-only role
@@ -89,6 +105,10 @@ jobs:
           set -euo pipefail
           export SUPABASE_MGMT_TOKEN="${TOKEN_A:-${TOKEN_B:-${TOKEN_C:-${TOKEN_D:-}}}}"
           node scripts/site-ai-fleet-inspection.mjs revoke
+      - name: Record in the site AI work history
+        if: always()
+        continue-on-error: true
+        run: node scripts/site-ai-inspection-submit.mjs artifacts/findings-desktop.json artifacts/findings-mobile-portrait.json
       - name: File, update or close the site AI repair task
         if: always()
         env:

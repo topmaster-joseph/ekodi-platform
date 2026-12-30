@@ -1,4 +1,5 @@
 ﻿import { handleSiteAdminLayout } from './site-admin-layout.js';
+import { withAiHistoryMenu } from './site-ai-history-page.js';
 import { ensureSiteAiGovernanceSchema, recordSiteAiActivity } from './site-ai-change-governance.js';
 import { siteChromeDefaults } from './config/site-chrome-defaults.js';
 import { tenantAdminCan, TENANT_ADMIN_CAPABILITIES } from './tenant-admin-policy.js';
@@ -229,6 +230,17 @@ export async function canManageSiteSubject(env,who,subjectKey){
 }
 
 
+// SITE-AI-WORK-HISTORY-001: 「사이트관리」 탭이 보이는 계정(site-chrome access 의 canManage)과 같은 판정.
+export async function canOpenSiteManagement(env,who,subjectKey){
+  const key=canonicalSiteSubject(subjectKey);
+  if(!key||!who?.token)return false;
+  if(await isPlatformAdminIdentity(who))return true;
+  const tenant=await tenantForSubject(env,key);
+  if(tenant)return tenant.status==='active'&&await canManage(env,who,tenant);
+  if(STORE_ONLY_SITES.includes(key))return canManageStoreViaSupabase(who,{slug:key});
+  return Object.hasOwn(SERVICE_SITE_ADMIN_PATHS,key)&&await canManageViaContexts(who,{slug:key});
+}
+
 // SITE-MYPAGE-TABS-001: 마이페이지 탭(?view=my 요청)에만 붙는 정보 — 등급, 사이트관리 탭 메뉴, 전체관리 탭 메뉴.
 // 헤더 확인(view 없음)은 지금처럼 가볍게 두고, 역할 조회는 마이페이지를 열 때만 한다. 화면 표시용이며 권한은 목적지가 다시 확인한다.
 // SITE-MYPAGE-PERSONAL-001: enabled(허브·모듈 사이트는 false), participation(참여 모듈 사이트: 첫 화면에 내 참여 기록),
@@ -277,6 +289,8 @@ async function siteAccessWithModules(env, body, who = {}) {
   }
   // SITE-ADMIN-HUB-SPLIT-001: 권한을 모두 거른 뒤 마지막에 화면 배치(1차 기능 · 2차 세부)만 나눈다.
   body.adminHub = withGrowthMenu(layoutSiteAdminHub(body.adminHub, body.subjectKey), body.subjectKey);
+  // SITE-AI-WORK-HISTORY-001: 모든 사이트 「사이트관리」 마지막에 「AI 작업이력」(사이트 관리자·최고관리자만).
+  if (body.canManage) body.adminHub = withAiHistoryMenu(body.adminHub, body.subjectKey);
   if (body.myPage && await canEditPraise(who, praiseService(body.subjectKey))) body.adminHub = withPraiseMenu(body.adminHub, body.subjectKey);
   return siteAccessResponse(body);
 }
@@ -332,7 +346,7 @@ export function siteAdminCatalog({tenants=[],minutesSites=new Set()}={}){
     const hubPath=siteAdminHubPath(subjectKey);
     // SITE-ADMIN-SAME-DESIGN-001: 사이트관리 탭과 같은 배치(1차 기능 · 2차 세부)로 돌려준다.
     const withModules=minutesSites.has(minutesSite(subjectKey))?withMinutesMenu(projection.adminHub,subjectKey):projection.adminHub;
-    const hub=withGrowthMenu(layoutSiteAdminHub(withLiveMenu(withModules,subjectKey),subjectKey),subjectKey);
+    const hub=withAiHistoryMenu(withGrowthMenu(layoutSiteAdminHub(withLiveMenu(withModules,subjectKey),subjectKey),subjectKey),subjectKey);
     const groups=Array.isArray(hub?.groups)?hub.groups:[];
     sites.push({subject:subjectKey,label:projection.myPage.label||label||`/${subjectKey}`,myUrl,adminRoot,hasMyPage:projection.myPage.enabled===true,
       siteEntry:siteManagementEntry(myUrl,hubPath||adminRoot),kind:tenant?'workspace':STORE_ONLY_SITES.includes(subjectKey)?'store':'service',groups,aliases:hub?.aliases||{}});

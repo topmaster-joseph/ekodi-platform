@@ -220,6 +220,10 @@ export const SITE_AI_ACTIVITY_EVENTS = Object.freeze({
   layout_rolled_back: '관리자 화면 수리 되돌림',
   user_feedback: '이용자 불편 신고 접수',
   feedback_repair_task: '불편 신고 수리 작업 등록',
+  self_inspected: '자율점검',
+  inspection_resolved: '재점검 해결 확인',
+  self_repair_task: '사이트 AI 자율개선 시작',
+  central_requested: '중앙 AI 협업 요청',
 });
 
 /** 추가 전용 기록. 기록 실패가 사이트 작업을 막지 않는다. */
@@ -264,7 +268,7 @@ export const TASK_STATE_KO = Object.freeze({
 });
 const OPEN_TASK_STATES = new Set(['human_gate', 'queued', 'retry', 'running', 'executor_ready', 'core_only']);
 
-async function taskStates(db, ids = []) {
+export async function readTaskStates(db, ids = []) {
   const unique = [...new Set(ids.filter(Boolean))].slice(0, 100);
   if (!unique.length) return new Map();
   try {
@@ -288,7 +292,7 @@ export async function readSiteAiOperationsJournal(db, { siteKey = '', limit = 60
     ? await db.prepare('SELECT * FROM site_ai_change_requests WHERE site_key=? AND created_at>=? ORDER BY created_at DESC, rowid DESC LIMIT 50').bind(key, since).all()
     : await db.prepare('SELECT * FROM site_ai_change_requests WHERE created_at>=? ORDER BY created_at DESC, rowid DESC LIMIT 100').bind(since).all();
   const requestRows = requests.results || [];
-  const states = await taskStates(db, requestRows.map(row => row.task_id));
+  const states = await readTaskStates(db, requestRows.map(row => row.task_id));
   const changeRequests = requestRows.map(row => {
     const task = row.task_id ? states.get(row.task_id) : null;
     const taskState = task?.state || null;
