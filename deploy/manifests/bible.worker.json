@@ -9,6 +9,7 @@
       {"url":"https://ekodi.kr/bible/api/bible/plans/mccheyne/data","statuses":[200],"expect":["ekodi.reading-plan.v1","Apache-2.0"],"rollbackVerify":false},
       {"url":"https://ekodi.kr/bible/plan","statuses":[200],"redirect":"follow","headerExpect":["x-ekodi-bible-plan: EKODI-BIBLE-READING-PLAN-001"],"expect":["맥체인 성경읽기표","다른 장소, 같은 말씀, 하나의 공동체","개역한글판(1961)"],"rollbackVerify":false},
       {"url":"https://ekodi.kr/bible/api/bible/plans/whole-bible/data","statuses":[200],"expect":["ekodi.pace-plan.v1","whole-6m"],"rollbackVerify":false},
+      {"url":"https://ekodi.kr/bible/talk-starters.js","statuses":[200],"expect":["talkStarters"],"rollbackVerify":false},
       {"url":"https://ekodi.kr/bible/plan-audio.js","statuses":[200],"expect":["createBiblePlayer"],"rollbackVerify":false},
       {"url":"https://ekodi.kr/bible/reading-talk.js","statuses":[200],"expect":["anchorFrom"],"rollbackVerify":false},
       {"url":"https://ekodi.kr/bible/plan.js","statuses":[200],"expect":["/plans/mccheyne/data"],"rollbackVerify":false},
