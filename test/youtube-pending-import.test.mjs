@@ -103,3 +103,19 @@ test('chunked upload sends every byte once, retries a source hiccup, and opens n
   for (const s of [rangeServer(), rangeServer({ flaky:true }), rangeServer({ size:8 }), rangeServer({ size:3 })]) { assert.deepEqual({ ...(await go(s)), bytes:0 }, { id:'vid', bytes:0, privacyStatus:'unlisted' }); assert.deepEqual(s.got, [...s.data]); }
   for (const [s, code] of [[rangeServer({ noRange:true }), 'SOURCE_RANGE_UNSUPPORTED'], [rangeServer({ type:'text/html' }), 'SOURCE_NOT_VIDEO']]) { await assert.rejects(go(s), { code }); assert.equal(s.starts(), 0); }
 });
+test('the daily upload limit is waited out instead of giving up', async () => {
+  const run = async (errors, ageMs) => {
+    const history = errors.map((error, i) => ({ action:'youtube_import_failed', detail:JSON.stringify({ key:shorts[0].key, error }), created_at:new Date(Date.now() - ageMs - i * 1000).toISOString() }));
+    const DB = { prepare: sql => ({ bind: () => ({ all: async () => ({ results: sql.includes('marketing_publication_audit') ? history : [] }), first: async () => null, run: async () => ({}) }) }) };
+    return (await runPendingYoutubeImports({ DB, MARKETING_GROWTH:{ uploadPendingYoutubeChunked: async () => ({ status:'uploaded', videoId:'v' }) } }, shorts.slice(0,1)))[0].status;
+  };
+  const limit = 'YOUTUBE_UPLOAD_START_400_uploadLimitExceeded', H = 3600000;
+  assert.equal(await run([limit], H), 'waiting_upload_limit'); assert.equal(await run(['YOUTUBE_UPLOAD_START_400'], H), 'waiting_upload_limit');
+  assert.equal(await run(Array(7).fill(limit), 4 * H), 'uploaded'); assert.equal(await run(Array(10).fill(limit), 4 * H), 'gave_up');
+  assert.equal(await run(Array(6).fill('SOURCE_HTTP_404'), 4 * H), 'gave_up'); assert.equal(await run(['SOURCE_HTTP_404'], H), 'uploaded');
+});
+test('a refused upload keeps the provider reason', async () => {
+  const { uploadYoutubeFromRangeSource } = await import('../channel-publish-hardening.js'); const s = rangeServer();
+  const fetchImpl = async (u, i) => String(u).includes('uploadType=resumable') ? Response.json({ error:{ errors:[{ reason:'uploadLimitExceeded' }] } }, { status:400 }) : s.fetchImpl(u, i);
+  await assert.rejects(uploadYoutubeFromRangeSource({ accessToken:'t', sourceUrl:'https://src', metadata:{}, fetchImpl, chunkBytes:4 }), { code:'YOUTUBE_UPLOAD_START_400_uploadLimitExceeded' });
+});
