@@ -120,3 +120,10 @@ test('shared-site release verifies Tapo admin assets before production completio
   assert.ok(tapoJs.headerExpect?.includes('cache-control: no-store'));
   assert.ok(tapoCss.headerExpect?.includes('cache-control: no-store'));
 });
+
+test('Mall production verifier allows supplier handoff only as committed and with a live per-order cap', () => {
+  assert.match(workflow, /for \(const key of \['payoutExecutionEnabled', 'refundExecutionEnabled'\]\)/);
+  assert.match(workflow, /does not match committed \$\{flag\}/);
+  assert.match(workflow, /health\.domeggookMaxOrderKrw !== cap/);
+  assert.match(workflow, /without an auto-order cutoff/);
+});

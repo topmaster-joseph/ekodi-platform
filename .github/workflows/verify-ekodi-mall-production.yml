@@ -153,7 +153,18 @@ jobs:
             if (health.inventorySchemaReady !== true) throw new Error('payments enabled but inventory schema is not ready');
             if (health.paymentWebhookPath !== '/api/public/payments/webhook') throw new Error('payments enabled but Toss webhook path is not served');
           }
-          for (const key of ['payoutExecutionEnabled', 'buyerPiiReleaseEnabled', 'supplierForwardEnabled', 'refundExecutionEnabled']) {
+          // EKODI-MALL-SUPPLY-IDEMPOTENCY-001 (2026-12-30 owner-approved): supplier handoff may be on only as committed,
+          // and only together with a live per-order cap and an auto-order cutoff. Payout/refund gates stay closed.
+          for (const [key, flag] of [['buyerPiiReleaseEnabled', 'BUYER_PII_RELEASE_ENABLED'], ['supplierForwardEnabled', 'SUPPLIER_FORWARD_ENABLED']]) {
+            const expected = new RegExp(`^${flag} = "true"$`, 'm').test(wrangler);
+            if (health[key] !== expected) throw new Error(`${key}=${health[key]} does not match committed ${flag}=${expected}`);
+          }
+          if (health.buyerPiiReleaseEnabled || health.supplierForwardEnabled) {
+            const cap = Number((wrangler.match(/^DOMEGGOOK_MAX_ORDER_KRW = "(\d{1,6})"$/m) || [])[1] || 0);
+            if (!(cap > 0 && cap <= 300000) || health.domeggookMaxOrderKrw !== cap) throw new Error('supplier handoff enabled without a matching live per-order cap');
+            if (!health.domeggookAutoOrderSince) throw new Error('supplier handoff enabled without an auto-order cutoff');
+          }
+          for (const key of ['payoutExecutionEnabled', 'refundExecutionEnabled']) {
             if (health[key] !== false) throw new Error(`high-impact transaction gate unexpectedly enabled: ${key}`);
           }
           console.log(`mallApiVersion=${health.version}`);

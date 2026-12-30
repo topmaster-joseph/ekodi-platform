@@ -15,6 +15,8 @@
   // 원문 오류 코드 옆에 쉬운 설명을 붙인다. 원문은 그대로 보여준다.
   const HELP = [[/^EMONEY_SHORT: manual retry/, '재발주 대기 중입니다. 10분 안에 자동으로 실행됩니다.'], [/^EMONEY_SHORT/, '도매꾹 이머니를 충전한 뒤 「발주 다시 시도」를 눌러 주세요.'],
     [/^AUTH_MEMBER_ERROR/, '도매꾹이 주문을 거절했습니다. 발주되지 않았고 이머니도 빠지지 않았습니다. 도매매는 사업자 회원만 주문할 수 있습니다.'], [/^ITEM_ST/, '공급처에서 판매할 수 없는 상태입니다. 고객 환불이 필요합니다.']];
+  const EVENTS = { 'order.supply.attempt': '발주 시도', 'order.supply.placed': '발주 성공', 'order.supply.failed': '발주 실패', 'order.supply.unknown': '결과 불명·잠금', 'order.supply.retry_requested': '재발주 요청', 'order.buyer.viewed': '받는 분 열람' };
+  const eventText = (e) => `${when(e.at)} · ${EVENTS[e.action] || e.action}${e.meta?.supplierOrderNo ? ` · 도매꾹 주문 ${e.meta.supplierOrderNo}` : ''}${e.meta?.code ? ` · ${e.meta.code}` : ''} · ${String(e.actor || '').startsWith('system:') ? '자동' : e.actor}`;
   let session = null;
   const setStatus = (m, bad = false) => { ui.status.textContent = m; ui.status.dataset.state = bad ? 'error' : 'ok'; };
   async function api(path, options = {}) {
@@ -57,6 +59,7 @@
       const btns = el('div', 'oo-btns');
       if (o.buyer) { const b = el('button', 'smallbtn', '받는 분 보기'); b.type = 'button'; b.addEventListener('click', async () => { try { const r = await api(`/api/internal/operations/orders/${encodeURIComponent(o.id)}/buyer`); const x = r.buyer; const info = el('div', 'oo-buyer', `${x.name} · ${x.phone}${x.email ? ` · ${x.email}` : ''}\n(${x.postcode}) ${x.address1} ${x.address2 || ''}${x.memo ? `\n배송메모: ${x.memo}` : ''}`); b.replaceWith(info); } catch (e) { setStatus(e.message, true); } }); btns.append(b); }
       if (o.supply?.status === 'failed') { const r = el('button', 'smallbtn', '발주 다시 시도'); r.type = 'button'; r.addEventListener('click', async () => { if (!window.confirm(`도매꾹에 실제로 발주합니다.${o.supply.expectedCost ? ` 이머니 약 ${won(o.supply.expectedCost)}이 빠집니다.` : ' 이머니가 빠집니다.'}\n도매꾹에서 이미 직접 주문한 건이라면 취소를 눌러 주세요.`)) return; try { const res = await api(`/api/internal/operations/orders/${encodeURIComponent(o.id)}/retry-supply`, { method: 'POST' }); setStatus(res.message); r.disabled = true; } catch (e) { setStatus(e.message, true); } }); btns.append(r); }
+      if (o.product?.supplier) { const h = el('button', 'smallbtn', '발주 기록'); h.type = 'button'; h.addEventListener('click', async () => { try { const x = await api(`/api/internal/operations/orders/${encodeURIComponent(o.id)}/history`); h.replaceWith(el('div', 'oo-buyer', x.events.length ? x.events.map(eventText).join('\n') : '아직 기록이 없습니다(기록은 2026-12-30부터 남습니다).')); } catch (e) { setStatus(e.message, true); } }); btns.append(h); }
       if (o.product?.shareCode) { const a = el('a', 'smallbtn', '상품 보기'); a.href = `/ekodimall/p/${o.product.shareCode}`; a.target = '_blank'; a.rel = 'noopener'; btns.append(a); }
       card.append(btns);
       return card;

@@ -16,7 +16,7 @@ import { handleDomemaeRequest, domemaeConnectorReady } from './domemae.js';
 import { probeDomeggookKey, syncSupplyProducts, backfillSupplyImages } from './domeggook-import.js';
 import { probeOwnerclan } from './ownerclan.js';
 import { submitProductIndexNow } from './seo-indexnow.js';
-import { placeSupplierOrders, trackSupplierOrders, autoOrderEnabled, probeDomeggookLogin } from './domeggook-order.js';
+import { placeSupplierOrders, trackSupplierOrders, autoOrderEnabled, autoOrderSince, maxAutoOrderKrw, probeDomeggookLogin } from './domeggook-order.js';
 import { handleAnalyticsRequest } from './analytics.js';
 import { handleStorefrontRequest } from './storefront.js';
 import { commerceEventSchemaReady } from './commerce-events.js';
@@ -236,7 +236,7 @@ export default {
         commerceEventSchemaReady:commerceEventsReady, commerceOsVersion:1,
         inventorySchemaReady:inventoryReady, paymentWebhookPath:'/api/public/payments/webhook', paymentReconciliation:'cron-10m',
         amazonConnector:amazon, amazonCostSchemaReady:amazonCostReady, amazonConnectionSchemaReady:amazonConnectionReady, amazonReadSyncSchemaReady:amazonReadSyncReady,
-        domemaeLookupEnabled:String(env.DOMEMAE_LOOKUP_ENABLED || '').toLowerCase() === 'true', domemaeOrderEnabled:false, domeggookKeyConfigured:Boolean(env.DOMEMAE_API_KEY), domeggookAutoOrderReady:autoOrderEnabled(env),
+        domemaeLookupEnabled:String(env.DOMEMAE_LOOKUP_ENABLED || '').toLowerCase() === 'true', domemaeOrderEnabled:false, domeggookKeyConfigured:Boolean(env.DOMEMAE_API_KEY), domeggookAutoOrderReady:autoOrderEnabled(env), domeggookMaxOrderKrw:maxAutoOrderKrw(env), domeggookAutoOrderSince:autoOrderSince(env) || null,
         attributionWindowDays:ATTRIBUTION_WINDOW_DAYS,
         operationsReviewConfigured:Boolean(env.MALL_OPERATIONS_TOKEN || env.MALL_OPERATIONS_EMAILS), operationsEmailAllowlistConfigured:Boolean(env.MALL_OPERATIONS_EMAILS),
         transactionRehearsalEnabled:transactionRehearsalEnabled(env),
