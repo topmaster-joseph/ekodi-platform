@@ -20,6 +20,7 @@ function d1() {
   sqlite.exec(MIGRATION_ARCHIVE);
   sqlite.exec(MIGRATION_SOURCE_URL);
   sqlite.exec(MIGRATION_REVIEW);
+  sqlite.exec(fs.readFileSync(new URL('../migrations/202612302300_cgma_edoc_signer_accounts.sql', import.meta.url), 'utf8'));
   const statement = (sql, params = []) => ({
     bind(...values) { return statement(sql, values); },
     async first() { return sqlite.prepare(sql).get(...params) || null; },
@@ -53,6 +54,8 @@ function setup({ scope = 'tenant', fetch: fetchImpl } = {}) {
   let now = T0;
   const options = {
     now: () => now,
+    // 실제로는 중앙 인증이 로그인 토큰을 확인한다. 시험에서는 'Bearer login:<이메일>'을 그 계정으로 본다.
+    resolveSigner: async request => { const m = (request.headers.get('authorization') || '').match(/^Bearer login:(.+)$/); return m ? { email: m[1] } : null; },
     fetch: fetchImpl || (async () => { throw new Error('network disabled in tests'); }),
     resolveAuthority: async request => {
       const auth = request.headers.get('authorization');
@@ -78,13 +81,14 @@ const tokenOf = link => link.split('#')[1];
 const signBody = (sha, name, extra = {}) => ({ agree: true, signed_name: name, signature: sig(), content_sha256: sha, ...extra });
 
 const people = [['총무', '김총무'], ['사무국장', '이국장'], ['홍보팀장', '박홍보'], ['상인회장', '최회장']];
+const MAIL = ['chong@gmail.com', 'guk@gmail.com', 'hong@gmail.com', 'boss@gmail.com, boss@ekodi.kr'];
 const BODY = '새 사업 운영 기준', ITEMS = ['제1호 운영 기준을 승인한다.', '제2호 비용 기준을 승인한다.'];
-const reviewDraft = (extra = {}) => ({ title: '새 사업 의결안', category: '결의서', content_kind: 'text', body_text: BODY, mode: 'review', items: ITEMS, signers: people.map(([role_title, signer_name]) => ({ role_title, signer_name })), ...extra });
+const reviewDraft = (extra = {}) => ({ title: '새 사업 의결안', category: '결의서', content_kind: 'text', body_text: BODY, mode: 'review', items: ITEMS, signers: people.map(([role_title, signer_name], i) => ({ role_title, signer_name, email: MAIL[i] })), ...extra });
 async function started(ctx) {
   const { id } = await (await ctx.call('', { method: 'POST', body: reviewDraft() })).json();
   const { links } = await (await ctx.call(`/${id}/start`, { method: 'POST', body: '{}' })).json();
   const sha = await sha256Hex(BODY), token = i => tokenOf(links[i].link);
-  const send = (i, answers, opinion = '', extra = {}) => ctx.call('/sign', { method: 'POST', admin: false, token: token(i), body: signBody(sha, people[i][1], { answers, opinion, ...extra }) });
+  const send = (i, answers, opinion = '', extra = {}, login = MAIL[i].split(',')[0]) => ctx.call('/sign', { method: 'POST', admin: false, token: token(i), headers: login ? { authorization: `Bearer login:${login}` } : {}, body: signBody(sha, people[i][1], { answers, opinion, ...extra }) });
   const see = async i => (await ctx.call('/sign', { admin: false, token: token(i) })).json();
   return { id, send, see, admin: async () => (await ctx.call(`/${id}`)).json() };
 }
@@ -137,10 +141,31 @@ test('취소한 검토는 받지도 공개하지도 않는다', async () => {
   assert.notEqual((await doc.send(1, ['yes', 'yes'])).status, 200);
 });
 test('채워진 링크를 읽고, 망가진 링크는 무시하며, 요청 문구에 순서를 적지 않는다', async () => {
-  const value = { title: '의결안', category: '결의서', body: '본문', items: ITEMS, signers: people };
+  const value = { title: '의결안', category: '결의서', body: '본문', items: ITEMS, signers: people.map((p, i) => [...p, MAIL[i]]) };
   const got = await prefillFromHash('#edoc=' + deflateRawSync(JSON.stringify(value)).toString('base64url'));
-  assert.equal(got.title, '의결안'); assert.deepEqual(got.items, ITEMS); assert.deepEqual(got.signers, people);
+  assert.equal(got.title, '의결안'); assert.deepEqual(got.items, ITEMS); assert.deepEqual(got.signers, value.signers);
   for (const bad of ['', '#edoc=', '#edoc=%%%', '#edoc=AAAA', '#ekodi_token=x']) assert.equal(await prefillFromHash(bad), null);
   const text = signRequestText({ mode: 'review', doc_no: 'CGMA-1', title: '의결안' }, [{ role_title: '총무', signer_name: '김총무', status: 'active', link: 'https://x' }]);
   assert.match(text, /순서는 없습니다/); assert.doesNotMatch(text, /왼쪽부터/);
+});
+test('링크가 있어도 지정한 계정으로 로그인한 본인만 의결할 수 있다', async () => {
+  const ctx = setup(), doc = await started(ctx);
+  const none = await doc.send(0, ['yes', 'yes'], '', {}, ''); assert.equal(none.status, 401); assert.equal((await none.json()).code, 'SIGNER_LOGIN_REQUIRED');
+  // 링크를 모두 볼 수 있는 회장도 다른 임원 대신 의결할 수 없다.
+  const other = await doc.send(0, ['yes', 'yes'], '', {}, 'boss@gmail.com'); assert.equal(other.status, 403); assert.doesNotMatch(await other.text(), /chong@gmail/);
+  assert.equal((await doc.send(0, ['yes', 'yes'], '', {}, 'CHONG@gmail.com')).status, 200);
+  assert.equal((await doc.send(3, ['yes', 'yes'], '', {}, 'boss@ekodi.kr')).status, 200, '두 번째 계정');
+  const view = await doc.see(1); assert.equal(view.me.account, 'gu***@gmail.com'); assert.doesNotMatch(JSON.stringify(view), /chong@|boss@|guk@/);
+  const detail = await doc.admin(); assert.equal(detail.signers[1].email, 'guk@gmail.com'); assert.equal(detail.events.at(-1).detail.verified_account, 'bo***@ekodi.kr');
+  assert.throws(() => ctx.env.DB.sqlite.exec("DELETE FROM cgma_edoc_signer_accounts"), /locked/);
+  assert.throws(() => ctx.env.DB.sqlite.exec(`INSERT INTO cgma_edoc_signer_accounts VALUES('${doc.id}',9,'x@x.kr')`), /before the request starts/);
+});
+test('이메일이 비었거나 겹치면 시작할 수 없고, 초안에서 채우면 시작된다', async () => {
+  const ctx = setup(), signers = reviewDraft().signers, empty = signers.map((s, i) => i === 2 ? { ...s, email: '' } : s);
+  assert.equal((await ctx.call('', { method: 'POST', body: reviewDraft({ signers: signers.map(s => ({ ...s, email: 'nope' })) }) })).status, 400);
+  const { id } = await (await ctx.call('', { method: 'POST', body: reviewDraft({ signers: empty }) })).json();
+  const start = () => ctx.call(`/${id}/start`, { method: 'POST', body: '{}' }), put = list => ctx.call(`/${id}/signers`, { method: 'PUT', body: { signers: list } });
+  const no = await start(); assert.equal(no.status, 409); assert.match((await no.json()).error, /홍보팀장 박홍보/);
+  await put(signers.map(s => ({ ...s, email: 'same@gmail.com' }))); assert.match((await (await start()).json()).error, /두 사람/);
+  assert.equal((await put(signers)).status, 200); assert.equal((await start()).status, 200);
 });
