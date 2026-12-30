@@ -6,7 +6,7 @@ import {runInNewContext} from 'node:vm';
 const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
 const HEADER_ENTRY='async function siteChrome(){';
 const FOOTER_ENTRY='async function loadSiteConfig(){';
-const NON_TENANT="const NON_TENANT_SITE_CHROME_SUBJECTS=new Set(['edu','education','bbqcg','ai','modu-ai','cabinet','pillars','stats','trend','photos','admission']);";
+const NON_TENANT="const NON_TENANT_SITE_CHROME_SUBJECTS=new Set(['edu','education','bbqcg','ai','modu-ai','cabinet','pillars','stats','trend','photos','admission','constitution']);";
 
 function extract(source,start,next){
   const first=source.indexOf(start);
@@ -46,7 +46,7 @@ test('Education and independent BBQ canonical sites never request missing tenant
     const header=path.endsWith('header.js');
     // 2026-12-05: /ai (AI Commons), /modu-ai, /cabinet, /pillars are EKODI root surfaces, not tenants (404 SITE_NOT_FOUND seen in production proof).
     // 2026-12-05: /stats and /trend are EKODI root surfaces too (site-chrome 404 seen by the EKODI browser on /trend).
-    for(const subject of ['edu','education','bbqcg','ai','modu-ai','cabinet','pillars','stats','trend','photos','admission']){
+    for(const subject of ['edu','education','bbqcg','ai','modu-ai','cabinet','pillars','stats','trend','photos','admission','constitution']){
       const {result,captured}=await simulate(path,
         header?HEADER_ENTRY:FOOTER_ENTRY,
         header?'function mode(){':'async function loadBaseConfig()',subject);

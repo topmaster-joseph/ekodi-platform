@@ -16,6 +16,7 @@ import { isCabinetCouncilPath, routeCabinetCouncil } from './cabinet-council-rou
 import { isEkodiPolicyPath, routeEkodiPolicy } from './ekodi-policy-route.js';
 import { isModuAiStatusPath, routeModuAiStatus } from './modu-ai-status-route.js';
 import { isPillarsPath, routePillars } from './pillars-route.js';
+import { isConstitutionPath, routeConstitution } from './constitution-route.js';
 import { isCheckinPath, routeCheckin } from './checkin-route.js';
 import { isStoreClockPath, routeStoreClock } from './store-clock-route.js';
 import { isStoreTableOrdersPath, routeStoreTableOrders } from './store-table-orders-route.js';
@@ -640,6 +641,8 @@ async function routePlatform(request,env,ctx){
     if(host===PUBLIC_HOST&&isStoreTableOrdersPath(url.pathname))return routeStoreTableOrders(request);
     // BBQ 전용 마케팅 화면은 마이페이지 사이트관리 탭 하나다(전에는 이 주소가 다른 매장의 공통 페이지를 열었다).
     if(host===PUBLIC_HOST&&/^\/bbqcg\/marketing\/?$/i.test(url.pathname)&&['GET','HEAD'].includes(request.method))return new Response(null,{status:302,headers:{location:'https://ekodi.kr/bbqcg/?view=my&tab=site&admin=marketing','cache-control':'no-store','x-content-type-options':'nosniff'}});
+    // 에코디헌법(공개·읽기 전용): 쉬운 헌법, 헌법AI 안내, 사이트별 적용 현황. 공통 헤더·푸터(방문통계 포함)를 입힌다.
+    if(host===PUBLIC_HOST&&isConstitutionPath(url.pathname)){const constitution=await routeConstitution(request,env);return injectEkodiShell(constitution,'ekodi','public');}
     if(host===PUBLIC_HOST&&isPillarsPath(url.pathname)){const pillars=await routePillars(request);return injectEkodiShell(pillars,'ekodi','public');}
     // EKODI-CHURCHES-007: private church previews bypass the shared shell so no shared markup, script or metadata is added.
     if(host===PUBLIC_HOST&&CHURCH_PREVIEW_HERO_PATH.test(url.pathname)&&['GET','HEAD'].includes(request.method)){if(!env?.SPACE?.fetch)return workspaceServiceUnavailable();return env.SPACE.fetch(request);}
