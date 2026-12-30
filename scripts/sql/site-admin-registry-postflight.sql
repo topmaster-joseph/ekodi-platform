@@ -17,5 +17,9 @@ select jsonb_build_object(
                         and r.role::text='tenant_admin' and r.status in ('active','pre_registered'))),
   'default_admin_trigger', exists (select 1 from pg_trigger where tgname='tenants_default_site_admins' and tgrelid='public.tenants'::regclass),
   'default_admin_helpers_not_public', not has_function_privilege('authenticated','public.ekodi_default_site_admin_emails()','execute')
-     and not has_function_privilege('authenticated','public.ekodi_register_default_site_admins()','execute')
+     and not has_function_privilege('authenticated','public.ekodi_register_default_site_admins()','execute'),
+  -- SITE-AI-FLEET-INSPECTION-001: the read-only role exists and can never become a tenant member.
+  'site_ai_auditor_role', exists (select 1 from pg_enum e join pg_type t on t.oid=e.enumtypid where t.typname='app_role' and e.enumlabel='site_ai_auditor'),
+  'site_ai_auditor_never_member', exists (select 1 from pg_trigger where tgname='tenant_members_no_site_ai_auditor' and tgrelid='public.tenant_members'::regclass)
+     and not exists (select 1 from public.tenant_members where role::text='site_ai_auditor')
 ) as result;

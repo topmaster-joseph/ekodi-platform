@@ -630,6 +630,7 @@ const tenantSiteSchemaTouched=changedFiles.some(file=>
 const siteAdminRegistrySchemaTouched=changedFiles.some(file=>
   file==='supabase/migrations/20261212233000_site_admin_registry_service_sites.sql'||
   file==='supabase/migrations/20261225030000_default_super_admins_every_site.sql'||
+  file==='supabase/migrations/20261231080000_site_ai_auditor_role.sql'||
   file==='scripts/deploy-site-admin-registry-schema.sh'||
   file==='scripts/sql/site-admin-registry-postflight.sql'||
   file==='.github/workflows/deploy-site-admin-registry-schema.yml'

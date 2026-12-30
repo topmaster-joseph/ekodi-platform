@@ -1,0 +1,117 @@
+name: EKODI Site AI Fleet Inspection
+
+# SITE-AI-FLEET-INSPECTION-001 (owner approval 2026-12-31: '상인회는 일단 보류하고 에코디로 시작하는 사이트 먼저'):
+# each EKODI site AI inspects its own screens once a day and files (or closes) one repair task issue.
+#  * the system verifier gets only the read-only `site_ai_auditor` role, one site at a time, revoked in always();
+#    it is never an administrator, and the browser blocks every mutation request as well;
+#  * inspection only: this lane never repairs or changes a site;
+#  * page text and screenshots are never recorded; no artifacts are uploaded (public repo logs);
+#  * the site list and screens come from config/site-ai-fleet-inspection.json, never from free input.
+on:
+  schedule:
+    - cron: '17 21 * * *'   # 06:17 KST daily
+  workflow_dispatch:
+    inputs:
+      site:
+        required: true
+        type: choice
+        default: all
+        options: [all, ekodimission, ekodibiz, ekodicafe, ekoditrade, ekodilab, gongbang]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: ekodi-site-ai-fleet-inspection
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        site: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.site != 'all' && format('["{0}"]', inputs.site) || '["ekodimission","ekodibiz","ekodicafe","ekoditrade","ekodilab","gongbang"]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production
+    env:
+      SITE: ${{ matrix.site }}
+      TOKEN_A: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      TOKEN_B: ${{ secrets.SUPABASE_TOKEN }}
+      TOKEN_C: ${{ secrets.SUPABASE_PAT }}
+      TOKEN_D: ${{ secrets.SUPABASE_MANAGEMENT_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Install isolated Chromium harness
+        run: |
+          npm install --no-save --package-lock=false playwright@1.55.1
+          npx playwright install --with-deps chromium
+      - name: Grant job-scoped read-only role
+        run: |
+          set -euo pipefail
+          export SUPABASE_MGMT_TOKEN="${TOKEN_A:-${TOKEN_B:-${TOKEN_C:-${TOKEN_D:-}}}}"
+          node scripts/site-ai-fleet-inspection.mjs grant "$SITE"
+      - name: Inspect desktop and mobile
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          failed=0
+          for device in desktop mobile-portrait; do
+            node scripts/site-ai-fleet-inspection.mjs task "$SITE" "$device" "fleet-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$SITE-$device" "artifacts/task-$device.json"
+            if [ "$(jq -r .authenticated "artifacts/task-$device.json")" = true ]; then
+              hash="$(SUPABASE_MGMT_TOKEN="${TOKEN_A:-${TOKEN_B:-${TOKEN_C:-${TOKEN_D:-}}}}" node scripts/site-ai-self-repair.mjs mint | grep -Eo '[a-fA-F0-9]{20,128}$' | tail -1)"
+              echo "::add-mask::$hash"
+            else
+              hash=''
+            fi
+            # The browser process gets only the one-time login, never the management credentials.
+            if ! env -u TOKEN_A -u TOKEN_B -u TOKEN_C -u TOKEN_D EKODI_BROWSER_AUTH_HANDOFF_HASH="$hash" \
+              EKODI_BROWSER_TASK_FILE="artifacts/task-$device.json" EKODI_BROWSER_ARTIFACT_DIR="artifacts/$device" \
+              node scripts/ekodi-background-browser-worker.mjs; then failed=1; continue; fi
+            result="$(find "artifacts/$device" -name result.json -print -quit)"
+            jq -e '.ok == true and .canonicalOrigin == "https://ekodi.kr" and (.screenshots|length) == 0' "$result" >/dev/null
+            ! grep -Eq '[0-9a-f]{40,}|010-?[0-9]{3,4}-?[0-9]{4}' "$result"
+            node scripts/site-ai-inspection-report.mjs "$result" "$SITE" "$device" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > "artifacts/findings-$device.json"
+            jq -c '{site,device,audits,findings:(.findings|length),kinds:[.findings[]|{kind,where}]}' "artifacts/findings-$device.json"
+          done
+          test "$failed" = 0
+      - name: Revoke read-only role
+        if: always()
+        run: |
+          set -euo pipefail
+          export SUPABASE_MGMT_TOKEN="${TOKEN_A:-${TOKEN_B:-${TOKEN_C:-${TOKEN_D:-}}}}"
+          node scripts/site-ai-fleet-inspection.mjs revoke
+      - name: File, update or close the site AI repair task
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          label='site-ai-repair'
+          for device in desktop mobile-portrait; do
+            file="artifacts/findings-$device.json"
+            [ -s "$file" ] || continue
+            title="[사이트AI·$SITE] 화면 자가점검 수리작업 ($device)"
+            gh label create "$label" --repo "$GITHUB_REPOSITORY" --color 0E8A16 --description '사이트AI 자가점검이 등록한 수리작업' 2>/dev/null || true
+            open="$(gh issue list --repo "$GITHUB_REPOSITORY" --label "$label" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')"
+            count="$(jq '.findings|length' "$file")"
+            if [ "$count" != 0 ]; then
+              jq -r '.body' "$file" > artifacts/issue.md
+              if [ -n "$open" ]; then gh issue edit "$open" --repo "$GITHUB_REPOSITORY" --body-file artifacts/issue.md
+              else gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --label "$label" --body-file artifacts/issue.md; fi
+            elif [ -n "$open" ]; then
+              gh issue close "$open" --repo "$GITHUB_REPOSITORY" --comment "사이트AI 재점검 결과 발견사항 0건 — 해결 확인 ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+            fi
+            echo "- $SITE ($device): findings $count (structure only; page text and screenshots are not recorded)" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Discard local evidence
+        if: always()
+        run: rm -rf artifacts
