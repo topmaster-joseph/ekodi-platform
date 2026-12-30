@@ -77,7 +77,7 @@ export function tenantLivePage(tenant){
     <a href="${churchShell?'/ekodichurch/mypage/':'/ekodimission/my/?tab=site&admin=saturday'}">${churchShell?'교회 마이페이지 · 예배자료 검토·공개':'선교회 모임준비실 · 순서지 검토·공개'}</a>
   </details>`:'';
   const shellScript=churchShell?'<script src="/tenant-live-church.js" defer></script>':missionShell?'<script src="/ekodimission/assets/shell.js" defer></script>':'';
-  const body=`<!doctype html><html lang="ko-KR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="${robots}"><title>${title}</title><meta name="description" content="${name} 실시간 방송"><link rel="stylesheet" href="/tenant-live.css?v=${assetVersion}-stack1-chrome2"><link rel="stylesheet" href="/live-interpretation.css?v=20261225-easy-channels">${shellHead}</head>
+  const body=`<!doctype html><html lang="ko-KR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="${robots}"><title>${title}</title><meta name="description" content="${name} 실시간 방송"><link rel="stylesheet" href="/tenant-live.css?v=${assetVersion}-stack1-chrome2-frame1"><link rel="stylesheet" href="/live-interpretation.css?v=20261225-easy-channels">${shellHead}</head>
 <body data-tenant="${esc(tenant.apiTenant)}" data-room-mode="${esc(tenant.mode)}" data-live-path="${path}" data-channel-admin="${esc(realtimeChannelAdminPath(tenant))}" data-auth-site="${esc(tenant.authSite)}" data-name="${name}" data-default-title="${title}">
 ${header}
 <main class="live-shell">
