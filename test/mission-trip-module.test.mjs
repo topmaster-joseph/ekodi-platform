@@ -13,13 +13,13 @@ const h={json:(data,status=200)=>new Response(JSON.stringify(data),{status,heade
 const BEARER='Bearer '+'a'.repeat(40);
 function stub(responder){const calls=[];const fetchImpl=async(url,init)=>{calls.push({url:String(url),init,body:init?.body?JSON.parse(init.body):null});const r=await responder(String(url),init);return new Response(JSON.stringify(r.body),{status:r.status||200})};return{calls,fetchImpl}}
 
-test('budget: initial proposal is 683,000 per person, 30% mission subsidy and 478,000 fee for 10 people',()=>{
+test('budget: initial proposal is 608,000 per person, 10% mission subsidy and 547,000 fee for 10 people',()=>{
   const b=computeMissionTripBudget(SEED.budget);
-  assert.equal(b.people,10);assert.equal(b.perPerson,683000);assert.equal(b.total,6830000);
-  assert.equal(b.subsidyRate,30);assert.equal(b.subsidyPerPerson,205000);assert.equal(b.feePerPerson,478000);assert.equal(b.subsidyPerPerson,SEED.budget.subsidyPerPerson);
+  assert.equal(b.people,10);assert.equal(b.perPerson,608000);assert.equal(b.total,6080000);
+  assert.equal(b.subsidyRate,10);assert.equal(b.subsidyPerPerson,61000);assert.equal(b.feePerPerson,547000);assert.equal(b.subsidyPerPerson,SEED.budget.subsidyPerPerson);
   const odd=computeMissionTripBudget(SEED.budget,{people:9});assert.equal(odd.subsidyPerPerson%1000,0);assert.equal(odd.feePerPerson%1000,0);assert.ok(odd.subsidyTotal+odd.feeTotal>=odd.total,'rounding never leaves a shortfall');
-  assert.equal(computeMissionTripBudget(SEED.budget,{subsidyPerPerson:100000}).feePerPerson,583000);
-  assert.ok(b.perPersonJpy>80000&&b.perPersonJpy<90000,'JPY conversion uses the recorded planning rate');
+  assert.equal(computeMissionTripBudget(SEED.budget,{subsidyPerPerson:100000}).feePerPerson,508000);
+  assert.ok(b.perPersonJpy>70000&&b.perPersonJpy<80000,'JPY conversion uses the recorded planning rate');
   const lodging=b.lines.find(l=>l.key==='lodging');assert.equal(lodging.rooms,5);assert.equal(lodging.perPerson,100000,'two nights in Fukuoka, one on board');
 });
 test('budget: odd headcount rounds rooms up and fixed costs split',()=>{
@@ -144,6 +144,15 @@ test('train saver plan update: verbatim seed, only the untouched revision 4, pre
   assert.match(sql,/a\.metadata->>'revision'='4'/);assert.match(sql,/'plan',x\.before_plan/);
   assert.match(await read('scripts/deploy-mission-trip-schema.sh'),/cat "\$train"/);assert.match(await read('scripts/converge-orchestrated-pr-merge.mjs'),/20261230100000_mission_trip_fukuoka_train_saver\.sql/);
   const pinned=/20261230100000_mission_trip_fukuoka_train_saver\.sql\)" = '([0-9a-f]{40})'/.exec(await read('.github/workflows/deploy-mission-trip-schema.yml'))?.[1];
+  assert.equal(pinned,execFileSync('git',['hash-object',file],{encoding:'utf8'}).trim());
+});
+
+test('ferry fare and 10% subsidy update: verbatim seed, only the untouched revision 5, previous plan and dates kept, pinned in the guarded lane',async()=>{
+  const file='supabase/migrations/20261230110000_mission_trip_fukuoka_ferry_subsidy10.sql';const sql=await read(file);
+  assert.deepEqual(JSON.parse(/\$seed\$([\s\S]*?)\$seed\$/.exec(sql)[1]),JSON.parse(JSON.stringify(SEED)));
+  assert.match(sql,/a\.metadata->>'revision'='5'/);assert.match(sql,/'plan',x\.before_plan/);
+  assert.match(await read('scripts/deploy-mission-trip-schema.sh'),/cat "\$ferrysub"/);assert.match(await read('scripts/converge-orchestrated-pr-merge.mjs'),/20261230110000_mission_trip_fukuoka_ferry_subsidy10\.sql/);
+  const pinned=/20261230110000_mission_trip_fukuoka_ferry_subsidy10\.sql\)" = '([0-9a-f]{40})'/.exec(await read('.github/workflows/deploy-mission-trip-schema.yml'))?.[1];
   assert.equal(pinned,execFileSync('git',['hash-object',file],{encoding:'utf8'}).trim());
 });
 
@@ -288,7 +297,16 @@ test('postgres: migration + permission scenario',{skip:!process.env.MISSION_TRIP
   q(`update public.activities set metadata=metadata||'{"revision":4,"plan":{"old":true}}'::jsonb ${where}`);
   assert.match(run('scripts/sql/mission-trip-postflight.sql'),/"fukuoka_train_saver": false/);
   run(TRAIN);run(TRAIN);assert.equal(q(train),'1');
-  assert.equal(q(`select metadata->>'revision'||' '||(metadata->'plan'->'budget'->>'subsidyPerPerson')||' '||to_char(starts_at at time zone 'Asia/Seoul','MM-DD HH24:MI') from public.activities ${where}`),'5 205000 01-03 13:00');
+  assert.equal(q(`select metadata->>'revision'||' '||(metadata->'plan'->'budget'->>'subsidyPerPerson')||' '||to_char(starts_at at time zone 'Asia/Seoul','MM-DD HH24:MI') from public.activities ${where}`),'5 61000 01-03 13:00');
   assert.equal(q("select before_value->'plan'->>'old' from public.mission_trip_audit where action='plan_train_saver'"),'true');
   assert.match(run('scripts/sql/mission-trip-postflight.sql'),/"fukuoka_train_saver": true/);
+  // Ferry fare and 10% subsidy proof: operator edits skipped, applies once to the untouched revision 5, previous plan kept.
+  const FERRY10='supabase/migrations/20261230110000_mission_trip_fukuoka_ferry_subsidy10.sql';const ferry10="select count(*) from public.mission_trip_audit where action='plan_ferry_subsidy10'";
+  q(`update public.activities set metadata=metadata||'{"revision":6,"plan":{"operator":true}}'::jsonb ${where}`);run(FERRY10);assert.equal(q(ferry10),'0','operator revision is never overwritten');
+  q(`update public.activities set metadata=metadata||'{"revision":5,"plan":{"old":true}}'::jsonb ${where}`);
+  assert.match(run('scripts/sql/mission-trip-postflight.sql'),/"fukuoka_ferry_subsidy10": false/);
+  run(FERRY10);run(FERRY10);assert.equal(q(ferry10),'1');
+  assert.equal(q(`select metadata->>'revision'||' '||(metadata->'plan'->'budget'->>'subsidyPerPerson')||' '||to_char(starts_at at time zone 'Asia/Seoul','MM-DD HH24:MI') from public.activities ${where}`),'6 61000 01-03 13:00');
+  assert.equal(q("select before_value->'plan'->>'old' from public.mission_trip_audit where action='plan_ferry_subsidy10'"),'true');
+  assert.match(run('scripts/sql/mission-trip-postflight.sql'),/"fukuoka_ferry_subsidy10": true/);
 });
