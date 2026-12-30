@@ -14,6 +14,10 @@ on:
         description: 상인회 핵심 쇼츠 제작 도구만 점검(게시하지 않음)
         type: boolean
         default: false
+      days:
+        description: 지난 며칠 방송까지 찾을지(최대 14)
+        type: string
+        default: '3'
 
 permissions:
   contents: write
@@ -29,6 +33,7 @@ jobs:
     timeout-minutes: 120
     env:
       API: https://ekodi.kr/api/realtime/live-shorts
+      DAYS: ${{ inputs.days || '3' }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -41,7 +46,8 @@ jobs:
           set -euo pipefail
           TOKEN=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=ekodi-live-shorts" | jq -r .value)
           echo "::add-mask::$TOKEN"
-          curl -fsS --retry 3 -H "Authorization: Bearer $TOKEN" "$API" -o "$RUNNER_TEMP/pending.json"
+          curl -fsS --retry 3 -H "Authorization: Bearer $TOKEN" "$API?days=$(printf %d "$DAYS")" -o "$RUNNER_TEMP/pending.json"
+          jq -c '.seen[]?' "$RUNNER_TEMP/pending.json"
           curl -fsS --retry 3 "https://raw.githubusercontent.com/${{ github.repository }}/media/shorts/manifest.json" -o "$RUNNER_TEMP/manifest.json" || echo '{}' > "$RUNNER_TEMP/manifest.json"
           NEW=$(jq -n --slurpfile p "$RUNNER_TEMP/pending.json" --slurpfile m "$RUNNER_TEMP/manifest.json" \
             '[($m[0].items//[])[].key,($m[0].skipped//[])[].key] as $done | [$p[0].items[]|"live-\(.site)-\(.roomId[-24:])"|select(. as $k|$done|index($k)|not)]|length')
