@@ -19,7 +19,7 @@ test('deployment requires canonical daily devotion and keeps life records on-dev
   assert.ok(workflow.includes("grep -Eq '<h1>(에코디 )?오늘의 매일묵상</h1>' church/devotion/index.html"));
   assert.ok(workflow.includes("grep -Eq '<h1>(에코디 )?오늘의 매일묵상</h1>' /tmp/church-devotion.html"));
   assert.ok(workflow.includes("grep -Fq 'href=\"/ekodichurch/devotion/\"' church/index.html"));
-  assert.ok(workflow.includes('class="nav-devotion" href="/ekodichurch/devotion/">매일묵상</a>'));
+  assert.ok(workflow.includes('class="nav-devotion" href="/ekodichurch/devotion/">(매일)?묵상</a>'));
   assert.ok(workflow.includes("grep -Fq 'data-ekodi-life-hub' church/index.html"));
   assert.ok(workflow.includes("grep -Fq 'localStorage' church/church-life-hub.js"));
   assert.ok(workflow.includes('Church life hub must keep personal records on-device only'));
