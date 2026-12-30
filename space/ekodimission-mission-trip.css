@@ -191,3 +191,12 @@
   .mt-tabs,.mt-actions,.mt-lang,.mt-back,.mt-edit,.mt-op,.mt-quick,.mt-write,.mt-row button,.mission-site-header,.site-footer,.mt-item-comments{display:none!important}
   .mt-page{background:#fff;padding:0}.mt-hero{background:none;color:var(--mt-navy);border:1px solid var(--mt-line)}.mt-card{break-inside:avoid}
 }
+/* MISSION-TRIP-SPOTS-001 (2026-12-30): 추천 명소·해변·섬 한눈 목록 */
+.mt-spots h3{margin:12px 0 2px;font-size:14px;color:var(--mt-green)}
+.mt-spots ul{list-style:none;margin:0;padding:0;border-top:1px solid var(--mt-line)}
+.mt-spots li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 2px;border-bottom:1px solid var(--mt-line);word-break:keep-all}
+.mt-spots li>div{display:flex;flex-direction:column;min-width:0;line-height:1.45}
+.mt-spots a{font-size:16px;font-weight:700;color:var(--mt-navy);text-underline-offset:3px}
+.mt-spots li span{font-size:14px;color:#3d4856}
+.mt-spots li small{flex:none;font-size:13px;font-weight:650;color:var(--mt-green)}.mt-spots li small.alt{font-weight:500;color:var(--mt-muted)}
+@media (min-width:761px){.mt-spots ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}}

@@ -23,7 +23,7 @@ const UI={
   formal:'정식 참가신청',name:'성명',phone:'연락처',email:'이메일',church:'소속 교회·단체',type:'참가 유형',types:{participant:'참가자',staff:'섬김이',family:'가족 동반',partner:'협력 동역자'},companions:'동반 인원',room:'객실 희망',rooms:{twin:'2인실',single:'1인실',family:'가족실',any:'상관없음'},diet:'식이 관련 요청',roleWish:'희망 역할',consent:'개인정보 수집·이용에 동의합니다(목적: 선교여행 운영, 항목: 성명·연락처·이메일·소속·요청사항, 보유: 결과보고 후 1년). 신청현황에는 성명과 연락처 일부를 가려 누구나 볼 수 있게 표시합니다.',
   passportNote:'여권 등 민감한 정보는 지금 받지 않습니다. 실제 예약 시점에 별도 보안 절차로만 받습니다.',apply:'신청하기',update:'신청 수정',cancel:'신청 취소',myStatus:'내 신청 상태',appStatus:{applied:'신청 접수',waitlist:'대기자',confirmed:'참가 확정',attended:'참석',no_show:'불참',cancelled:'취소됨'},submitted:'신청이 정상 접수되었습니다. 문의: ',
   progress:'진행률',due:'기한',taskStatus:{todo:'예정',in_progress:'진행 중',done:'완료'},emergency:'긴급연락처',links:'공식 안전정보',topics:'교육 주제',commonPrayer:'공동기도제목',daily:'날짜별 묵상 말씀',prayerShare:'기도제목 나누기',support:'선교후원',journal:'선교일지',reports:'보고서',noRecords:'아직 기록이 없습니다.',
-  glance:'한눈에 보는 일정',ask:'이 일정, 어떠세요?',askHint:'하나씩 눌러 주세요. 다시 누르면 바뀝니다.',askLogin:'의견은 로그인한 뒤 남길 수 있습니다.',more:'다른 문항과 의견 보기',stay:'숙박',
+  spots:'꼭 가 볼 곳',spotDay:'일차',spotAlt:'대안',spot_main:'추천 명소',spot_beach:'해변',spot_island:'섬',glance:'한눈에 보는 일정',ask:'이 일정, 어떠세요?',askHint:'하나씩 눌러 주세요. 다시 누르면 바뀝니다.',askLogin:'의견은 로그인한 뒤 남길 수 있습니다.',more:'다른 문항과 의견 보기',stay:'숙박',
   edit:'편집',save:'저장',saved:'저장했습니다.',conflict:'다른 관리자가 먼저 수정했습니다. 새로고침 후 다시 시도해 주세요.',adminOnly:'관리자 전용',applications:'신청자 명단',interests:'참가 의향 응답',audit:'변경 및 감사이력',publication:'공개 설정',json:'고급: 계획 데이터 직접 편집',create:'새 선교여행 만들기',clone:'복제할 여행',slug:'주소(영문)',title:'행사명',start:'시작일',end:'종료일',created:'생성했습니다. 비공개 초안으로 만들어졌습니다.',
   ai:'AI 협업',aiRun:'에코디 AI로 의견 요약·분류 제안 받기',aiNote:'AI 제안은 참고용이며 자동으로 결정되지 않습니다.',aiSave:'제안을 AI 협업 기록에 저장',aiLog:'AI 조사·제안 기록',approved:'관리자 승인',pending:'미승인',exportCsv:'명단 CSV 내려받기',printList:'명단 인쇄',
   seedNotice:'온라인 의견·신청 저장소를 연결하는 중입니다. 지금은 공개 계획안만 열람할 수 있습니다.',list:'선교여행 목록',open:'자세히 보기',noTrips:'공개된 선교여행이 없습니다.'},
@@ -43,7 +43,7 @@ const UI={
   formal:'Formal registration',name:'Name',phone:'Phone',email:'Email',church:'Church / group',type:'Type',types:{participant:'Participant',staff:'Staff',family:'With family',partner:'Partner'},companions:'Companions',room:'Room',rooms:{twin:'Twin',single:'Single',family:'Family',any:'Any'},diet:'Dietary needs',roleWish:'Preferred role',consent:'I agree to the collection and use of my personal data for running this trip (kept one year after the report). The applicant list publicly shows my name and phone number partly hidden.',
   passportNote:'Passport data is not collected now; only at booking time through a separate secure process.',apply:'Register',update:'Update',cancel:'Cancel registration',myStatus:'My status',appStatus:{applied:'Received',waitlist:'Waitlist',confirmed:'Confirmed',attended:'Attended',no_show:'No-show',cancelled:'Cancelled'},submitted:'Your registration was received. Contact: ',
   progress:'Progress',due:'Due',taskStatus:{todo:'Planned',in_progress:'In progress',done:'Done'},emergency:'Emergency contacts',links:'Official safety info',topics:'Training topics',commonPrayer:'Shared prayer',daily:'Daily verses',prayerShare:'Share a prayer request',support:'Giving',journal:'Journal',reports:'Reports',noRecords:'No records yet.',
-  glance:'The trip at a glance',ask:'What do you think?',askHint:'Tap one for each. Tap again to change.',askLogin:'Please sign in to share your opinion.',more:'More questions and comments',stay:'Night',
+  spots:'Places to visit',spotDay:'Day',spotAlt:'Alternative',spot_main:'Must see',spot_beach:'Beaches',spot_island:'Islands',glance:'The trip at a glance',ask:'What do you think?',askHint:'Tap one for each. Tap again to change.',askLogin:'Please sign in to share your opinion.',more:'More questions and comments',stay:'Night',
   edit:'Edit',save:'Save',saved:'Saved.',conflict:'Someone else saved first. Reload and try again.',adminOnly:'Admins only',applications:'Registrations',interests:'Interest responses',audit:'Audit log',publication:'Publication',json:'Advanced: edit plan data',create:'Create a new trip',clone:'Clone from',slug:'Address (slug)',title:'Title',start:'Start',end:'End',created:'Created as a private draft.',
   ai:'AI collaboration',aiRun:'Ask EKODI AI to summarize feedback',aiNote:'AI output is a proposal only; nothing is decided automatically.',aiSave:'Save proposal to AI log',aiLog:'AI research & proposals',approved:'Approved',pending:'Not approved',exportCsv:'Download CSV',printList:'Print list',
   seedNotice:'The online feedback store is connecting. The public plan is readable now.',list:'Mission trips',open:'Open',noTrips:'No public trips.'},
@@ -63,7 +63,7 @@ const UI={
   formal:'正式申込',name:'氏名',phone:'連絡先',email:'メール',church:'所属教会・団体',type:'参加区分',types:{participant:'参加者',staff:'奉仕者',family:'家族同伴',partner:'協力者'},companions:'同伴人数',room:'部屋の希望',rooms:{twin:'ツイン',single:'シングル',family:'ファミリー',any:'指定なし'},diet:'食事の配慮',roleWish:'希望する役割',consent:'宣教旅行の運営のための個人情報の収集・利用に同意します（報告後1年保管）。申込状況には氏名と連絡先の一部を伏せて公開表示します。',
   passportNote:'パスポート情報は現在受け付けません。予約時に別の安全な手続きでのみ受け付けます。',apply:'申し込む',update:'修正',cancel:'申込取消',myStatus:'申込状況',appStatus:{applied:'受付',waitlist:'キャンセル待ち',confirmed:'参加確定',attended:'参加',no_show:'不参加',cancelled:'取消'},submitted:'お申し込みを受け付けました。お問い合わせ：',
   progress:'進捗',due:'期限',taskStatus:{todo:'予定',in_progress:'進行中',done:'完了'},emergency:'緊急連絡先',links:'公式安全情報',topics:'研修テーマ',commonPrayer:'共同の祈り',daily:'日ごとの御言葉',prayerShare:'祈りの課題を分かち合う',support:'献金',journal:'宣教日誌',reports:'報告書',noRecords:'まだ記録はありません。',
-  glance:'ひと目で分かる日程',ask:'この日程、いかがですか？',askHint:'一つずつ押してください。押し直すと変わります。',askLogin:'ご意見はログイン後に残せます。',more:'ほかの質問と意見を見る',stay:'宿泊',
+  spots:'ぜひ行きたい場所',spotDay:'日目',spotAlt:'代案',spot_main:'おすすめ',spot_beach:'海辺',spot_island:'島',glance:'ひと目で分かる日程',ask:'この日程、いかがですか？',askHint:'一つずつ押してください。押し直すと変わります。',askLogin:'ご意見はログイン後に残せます。',more:'ほかの質問と意見を見る',stay:'宿泊',
   edit:'編集',save:'保存',saved:'保存しました。',conflict:'他の管理者が先に保存しました。再読み込みしてください。',adminOnly:'管理者専用',applications:'申込者名簿',interests:'参加意向の回答',audit:'変更・監査履歴',publication:'公開設定',json:'上級：計画データを直接編集',create:'新しい宣教旅行を作成',clone:'複製元',slug:'アドレス',title:'行事名',start:'開始日',end:'終了日',created:'非公開の下書きとして作成しました。',
   ai:'AI協働',aiRun:'エコディAIで意見を要約・分類',aiNote:'AIの提案は参考であり、自動決定はされません。',aiSave:'提案をAI記録に保存',aiLog:'AIの調査・提案記録',approved:'承認済み',pending:'未承認',exportCsv:'CSVダウンロード',printList:'名簿を印刷',
   seedNotice:'オンライン保存先に接続中です。現在は公開計画のみ閲覧できます。',list:'宣教旅行一覧',open:'詳しく見る',noTrips:'公開中の宣教旅行はありません。'}
@@ -221,9 +221,15 @@ function quickPoll(poll){
   return h('div',{class:'mt-ask'},h('strong',{id:`ask-${poll.key}`,text:tx(poll.title)}),h('div',{class:'mt-ask-options',role:'group','aria-labelledby':`ask-${poll.key}`},...poll.options.map(o=>{const n=Number(tally[o.key]||0);
     return h('button',{type:'button',class:mine.has(o.key)?'on':'','aria-pressed':String(mine.has(o.key)),onclick:async e=>{const b=e.currentTarget;b.disabled=true;try{await api('vote',{poll:poll.key,options:[o.key]});await load()}catch(err){b.disabled=false;authAware(msg,err)}}},tx(o.label),h('small',{text:String(n)}))})),msg);
 }
+function spotGroups(spots){
+  return['main','beach','island'].map(kind=>{const list=spots.filter(s=>s.kind===kind);if(!list.length)return null;
+    return h('div',{class:'mt-spots'},h('h3',{text:t('spot_'+kind)}),h('ul',{},...list.map(s=>h('li',{},h('div',{},safeUrl(s.url)?h('a',{href:safeUrl(s.url),target:'_blank',rel:'noopener',text:tx(s.title)}):h('strong',{text:tx(s.title)}),h('span',{text:tx(s.note)})),
+      h('small',{class:s.day?'':'alt',text:s.day?(lang==='en'?`${t('spotDay')} ${s.day}`:`${s.day}${t('spotDay')}`):t('spotAlt')})))))}).filter(Boolean);
+}
 function tabSchedule(){
   const s=plan().schedule||{};const quick=(plan().polls||[]).filter(p=>p.quick&&!p.multi);const said=postsFor('tab:schedule').slice(-3).reverse();
   return[isOp()?h('div',{class:'mt-row end'},editButton('schedule')):null,
+    (s.spots||[]).length?section(t('spots'),...spotGroups(s.spots)):null,
     section(t('glance'),(s.route||[]).length?h('ol',{class:'mt-route'},...s.route.map(x=>h('li',{text:tx(x)}))):null,
       h('div',{class:'mt-days'},...(s.days||[]).map(dayRow)),h('p',{class:'mt-muted',text:tx(s.note)})),
     section(t('ask'),h('p',{class:'mt-muted',text:token()?t('askHint'):t('askLogin')}),token()?null:h('a',{class:'mt-login',href:loginUrl(),text:t('login')}),...quick.map(quickPoll),quickComment('tab:schedule'),...said.map(postEl),
