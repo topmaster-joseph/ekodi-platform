@@ -537,5 +537,25 @@ function stampLoginReturn(event){try{const a=event.target?.closest?.('a[href]');
 document.addEventListener('click',stampLoginReturn,true);
 window.addEventListener('ekodi:context-change',event=>mergeContext(event.detail||{}));
 window.addEventListener('ekodi:surface-change',event=>setSurface(event.detail?.surface||event.detail||'workspace'));
+// AUTH-UNUSED-HANDOFF-ERASE-20261231: a page that never consumes the one-time login value kept it in the
+// address bar (seen on /mnubiz), where a copied link could carry it. Pages that do consume it read it while
+// loading; whatever is still there 15 s after load is unused, so remove only those fields.
+function eraseUnusedLoginHandoff(){
+  try{
+    const hash=new URLSearchParams(location.hash.replace(/^#/,''));
+    if(!hash.has('ekodi_token'))return false;
+    hash.delete('ekodi_token');hash.delete('ekodi_type');
+    const rest=hash.toString();
+    history.replaceState(history.state,'',location.pathname+location.search+(rest?'#'+rest:''));
+    return true;
+  }catch{return false;}
+}
+function scheduleHandoffErase(done){
+  if(window.__EKODI_HANDOFF_ERASE_SCHEDULED||!location.hash.includes('ekodi_token='))return;
+  window.__EKODI_HANDOFF_ERASE_SCHEDULED=true;
+  const start=()=>setTimeout(()=>{if(eraseUnusedLoginHandoff())done?.();},15000);
+  if(document.readyState==='complete')start();else window.addEventListener('load',start,{once:true});
+}
+scheduleHandoffErase(()=>{syncWorkspaceUiVisibility();});
 void boot();
 })();
