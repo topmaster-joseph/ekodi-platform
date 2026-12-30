@@ -1073,6 +1073,8 @@ test('Church and Mission QTIN pages share one purchase engine but match the corr
     assert.doesNotMatch(page,/<iframe[^>]*src="\/qtin/);
     if(org==='church'){
       assert.match(page,/href="\/ekodichurch\/devotion\/"[^>]*>묵상/);
+      // 2026-12-31 소유자 지시: 교회 홈페이지와 같은 메뉴 이름·순서.
+      assert.match(page,/>연혁<\/a><a [^>]*>공지<\/a><a [^>]*>묵상<\/a><a [^>]*>예배<\/a><a [^>]*>일정<\/a><a [^>]*>동행<\/a>/);
       assert.match(page,/href="\/qtin\/church" aria-current="page"/);
       assert.match(page,/에코디교회 정찬균/);
       assert.match(page,/고유번호 307-82-82097/);

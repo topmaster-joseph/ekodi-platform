@@ -16,8 +16,8 @@ test('Church deployment stays within official orchestrator release authority', (
 test('deployment requires canonical daily devotion and keeps life records on-device only', () => {
   // User decision 2026-11-08: the life hub (church PR #160) stays; the gate now checks the
   // privacy boundary (device-local storage, no network writes) instead of banning the UI.
-  assert.ok(workflow.includes("grep -Eq '<h1>(에코디 )?오늘의 매일묵상</h1>' church/devotion/index.html"));
-  assert.ok(workflow.includes("grep -Eq '<h1>(에코디 )?오늘의 매일묵상</h1>' /tmp/church-devotion.html"));
+  assert.ok(workflow.includes("grep -Eq '<h1>(에코디 )?오늘의 (매일)?묵상</h1>' church/devotion/index.html"));
+  assert.ok(workflow.includes("grep -Eq '<h1>(에코디 )?오늘의 (매일)?묵상</h1>' /tmp/church-devotion.html"));
   assert.ok(workflow.includes("grep -Fq 'href=\"/ekodichurch/devotion/\"' church/index.html"));
   assert.ok(workflow.includes('class="nav-devotion" href="/ekodichurch/devotion/">(매일)?묵상</a>'));
   assert.ok(workflow.includes("grep -Fq 'data-ekodi-life-hub' church/index.html"));

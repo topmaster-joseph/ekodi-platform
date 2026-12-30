@@ -1,6 +1,6 @@
 name: Deploy EKODI Church Homepage
 # Release reconciliation marker: church-operating-space-20260924
-# Reconcile Church public Pages to source commit 9da124359c7903312b7c9757eb0251e7fbb0424e (머리글 메뉴 이름 단축, #370)
+# Reconcile Church public Pages to source commit bf63c1aee70b968e6741409d19ccf42e080bcd59 (카드·제목 이름 단축, #371)
 
 on:
   workflow_dispatch:
@@ -117,7 +117,7 @@ jobs:
             node --check "church/$file"
           done
           # Church PR #148/#160: daily devotion is now a first-level menu link (user-approved 2026-11-08).
-          grep -Eq '<strong>(오늘의 )?매일묵상</strong>|class="nav-devotion" href="/ekodichurch/devotion/">(매일)?묵상</a>' church/index.html
+          grep -Eq '<strong>(오늘의 )?(매일)?묵상</strong>|class="nav-devotion" href="/ekodichurch/devotion/">(매일)?묵상</a>' church/index.html
           grep -Fq 'href="/ekodichurch/devotion/"' church/index.html
           # User decision 2026-11-08: the life hub returns with church PR #160 and its repository tests.
           # The platform keeps the sharper privacy boundary: personal records never leave the device.
@@ -207,7 +207,7 @@ jobs:
           grep -Fq '<progress class="month-meter"' church/my/attendance/app.js
           if grep -Fq '운영자 기능은 별도 관리자 화면에서 처리합니다.' church/my/index.html; then echo 'Member home must not expose internal operator guidance.'; exit 1; fi
           test -s church/devotion/index.html
-          grep -Eq '<h1>(에코디 )?오늘의 매일묵상</h1>' church/devotion/index.html
+          grep -Eq '<h1>(에코디 )?오늘의 (매일)?묵상</h1>' church/devotion/index.html
           grep -Fq 'data-ekodi-devotion data-base="/ekodichurch/devotion/"' church/devotion/index.html
           # All reviewed Church public subpages share one six-menu Shell.
           for page in devotion notices schedule; do
@@ -329,7 +329,7 @@ jobs:
             renderer=$(curl -L -sS -o /tmp/devotion-renderer.js -w '%{http_code}' --connect-timeout 5 --max-time 15 'https://ekodi.kr/bible/devotion.js' || true)
             api=$(curl -sS -o /tmp/devotion-api.json -w '%{http_code}' --connect-timeout 5 --max-time 15 'https://ekodi.kr/bible/api/bible/devotion?date=2026-10-26' || true)
             if [[ "$page" == 200 && "$notices" == 200 && "$schedules" == 200 && "$renderer" == 200 && "$api" == 200 ]] \
-              && grep -Eq '<h1>(에코디 )?오늘의 매일묵상</h1>' /tmp/church-devotion.html \
+              && grep -Eq '<h1>(에코디 )?오늘의 (매일)?묵상</h1>' /tmp/church-devotion.html \
               && grep -Fq 'class="site-header church-devotion-header"' /tmp/church-devotion.html \
               && grep -Fq 'data-ekodi-devotion' /tmp/church-devotion.html \
               && node .ekodi-control/scripts/verify-church-header-navigation.mjs --subpage /tmp/church-devotion.html --kind devotion --expect-qtin \
@@ -438,7 +438,7 @@ jobs:
             live_intent=$(curl -L -sS -o /tmp/church-live-host-intent.js -w '%{http_code}' --connect-timeout 5 --max-time 15 "https://ekodi.kr/ekodichurch/live/host-intent.js?release=${release}" || true)
             marker=$(curl -L -sS -o /tmp/church-release.json -w '%{http_code}' --connect-timeout 5 --max-time 15 "https://ekodi.kr/ekodichurch/church-release.json?release=${release}" || true)
             if [[ "$root" == 200 && "$member" == 200 && "$giving_member" == 200 && "$giving_member_js" == 200 && "$attendance_member" == 200 && "$attendance_member_js" == 200 && "$life_i18n" == 200 && "$online_status" == 200 && "$worship_admin" == 200 && "$weekly_js" == 200 && "$weekly_css" == 200 && "$weekly_manifest" == 200 && "$weekly_service" == 200 && "$live_css" == 200 && "$live_js" == 200 && "$live_intent" == 200 && "$marker" == 200 ]] \
-              && grep -Eq '<strong>(오늘의 )?매일묵상</strong>|class="nav-devotion" href="/ekodichurch/devotion/">(매일)?묵상</a>' /tmp/church.html \
+              && grep -Eq '<strong>(오늘의 )?(매일)?묵상</strong>|class="nav-devotion" href="/ekodichurch/devotion/">(매일)?묵상</a>' /tmp/church.html \
               && grep -Fq 'href="/ekodichurch/devotion/"' /tmp/church.html \
               && grep -Fq 'data-church-worship-admin' /tmp/church.html \
               && grep -Fq 'scope=worship-access' /tmp/church-worship-admin.js \
