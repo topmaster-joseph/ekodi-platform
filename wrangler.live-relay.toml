@@ -1,0 +1,66 @@
+# EKODI-LIVE-RELAY-CLOUD-001: 브라우저 방송 → 유튜브·페이스북 동시 송출(에코디 클라우드 중계장치).
+# 이미 쓰고 있는 Workers Paid 안에서만 동작. 방송할 때만 켜지고 끝나면 꺼진다.
+name = "ekodi-live-relay"
+main = "live-relay-worker.js"
+compatibility_date = "2026-08-26"
+workers_dev = false
+preview_urls = false
+
+[[routes]]
+pattern = "ekodi.kr/api/realtime/cloud-relay/ingest*"
+zone_name = "ekodi.kr"
+
+[[routes]]
+pattern = "ekodi.kr/api/realtime/cloud-relay/health"
+zone_name = "ekodi.kr"
+
+[version_metadata]
+binding = "CF_VERSION_METADATA"
+
+[[containers]]
+name = "ekodi-live-relay"
+class_name = "LiveRelay"
+image = "./tools/live-relay-container/Dockerfile"
+instance_type = "basic"
+max_instances = 4
+
+[[durable_objects.bindings]]
+name = "LIVE_RELAY"
+class_name = "LiveRelay"
+
+[[migrations]]
+tag = "live-relay-v1"
+new_sqlite_classes = ["LiveRelay"]
+
+[observability.logs]
+enabled = true
+# 입장권이 든 주소가 기록에 남지 않게 호출 기록은 끈다.
+invocation_logs = false
+
+[[ratelimits]]
+name = "PLATFORM_PUBLIC_WRITE_RATE_LIMITER"
+namespace_id = "3902"
+[ratelimits.simple]
+limit = 300
+period = 60
+
+[[ratelimits]]
+name = "PLATFORM_SENSITIVE_RATE_LIMITER"
+namespace_id = "3903"
+[ratelimits.simple]
+limit = 120
+period = 60
+
+[[ratelimits]]
+name = "TRAFFIC_CLIENT_RATE_LIMITER"
+namespace_id = "3913"
+[ratelimits.simple]
+limit = 600
+period = 10
+
+[[ratelimits]]
+name = "TRAFFIC_NETWORK_RATE_LIMITER"
+namespace_id = "3914"
+[ratelimits.simple]
+limit = 2000
+period = 10
