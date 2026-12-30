@@ -25,14 +25,12 @@ def transcribe(path):
   """[(시작, 끝, 문장, 신뢰도)]. 음성 인식 도구가 없으면 빈 목록."""
   try: from faster_whisper import WhisperModel
   except ImportError: return []
-  wav = path + '.wav'
-  try:
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', path, '-t', str(MAX_TRANSCRIBE), '-vn', '-ac', '1', '-ar', '16000', wav], check=True, capture_output=True)
-    model = WhisperModel('small', device='cpu', compute_type='int8')
-    segments, _ = model.transcribe(wav, language='ko', vad_filter=True, beam_size=2, condition_on_previous_text=False)
-    return [(s.start, s.end, s.text.strip(), s.avg_logprob) for s in segments if s.no_speech_prob < .6 and s.compression_ratio < 2.4 and s.text.strip()]
-  finally:
-    if os.path.exists(wav): os.remove(wav)
+  import numpy as np   # 소리는 직접 넘긴다. 인식 도구의 파일 읽기는 부품 판올림에 따라 깨진 적이 있다(2026-12-30 점검).
+  pcm = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-t', str(MAX_TRANSCRIBE), '-vn', '-ac', '1', '-ar', '16000', '-f', 's16le', '-'], check=True, capture_output=True).stdout
+  audio = np.frombuffer(pcm[:len(pcm) // 2 * 2], dtype=np.int16).astype(np.float32) / 32768
+  if len(audio) < 16000: return []
+  segments, _ = WhisperModel('small', device='cpu', compute_type='int8').transcribe(audio, language='ko', vad_filter=True, beam_size=2, condition_on_previous_text=False)
+  return [(s.start, s.end, s.text.strip(), s.avg_logprob) for s in segments if s.no_speech_prob < .6 and s.compression_ratio < 2.4 and s.text.strip()]
 
 def sentences(segments, longest=11.0):
   """끊긴 조각을 문장으로 잇는다. 문장이 끝나거나, 말이 쉬거나, 길어지면 나눈다."""
@@ -137,7 +135,10 @@ def make(src, total, site, title, day, font, portrait, out, picture, fallback, s
   budget = target_seconds(total) - INTRO - OUTRO
   sound = bool(run(['ffprobe', '-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', src]).stdout.strip())
   if not sound: segments = []
-  clips = pick(transcribe(src) if segments is None else segments, title, budget, lambda a, b: picture(src, a, b - a) != 'black')
+  if segments is None:
+    try: segments = transcribe(src)
+    except Exception as e: segments = []; print('speech recognition failed', type(e).__name__)
+  clips = pick(segments, title, budget, lambda a, b: picture(src, a, b - a) != 'black')
   if not clips:
     at = fallback()
     if at is None: return None
