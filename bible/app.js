@@ -158,10 +158,10 @@ async function loadToday() {
   }
 }
 
-function bubble(role, text, follow = true) {
+function bubble(role, text, follow = true, ai = false) {
   const node = document.createElement('div');
   node.className = `bubble ${role}`;
-  node.innerHTML = `<small>${role === 'user' ? '나' : '말씀대화 · AI 해설'}</small>${esc(text).replace(/\n/g, '<br>')}`;
+  node.innerHTML = `<small>${role === 'user' ? '나' : ai ? '말씀대화 · AI 해설' : '말씀대화'}</small>${esc(text).replace(/\n/g, '<br>')}`;
   $('#chat').append(node);
   if (follow) node.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
@@ -295,7 +295,7 @@ async function openAnchor(next, saved = null) {
   $('#talkLabel').textContent = anchor.label;
   $('#conversationTitle').textContent = anchor.topic ? `${anchor.topic}에서 말씀으로` : '읽은 말씀으로 대화하기';
   if (!chatHistory.length) chatHistory.push({ role: 'assistant', content: greeting() });
-  for (const item of chatHistory) bubble(item.role === 'user' ? 'user' : 'assistant', item.content, false);
+  for (const item of chatHistory) bubble(item.role === 'user' ? 'user' : 'assistant', item.content, false, item.ai);
   const chapters = $('#talkChapters');
   const segments = anchor.segments || [];
   chapters.hidden = segments.length < 2;
@@ -384,6 +384,11 @@ function talkPassage() {
   };
 }
 
+// 회원이 직접 고르는 답변 방식. 이 기기에 기억한다.
+const AI_PREF_KEY = 'ekodi.bible.talk.ai';
+function aiOn() { try { return localStorage.getItem(AI_PREF_KEY) !== 'off'; } catch { return true; } }
+function showTalkMode(ai = aiOn()) { $('#modeBadge').textContent = ai ? 'AI 대화' : '기본 말씀대화'; }
+
 async function sendMessage(message) {
   if (enabled && !session) { loginGate(message); return; }
   const history = chatHistory.slice(-8);
@@ -395,17 +400,18 @@ async function sendMessage(message) {
   const response = await fetch(BASE_PATH + '/api/assist', {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify({ message, topic: anchor.topic || '성경읽기', passage: talkPassage(), history }),
+    body: JSON.stringify({ message, topic: anchor.topic || '성경읽기', passage: talkPassage(), history, ai: aiOn() }),
   });
   const data = await response.json().catch(() => ({}));
   if (response.status === 401 && enabled) { loginGate(''); return; }
   const reply = data.reply || '지금은 AI 보조 기능 없이도 대화를 이어갈 수 있습니다. 이 이야기를 한 문장으로 더 말해 주시겠어요?';
-  bubble('assistant', reply);
-  chatHistory.push({ role: 'assistant', content: reply });
+  const ai = data.mode === 'ai';
+  bubble('assistant', reply, true, ai);
+  chatHistory.push({ role: 'assistant', content: reply, ai });
   rememberTalk();
   await saveMessage('assistant', reply, data.scriptureRef || '');
-  $('#modeBadge').textContent = data.mode === 'ai' ? 'AI 대화' : data.authenticated ? '기본 말씀대화' : '무료 안내';
-  $('#aiNotice').textContent = data.notice || '';
+  showTalkMode(ai);
+  $('#aiNotice').textContent = data.notice || (Number.isInteger(data.remaining) ? `오늘 AI 대화 ${data.remaining}번 남음` : '');
 }
 
 let sending = false;
@@ -630,6 +636,18 @@ $('#chatForm').onsubmit = event => {
   event.preventDefault();
   void submitMessage(event.currentTarget.elements.message.value.trim());
 };
+$('#modeBadge').onclick = () => {
+  const help = $('#modeHelp');
+  help.hidden = !help.hidden;
+  $('#modeBadge').setAttribute('aria-expanded', String(!help.hidden));
+};
+$('#aiSwitch').checked = aiOn();
+$('#aiSwitch').onchange = event => {
+  try { localStorage.setItem(AI_PREF_KEY, event.currentTarget.checked ? 'on' : 'off'); } catch { /* 저장소 차단: 이번 화면에만 적용되지 않음 */ }
+  showTalkMode();
+  $('#aiNotice').textContent = '';
+};
+showTalkMode();
 $('#talkFold').onclick = () => {
   const body = $('#talkBody');
   body.hidden = !body.hidden;
