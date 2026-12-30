@@ -334,3 +334,8 @@ test('signed-out contacts page says login is needed (not a permission error) and
   const html = readFileSync(new URL('../my/contacts/index.html', import.meta.url), 'utf8');
   assert.match(html, /id="loginLink"[^>]*return_to=https%3A%2F%2Fekodi\.kr%2Fmail%2Fcontacts%2F/);
 });
+
+test('hidden header links stay hidden despite the shared mail-hub important rule', () => {
+  const css = readFileSync(new URL('../my/contacts/styles.css', import.meta.url), 'utf8');
+  assert.match(css, /\.mhub-account a\[hidden\]\{display:none!important\}/);
+});
