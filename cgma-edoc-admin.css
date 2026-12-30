@@ -157,3 +157,6 @@ a.cgma-edoc-btn{display:inline-flex;align-items:center;text-decoration:none;box-
 .cgma-edoc-statusbar .cgma-edoc-chip,.cgma-edoc-required .cgma-edoc-chip{min-height:32px;padding:4px 10px;font-size:12.5px;flex:0 1 auto}
 .cgma-edoc-required-title{flex:1 1 100%;font-size:12px}
 }
+
+.cgma-edoc-signers-edit .cgma-edoc-email{grid-column:1/-1}
+.cgma-edoc-signers-edit .cgma-edoc-email[hidden]{display:none}
