@@ -287,6 +287,8 @@ function attachFooterTraffic(footer){
   const english=String(document.documentElement.lang||'').toLowerCase().startsWith('en');
   node.setAttribute('aria-label',english?'Site visit statistics':'사이트 방문 통계');
   node.textContent=english?'Visit statistics loading':'방문 통계 확인 중';
+  // 2026-12-30 소유자 지시: 「에코디통계」는 방문통계 바로 옆에(준비 중일 때도 같은 줄 괄호 속).
+  appendText(node,'span','','ekodi-footer-traffic__stats').setAttribute('data-ekodi-stats-anchor','v4');
   let request=trafficStatsRequests.get(scope);
   if(!request){
     request=fetch(scope,{credentials:'omit',mode:'cors',cache:'default'})
@@ -297,6 +299,7 @@ function attachFooterTraffic(footer){
     if(!node.isConnected||node.dataset.ekodiTrafficScope!==scope)return;
     if(data?.status!=='ready'){
       node.textContent=english?'Statistics unavailable':'방문 통계 준비 중';
+      appendText(node,'span','','ekodi-footer-traffic__stats').setAttribute('data-ekodi-stats-anchor','v4');
       return;
     }
     window.dispatchEvent(new CustomEvent('ekodi:footer-traffic-ready',{detail:{siteId:data.siteId,scope,data}}));

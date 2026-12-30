@@ -29,6 +29,40 @@ export const HOMEPAGE_PHOTO_SCENES = Object.freeze({
   event: ['an outdoor festival venue with string lights at dusk', 'a stage with soft lighting and empty chairs before an event', 'a reception table with name tags and flowers', 'a concert hall interior with warm stage lights', 'a community market with tents and lanterns', 'a banquet hall set with round tables and white cloths'],
 });
 
+
+// 2026-12-30 소유자 지시: "기본 구독홈페이지의 메인은 모두 각각의 교회가 있는 지역의 경관을 배경으로 한 교회이미지로 모두 다르게".
+// 교회 홈페이지의 대표 사진은 주소(없으면 시찰)에서 지역 풍경을 고르고, 교회 모양·시간·계절·구도를 사이트마다 다르게 조합한다.
+// 실존 건물·명소 이름은 프롬프트에 넣지 않는다(실제 교회 사진처럼 보이게 오해시키지 않기 위해). 사진에는 'AI 연출' 표시가 붙는다.
+const CHURCH_REGIONS = Object.freeze([
+  { id: 'sinan', match: /신안/, scenes: ['a small island village by the sea in southwestern Korea with salt pans and low green hills', 'wide tidal mudflats with a long sea bridge to an island in the distance', 'green island hills above a calm bay with small fishing boats', 'a quiet coastal road winding between islands of the Yellow Sea'] },
+  { id: 'mokpo', match: /목포/, scenes: ['a Korean harbor city with a rocky granite hill rising behind low-rise houses', 'a hillside neighborhood overlooking a harbor with ferries and islands', 'a wide estuary with a long bridge and a riverside park in a Korean port city', 'a seaside promenade in a Korean port city with islands offshore'] },
+  { id: 'muan', match: /무안/, scenes: ['red-soil onion fields and gentle hills in rural southwestern Korea', 'a large lotus pond in summer bloom beside a farming village', 'tidal flats on a rural coast with low hills and a small village', 'golden rice paddies and a farming village under wide skies'] },
+  { id: 'hampyeong', match: /함평/, scenes: ['terraced rice paddies with low forested mountains in Jeollanam-do', 'a rural Korean village with persimmon trees and stone walls', 'rolling green fields along a clear stream in the countryside', 'a quiet farm road lined with trees leading to a village'] },
+  { id: 'jeonnam', match: /./, scenes: ['a peaceful countryside village in Jeollanam-do with low mountains', 'farmland and a small village under a wide sky in southwestern Korea', 'a coastal village in southwestern Korea with a calm sea', 'a valley with rice fields and forested hills in rural Korea'] },
+]);
+const CHURCH_STYLES = Object.freeze(['a small white Korean Protestant church with a slender steeple and a simple cross', 'a modest red-brick Korean country church with a bell tower and a cross', 'a simple modern Korean church building with a tall cross tower', 'a small Korean village church with a pitched roof and a white cross on top']);
+const CHURCH_TIMES = Object.freeze(['in soft morning light', 'under a clear blue midday sky', 'at golden hour before sunset', 'in gentle overcast light after rain', 'at blue hour with warm lights in the windows']);
+const CHURCH_SEASONS = Object.freeze(['in spring with fresh green leaves', 'in early summer', 'in autumn colors', 'on a crisp late-autumn day', 'in early spring with blossoms']);
+const CHURCH_VIEWS = Object.freeze(['wide establishing shot from a low hill', 'eye-level view from a country lane', 'elevated view showing the landscape around the church']);
+
+export function isChurchSite(site = {}) {
+  return site?.audience === 'church' || /(교회|church)\s*$/i.test(String(site?.display_name || site?.name || '').trim());
+}
+
+export function churchRegion(address = '', district = '') {
+  const text = `${address || ''} ${district || ''}`;
+  return CHURCH_REGIONS.find((r) => r.id !== 'jeonnam' && r.match.test(text)) || CHURCH_REGIONS[CHURCH_REGIONS.length - 1];
+}
+
+export function churchLandscapePrompt({ key = '', address = '', district = '' } = {}) {
+  const region = churchRegion(address, district);
+  const seed = designSeed(`${String(key).toLowerCase()}|church-landscape|v1`);
+  const pick = (list, salt) => list[(seed + salt) % list.length];
+  return `${pick(CHURCH_STYLES, 0)} standing in ${pick(region.scenes, 3)}, ${pick(CHURCH_SEASONS, 7)}, ${pick(CHURCH_TIMES, 11)}, ${pick(CHURCH_VIEWS, 17)}, the church is small in the frame and the regional landscape fills the scene, ${STYLE}`;
+}
+
+export const CHURCH_HERO_KEY = 'landscape1';
+
 export function homepagePhotoPath(slug, role) {
   return `/${String(slug).toLowerCase()}/photo/${role}`;
 }
@@ -41,9 +75,10 @@ export function homepagePhotoPlan(site = {}, slug = '', fieldId = 'brand') {
     const idx = (seed + i * 7) % scenes.length;
     if (!picks.includes(idx)) picks.push(idx);
   }
+  const church = isChurchSite(site);
   return Object.freeze(Object.fromEntries(HOMEPAGE_PHOTO_ROLES.map((role, i) => [role, Object.freeze({
     role,
-    prompt: `${scenes[picks[i]]}, ${STYLE}`,
+    prompt: church && role === 'hero' ? churchLandscapePrompt({ key: slug, address: site.address }) : `${scenes[picks[i]]}, ${STYLE}`,
     seed: (seed + i * 104729) % 2147483647,
   })])));
 }
@@ -71,7 +106,8 @@ export function homepagePhotosEnabled(env) {
 export async function serveHomepagePhoto(request, env, slug, role, { fetchSite, cache = globalThis.caches?.default, waitUntil } = {}) {
   if (!['GET', 'HEAD'].includes(request.method)) return new Response('Method Not Allowed', { status: 405 });
   if (!HOMEPAGE_PHOTO_ROLES.includes(role)) return new Response('Not Found', { status: 404, headers: { 'cache-control': 'no-store' } });
-  const cacheKey = new Request(`https://ekodi.kr${homepagePhotoPath(slug, role)}?v=${HOMEPAGE_PHOTO_VERSION}`);
+  const k = new URL(request.url).searchParams.get('k') === CHURCH_HERO_KEY && role === 'hero' ? `&k=${CHURCH_HERO_KEY}` : '';
+  const cacheKey = new Request(`https://ekodi.kr${homepagePhotoPath(slug, role)}?v=${HOMEPAGE_PHOTO_VERSION}${k}`);
   if (cache) {
     const hit = await cache.match(cacheKey).catch(() => null);
     if (hit) return hit;
