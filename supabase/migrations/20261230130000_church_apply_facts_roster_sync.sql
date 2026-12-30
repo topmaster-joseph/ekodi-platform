@@ -59,3 +59,5 @@ begin
     ) x),'[]'::jsonb));
 end
 $function$;
+revoke all on function public.homepage_subscription_admin_list(integer) from public;
+grant execute on function public.homepage_subscription_admin_list(integer) to authenticated;
