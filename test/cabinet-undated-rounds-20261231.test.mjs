@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {sortCabinetItems,fillUndatedRounds,roundKey} from '../cabinet-council-route.js';
+
+const B=(id,round,date,extra={})=>({id,title:`제${round}회 국무회의 브리핑`,date,year:date?Number(date.slice(0,4)):null,round,extraordinary:false,kind:'briefing',detail:true,...extra});
+
+test('날짜를 못 읽은 최신 원문(제56회)이 목록 맨 뒤로 밀리지 않는다',()=>{
+ const items=[B('148978505',54,'2026-12-22'),B('148978020',53,'2026-12-15'),B('148957333',56,'2025-12-30'),B('148978933',56,''),B('148978708',55,'',{extraordinary:true})];
+ assert.deepEqual(sortCabinetItems(items).slice(0,3).map(x=>x.id),['148978933','148978708','148978505']);
+});
+
+test('상단 영역의 날짜로 같은 회차 원문의 날짜를 채우되, 지난해 같은 번호와 섞지 않는다',()=>{
+ const items=[B('148978505',54,'2026-12-22'),B('148957333',56,'2025-12-30'),B('148978933',56,''),
+  {id:'r56',title:'제56회 국무회의 브리핑',date:'2026-12-29',year:2026,round:56,extraordinary:false,kind:'briefing',detail:false}];
+ fillUndatedRounds(items);
+ assert.equal(items[2].date,'2026-12-29');
+ assert.equal(items[1].date,'2025-12-30');
+ assert.notEqual(roundKey(items[1]),roundKey(items[3]));
+ assert.equal(roundKey(items[2]),roundKey(items[3]));
+});
+
+test('이미 더 새 원문이 날짜와 함께 있으면 오래된 무날짜 원문에 최신 날짜를 붙이지 않는다',()=>{
+ const items=[B('148957333',56,''),B('148978505',54,'2026-12-22'),
+  {id:'r56',title:'제56회 국무회의 브리핑',date:'2026-12-29',year:2026,round:56,extraordinary:false,kind:'briefing',detail:false}];
+ fillUndatedRounds(items);
+ assert.equal(items[0].date,'');
+});
