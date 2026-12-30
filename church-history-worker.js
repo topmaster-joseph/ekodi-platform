@@ -139,11 +139,11 @@ export function renderPublicHistory(entries = []) {
     <button class="menu-button" aria-expanded="false" aria-controls="main-nav" aria-label="메뉴 열기"><span></span><span></span></button>
     <nav id="main-nav" aria-label="주요 메뉴">
       <a href="/ekodichurch/history" aria-current="page">연혁</a>
-      <a href="/ekodichurch/notices/">공지사항</a>
-      <a href="/ekodichurch/devotion/">매일묵상</a>
-      <a href="/ekodichurch/#worship">예배·방송</a>
-      <a href="/ekodichurch/schedule/">주요일정</a>
-      <a href="/ekodichurch/#together">함께하기</a>
+      <a href="/ekodichurch/notices/">공지</a>
+      <a href="/ekodichurch/devotion/">묵상</a>
+      <a href="/ekodichurch/#worship">예배</a>
+      <a href="/ekodichurch/schedule/">일정</a>
+      <a href="/ekodichurch/#together">동행</a>
       <a class="shell-my" href="/ekodichurch/my/">마이페이지</a>
     </nav>
   </header>

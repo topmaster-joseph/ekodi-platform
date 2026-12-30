@@ -41,6 +41,15 @@ const QTIN_BULLETIN=[
 const FIVE=QTIN.slice(0,5);
 // Owner 2026-12-27 (CHURCH-HISTORY-MENU-20261227): 연혁 leads the header and opens the church history directly.
 const HISTORY_FIVE=[['/ekodichurch/history','연혁'],...FIVE];
+// Owner 2026-12-31 (CHURCH-HEADER-SHORT-LABELS-20261231): same six destinations and order, shorter names.
+const HISTORY_SHORT=[
+  ['/ekodichurch/history','연혁'],
+  ['/ekodichurch/notices/','공지'],
+  ['/ekodichurch/devotion/','묵상'],
+  ['/ekodichurch/#worship','예배'],
+  ['/ekodichurch/schedule/','일정'],
+  ['/ekodichurch/#together','동행']
+];
 const matchesItems=(items,contract)=>items.length===contract.length&&contract.every(([href,label],index)=>items[index][0]===href&&items[index][1]===label);
 const requiredNested=[
   "['예배안내','#worship']",
@@ -66,7 +75,7 @@ const links=nav=>[...nav.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map(([,attrs,
 export function verifyChurchHeaderNavigation(html,nestedScript='',options={}){
   const nav=extractNav(html),items=links(nav);
   const legacy=items.some(([href,label])=>href==='#weekly-worship'&&label==='예배자료');
-  const modernMy=matchesItems(items,MODERN),modernBulletin=matchesItems(items,QTIN_BULLETIN),modernFive=matchesItems(items,FIVE),modernHistory=matchesItems(items,HISTORY_FIVE),modernQtin=matchesItems(items,QTIN)||modernBulletin||modernFive||modernHistory;
+  const modernMy=matchesItems(items,MODERN),modernBulletin=matchesItems(items,QTIN_BULLETIN),modernFive=matchesItems(items,FIVE),modernHistory=matchesItems(items,HISTORY_FIVE)||matchesItems(items,HISTORY_SHORT),modernQtin=matchesItems(items,QTIN)||modernBulletin||modernFive||modernHistory;
   const modern=options.requireQtinPrimary===true?modernQtin:(modernMy||modernQtin);
   if(legacy && modern)fail('ambiguous navigation version');
   if(legacy){
@@ -105,7 +114,7 @@ export function verifyChurchHeaderNavigation(html,nestedScript='',options={}){
 export function verifyChurchPublicSubpageNavigation(html,page,options={}) {
   if(!['devotion','notices','schedule'].includes(page))fail('unsupported subpage');
   const nav=extractNav(html),items=links(nav);
-  const modernMy=matchesItems(items,MODERN),modernBulletin=matchesItems(items,QTIN_BULLETIN),modernFive=matchesItems(items,FIVE),modernHistory=matchesItems(items,HISTORY_FIVE),modernQtin=matchesItems(items,QTIN)||modernBulletin||modernFive||modernHistory;
+  const modernMy=matchesItems(items,MODERN),modernBulletin=matchesItems(items,QTIN_BULLETIN),modernFive=matchesItems(items,FIVE),modernHistory=matchesItems(items,HISTORY_FIVE)||matchesItems(items,HISTORY_SHORT),modernQtin=matchesItems(items,QTIN)||modernBulletin||modernFive||modernHistory;
   if(!(options.requireQtinPrimary===true?modernQtin:(modernMy||modernQtin))){
     fail('public '+page+' subpage has stale or inconsistent six-item navigation');
   }
