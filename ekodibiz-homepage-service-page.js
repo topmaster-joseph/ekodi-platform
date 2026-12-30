@@ -211,7 +211,7 @@ async function hpToken(){var s=hpSession();if(!s)return '';var now=Math.floor(Da
   var r=await fetch(SB+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:SBK,'content-type':'application/json'},body:JSON.stringify({refresh_token:s.refresh_token})});
   var d=await r.json().catch(function(){return null;});if(!r.ok||!d||!d.access_token)return '';
   try{localStorage.setItem(SKEY,JSON.stringify(Object.assign({},s,d,{expires_at:d.expires_at||now+Number(d.expires_in||3600)})));}catch(e){}return d.access_token;}
-var HP_RETRY_SAFE=/^(homepage_subscription_publish|homepage_subscription_admin_list|homepage_my_requests|homepage_site_manage|homepage_materials_get|homepage_site_operations|homepage_ai_status|homepage_admin_work_queue|homepage_change_request_set_status|homepage_materials_mark_reviewed|church_service_registry_list|church_service_registry_update)$/;
+var HP_RETRY_SAFE=/^(homepage_subscription_publish|homepage_subscription_admin_list|homepage_my_requests|homepage_site_manage|homepage_materials_get|homepage_site_operations|homepage_ai_status|homepage_admin_work_queue|homepage_change_request_set_status|homepage_materials_mark_reviewed|church_service_registry_list|church_service_registry_update|church_service_admin_view)$/;
 async function hpRpc(name,body){var t=await hpToken();if(!t){var e=new Error('login_required');e.code='login_required';throw e;}
   var r,req=function(){return fetch(SB+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:SBK,authorization:'Bearer '+t,'content-type':'application/json'},cache:'no-store',body:JSON.stringify(body||{})});};
   // 2026-12-30: 휴대폰 네트워크가 잠깐 끊기면 'Failed to fetch'로 끝나던 문제 — 같은 결과가 되는 요청(조회·공개 전환·상태 변경)은 1초 뒤 한 번 다시 보낸다.
@@ -699,7 +699,7 @@ export function ekodiBizHomepageAdminHtml({ embed = false, filter = 'all', view 
     body{min-height:100vh;display:flex;flex-direction:column}main{flex:1;width:min(var(--biz-page),calc(100% - 2*var(--biz-gutter)));margin:0 auto}
     main{padding:22px 0 60px}h1{margin:.2rem 0}.note{color:var(--muted);font-size:.9rem}a{color:var(--accent)}
     .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}.cards div{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px 14px}.cards b{display:block;font-size:24px}
-    .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.filters button{min-height:38px;padding:4px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-weight:700;cursor:pointer}.filters button[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
+    .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.filters button{min-height:38px;padding:4px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-weight:700;cursor:pointer}.filters button[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}.ch-name{all:unset;cursor:pointer;color:var(--accent);text-decoration:underline;text-underline-offset:3px}.ch-name:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.ch-group{margin:18px 0 6px;font-size:1.05rem}.ch-group small{font-weight:400;color:var(--muted,#667)}
     .status.error{color:#b3261e;font-weight:700}.cta{display:inline-flex;min-height:44px;align-items:center;padding:8px 18px;border-radius:999px;background:var(--accent);color:#fff;font-weight:800;text-decoration:none}
     ${SHARED_ROW_CSS}
     .tab{display:inline-flex;align-items:center;min-height:38px;padding:4px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text);font-weight:700;text-decoration:none}.tab[aria-current=page]{background:var(--accent);color:#fff;border-color:var(--accent)}
@@ -725,9 +725,17 @@ ${embed ? '' : ekodiBizFooterHtml()}
   var CH_STATE={draft:'준비 중(비공개)',preview:'미리보기 링크 발급됨',approved:'교회 승인',published:'공개 중',existing_ekodi_site:'기존 에코디 사이트'};
   var churchRoot=document.getElementById('churchRoot'),churches=[],issued={};
   function when(v){var d=new Date(v);return isNaN(d)?'':d.toLocaleDateString('ko-KR');}
+  var chTab='all';
+  function chGroup(c){return (c.presbytery||'노회 미상')+' · '+(c.district||'시찰 미상');}
   function renderChurches(){if(!churches.length){churchRoot.innerHTML='<p class="note">등록된 사전 구축 교회가 없습니다.</p>';return;}
-    churchRoot.innerHTML=churches.map(function(c){var own=c.site_state==='existing_ekodi_site',link=issued[String(c.id)];
-      return '<article class="hp-row church"><div><strong>'+hpEsc(c.name)+'</strong><p class="note">'+hpEsc(c.district||'')+' · '+hpEsc(CH_STATE[c.site_state]||c.site_state)+' · '+(c.address_known?'주소 확인됨':'주소 확인필요')+' · '+(c.pastor_known?'담임목사 확인됨':'담임목사 확인필요')+'</p>'+
+    var groups=[],count={};churches.forEach(function(c){var g=chGroup(c);if(!(g in count)){count[g]=0;groups.push(g);}count[g]++;});
+    if(chTab!=='all'&&!(chTab in count))chTab='all';var pres=[];churches.forEach(function(c){var x=c.presbytery||'노회 미상';if(pres.indexOf(x)<0)pres.push(x);});
+    var tabs='<div class="filters" role="tablist" aria-label="노회·시찰회" data-ch-tabs><button type="button" role="tab" data-ch-tab="all" aria-selected="'+(chTab==='all')+'" aria-pressed="'+(chTab==='all')+'">'+hpEsc(pres.length===1?pres[0]+' 전체':'전체')+' '+churches.length+'</button>'+
+      groups.map(function(g){return '<button type="button" role="tab" data-ch-tab="'+hpEsc(g)+'" aria-selected="'+(chTab===g)+'" aria-pressed="'+(chTab===g)+'">'+hpEsc(pres.length===1?g.replace(/^.* · /,''):g)+' '+count[g]+'</button>';}).join('')+'</div>';
+    var shown=churches.filter(function(c){return chTab==='all'||chGroup(c)===chTab;}),last='';
+    churchRoot.innerHTML=tabs+'<p class="note">교회 이름을 누르면 관리자 확인용 미리보기(30분)가 새 창으로 열립니다.</p>'+shown.map(function(c){var own=c.site_state==='existing_ekodi_site',link=issued[String(c.id)],g=chGroup(c),hd=g!==last?'<h3 class="ch-group" data-ch-group>'+hpEsc(g)+' <small>'+count[g]+'곳</small></h3>':'';last=g;
+      var title=own?(c.existing_homepage?'<a href="'+hpEsc(c.existing_homepage)+'" target="_blank" rel="noopener"><strong>'+hpEsc(c.name)+'</strong></a>':'<strong>'+hpEsc(c.name)+'</strong>'):'<button type="button" class="ch-name" data-ch-view="'+hpEsc(c.id)+'" aria-label="'+hpEsc(c.name)+' 미리보기 열기"><strong>'+hpEsc(c.name)+'</strong></button>';
+      return hd+'<article class="hp-row church"><div>'+title+'<p class="note">'+hpEsc(c.presbytery||'')+' · '+hpEsc(c.district||'')+' · '+hpEsc(CH_STATE[c.site_state]||c.site_state)+' · '+(c.address_known?'주소 확인됨':'주소 확인필요')+' · '+(c.pastor_known?'담임목사 확인됨':'담임목사 확인필요')+'</p>'+
         ((c.address||c.pastor_name)?'<p class="note" data-ch-facts>'+(c.address?'주소: '+hpEsc(c.address):'')+(c.address&&c.pastor_name?' · ':'')+(c.pastor_name?'담임: '+hpEsc(c.pastor_name)+' 목사':'')+(c.facts_source?' <small>(출처: '+hpEsc(c.facts_source)+')</small>':'')+'</p>':'')+
         (own?'':'<details class="ch-edit"><summary>주소·담임목사 '+((c.address||c.pastor_name)?'고치기':'입력')+'</summary><form data-ch-edit="'+hpEsc(c.id)+'"><label class="note">주소<input name="address" maxlength="200" value="'+hpEsc(c.address||'')+'" placeholder="전남 무안군 …"></label><label class="note">담임목사 이름<input name="pastor" maxlength="40" value="'+hpEsc(c.pastor_name||'')+'" placeholder="홍길동"></label><label class="note">확인 출처(필수)<input name="source" maxlength="200" value="'+hpEsc(c.facts_source||'제135회 정기회 회원명부')+'"></label><button type="submit" class="primary">저장</button></form></details>')+
         (link?'<label class="note">미리보기 링크 ('+hpEsc(link.until)+'까지)<input readonly value="'+hpEsc(link.url)+'" data-ch-link aria-label="'+hpEsc(c.name)+' 미리보기 링크"></label>':'')+'</div><div class="hp-side">'+
@@ -749,6 +757,10 @@ ${embed ? '' : ekodiBizFooterHtml()}
       try{await hpRpc('church_service_registry_update',{p_id:Number(f.getAttribute('data-ch-edit')),p_address:f.address.value,p_pastor:f.pastor.value,p_source:f.source.value});await loadChurches();}
       catch(er){btn.disabled=false;window.alert(er.message==='source_required'||/출처/.test(er.message)?'확인 출처를 적어 주세요.':'저장하지 못했습니다: '+er.message);}});
   if(churchRoot){churchRoot.addEventListener('click',async function(e){var f=e.target.closest('[data-ch-link]');if(f){f.select();return;}
+    var t=e.target.closest('[data-ch-tab]');if(t){chTab=t.getAttribute('data-ch-tab');renderChurches();return;}
+    var v=e.target.closest('[data-ch-view]');if(v){var win=window.open('about:blank','_blank');v.disabled=true;
+      try{var dv=await hpRpc('church_service_admin_view',{p_registry_id:Number(v.getAttribute('data-ch-view'))});if(win&&!win.closed){win.opener=null;win.location.replace(dv.url);}else location.href=dv.url;}
+      catch(er){if(win)win.close();window.alert('미리보기를 열지 못했습니다: '+er.message);}finally{v.disabled=false;}return;}
     var b=e.target.closest('[data-ch-issue],[data-ch-revoke]');if(!b)return;var id=b.getAttribute('data-ch-issue')||b.getAttribute('data-ch-revoke'),revoke=b.hasAttribute('data-ch-revoke');
     var name=(churches.find(function(c){return String(c.id)===String(id);})||{}).name||'';if(revoke&&!window.confirm(name+'의 미리보기 링크를 모두 취소할까요?'))return;b.disabled=true;
     try{if(revoke){await hpRpc('church_service_revoke_previews',{p_registry_id:Number(id)});delete issued[String(id)];}else{var d=await hpRpc('church_service_issue_preview',{p_registry_id:Number(id),p_days:7,p_note:null});issued[String(id)]={url:d.url,until:when(d.expires_at)};}await loadChurches();}
