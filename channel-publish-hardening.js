@@ -355,7 +355,11 @@ export async function uploadYoutubeFromRangeSource({ accessToken, sourceUrl, met
   const begin = await fetchImpl('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', { method:'POST',
     headers:{ authorization:`Bearer ${accessToken}`, 'content-type':'application/json; charset=UTF-8', 'x-upload-content-type':'video/mp4', 'x-upload-content-length':String(total) }, body:JSON.stringify(metadata) });
   const location = begin.headers.get('location');
-  if (!begin.ok || !location) fail(`YOUTUBE_UPLOAD_START_${begin.status}`);
+  if (!begin.ok || !location) {
+    // 거절 사유(예: uploadLimitExceeded = 채널 하루 업로드 한도)를 남겨야 기다릴지 고칠지 알 수 있다.
+    const reason = String((await begin.json().catch(() => ({})))?.error?.errors?.[0]?.reason || '').replace(/[^A-Za-z]/g, '').slice(0, 40);
+    fail(`YOUTUBE_UPLOAD_START_${begin.status}${reason ? `_${reason}` : ''}`);
+  }
   let offset = 0;
   while (offset < total) {
     if (!chunk) chunk = await readChunk(offset, total);
