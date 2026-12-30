@@ -2,6 +2,7 @@ name: EKODI Live Shorts
 
 # LIVE-SHORTS-001 · 에코디선교회·에코디교회 모임·행사 라이브방송이 끝나면 녹화본의 핵심으로 최대 30초 쇼츠를 만든다(여는 화면·핵심·홈페이지 안내).
 # LIVE-CORE-SHORTS-001 · 청계면상인회 방송은 핵심 말만 골라 30초 이내로 만들고 앞뒤에 상인회 로고·회장 사진 화면을 붙인다.
+# EVENT-SHORTS-001 · 청계면상인회 일정표에 공개된 행사가 7일 안으로 다가오면 안내 쇼츠를 행사마다 한 편 만든다.
 # 말을 글로 옮기는 일도 이 러너 안에서만 한다(외부 유료 서비스 없음). 옮긴 글은 저장하지 않는다.
 # 녹화본은 GitHub OIDC로 확인된 이 작업만 읽고, 러너 임시 폴더에서 바로 지운다. 완성된 쇼츠만 media/shorts에 14일 둔다.
 # 업로드는 기존 자동게시 루프(OWNED-SHORTS-AUTOPILOT-009)가 유튜브가 연결된 뒤에 한다.
@@ -54,8 +55,18 @@ jobs:
           echo "finished broadcasts: $(jq '.items|length' "$RUNNER_TEMP/pending.json"), new: $NEW"
           echo "new=$NEW" >> "$GITHUB_OUTPUT"
           echo "core=$(jq '[.items[]|select(.site=="cgma")]|length' "$RUNNER_TEMP/pending.json")" >> "$GITHUB_OUTPUT"
+      - name: Check for upcoming merchant association events
+        id: events
+        run: |
+          set -euo pipefail
+          for M in "$(TZ=Asia/Seoul date +%Y-%m)" "$(TZ=Asia/Seoul date -d '+7 days' +%Y-%m)"; do
+            curl -fsS --retry 3 --max-time 30 "https://cgma.or.kr/api/schedule?month=$M&upcoming=10" -o "$RUNNER_TEMP/schedule-$M.json" || { echo "::warning::merchant schedule unavailable"; echo '{}' > "$RUNNER_TEMP/schedule-$M.json"; }
+          done
+          NEW=$(python3 -I scripts/ekodi-shorts/event_shorts.py --count --schedule "$RUNNER_TEMP"/schedule-*.json --manifest "$RUNNER_TEMP/manifest.json")
+          echo "public schedule items: $(jq -s '[.[].items[]?]|length' "$RUNNER_TEMP"/schedule-*.json), new event shorts: $NEW"
+          echo "new=$NEW" >> "$GITHUB_OUTPUT"
       - name: Install ffmpeg and Korean font
-        if: steps.check.outputs.new != '0' || inputs.selftest
+        if: steps.check.outputs.new != '0' || steps.events.outputs.new != '0' || inputs.selftest
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends ffmpeg fonts-noto-cjk python3-pil python3-numpy
@@ -96,17 +107,27 @@ jobs:
             --packs scripts/ekodi-shorts/content-packs.json --font /usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc --serif /usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc \
             --speech-model "${SPEECH_MODEL:-}" --out "$RUNNER_TEMP/shorts" --api "$API"
           echo "changed=$(jq -r .changed "$RUNNER_TEMP/shorts/result.json")" >> "$GITHUB_OUTPUT"
+      - name: Make event shorts
+        if: steps.events.outputs.new != '0'
+        id: event
+        run: |
+          set -euo pipefail
+          /usr/bin/python3 -I scripts/ekodi-shorts/event_shorts.py --schedule "$RUNNER_TEMP"/schedule-*.json --manifest "$RUNNER_TEMP/manifest.json" --packs scripts/ekodi-shorts/content-packs.json \
+            --font /usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc --portrait education/study/live/img/instructor.jpg --out "$RUNNER_TEMP/events"
+          echo "changed=$(jq -r .changed "$RUNNER_TEMP/events/result.json")" >> "$GITHUB_OUTPUT"
       - name: Publish to media/shorts branch (keep 14 days)
-        if: steps.make.outputs.changed == 'true'
+        if: steps.make.outputs.changed == 'true' || steps.event.outputs.changed == 'true'
         run: |
           set -euo pipefail
           WORK="$RUNNER_TEMP/media"; mkdir -p "$WORK"; cd "$WORK"
           git init -q && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
           if git fetch -q --depth 1 origin media/shorts 2>/dev/null; then git checkout -q -b media/shorts FETCH_HEAD; else git checkout -q --orphan media/shorts; fi
-          python3 -I "$GITHUB_WORKSPACE/scripts/ekodi-shorts/publish_media.py" "$RUNNER_TEMP/shorts" "$WORK" "$(TZ=Asia/Seoul date +%F)"
+          for OUT in "$RUNNER_TEMP/shorts" "$RUNNER_TEMP/events"; do
+            [ -f "$OUT/made.json" ] && python3 -I "$GITHUB_WORKSPACE/scripts/ekodi-shorts/publish_media.py" "$OUT" "$WORK" "$(TZ=Asia/Seoul date +%F)" || [ ! -f "$OUT/made.json" ]
+          done
           git add -A
           git -c user.name="EKODI Shorts Factory" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "live shorts" || { echo "no change"; exit 0; }
           git push -q origin media/shorts
       - name: Report failed clips
-        if: steps.check.outputs.new != '0'
-        run: jq -e '.errors==0' "$RUNNER_TEMP/shorts/result.json"
+        if: steps.check.outputs.new != '0' || steps.events.outputs.new != '0'
+        run: for F in "$RUNNER_TEMP"/{shorts,events}/result.json; do [ ! -f "$F" ] || jq -e '.errors==0' "$F"; done

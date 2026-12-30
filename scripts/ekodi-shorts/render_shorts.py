@@ -40,7 +40,7 @@ def main():
     made = render_devotion.make(a.root, a.out, day, a.font, a.serif, a.portrait, a.voice_model, a.voice_preview, not a.offline)
   done = {m['site'] for m in made}
   for site, pack in packs.items():
-    if site.startswith('_') or site in done: continue
+    if site.startswith('_') or site in done or pack.get('daily') is False: continue   # 상인회는 행사·라이브가 있을 때만(2026-12-30 회장 지시)
     s = pack['sets'][ordinal % len(pack['sets'])]; theme = THEMES[pack['theme']]
     work = os.path.join(a.out, site, 'frames'); os.makedirs(work, exist_ok=True)
     frames = []

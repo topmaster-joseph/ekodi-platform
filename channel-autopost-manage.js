@@ -9,7 +9,7 @@ const REVIEW = plan('review', 3, window_('09:00', '21:00'), '검토 후 게시')
 export const SITE_AUTOPOST_DEFAULTS = Object.freeze({
   'ekodi-church': plan('autonomous', 3, window_('07:00', '21:00'), '매일 오늘의 말씀 쇼츠 · 라이브 뒤 핵심 쇼츠(최대 30초)'),
   ekodimission: plan('autonomous', 3, window_('09:00', '21:00'), '매일 공동체·토요모임 쇼츠'),
-  cgma: plan('autonomous', 3, window_('10:00', '20:00'), '매일 동네 가게 쇼츠'),
+  cgma: plan('autonomous', 3, window_('10:00', '20:00'), '행사 안내·라이브방송 쇼츠'),
   'ekodi-biz': REVIEW, jadam: REVIEW, pizzamaru: REVIEW, yogurt: REVIEW, bbqcg: REVIEW,
   mnubiz: REVIEW, cgmurrc: REVIEW, mokdaehumun: REVIEW, 'mokpo-presbytery': REVIEW, hammu: REVIEW, jubilee: REVIEW, open: REVIEW,
 });

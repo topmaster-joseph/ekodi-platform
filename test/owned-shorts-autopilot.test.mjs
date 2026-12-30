@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { OWNED_TENANT_AUTOPOST_ROLLOUT, shortsAssetAllowed, ingestShortsManifest, enableOwnedDefaultChannels, autopostChannelCompatible, ownedTenantAutopostSubject } from '../owned-tenant-autopost-loop.js';
+import { OWNED_TENANT_AUTOPOST_ROLLOUT, autopostContentEligible, cancelExpiredShorts, shortsAssetAllowed, ingestShortsManifest, enableOwnedDefaultChannels, autopostChannelCompatible, ownedTenantAutopostSubject } from '../owned-tenant-autopost-loop.js';
 
 test('church, mission and merchant association join the owned rollout', () => {
   for (const key of ['ekodi-church','ekodimission','cgma']) {
@@ -59,4 +59,17 @@ test('factory workflow keeps media out of EKODI storage and prunes after 14 days
   assert.match(wf, /media\/shorts/);
   assert.match(readFileSync(new URL('../scripts/ekodi-shorts/publish_media.py', import.meta.url), 'utf8'), /timedelta\(days=14\)/);
   assert.doesNotMatch(wf, /r2 object put|CLOUDFLARE_API_TOKEN/);
+});
+
+test('merchant association posts only event and live shorts, never the daily card (EVENT-SHORTS-001)', async () => {
+  const now = Date.now(), base = { site:'cgma', title:'t', caption:'c', linkUrl:'https://cgma.or.kr/', createdAt:new Date(now).toISOString(), assetUrl:'https://raw.githubusercontent.com/topmaster-joseph/ekodi-platform/media/shorts/cgma/2027-01-15-123.mp4' };
+  const fetcher = async () => ({ ok:true, json: async () => ({ items:[{ ...base, key:'cgma-2026-12-31' }, { ...base, key:'cgma-event-2027-01-15-e123', live:true, eventUntil:'2027-01-15' }] }) });
+  const db = fakeDb(); assert.equal((await ingestShortsManifest({ DB:db }, { fetcher, now })).inserted, 1);
+  const stored = JSON.parse(db.writes[0].args.find(v => String(v).startsWith('{')));
+  assert.equal(stored.eventUntil, '2027-01-15'); assert.equal(stored.liveHighlight, true);
+  const row = until => ({ approval_state:'auto_approved', created_at:new Date(now).toISOString(), content_json:JSON.stringify({ ...stored, eventUntil:until }) });
+  assert.equal(autopostContentEligible(row('2999-01-01'), now), true); assert.equal(autopostContentEligible(row('2020-01-01'), now), false);
+  const cancel = fakeDb(); await cancelExpiredShorts({ DB:cancel }, OWNED_TENANT_AUTOPOST_ROLLOUT.find(i => i.subjectKey === 'cgma'), now);
+  assert.ok(Date.parse(cancel.writes[0].args.at(-1)) > now);
+  assert.equal(JSON.parse(readFileSync(new URL('../scripts/ekodi-shorts/content-packs.json', import.meta.url), 'utf8')).cgma.daily, false);
 });
