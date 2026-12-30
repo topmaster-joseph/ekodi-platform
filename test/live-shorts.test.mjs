@@ -30,7 +30,7 @@ test('only finished public mission broadcasts are listed, one recording per broa
   const { items } = await (await get(e)).json();
   assert.deepEqual(items.map(i => i.id), ['rec_bbbbbbbb', 'rec_cccccccc']);
   assert.match(e.calls[0].sql, /anonymous_viewers_enabled=1/); assert.match(e.calls[0].sql, /m\.status='ended'/);
-  assert.equal(e.calls[0].args[0], 'ekodimission'); assert.equal(e.calls[0].args[1], 'ekodichurch');
+  assert.equal(e.calls[0].args[0], 'ekodimission'); assert.equal(e.calls[0].args[1], 'ekodichurch'); assert.equal(e.calls[0].args[2], 'cgma');
   assert.equal(await (await get(e, '/rec_cccccccc/media')).text(), 'video:k/rec_cccccccc');
   assert.equal((await get(e, '/rec_dddddddd/media')).status, 404);
 });
@@ -79,4 +79,14 @@ test('church broadcasts join under the church autopost site, prefer speech and m
   assert.deepEqual((await (await get(e)).json()).items.map(i => i.site), ['ekodi-church', 'ekodimission']);
   const py = readFileSync(new URL('../scripts/ekodi-shorts/live_highlight.py', import.meta.url), 'utf8');
   assert.match(py, /VOICE_SITES = \{'ekodi-church'\}/); assert.match(py, /PRAYER_TITLE\.search\(title\)/);
+});
+
+test('merchant association broadcasts become a core short of at most 30 seconds with logo, chair photo and homepage notice', async () => {
+  const e = env([{ ...rec('rec_gggggggg', 'room_7', 9), tenant_id:'cgma' }]);
+  assert.deepEqual((await (await get(e)).json()).items.map(i => i.site), ['cgma']);
+  const py = readFileSync(new URL('../scripts/ekodi-shorts/live_core.py', import.meta.url), 'utf8');
+  assert.match(py, /MAX_SECONDS = 2\.8, 3\.7, 30/); assert.match(py, /자세한 내용은\\n홈페이지에서 확인하세요/); assert.match(py, /'home': 'cgma\.or\.kr'/);
+  assert.match(py, /PRIVATE\.search\(text\)/); assert.doesNotMatch(py, /print\([^)]*text/);
+  const wf = readFileSync(new URL('../.github/workflows/ekodi-live-shorts.yml', import.meta.url), 'utf8');
+  assert.match(wf, /--portrait education\/study\/live\/img\/instructor\.jpg/); assert.match(wf, /faster-whisper==/);
 });

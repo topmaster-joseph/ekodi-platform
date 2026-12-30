@@ -71,10 +71,10 @@ test('pending import subjects fit the audit table subject_type CHECK (person/ten
   assert.ok(PENDING_YOUTUBE_IMPORTS.every(i => i.subjectKeys.includes('ekodi-church') || i.subjectKeys.includes('cgma')));
 });
 
-const shorts = PENDING_YOUTUBE_IMPORTS.filter(i => i.key.startsWith('cgma-shorts-2026-'));
-test('merchant association shorts go only to its own channel, unlisted', () => {
+const shorts = PENDING_YOUTUBE_IMPORTS.filter(i => i.key.startsWith('cgma-shorts-2026-public-'));
+test('merchant association shorts go only to its own channel, public by order of the chair', () => {
   assert.equal(shorts.length, 6); assert.equal(new Set(shorts.map(i => i.sourceUrl)).size, 6);
-  for (const i of shorts) { assert.equal(i.expectedChannelId, 'UC001JT9opxVBt9z_h-tsx8A'); assert.equal(i.privacy, 'unlisted'); assert.ok(i.title.length <= 100, i.title); }
+  for (const i of shorts) { assert.equal(i.expectedChannelId, 'UC001JT9opxVBt9z_h-tsx8A'); assert.equal(i.privacy, 'public'); assert.ok(i.title.length <= 100, i.title); }
   assert.equal(pendingImportSourceAllowed('https://drive.usercontent.google.com/other?id=1HstM_JUwFbFTybWLnA5ZfMnYb6seEOam&export=download&confirm=t'), false);
   assert.equal(pendingImportSourceAllowed('https://drive.usercontent.google.com/download?id=../x&export=download&confirm=t'), false);
 });
