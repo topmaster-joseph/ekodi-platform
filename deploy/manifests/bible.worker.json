@@ -14,7 +14,7 @@
       {"url":"https://ekodi.kr/bible/plan.js","statuses":[200],"expect":["/plans/mccheyne/data"],"rollbackVerify":false},
       {"url":"https://ekodi.kr/bible/today","statuses":[200],"redirect":"follow","expect":["오늘의 말씀대화","이 질문으로 이야기하기"]},
       {"url":"https://ekodi.kr/bible/reader","statuses":[200],"redirect":"follow","expect":["EKODI Bible Core","본문은 본문으로, 해설은 해설로","대한성서공회 공식 본문에서 보기"]},
-      {"url":"https://ekodi.kr/bible/conversation","statuses":[200],"redirect":"follow","expect":["말씀대화 AI","삶에서 말씀으로"]},
+      {"url":"https://ekodi.kr/bible/conversation","statuses":[200],"redirect":"follow","expect":["id=\"view-conversation\"","삶에서 말씀으로"]},
       {"url":"https://ekodi.kr/bible/journey","statuses":[200],"redirect":"follow","expect":["나의 Journey","작은 실천","돌아보기"]},
       {"url":"https://ekodi.kr/bible/together","statuses":[200],"redirect":"follow","expect":["함께","초대코드","공동체 피드","명시적으로 공유"]},
       {"url":"https://ekodi.kr/bible/api/bible/providers","statuses":[200],"expect":["\"defaultProvider\":\"KRV1961\"","\"id\":\"KRV1961\"","\"mode\":\"embedded-verbatim\"","\"id\":\"NKRV\"","\"mode\":\"official-link-only\""]},
