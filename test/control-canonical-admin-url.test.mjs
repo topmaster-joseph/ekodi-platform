@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {routeCanonicalSurface} from '../canonical-surface-router.js';
 import siteWorker from '../site-worker.js';
+import platformRouter from '../platform-router-entry-worker.js';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const control='<!doctype html><html lang="ko" data-ekodi-control="v2"><title>EKODI Control</title><body>무엇을 수행할까요?</body></html>';
@@ -72,7 +73,9 @@ test('guarded site production manifest tests new Control URL and keeps old URLs'
  const canonical=entries.find(x=>x.url==='https://ekodi.kr/admin/control');
  assert.ok(canonical);
  assert.ok(canonical.headerExpect.includes('x-ekodi-canonical-path: /admin/control'));
- assert.ok(entries.some(x=>x.url==='https://ekodi.kr/control'));
+ const legacy=entries.find(x=>x.url==='https://ekodi.kr/control');
+ assert.deepEqual(legacy.statuses,[308]);
+ assert.ok(legacy.headerExpect.includes('location: https://ekodi.kr/admin/control'));
  assert.ok(entries.some(x=>x.url==='https://ekodi.kr/control.css'));
  assert.ok(entries.some(x=>x.url==='https://ekodi.kr/control.js'));
 });
@@ -153,4 +156,34 @@ test('admin handoff token is scrubbed and only accepted after super-admin verifi
   assert.equal(denied.stored.has('ekodi-auth-token'),false);
   assert.deepEqual(denied.replaced,['/admin/control?task=123']);
   assert.match(source,/await acceptVerifiedAdminControlHandoff\(\)/);
+});
+
+test('CONTROL-CANONICAL-URL-001: /control moves to /admin/control without a loop; assets stay put',async()=>{
+  const env={ASSETS:{fetch:async()=>new Response(control,{headers:{'content-type':'text/html'}})}};
+  const ctx={waitUntil(){},passThroughOnException(){}};
+  for(const method of ['GET','HEAD'])for(const path of ['/control?task=1','/control/?task=1']){
+    const res=await platformRouter.fetch(new Request('https://ekodi.kr'+path,{method}),env,ctx);
+    assert.equal(res.status,308,method+path);
+    assert.equal(res.headers.get('location'),'https://ekodi.kr/admin/control?task=1');
+    assert.equal(res.headers.get('cache-control'),'no-store');
+  }
+  for(const path of ['/admin/control','/admin/control?embedded=admin','/control.js','/control.css']){
+    const res=await platformRouter.fetch(new Request('https://ekodi.kr'+path),env,ctx);
+    assert.equal(res.status,200,path);
+  }
+});
+
+test('signed-out or expired header status is a real login link',()=>{
+  const source=read('control.js');
+  const start=source.indexOf('  function renderAdminControlLogin(logged){');
+  const end=source.indexOf('\n  async function boot()',start);
+  const runtime={link:null,classList:{remove(){}},replaceChildren(node){this.link=node;}};
+  const document={createElement:()=>({setAttribute(){}})};
+  const render=vm.runInNewContext(source.slice(start,end)+'\nrenderRuntimeLogin',
+    {API:'https://ekodi.kr',URL,document,$:selector=>selector==='#runtimeStatus'?runtime:null});
+  render();
+  assert.equal(runtime.link.textContent,'로그인');
+  assert.equal(runtime.link.target,'_top');
+  assert.equal(new URL(runtime.link.href).searchParams.get('return_to'),'https://ekodi.kr/admin/control');
+  assert.match(source,/else renderRuntimeLogin\(\)/);
 });
