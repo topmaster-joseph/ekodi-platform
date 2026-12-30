@@ -122,8 +122,7 @@ function readingItem(reading, large) {
   box.checked = isDone(key);
   box.addEventListener('change', () => {
     setDone(key, box.checked);
-    renderProgress();
-    renderMonth();
+    renderAll();
   });
   label.append(box, el('span', { class: 'plan-col' }, reading.columnKo), el('strong', {}, reading.label));
   const open = el('button', { type: 'button', class: 'plan-read', 'aria-label': `${reading.label} 본문 읽기` }, '읽기');
@@ -348,46 +347,55 @@ function renderProgress() {
   if (missed.length > 30) list.append(el('li', { class: 'plan-muted' }, `가장 최근 30개만 표시합니다. 이전 본문은 월간 읽기표에서 체크할 수 있습니다.`));
 }
 
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+// 한 달을 가로로 이은 날짜 띠. 날짜를 누르면 그날 본문이 펼쳐지고 다시 누르면 접힌다.
 function renderMonth() {
-  if (!state.view) {
-    const t = today();
-    state.view = { year: Number(t.slice(0, 4)), month: Number(t.slice(5, 7)) };
-  }
+  const t = today();
+  const fresh = !state.view;
+  if (fresh) state.view = { year: Number(t.slice(0, 4)), month: Number(t.slice(5, 7)) };
   const pace = activePace();
   const table = pace ? paceMonth(pace, state.view.year, state.view.month) : monthTable(state.plan, state.view.year, state.view.month, options());
   $('monthHeading').textContent = `${table.year}년 ${table.month}월`;
-  const cols = pace ? pace.plan.columns.map(c => c.ko) : table.rows.find(r => r.readings.length)?.readings.map(r => r.columnKo) || [];
-  const head = el('tr');
-  head.append(el('th', { scope: 'col' }, '날짜'), ...cols.map(c => el('th', { scope: 'col' }, c)));
-  $('monthHead').replaceChildren(head);
-  const t = today();
-  const body = $('monthBody');
-  body.replaceChildren();
-  for (const row of table.rows) {
-    const tr = el('tr', row.date === t ? { class: 'is-today', 'aria-current': 'date' } : {});
-    tr.append(el('th', { scope: 'row' }, String(Number(row.date.slice(8)))));
-    if (row.catchUp) {
-      tr.append(el('td', { colspan: String(cols.length || 1), class: 'plan-muted' }, '따라잡기 날'));
-    } else if (pace && row.phase !== 'reading') {
-      tr.append(el('td', { colspan: String(cols.length), class: 'plan-muted' }, row.phase === 'before' ? '시작 전' : '기간 마침'));
-    } else {
-      for (const r of pace ? row.readings : withKeys(row.date, row.readings)) {
-        const td = el('td', { 'data-col': r.columnKo });
-        const { key } = r;
-        const box = el('input', { type: 'checkbox', 'aria-label': `${row.date} ${r.label} 읽음` });
-        box.checked = isDone(key);
-        box.addEventListener('change', () => {
-          setDone(key, box.checked);
-          renderProgress(); renderToday();
-        });
-        const btn = el('button', { type: 'button', class: 'plan-link' }, r.label);
-        btn.addEventListener('click', () => openReadings([r], false));
-        td.append(box, btn);
-        tr.append(td);
-      }
-    }
-    body.append(tr);
-  }
+  const strip = $('monthDays');
+  const monthId = `${table.year}-${table.month}`;
+  const moved = fresh || strip.dataset.month !== monthId;
+  const scroll = strip.scrollLeft;
+  strip.dataset.month = monthId;
+  const rows = table.rows.map(row => ({ ...row, readings: pace ? row.readings : withKeys(row.date, row.readings) }));
+  if (!rows.some(row => row.date === state.openDay)) state.openDay = '';
+  strip.replaceChildren(...rows.map(row => {
+    const total = row.readings.length;
+    const done = row.readings.filter(r => isDone(r.key)).length;
+    const full = total > 0 && done === total;
+    const status = full ? '모두 읽음' : done ? `${total}개 중 ${done}개 읽음` : total ? '아직 읽지 않음' : '본문 없음';
+    const day = Number(row.date.slice(8));
+    const weekday = WEEKDAYS[new Date(`${row.date}T00:00:00Z`).getUTCDay()];
+    const button = el('button', {
+      type: 'button', 'data-date': row.date, 'aria-expanded': String(state.openDay === row.date), 'aria-controls': 'dayDetail',
+      class: ['plan-day', full && 'is-full', done && !full && 'is-part', row.date === t && 'is-today'].filter(Boolean).join(' '),
+      'aria-label': `${table.month}월 ${day}일 ${weekday}요일, ${status}`,
+      ...(row.date === t ? { 'aria-current': 'date' } : {}),
+    });
+    button.append(el('small', {}, weekday), el('strong', {}, String(day)), el('span', {}, full ? '✓' : done ? `${done}/${total}` : total ? '·' : '–'));
+    button.addEventListener('click', () => { state.openDay = state.openDay === row.date ? '' : row.date; renderMonth(); });
+    return button;
+  }));
+  if (moved) {
+    const target = strip.querySelector('.is-today');
+    strip.scrollLeft = target ? target.offsetLeft - strip.offsetLeft - (strip.clientWidth - target.offsetWidth) / 2 : 0;
+  } else strip.scrollLeft = scroll;
+  renderDay(rows.find(row => row.date === state.openDay), Boolean(pace));
+}
+
+function renderDay(row, isPace) {
+  const host = $('dayDetail');
+  host.hidden = !row;
+  if (!row) { host.replaceChildren(); return; }
+  const list = el('ol', { class: 'plan-readings' });
+  for (const reading of row.readings) list.append(readingItem(reading, true));
+  const empty = row.catchUp ? '놓친 말씀을 따라잡는 날입니다.' : isPace && row.phase === 'before' ? '1독 시작 전입니다.' : '1독 기간이 끝난 날입니다.';
+  host.replaceChildren(el('strong', {}, formatKoDate(row.date)), row.readings.length ? list : el('p', { class: 'plan-muted' }, empty));
 }
 
 function paceMonth({ plan, record }, year, month) {

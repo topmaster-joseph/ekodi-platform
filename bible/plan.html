@@ -124,12 +124,9 @@
         <h2 id="monthHeading">월간 읽기표</h2>
         <button type="button" id="monthNext" class="plan-ghost" aria-label="다음 달">›</button>
       </div>
-      <div class="plan-table-wrap">
-        <table class="plan-table">
-          <thead id="monthHead"></thead>
-          <tbody id="monthBody"></tbody>
-        </table>
-      </div>
+      <div id="monthDays" class="plan-days" role="group" aria-label="날짜별 읽기 현황"></div>
+      <p class="plan-muted plan-legend">✓ 모두 읽음 · 2/4 일부 읽음 · 날짜를 누르면 본문이 펼쳐집니다</p>
+      <div id="dayDetail" class="plan-day-detail" hidden></div>
     </section>
 
     <section class="plan-about">

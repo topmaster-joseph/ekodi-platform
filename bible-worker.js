@@ -12,6 +12,7 @@ import { devotionAdminSession, devotionOverride, devotionViewer, saveDevotionOve
 
 const MAX_MESSAGE = 4000;
 const MAX_HISTORY = 8;
+import { freeBibleReply, hasProtectedInfo } from './bible-free-ai.js';
 const USER_AI_URL = 'https://ekodi.kr/api/user-ai/assist';
 const CANONICAL_HOST = 'ekodi.kr';
 const CANONICAL_PREFIX = '/bible';
@@ -260,14 +261,29 @@ async function readingPassage(request, env, input) {
   };
 }
 
-function readingFallbackReply(scriptureRef) {
+// 기본 말씀대화: AI 없이, 고른 질문에 맞춰 미리 준비한 묵상 길잡이를 건넨다.
+const BASIC_GUIDES = [
+  [/(쉽게|풀어|무슨 뜻|의미)/, ref => `${ref}을 소리 내어 두 번 읽어 보세요. 첫 번째는 누가 누구에게 무엇을 말하는지, 두 번째는 되풀이되는 말이 무엇인지 살펴보세요. 이 말씀을 한 문장으로 옮긴다면 어떻게 쓰시겠어요?`],
+  [/(배경|당시|역사)/, ref => `${ref}의 바로 앞과 뒤를 한 문단씩 더 읽어 보세요. 누가 말하고 있는지, 어떤 일이 막 지나갔는지가 배경을 알려 줍니다. 앞뒤 이야기에서 새로 보이는 것이 있나요?`],
+  [/(실천|내 삶|이어질|적용)/, ref => `${ref}을 오늘 하루에 놓아 보세요. 오늘 만날 사람, 해야 할 일, 미뤄 둔 말 가운데 이 말씀이 닿는 곳은 어디인가요? 십 분 안에 할 수 있는 한 가지로 적어 보세요.`],
+  [/기도/, ref => `${ref}의 한 구절을 그대로 기도의 첫 문장으로 삼아 보세요. 이어서 감사한 것 하나, 맡기고 싶은 것 하나를 천천히 말씀드려 보세요. 지금 가장 먼저 떠오르는 것은 무엇인가요?`],
+  [/(마음을 먼저|들어 주세요)/, () => '네, 먼저 듣겠습니다. 오늘 마음에 가장 오래 머문 일은 무엇이었나요? 정리되지 않은 말이어도 괜찮습니다.'],
+];
+function readingFallbackReply(scriptureRef, message = '') {
+  const guide = BASIC_GUIDES.find(([pattern]) => pattern.test(message));
   return {
-    reply: `지금은 기본 말씀대화로 이어갑니다. ${scriptureRef}을 천천히 다시 읽어 보세요. 반복되는 말, 놀라운 장면, 마음이 멈추는 곳은 어디인가요? 떠오르는 그대로 적어 두셔도 좋습니다.`,
+    reply: guide ? guide[1](scriptureRef) : `${scriptureRef}을 천천히 다시 읽어 보세요. 반복되는 말, 놀라운 장면, 마음이 멈추는 곳은 어디인가요? 떠오르는 그대로 적어 두셔도 좋습니다.`,
     scriptureRef,
   };
 }
+const BASIC_NOTICES = {
+  off: 'AI 답변을 꺼 두셔서 기본 말씀대화로 이어갑니다.',
+  protected: '비밀번호나 주민번호 같은 정보가 보여 AI로 보내지 않았습니다.',
+  member_limit: '오늘 AI 대화 횟수를 모두 쓰셨습니다. 내일 오전 9시부터 다시 AI가 답합니다.',
+  service_limit: '오늘 에코디 무료 AI 한도에 도달했습니다. 내일 오전 9시부터 다시 AI가 답합니다.',
+};
 
-async function handleAssist(request, env) {
+async function handleAssist(request, env, ctx) {
   let body = null;
   try { body = await request.json(); } catch { return json({ error: 'INVALID_JSON' }, 400); }
   const message = clean(body?.message);
@@ -287,35 +303,44 @@ async function handleAssist(request, env) {
   const passage = await readingPassage(request, env, body?.passage);
   const [guideRef] = topicGuide(topic);
   const scriptureRef = passage?.ref || guideRef;
-  const fallback = passage ? readingFallbackReply(passage.ref) : fallbackReply(topic, message);
+  const fallback = passage ? readingFallbackReply(passage.ref, message) : fallbackReply(topic, message);
   const scripture = passage ? null : await readBibleReference(request, env, scriptureRef, 'KRV1961').catch(() => null);
   const scriptureText = passage ? passage.text : (scripture?.ok ? scriptureWindow(scripture.verses) : '');
-  try {
-    const ai = await centralAiReply(request, {
-      message,
-      topic,
-      scriptureRef,
-      scriptureText,
-      reading: Boolean(passage?.reading),
-      history: Array.isArray(body?.history) ? body.history : [],
-    });
-    if (ai) {
-      return json({
-        ok: true,
-        mode: 'ai',
-        degraded: false,
-        authenticated: true,
-        reply: ai.text,
-        scriptureRef,
-        scripture: scripture?.ok ? scripture : null,
-        provider: ai.provider,
-        funding: ai.funding,
-        model: ai.model,
-        notice: '',
-      });
+  const context = {
+    message,
+    topic,
+    scriptureRef,
+    scriptureText,
+    reading: Boolean(passage?.reading),
+    history: Array.isArray(body?.history) ? body.history : [],
+  };
+  const answer = ai => json({
+    ok: true,
+    mode: 'ai',
+    degraded: false,
+    authenticated: true,
+    reply: ai.text,
+    scriptureRef,
+    scripture: scripture?.ok ? scripture : null,
+    provider: ai.provider,
+    funding: ai.funding,
+    model: ai.model,
+    remaining: ai.remaining ?? null,
+    notice: '',
+  });
+
+  // 순서: 에코디 무료 AI → 회원 등급에 포함된 AI → 기본 말씀대화
+  let reason = body?.ai === false ? 'off' : hasProtectedInfo(message) ? 'protected' : '';
+  if (!reason) {
+    const free = await freeBibleReply(env, { userId: user.id, prompt: buildBiblePrompt(context), waitUntil: ctx?.waitUntil?.bind(ctx) });
+    if (free.state === 'ok') return answer({ ...free, provider: 'cloudflare-workers-ai', funding: 'ekodi-free' });
+    reason = free.state;
+    try {
+      const ai = await centralAiReply(request, context);
+      if (ai) return answer(ai);
+    } catch (error) {
+      console.error('Bible central AI gateway error', error);
     }
-  } catch (error) {
-    console.error('Bible central AI gateway error', error);
   }
 
   return json({
@@ -325,7 +350,8 @@ async function handleAssist(request, env) {
     authenticated: true,
     ...fallback,
     scripture: scripture?.ok ? scripture : null,
-    notice: 'AI 고급 연결이 준비되지 않았거나 사용 한도에 도달해 기본 말씀대화 모드로 이어갑니다.',
+    reason,
+    notice: BASIC_NOTICES[reason] || 'AI가 잠시 응답하지 않아 기본 말씀대화로 이어갑니다. 조금 뒤 다시 물어보시면 AI가 답합니다.',
   });
 }
 
@@ -541,7 +567,7 @@ export default {
     }
     if (internalUrl.pathname.startsWith('/narration/')) return publicDevotionNarration(request, env, internalUrl.pathname);
     if (internalUrl.pathname.startsWith('/api/bible/')) return handleBibleApi(request, env, internalUrl, ctx);
-    if (internalUrl.pathname === '/api/assist' && request.method === 'POST') return handleAssist(request, env);
+    if (internalUrl.pathname === '/api/assist' && request.method === 'POST') return handleAssist(request, env, ctx);
     if (internalUrl.pathname === '/admin' || internalUrl.pathname === '/admin/') return Response.redirect('https://ekodi.kr/admin/system/aiops', 307);
 
     let response;
