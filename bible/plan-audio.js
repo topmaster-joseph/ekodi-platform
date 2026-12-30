@@ -6,8 +6,8 @@
 //   낭독을 취소하고 위치만 기억하는 방식으로 구현한다.
 import { koreanVoices, preferredKoreanDeviceVoice } from './devotion-voice-catalog.js';
 
-// 견본을 최고관리자가 듣고 고른 뒤에만 ready를 켠다. 꺼져 있으면 서버도 음원을 내보내지 않는다.
-export const NARRATION = Object.freeze({ ready: false, base: '/bible/narration/krv', voices: Object.freeze([['female', '여자 목소리'], ['male', '남자 목소리']]) });
+// 최고관리자가 견본(남 M4·여 F5)을 받고 2026-12-30 공개를 승인했다. ready를 끄면 서버도 음원을 내보내지 않는다.
+export const NARRATION = Object.freeze({ ready: true, base: '/bible/narration/krv', voices: Object.freeze([['female', '여자 목소리'], ['male', '남자 목소리']]) });
 export function safeNarrator(value) { return value === 'male' ? 'male' : 'female'; }
 
 export const SPEEDS = Object.freeze([0.5, 1, 1.5, 2]);

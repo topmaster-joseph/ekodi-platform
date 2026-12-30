@@ -1,6 +1,6 @@
 {
   "schema": "ekodi.devotion-shorts.voice.v1",
-  "status": "pending-owner-review",
+  "status": "approved",
   "engine": "supertonic-3 (sherpa-onnx 2.0.4, int8)",
   "archive": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2",
   "sha256": "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427",
@@ -12,6 +12,6 @@
   "steps": 10,
   "speakerCloning": false,
   "disclosure": "낭독: 에코디 AI 음성",
-  "review": { "by": "", "at": "", "note": "" },
+  "review": { "by": "최고관리자 정찬균", "at": "2026-12-30", "note": "남성(M4)·여성(F5) 견본을 전달받은 뒤 대화에서 매일묵상 쇼츠 사용을 승인" },
   "rule": "status가 approved일 때만 공개 영상에 음성을 넣는다. 목사님이 견본을 직접 듣고 확인한 날짜와 내용을 review에 적은 뒤 바꾼다(config/ekodi-voice-reuse-policy.json의 publicReleaseRequiresHumanAudioReview)."
 }
