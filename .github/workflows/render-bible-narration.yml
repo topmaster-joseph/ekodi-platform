@@ -1,80 +1,21 @@
-name: Render EKODI Bible Narration
-# BIBLE-NARRATION-KRV-001 — 개역한글(1961) 본문을 기본 제공 AI 음성(남·여)으로 미리 녹음한다.
-# PR: 비밀값 없이 견본만 만들어 첨부한다. main에서 수동 실행: 책별로 녹음해 R2에 올린다.
+name: Bible narration sample (temporary branch, never merged)
 on:
-  pull_request:
-    paths:
-      - 'scripts/ekodi-voice/render-bible-narration.py'
-      - '.github/workflows/render-bible-narration.yml'
-  workflow_dispatch:
-    inputs:
-      books:
-        description: '책 ID 묶음의 JSON 배열. 예: ["GEN","PSA:1-50","1JN,2JN,3JN"]'
-        required: true
-        type: string
-      voices:
-        description: '음성'
-        required: true
-        default: 'male=M4,female=F5'
-        type: string
-
+  push:
+    branches: ['ai/claude/bible-narration-sample-20261230']
+    paths: ['.github/workflows/render-bible-narration.yml']
 permissions:
-  contents: read
-
-concurrency:
-  group: ekodi-bible-narration-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: true
-
+  contents: write
 jobs:
   sample:
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
-        with: { persist-credentials: false }
       - uses: actions/setup-python@v6
         with: { python-version: '3.11' }
-      - name: Install the pinned voice runner
-        run: |
+      - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
           python -m pip install -q 'supertonic==1.3.1' soundfile
-      - name: Render samples
-        run: python scripts/ekodi-voice/render-bible-narration.py --lineup --books 2CH --chapters 35 --out sample
-      - uses: actions/upload-artifact@v4
-        with: { name: bible-narration-sample, path: sample, retention-days: 7 }
-
-  render:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-    strategy:
-      fail-fast: false
-      max-parallel: 5
-      matrix:
-        part: ${{ fromJSON(inputs.books) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 350
-    env:
-      PART: ${{ matrix.part }}
-      VOICES: ${{ inputs.voices }}
-    steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - uses: actions/setup-node@v7
-        with: { node-version: '24' }
-      - uses: actions/setup-python@v6
-        with: { python-version: '3.11' }
-      - name: Install the pinned voice runner
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
-          python -m pip install -q 'supertonic==1.3.1' soundfile
-      - name: Render
-        run: |
-          set -euo pipefail
-          [[ "$PART" =~ ^[A-Z0-9,]+(:[0-9]+(-[0-9]+)?)?$ && "$VOICES" =~ ^male=M[1-5],female=F[1-5]$ ]]
-          chapters=''; [[ "$PART" == *:* ]] && chapters="${PART#*:}"
-          python scripts/ekodi-voice/render-bible-narration.py --books "${PART%%:*}" --chapters "$chapters" --voices "$VOICES" --out narration
-      - name: Store in R2 within the free allowance
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: node scripts/ekodi-voice/upload-bible-narration.mjs narration
+          python scripts/ekodi-voice/render-bible-narration.py --lineup --books 2CH --chapters 35 --out narration-sample
+          git config user.name ekodi-sample && git config user.email noreply@ekodi.kr
+          git add narration-sample && git commit -qm 'sample audio' && git push
