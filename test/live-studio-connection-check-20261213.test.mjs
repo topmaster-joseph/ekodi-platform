@@ -16,7 +16,7 @@ test('studio shows an admin-only 연결 설정 panel above the controls, hidden 
 
 test('connection check renders per-channel steps from the admin-only catalog and hides on 401/403', async () => {
   const live = await read('tenant-live.js');
-  assert.match(live, /renderExternalDestinations\(data\.channels\|\|\[\]\);renderConnectionCheck\(data\)/);
+  assert.match(live, /renderExternalDestinations\(data\.channels\|\|\[\],Boolean\(data\.cloudRelay\)\);renderConnectionCheck\(data\)/);
   for (const step of ['계정 연결', '실시간 지원', '실시간 권한', '송출 엔진']) assert.ok(live.includes(`'${step}'`), step);
   assert.match(live, /error\.status===401\|\|error\.status===403\)&&\$\('connectionCheck'\)\)\$\('connectionCheck'\)\.hidden=true/);
   assert.doesNotMatch(live, /ekodi\.kr\/admin\//, 'never sends a site admin to the platform admin login');
@@ -37,4 +37,16 @@ test('접기 hides the panel body, and 채널 연결 관리 opens this site\'s o
   assert.match(await page('church'), /data-channel-admin="\/ekodichurch\/my\/\?tab=site&amp;admin=publishing"/);
   assert.match(await page('mokdaehumun'), /data-channel-admin="\/mokdaehumun\/admin\/publishing"/);
   assert.match(await read('realtime-control.js'), /const connected=row\.status==='active';/);
+});
+
+test('without a distribution engine the panel never blames the channel and points to the working encoder path', async () => {
+  const live = await read('tenant-live.js');
+  const pick = name => live.match(new RegExp(`function ${name}\\([\\s\\S]*?\\n(?:\\}\\n)?(?=function|//|const)`))[0];
+  const steps = new Function(`${pick('engineMissing')};${pick('connectionSteps')};return connectionSteps`)();
+  const channel = { provider: 'youtube', connected: true, liveConfigured: false, distributionReady: false };
+  const pending = steps(channel);
+  assert.ok(!pending.some(step => step[0] === '실시간 권한'));
+  assert.match(pending.find(step => !step[1])[2], /채널은 정상입니다/);
+  assert.ok(steps({ ...channel, distributionReady: true }).some(step => step[0] === '실시간 권한' && !step[1]));
+  assert.match(live, /openEncoderSimulcast\(\)\{selectStudioTab\('송출'\)/);
 });

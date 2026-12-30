@@ -2,6 +2,7 @@ import { principalFromSupabaseRequest } from './ekodi-principal.js';
 import { isChristmasMessagePath, handleChristmasMessages } from './christmas-2026-message-board.js';
 import { syncApprovedChurchWeeklyNotices } from './church-monthly-official-news.js';
 import { mergeBulletinSchedule, readBulletinWeeks } from './church-bulletin-schedule.js';
+import { mergePublishedMeetings, nameRegularMeetings, readPublishedMeetings, schedulePastStart } from './church-shared-meetings.js';
 import { syncMissionOfficialNotices } from './mission-official-notices.js';
 import { isShareableSite,setPostShare,sharedPost,sharedPostPage,withShareInfo } from './board-post-share.js';
 import { MISSION_YEAREND_SATURDAY, handleMissionSaturdayEvent, isMissionSaturdayEventPath, missionSaturdayGuestJoin, purgeMissionEventRsvps } from './mission-saturday-event.js';
@@ -804,7 +805,7 @@ async function readChurchAdminEvents(){
   }catch{return [];}
 }
 async function readSharedPublicSchedules(env,instance,{includeMission=true}={}){
-  const today=missionKstToday(),missionId=boardId('ekodimission'),churchId=boardId('ekodichurch');
+  const today=missionKstToday(),from=schedulePastStart(today),missionId=boardId('ekodimission'),churchId=boardId('ekodichurch');
   const sql=[
     'SELECT p.id,p.board_id,p.title,p.body,pc.category_id FROM ekodi_board_posts p',
     'JOIN ekodi_board_post_categories pc ON pc.board_id=p.board_id AND pc.post_id=p.id',
@@ -814,12 +815,16 @@ async function readSharedPublicSchedules(env,instance,{includeMission=true}={}){
     'ORDER BY p.updated_at DESC,p.id DESC LIMIT 200'
   ].join(' ');
   const rows=await env.DB.prepare(sql).bind(missionId,churchId).all();
-  let items=(rows.results||[]).map(row=>parseEkodiPublicSchedule(row,today)).filter(Boolean);
+  let items=(rows.results||[]).map(row=>parseEkodiPublicSchedule(row,from)).filter(Boolean);
   await missionEnsureWeeklyDates(env,missionId,today,missionSaturdayFor(today));
+  // 다가올 4회 + 달력에서 되돌아볼 지난 모임.
   const weekly=await env.DB.prepare(
     "SELECT meeting_date,starts_at,venue,title,status FROM ekodi_mission_saturday_events WHERE board_id=? AND meeting_date>=? AND status='scheduled' ORDER BY meeting_date LIMIT 4"
   ).bind(missionId,today).all();
-  for(const event of weekly.results||[]){
+  const held=await env.DB.prepare(
+    "SELECT meeting_date,starts_at,venue,title,status FROM ekodi_mission_saturday_events WHERE board_id=? AND meeting_date>=? AND meeting_date<? AND status='scheduled' ORDER BY meeting_date LIMIT 20"
+  ).bind(missionId,from,today).all();
+  for(const event of [...(held.results||[]),...(weekly.results||[])]){
     const date=String(event.meeting_date||'');
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||items.some(item=>item.source==='ekodimission'&&item.date===date&&item.title===event.title))continue;
     items.push({id:0,source:'ekodimission',sourceLabel:'에코디선교회',date,
@@ -827,9 +832,10 @@ async function readSharedPublicSchedules(env,instance,{includeMission=true}={}){
       title:String(event.title||'토요 성경토론과 식사'),
       url:date===MISSION_YEAREND_SATURDAY.date?'/ekodimission/saturday/'+date:'/ekodimission?meeting='+encodeURIComponent(date)+'#saturday',kind:'recurring-meeting'});
   }
-  const [churchAdminEvents,christmasEvents,bulletinWeeks]=await Promise.all([readChurchAdminEvents(),readChristmasPublicSchedules(today),
-    readBulletinWeeks(env,{url:CENTRAL_SUPABASE_URL,apikey:CENTRAL_PUBLISHABLE_KEY,today})]);
-  for(const event of [...churchAdminEvents,...churchKeyEvents(today)]){
+  const [churchAdminEvents,christmasEvents,bulletinWeeks,meetings]=await Promise.all([readChurchAdminEvents(),readChristmasPublicSchedules(from),
+    readBulletinWeeks(env,{url:CENTRAL_SUPABASE_URL,apikey:CENTRAL_PUBLISHABLE_KEY,today}),
+    readPublishedMeetings({url:CENTRAL_SUPABASE_URL,apikey:CENTRAL_PUBLISHABLE_KEY,from})]);
+  for(const event of [...churchAdminEvents,...churchKeyEvents(from)]){
     if(!items.some(item=>item.source==='ekodichurch'&&item.date===event.date&&item.title===event.title))items.push(event);
   }
   for(const event of churchSundayWorshipEvents(today)){
@@ -840,16 +846,23 @@ async function readSharedPublicSchedules(env,instance,{includeMission=true}={}){
     if(!items.some(item=>item.source==='ekodichurch'&&item.date===event.date&&/심야기도/.test(item.title)))items.push(event);
   }
   // 주보 교회소식의 행사·일정 자동 등록.
-  items=mergeBulletinSchedule(items,bulletinWeeks,today);
+  items=mergeBulletinSchedule(items,bulletinWeeks,from);
+  // 정기모임의 표시 이름을 하나로 맞추고, 공개된 모임 자료의 말씀 제목을 붙인다.
+  items=mergePublishedMeetings(nameRegularMeetings(items),meetings,from);
   const bySchedule=(a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.source.localeCompare(b.source);
   items.sort(bySchedule);
   // Preserve the established ordinary schedule window, and do not truncate any
   // of the 16 published Christmas sessions simply because that window is full.
-  const ordinary=items.filter(item=>!christmasEvents.some(event=>event.source===item.source&&event.date===item.date&&event.time===item.time&&event.title===item.title)).slice(0,30);
+  const regular=items.filter(item=>!christmasEvents.some(event=>event.source===item.source&&event.date===item.date&&event.time===item.time&&event.title===item.title));
+  const upcomingOnly=list=>list.filter(item=>item.date>=today),pastOnly=list=>list.filter(item=>item.date<today);
+  const ordinary=upcomingOnly(regular).slice(0,30);
   // Logged-out callers lose only the Mission board's posted schedules (members' detail);
   // the public Saturday meeting basics and published public events stay visible.
-  const visible=[...ordinary,...christmasEvents].filter(item=>includeMission||!(item.source==='ekodimission'&&item.kind==='official-post')).sort(bySchedule);
-  return boardJson(instance,{ok:true,mode:'published-read-only',items:visible});
+  const allowed=item=>includeMission||!(item.source==='ekodimission'&&item.kind==='official-post');
+  const visible=[...ordinary,...upcomingOnly(christmasEvents)].filter(allowed).sort(bySchedule);
+  // items 는 예전처럼 다가올 일정만. 지난 일정은 past 로 따로 주어 다른 화면(동행 등)에 섞이지 않게 한다.
+  const past=pastOnly([...regular,...christmasEvents]).filter(allowed).sort(bySchedule);
+  return boardJson(instance,{ok:true,mode:'published-read-only',items:visible,past});
 }
 // Christmas uses the same tenant-owned published activity catalog as its detail page.
 // The existing Church calendar accepts the historical Mission path prefix only.

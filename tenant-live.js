@@ -100,7 +100,11 @@ async function verifyHostAccess(){
 async function waitIce(pc){if(pc.iceGatheringState==='complete')return;await new Promise(resolve=>{const timer=setTimeout(resolve,2500);pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(timer);resolve()}},{once:false})})}
 function providerDescription(data){return data?.provider?.sessionDescription||data?.provider?.data?.sessionDescription||data?.sessionDescription||null}
 function broadcastSelection(){const destinationIds=[...document.querySelectorAll('#externalDestinations input[data-destination]:checked')].map(input=>input.value).filter(Boolean);return {broadcastMode:destinationIds.length?'ekodi+external':'ekodi',destinationIds,multistream:destinationIds.length>0}}
-function destinationReason(value){return ({channel_connection_required:'채널 연결 필요',live_provider_not_supported:'실시간 송출 미지원',live_permission_required:'실시간 권한 준비 필요',distribution_engine_pending:'외부 송출 엔진 준비 중'})[value]||'사용 준비 필요'}
+function destinationReason(value){return ({channel_connection_required:'채널 연결 필요',live_provider_not_supported:'실시간 송출 미지원',live_permission_required:'실시간 권한 준비 필요',distribution_engine_pending:'이 화면에서 바로 보내기는 준비 중'})[value]||'사용 준비 필요'}
+// 송출 엔진이 없으면 채널 권한을 켜도 이 화면에서 외부로 나가지 않는다. 채널 주인에게 권한을 켜라고 안내하지 않는다(2026-12-30).
+function engineMissing(channel){return Boolean(channel.connected)&&['youtube','facebook'].includes(channel.provider)&&!channel.distributionReady}
+function pendingReason(channel){return engineMissing(channel)?'distribution_engine_pending':channel.reason}
+function openEncoderSimulcast(){selectStudioTab('송출');document.querySelector('[data-live-simulcast]')?.scrollIntoView({behavior:'smooth',block:'center'})}
 function renderExternalDestinations(channels=[],cloud=false){
   const root=$('externalDestinations');if(!root)return;
   // 클라우드 중계장치를 쓰면 채널 켜고 끄기는 아래 「동시송출」 한 곳에서만 한다.
@@ -110,7 +114,7 @@ function renderExternalDestinations(channels=[],cloud=false){
   for(const channel of channels){
     const label=document.createElement('label');label.className='destination-row';
     const input=document.createElement('input');input.type='checkbox';input.value=channel.id;input.dataset.destination='true';input.disabled=!channel.selectable;
-    const copy=document.createElement('span');const strong=document.createElement('strong');strong.textContent=channel.label||channel.provider;const small=document.createElement('small');small.textContent=channel.selectable?'동시방송 선택 가능':destinationReason(channel.reason);copy.append(strong,small);label.append(input,copy);root.append(label);
+    const copy=document.createElement('span');const strong=document.createElement('strong');strong.textContent=channel.label||channel.provider;const small=document.createElement('small');small.textContent=channel.selectable?'동시방송 선택 가능':destinationReason(pendingReason(channel));copy.append(strong,small);label.append(input,copy);root.append(label);
   }
 }
 // 관리자 전용 연결 설정(2026-12-13): 송출 채널 카탈로그는 사이트 방송 관리자에게만 열리므로,
@@ -122,8 +126,8 @@ function connectionSteps(channel){
   return [
     ['계정 연결',Boolean(channel.connected),'채널 연결 화면에서 계정을 연결하세요.'],
     ['실시간 지원',live,'이 채널은 실시간 동시방송을 지원하지 않습니다.'],
-    ['실시간 권한',Boolean(channel.liveConfigured),'채널에서 실시간 스트리밍 권한을 켜야 합니다.'],
-    ['송출 엔진',Boolean(channel.distributionReady),'EKODI 외부 송출 엔진이 아직 연결되지 않았습니다.']
+    ...(engineMissing(channel)?[]:[['실시간 권한',Boolean(channel.liveConfigured),'채널에서 실시간 스트리밍 권한을 켜야 합니다.']]),
+    ['송출 엔진',Boolean(channel.distributionReady),'채널은 정상입니다. 이 화면에서 바로 보내는 기능이 아직 준비되지 않았습니다. 지금은 방송 PC의 OBS로 동시 송출할 수 있습니다.']
   ];
 }
 function renderConnectionCheck(data){
@@ -146,7 +150,8 @@ function renderConnectionCheck(data){
   const links=document.createElement('div');links.className='connection-links';
   const connect=document.createElement('a');connect.href=cfg.channelAdmin||'';connect.target='_blank';connect.rel='noopener';connect.textContent=channels.length?'채널 연결 관리':'외부 채널 연결하기';
   const manage=document.createElement('a');manage.href=`${cfg.livePath||location.pathname}admin/`;manage.textContent='방송 관리 화면';
-  links.append(...(cfg.channelAdmin?[connect]:[]),manage);body.append(links);
+  const encoder=document.createElement('button');encoder.type='button';encoder.textContent='OBS 동시 송출 열기';encoder.addEventListener('click',openEncoderSimulcast);
+  links.append(...(channels.some(engineMissing)?[encoder]:[]),...(cfg.channelAdmin?[connect]:[]),manage);body.append(links);
   if(box.dataset.state!=='ready'&&!state.connectionCheckOpened&&!connectionCheckFolded()){state.connectionCheckOpened=true;setConnectionCheckOpen(true)}
 }
 // EKODI-LIVE-RELAY-CLOUD-001: 유튜브·페이스북은 스트림 키만 등록하면 방송 시작과 함께 나간다.
