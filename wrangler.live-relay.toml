@@ -36,3 +36,31 @@ new_sqlite_classes = ["LiveRelay"]
 enabled = true
 # 입장권이 든 주소가 기록에 남지 않게 호출 기록은 끈다.
 invocation_logs = false
+
+[[ratelimits]]
+name = "PLATFORM_PUBLIC_WRITE_RATE_LIMITER"
+namespace_id = "3902"
+[ratelimits.simple]
+limit = 300
+period = 60
+
+[[ratelimits]]
+name = "PLATFORM_SENSITIVE_RATE_LIMITER"
+namespace_id = "3903"
+[ratelimits.simple]
+limit = 120
+period = 60
+
+[[ratelimits]]
+name = "TRAFFIC_CLIENT_RATE_LIMITER"
+namespace_id = "3913"
+[ratelimits.simple]
+limit = 600
+period = 10
+
+[[ratelimits]]
+name = "TRAFFIC_NETWORK_RATE_LIMITER"
+namespace_id = "3914"
+[ratelimits.simple]
+limit = 2000
+period = 10

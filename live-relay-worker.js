@@ -7,6 +7,7 @@
 // - 공개 주소는 한 번만 쓰는 입장권이 있어야 하는 방송 입력(ingest)과 상태 확인(health) 둘뿐이다.
 // - 스트림 키는 사이트별 중계방 저장소에만 있고, 다시 읽어 주는 기능은 없다(가린 끝자리만).
 import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
+import { withEdgeTrafficShield } from './edge-traffic-shield.js';
 import { LIVE_RELAY_POLICY_ID, LIVE_RELAY_INGEST_PATH, LIVE_RELAY_HEALTH_PATH, LIVE_RELAY_MAX_DESTINATIONS, TICKET_TTL_MS, IDLE_STOP_MS, MAX_RUN_MS, destinationView, tenantKey, relayStatusView } from './live-relay-policy.js';
 
 const PORT = 8080;
@@ -111,7 +112,7 @@ export class LiveRelayControl extends WorkerEntrypoint {
   issueTicket(tenant) { return roomOf(this.env, tenant).issueTicket(); }
 }
 
-export default {
+const entry = {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === LIVE_RELAY_HEALTH_PATH && request.method === 'GET') {
@@ -128,3 +129,5 @@ export default {
     return reply({ ok: false, error: 'not_found' }, 404);
   },
 };
+
+export default withEdgeTrafficShield(entry, { service: 'live-relay' });
