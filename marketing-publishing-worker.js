@@ -428,8 +428,8 @@ async function uploadChannelVideo(request, env, identity, subject, channelId) {
 // 원본은 허용된 GitHub 임시 media/ 브랜치(업로드 후 삭제)나 목록에 적은 공개 드라이브 파일에서만 가져오고 에코디 저장소에는 남기지 않는다.
 // 완료 기록은 감사기록(youtube_import_done)에 남기고, 공개 링크만 /v1/public/youtube-imports 로 보여 준다.
 // 청계면상인회 쇼츠영상공모전 입상작(2026-12-29 회장 지시). 원본은 상인회 공유 드라이브의 공개 링크 파일이고,
-// 학생 얼굴이 나오므로 「일부 공개」로 올려 상인회 홈페이지에서 재생한다. 큰 파일(대상작)은 맨 뒤에 둔다.
-const cgmaShort = (key,driveId,award,title,by) => Object.freeze({key:`cgma-shorts-2026-${key}`,subjectType:'tenant',subjectKeys:['cgma','cheonggye'],privacy:'unlisted',
+// 2026-12-30 회장 지시로 「전체 공개」로 다시 올린다(연결 권한이 업로드·조회뿐이라 먼저 올린 일부 공개본의 공개 범위는 API로 바꿀 수 없다). 큰 파일(대상작)은 맨 뒤에 둔다.
+const cgmaShort = (key,driveId,award,title,by) => Object.freeze({key:`cgma-shorts-2026-public-${key}`,subjectType:'tenant',subjectKeys:['cgma','cheonggye'],privacy:'public',
   chunked:true,expectedChannelId:EXPECTED_YOUTUBE_CHANNELS.cgma.id,
   sourceUrl:`https://drive.usercontent.google.com/download?id=${driveId}&export=download&confirm=t`,
   title:`${title} · ${by} | 2026 목포대 후문상권 쇼츠영상공모전 ${award}`,
