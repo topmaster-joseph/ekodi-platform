@@ -3,10 +3,13 @@
       (녹화본은 GitHub OIDC 토큰으로 받아 임시 폴더에만 두고 바로 지운다)
 장면 고르기: 소리가 10초 내내 이어지고 가장 활기찬 구간 → 검은 화면·멈춘 화면은 건너뛴다.
 교회 예배는 찬양(음원 저작권 신고 우려)보다 말소리 구간을 먼저 고르고, 기도회는 기도 대상자 이름이 나가지 않게 소리를 뺀다.
+청계면상인회 방송은 핵심 말만 골라 30초 이내로 만들고 앞뒤에 로고·회장 사진 화면을 붙인다(live_core.py).
 시험 방송(5분 미만, 제목에 시험·테스트·리허설)은 만들지 않는다. 공개 로그에는 방송 제목을 남기지 않는다."""
-import argparse, datetime, json, os, re, subprocess, urllib.request
+import argparse, datetime, json, os, re, subprocess, sys, urllib.request
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import live_core
 
 CLIP, RATE, STEP = 10, 8000, 0.5
 MIN_SECONDS = 300
@@ -58,9 +61,9 @@ def candidates(levels, total, limit=8, speech=None):
     if len(picked) == limit: break
   return picked or [first + (last - first) * f for f in (.5, .3, .7)]
 
-def picture(path, at):
+def picture(path, at, seconds=CLIP):
   """'black' 검은 화면 · 'still' 멈춘 화면 · 'ok'."""
-  log = subprocess.run(['ffmpeg', '-hide_banner', '-ss', str(at), '-t', str(CLIP), '-i', path, '-an', '-vf', 'blackdetect=d=1:pix_th=0.08,freezedetect=n=0.002:d=5', '-f', 'null', '-'], capture_output=True).stderr.decode(errors='ignore')
+  log = subprocess.run(['ffmpeg', '-hide_banner', '-ss', str(at), '-t', str(seconds), '-i', path, '-an', '-vf', 'blackdetect=d=1:pix_th=0.08,freezedetect=n=0.002:d=5', '-f', 'null', '-'], capture_output=True).stderr.decode(errors='ignore')
   if 'black_start' in log or not re.search(r'frame=\s*[1-9]', log): return 'black'
   return 'still' if 'freeze_start' in log else 'ok'
 
@@ -104,7 +107,7 @@ def worker_token():
 
 def item_key(item): return f"live-{item['site']}-{item['roomId'][-24:]}"
 
-def make(item, raw, pack, font, out):
+def make(item, raw, pack, font, out, portrait=None):
   """성공하면 made 항목, 만들지 않으면 이유(문자열)를 돌려준다."""
   if TEST_TITLE.search(item.get('title') or ''): return 'test_title'
   fixed = raw + '.mkv'   # 브라우저 녹화본은 길이 정보가 없어 먼저 다시 담는다(화질 그대로).
@@ -112,6 +115,14 @@ def make(item, raw, pack, font, out):
     run(['ffmpeg', '-v', 'error', '-y', '-i', raw, '-c', 'copy', fixed])
     total = duration(fixed)
     if total < MIN_SECONDS: return 'too_short'
+    if item['site'] in live_core.SITES and portrait:
+      when = datetime.datetime.fromisoformat(item['createdAt'].replace('Z', '+00:00')).astimezone(KST)
+      core, title = live_core.SITES[item['site']], (item.get('title') or '').strip() or '라이브방송'
+      rel = f"{item['site']}/{when.strftime('%Y-%m-%d-%H%M%S')}.mp4"; os.makedirs(os.path.join(out, item['site']), exist_ok=True)
+      if not live_core.make(fixed, total, item['site'], title, when, font, portrait, os.path.join(out, rel), picture, lambda: choose(fixed, total)): return 'no_picture'
+      return {'site': item['site'], 'key': item_key(item), 'date': when.strftime('%Y-%m-%d'), 'file': rel, 'live': True,
+              'title': f"{title[:55]} 핵심 요약 · {'' if core['name'] in title else core['name'] + ' '}{when.strftime('%Y.%m.%d')}"[:95],
+              'caption': f"{title} 라이브방송의 핵심만 모았습니다.\n자세한 내용은 청계면상인회 홈페이지에서 확인하세요.\n\n{core['link']}\n{pack['hashtags']}"[:1900], 'linkUrl': core['link']}
     at = choose(fixed, total, item['site'] in VOICE_SITES)
     if at is None: return 'no_picture'
     when = datetime.datetime.fromisoformat(item['createdAt'].replace('Z', '+00:00')).astimezone(KST)
@@ -131,7 +142,7 @@ def make(item, raw, pack, font, out):
 def main():
   ap = argparse.ArgumentParser()
   for k in ('pending', 'manifest', 'packs', 'font', 'out', 'api'): ap.add_argument('--' + k, required=True)
-  a = ap.parse_args(); os.makedirs(a.out, exist_ok=True)
+  ap.add_argument('--portrait'); a = ap.parse_args(); os.makedirs(a.out, exist_ok=True)
   packs = json.load(open(a.packs, encoding='utf-8'))
   known = json.load(open(a.manifest, encoding='utf-8')) if os.path.exists(a.manifest) else {}
   done = {i['key'] for i in known.get('items', []) + known.get('skipped', [])}
@@ -145,7 +156,7 @@ def main():
       with urllib.request.urlopen(req, timeout=120) as r, open(raw, 'wb') as f:
         while chunk := r.read(1 << 20): f.write(chunk)
       if os.path.getsize(raw) != item['bytes']: raise RuntimeError('incomplete download')
-      result = make(item, raw, packs[item['site']], a.font, a.out)
+      result = make(item, raw, packs[item['site']], a.font, a.out, a.portrait)
       if isinstance(result, dict): made.append(result); print('made', result['file'])
       else: skipped.append({'key': item_key(item), 'date': datetime.datetime.now(KST).strftime('%Y-%m-%d'), 'reason': result}); print('skipped', result)
     except Exception as e:   # 다음 차례에 다시 시도한다.
