@@ -27,6 +27,7 @@
     "wrangler.kftc-openbanking-adapter.toml": { "workflow": "deploy-money.yml" },
     "wrangler.legacy-redirect.toml": { "workflow": "deploy-legacy-redirects.yml" },
     "wrangler.life.toml": { "workflow": "deploy-life-ai.yml" },
+    "wrangler.live-relay.toml": { "workflow": "deploy-live-relay.yml", "watch_files": ["tools/live-relay-container/Dockerfile", "tools/live-relay-container/package.json", "tools/live-relay-container/relay.mjs", "tools/live-relay-container/server.mjs"] },
     "wrangler.local-commerce.toml": { "workflow": "deploy-local-commerce.yml" },
     "wrangler.management.toml": { "workflow": "deploy-management.yml" },
     "wrangler.marketing-domains.toml": { "workflow": "deploy-marketing-domain-api.yml" },
