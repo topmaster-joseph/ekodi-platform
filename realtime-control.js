@@ -533,7 +533,10 @@ async function destinationRoute(request,env,url){
     const config=realtimeTenant(url.searchParams.get('tenant')||'');if(!config)return json(request,env,{ok:false,error:'invalid_tenant'},400);
     const access=await tenantAdminAccess(request,env,config.apiTenant);if(!access.allowed)return json(request,env,{ok:false,error:'tenant_host_permission_required'},403);
     const channels=await destinationCatalogRows(env,config.apiTenant);
-    return json(request,env,{ok:true,tenant:config.apiTenant,internal:{enabled:true,recordingDefault:true,label:'EKODI 내부 방송 · 자동 저장'},channels});
+    // EKODI-LIVE-RELAY-CLOUD-001: 동시송출 준비 여부는 채널 계정 연결이 아니라 중계장치에 등록한 스트림 키로 판단한다.
+    let cloudRelay=null;
+    if(env.LIVE_RELAY_CONTROL)try{cloudRelay={ready:true,destinations:await env.LIVE_RELAY_CONTROL.destinations(config.apiTenant)}}catch(error){console.warn('cloud relay catalog',String(error?.message||'').slice(0,120))}
+    return json(request,env,{ok:true,tenant:config.apiTenant,internal:{enabled:true,recordingDefault:true,label:'EKODI 내부 방송 · 자동 저장'},channels,cloudRelay});
   }
   const match=url.pathname.match(/^\/api\/realtime\/rooms\/([^/]+)\/destinations$/);
   if(match&&request.method==='GET'){

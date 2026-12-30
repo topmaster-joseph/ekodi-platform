@@ -23,7 +23,7 @@ export function tenantLivePage(tenant){
   // 진행자가 넘기는 위치를 시청자가 따라가며, 방송 화면에 PPT·순서지를 겹쳐 내보낼 수 있다(같은 엔진, 자료만 사이트별).
   const guideShell=churchShell||missionShell;
   const guideOrg=churchShell?'에코디교회':'에코디선교회';
-  const assetVersion='20261230-recording-reliable';
+  const assetVersion='20261230-simulcast';
   const shellHead=churchShell?'<link rel="stylesheet" href="/tenant-live-church.css">':missionShell?'<link rel="stylesheet" href="/ekodimission/assets/shell.css"><link rel="stylesheet" href="/tenant-live-church.css">':'';
   const header=churchShell?"<header class=\"church-live-site-header site-header\" id=\"top\">\n    <a class=\"church-live-brand\" href=\"/ekodichurch/\" aria-label=\"에코디교회 홈\"><span class=\"brand-mark\" aria-hidden=\"true\">E</span><span><strong>에코디교회</strong><small>EKODI CHURCH</small></span></a>\n    <button type=\"button\" id=\"churchLiveMenu\" class=\"church-live-menu\" aria-controls=\"churchLiveNav\" aria-expanded=\"false\" aria-label=\"메뉴 열기\"><span></span><span></span></button>\n    <nav id=\"churchLiveNav\" aria-label=\"에코디교회 주요 메뉴\">\n      <a href=\"/ekodichurch/#worship\">예배안내</a>\n      <a href=\"/ekodichurch/#online\" aria-current=\"page\">온라인</a>\n      <a href=\"/ekodichurch/#location\">오시는 길</a>\n      <a href=\"/qtin/church\">큐티인 신청</a>\n      <a href=\"/ekodichurch/my/\">마이페이지</a>\n    </nav>\n    <div class=\"church-live-actions\"><span id=\"liveState\">방송 확인 중</span><a href=\"/ekodichurch/#online\">교회 홈</a></div>\n  </header>"
     :missionShell
@@ -77,7 +77,7 @@ export function tenantLivePage(tenant){
     <a href="${churchShell?'/ekodichurch/mypage/':'/ekodimission/my/?tab=site&admin=saturday'}">${churchShell?'교회 마이페이지 · 예배자료 검토·공개':'선교회 모임준비실 · 순서지 검토·공개'}</a>
   </details>`:'';
   const shellScript=churchShell?'<script src="/tenant-live-church.js" defer></script>':missionShell?'<script src="/ekodimission/assets/shell.js" defer></script>':'';
-  const body=`<!doctype html><html lang="ko-KR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="${robots}"><title>${title}</title><meta name="description" content="${name} 실시간 방송"><link rel="stylesheet" href="/tenant-live.css?v=${assetVersion}-stack1-chrome1"><link rel="stylesheet" href="/live-interpretation.css?v=20261225-easy-channels">${shellHead}</head>
+  const body=`<!doctype html><html lang="ko-KR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="${robots}"><title>${title}</title><meta name="description" content="${name} 실시간 방송"><link rel="stylesheet" href="/tenant-live.css?v=${assetVersion}-stack1-chrome1"><link rel="stylesheet" href="/live-interpretation.css?v=20261230-simulcast">${shellHead}</head>
 <body data-tenant="${esc(tenant.apiTenant)}" data-room-mode="${esc(tenant.mode)}" data-live-path="${path}" data-channel-admin="${esc(realtimeChannelAdminPath(tenant))}" data-auth-site="${esc(tenant.authSite)}" data-name="${name}" data-default-title="${title}">
 ${header}
 <main class="live-shell">
@@ -142,7 +142,7 @@ ${header}
 ${churchShell?"<footer class=\"church-live-site-footer site-footer church-footer\" data-ekodi-service-footer>\n  <div class=\"church-live-site-footer-inner church-footer-inner\">\n    <strong>EKODI CHURCH</strong>\n    <div class=\"church-live-site-footer-info\"><span>전남광주통합특별시 무안군 청계면 백련동1길 17-4, 1층</span><span>에코디교회 정찬균</span><span>고유번호 307-82-82097</span><a href=\"mailto:ekodichurch@gmail.com\">ekodichurch@gmail.com</a></div>\n    <nav aria-label=\"법적 고지\"><a href=\"/privacy\">개인정보처리방침</a><a href=\"/terms\">이용약관</a><a href=\"mailto:ekodibiz@gmail.com\">문의</a></nav>\n    <div class=\"church-live-site-footer-bottom\"><span>© 2026 EKODI CHURCH</span><a href=\"#top\">맨 위로 ↑</a></div>\n  </div>\n</footer>":missionShell?'':liveFooter(tenant)}
 
 <dialog id="managementCameraDialog" class="camera-pair-dialog"><form method="dialog"><button class="dialog-close" aria-label="닫기">×</button></form><p class="eyebrow">QR CAMERA</p><h2>관리카메라 추가</h2><canvas id="managementCameraQr" width="196" height="196" aria-label="관리카메라 연결 QR"></canvas><p class="pair-copy">QR을 찍고 승인합니다.</p><input id="managementCameraUrl" readonly aria-label="관리카메라 연결 주소"><div class="pair-actions"><button id="copyManagementCameraUrlButton" type="button">링크 복사</button><button id="newManagementCameraPairButton" type="button">새 QR</button></div><div id="managementCameraPairs" class="pair-list"></div></dialog>
-${shellScript}<script src="/tenant-live.js?v=${assetVersion}" defer></script><script src="/live-interpretation.js?v=20261225-easy-channels" defer></script></body></html>`;
+${shellScript}<script src="/tenant-live.js?v=${assetVersion}" defer></script><script src="/live-interpretation.js?v=20261230-simulcast" defer></script></body></html>`;
   const headers={'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'};
   // Only the requested public viewer mode can opt into same-origin framing.
   // Studio and every other tenant remain DENY via the platform edge policy.

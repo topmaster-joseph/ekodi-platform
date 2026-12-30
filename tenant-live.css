@@ -262,3 +262,16 @@ body[data-tenant="ekodichurch"] .church-rehearsal-playback{
   .live-header .header-actions{gap:9px}.live-header .brand{gap:8px}
   .mission-live-intro{min-height:calc(100svh - 300px)}
 }
+
+/* LIVE-STUDIO-PANEL-SCROLL-001 (2026-12-30 소유자 지시): 교회·선교회 공통. 오른쪽 설정 칸 전체가 스크롤되어
+   「방송 시작」이 테스트 녹화·장비 버튼을 가리지 않고, 연결 설정이 길어도 모든 탭과 시청 링크에 닿는다. */
+@media(min-width:901px) and (not ((pointer:coarse) and (orientation:portrait))){
+  #studioView .compact-panel.studio-tabbed{overflow-y:auto}
+  #studioView .compact-panel.studio-tabbed .studio-tab-body{flex:none;min-height:0;overflow:visible}
+  #studioView .compact-panel.studio-tabbed .broadcast-actions{background:#fff;border-top:1px solid #dce5de}
+}
+/* 준비 화면의 「대기·LIVE」 표시는 순서지 글자를 덮지 않게 왼쪽 아래에 둔다(방송 영상에는 원래 들어가지 않음). */
+#programStage>#programBadge{top:auto;bottom:14px}
+.delivery-settings.compact-section .external-head[hidden],#externalDestinations[hidden]{display:none}
+/* 탭 7개가 한 줄에 나란히(선교회에서 「예배」 탭만 아래로 떨어지던 문제). */
+@media(min-width:901px){#studioView .studio-tabs{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}}
