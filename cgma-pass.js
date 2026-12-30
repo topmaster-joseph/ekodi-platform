@@ -535,10 +535,10 @@ const clientScript = String.raw`(function client(){
   const bpOptions=(max,v,mark,zero)=>Array.from({length:Math.floor(max/50)+1},(_,i)=>i*50).map(b=>'<option value="'+b+'" '+(b===v?'selected':'')+'>'+pct(b)+(b===mark?' (상인회 권장)':'')+(b===0&&zero?' '+zero:'')+'</option>').join('');
   function pointsCard(){
     const p=data.points;if(!p||(!p.enabled&&!p.balance))return '';
-    const rows=p.history.slice(0,10).map(x=>'<tr><td>'+esc(x.name)+' <small>'+day(x.at)+({reverse:' · 환불로 되돌림',use:' · 사용',unuse:' · 사용 취소'}[x.kind]||'')+'</small></td><td>'+digits(x.store_part+x.cgma_part)+'</td></tr>').join('');
+    const rows=p.history.slice(0,10).map(x=>'<tr><td>'+esc(x.name)+' <small>'+day(x.at)+({reverse:' · 환불로 되돌림',use:' · 사용',unuse:' · 사용 취소',bonus:' · 매장 추가 적립',unbonus:' · 추가 적립 되돌림'}[x.kind]||'')+'</small></td><td>'+digits(x.store_part+x.cgma_part)+'</td></tr>').join('');
     const where='<table><tr><td>모든 정회원 매장에서 <small>(상인회 적립)</small></td><td>'+digits(p.fromCgma)+'</td></tr>'+(p.storeWallets||[]).map(x=>'<tr><td>'+esc(x.name)+'에서만 <small>(매장 적립)</small></td><td>'+digits(x.amount)+'</td></tr>').join('')+'</table>';
     return card('<small>내 청계 적립금</small><strong>'+digits(p.balance)+'</strong>'+where+'<p><small>쿠폰을 쓰거나 「적립만 하기」로 결제할 때 결제액의 '+p.useCap+'%까지 함께 쓸 수 있습니다. 적립일로부터 1년 동안 쓸 수 있습니다.'+(p.expiring&&p.expiring.at-Date.now()<31*86400000?' <b>'+day(p.expiring.at)+'에 '+digits(p.expiring.amount)+'이 사라집니다.</b>':'')+'</small></p>'+
-      (p.enabled?'<p><small>적립에 참여한 매장에서 수납 확인이 끝난 결제액에 매장 몫과 상인회 몫('+pct(p.cgmaBp)+')이 함께 쌓입니다(최대 '+pct(p.totalBp)+'). 한 달에 '+digits(p.earnCap)+'까지 적립되며, 이번 달 '+digits(p.monthEarned)+' 적립했습니다. 현금으로 바꿀 수 없습니다.</small></p>':'<p><small>지금은 새 적립을 쉬고 있습니다.</small></p>')+(rows?'<details><summary>적립 내역</summary><table>'+rows+'</table></details>':''));
+      (p.enabled?'<p><small>적립에 참여한 매장에서 수납 확인이 끝난 결제액에 매장 몫과 상인회 몫('+pct(p.cgmaBp)+')이 함께 쌓이고, 매장이 추가 적립을 정했다면 더 쌓입니다. 기본 적립은 한 달에 '+digits(p.earnCap)+'까지이며, 이번 달 '+digits(p.monthEarned)+' 적립했습니다. 현금으로 바꿀 수 없습니다.</small></p>':'<p><small>지금은 새 적립을 쉬고 있습니다.</small></p>')+(rows?'<details><summary>적립 내역</summary><table>'+rows+'</table></details>':''));
   }
   // 소식 등록 보상(2026-12-29): 코드 입력과 상인회 설정
   function newsCard(){
@@ -553,15 +553,20 @@ const clientScript = String.raw`(function client(){
   }
   function pointsStoreCard(){
     const p=data.points,st=p&&p.stores.find(x=>x.id===own);if(!p||!st)return '';
-    const room=Math.max(0,p.totalBp-p.cgmaBp),cur=st.bp==null?null:Math.min(st.bp,room),sel=cur==null?Math.min(p.storeDefaultBp,room):cur;
-    return card('<h2>손님 적립 참여</h2><p><small>수납 확인이 끝난 결제액에 손님 적립금이 쌓입니다. 우리 매장이 적립해 주면 상인회도 같은 손님에게 '+pct(p.cgmaBp)+'를 함께 적립합니다(합계 '+pct(p.totalBp)+'까지). 우리 매장이 0%면 상인회 적립도 없습니다. 계산대 QR 하나로 쿠폰 손님도, 쿠폰 없이 적립만 하는 손님도 받을 수 있습니다.'+(p.enabled?'':' 상인회가 적립을 켜면 시작됩니다.')+'</small></p><form id="pointsStore"><label>우리 매장 부담 비율<select name="bp">'+bpOptions(room,sel,p.storeDefaultBp,'(참여 안 함 · 상인회 적립도 없음)')+'</select></label><button class="primary wide">'+(cur==null?'참여하기':'비율 바꾸기')+'</button></form><small>'+(cur==null?'아직 참여하지 않았습니다.':'지금 '+pct(cur)+' 참여 중')+' · 지금까지 우리 매장 부담 적립 '+digits(st.given||0)+'</small>'+
+    const joined=Number(st.bp)>0,extra=Number(st.extra)||0;
+    return card('<h2>손님 적립 참여</h2>'+
+      '<p><b>① 기본 적립</b> <small>— 비율은 상인회가 정합니다</small></p><p><small>참여하면 수납 확인한 결제액의 <b>우리 매장 '+pct(p.storeDefaultBp)+' + 상인회 '+pct(p.cgmaBp)+'</b>가 손님에게 함께 적립됩니다. 참여하지 않으면 상인회 적립도 없습니다.'+(p.enabled?'':' 상인회가 적립을 켜면 시작됩니다.')+'</small></p>'+
+      '<form id="pointsJoin"><input type="hidden" name="join" value="'+(joined?'0':'1')+'"><button class="'+(joined?'':'primary ')+'wide">'+(joined?'기본 적립 참여 그만두기':'기본 적립 참여하기')+'</button></form><small>'+(joined?'지금 참여 중':'아직 참여하지 않았습니다.')+'</small>'+
+      '<p><b>② 추가 적립</b> <small>— 우리 매장만 부담, 선택</small></p><p><small>단골에게 더 드리고 싶을 때 비율을 더 얹습니다. 추가 적립금은 우리 매장에서만 쓰입니다.</small></p>'+
+      '<form id="pointsExtra"><label>추가 적립 비율<select name="bp">'+bpOptions(1000,extra,-1,'(추가 없음)')+'</select></label><button class="primary wide">추가 비율 저장</button></form>'+
+      '<small>지금까지 우리 매장 부담 적립 '+digits(st.given||0)+'</small>'+
       '<p><small>이번 달 우리 매장에서 쓰인 적립금 '+digits(st.month_used||0)+' / 한도 '+digits(p.storeUseCap)+'</small></p>'+(st.cgma_used?'<p><small>손님이 우리 매장에서 쓴 상인회 적립금 누계 <b>'+digits(st.cgma_used)+'</b> — 상인회가 정산해 드립니다.</small></p>':''));
   }
   function pointsManageCard(){
     const p=data.points;if(!p||!data.manager)return '';
     const led=(p.ledger||[]).map(x=>'<tr><td>'+esc(x.month)+' '+esc(x.name)+' <small>'+x.n+'건</small></td><td>'+digits(x.store_part)+'</td><td>'+digits(x.cgma_part)+'</td><td><b>'+digits(x.cgma_used||0)+'</b></td></tr>').join('');
     const num=(n,l,v)=>'<label>'+l+'<input name="'+n+'" type="number" inputmode="numeric" min="0" step="1000" value="'+v+'" required></label>';
-    return '<h2>청계 적립금</h2>'+card('<p><small>적립에 참여한 매장(비율 0% 초과)의 완료된 결제액에만 매장 몫 + 상인회 몫을 함께 기록합니다(합계 최대 '+pct(p.totalBp)+'). 참여하지 않은 매장 거래에는 상인회도 적립하지 않습니다. 상인회 적립금은 모든 정회원 매장에서, 매장 적립금은 적립해 준 매장에서만 쓰입니다(1년, 결제액의 '+p.useCap+'%까지). 청계패스는 돈을 맡지 않으며, 손님이 상인회 적립금을 쓴 매장에 상인회가 그 금액을 정산합니다. 카드 결제는 매장이 승인번호 끝 4자리를 적어야 완료됩니다.</small></p><form id="pointsProgram"><p><label><input type="checkbox" name="enabled" value="1" '+(p.enabled?'checked':'')+'><b>적립 켜기</b></label></p><label>상인회 부담 비율<select name="cgma_bp">'+bpOptions(p.totalBp,p.cgmaBp)+'</select></label><label>매장 권장 비율<select name="store_default_bp">'+bpOptions(p.totalBp,p.storeDefaultBp)+'</select></label>'+num('earn_month_cap','한 손님 월 적립 상한 (원)',p.earnCap)+num('use_store_month_cap','한 가게 월 적립금 사용 한도 (원, 모든 손님 합계)',p.storeUseCap)+'<button class="primary wide">저장</button></form>',p.enabled?'':'need')+
+    return '<h2>청계 적립금</h2>'+card('<p><small>기본 적립 비율(매장 몫 + 상인회 몫, 합계 최대 '+pct(p.totalBp)+')은 여기서만 정합니다. 매장은 참여 여부만 고르고, 참여하지 않은 매장 거래에는 상인회도 적립하지 않습니다. 매장은 따로 추가 적립 비율(매장 단독 부담, 최대 10%)을 더 줄 수 있고, 손님 월 적립 상한은 기본 적립에만 적용됩니다. 상인회 적립금은 모든 정회원 매장에서, 매장 적립금은 적립해 준 매장에서만 쓰입니다(1년, 결제액의 '+p.useCap+'%까지). 청계패스는 돈을 맡지 않으며, 손님이 상인회 적립금을 쓴 매장에 상인회가 그 금액을 정산합니다. 카드 결제는 매장이 승인번호 끝 4자리를 적어야 완료됩니다.</small></p><form id="pointsProgram"><p><label><input type="checkbox" name="enabled" value="1" '+(p.enabled?'checked':'')+'><b>적립 켜기</b></label></p><label>상인회 부담 비율<select name="cgma_bp">'+bpOptions(p.totalBp,p.cgmaBp)+'</select></label><label>매장 기본 비율 <small>(참여 매장 모두 같음)</small><select name="store_default_bp">'+bpOptions(p.totalBp,p.storeDefaultBp)+'</select></label>'+num('earn_month_cap','한 손님 월 적립 상한 (원)',p.earnCap)+num('use_store_month_cap','한 가게 월 적립금 사용 한도 (원, 모든 손님 합계)',p.storeUseCap)+'<button class="primary wide">저장</button></form>',p.enabled?'':'need')+
       (led?'<details><summary>매장별·월별 적립 장부</summary><table><tr><th>월 · 매장</th><th>매장 적립</th><th>상인회 적립</th><th>상인회 적립 사용 (매장에 정산)</th></tr>'+led+'</table></details>':'');
   }
   // 쿠폰 없이 적립만 하기(계산대 QR로 들어온 매장)
@@ -823,7 +828,8 @@ const clientScript = String.raw`(function client(){
     if(e.target.id==='redeem'){run('redeem',{code:f.code});return}
     if(e.target.id==='newsReward'){run('news_reward',{code:f.code});return}
     if(e.target.id==='newsProgram'){const on=f.enabled==='1',a=Number(f.amount),p=Number(f.person),t=Number(f.budget);if(confirm('소식 등록 보상 '+(on?'켜기':'끄기')+'\n건당 '+digits(a)+' · 1인 월 '+p+'건 · 월 총액 '+digits(t)+'\n적립금이 쓰이면 상인회가 매장에 정산할 비용입니다. 저장할까요?'))run('news_program',{enabled:on,amount:a,person:p,budget:t,verified:true});return}
-    if(e.target.id==='pointsStore'){const r=Number(f.bp);if(confirm('우리 매장 부담 '+pct(r)+'\n수납 확인한 결제액의 '+pct(r)+'가 손님 적립금으로 기록됩니다. 저장할까요?'))run('points_store',{store:own,bp:r});return}
+    if(e.target.id==='pointsJoin'){const j=f.join==='1',p=data.points;if(confirm(j?'기본 적립에 참여합니다.\n수납 확인한 결제액의 우리 매장 '+pct(p.storeDefaultBp)+' + 상인회 '+pct(p.cgmaBp)+'가 손님에게 적립됩니다.':'기본 적립 참여를 그만둡니다.\n상인회 적립도 함께 멈춥니다.'))run('points_store',{store:own,join:j});return}
+    if(e.target.id==='pointsExtra'){const r=Number(f.bp);if(confirm(r?'추가 적립 '+pct(r)+'\n수납 확인한 결제액의 '+pct(r)+'를 우리 매장이 더 적립해 드립니다. 저장할까요?':'추가 적립을 끕니다. 저장할까요?'))run('points_extra',{store:own,bp:r});return}
     if(e.target.id==='stamp'){run('stamp',{store:shop,gross:f.gross,method:f.method,points:f.points||0});return}
     if(e.target.id==='pointsProgram'){const on=f.enabled==='1',c=Number(f.cgma_bp),d=Number(f.store_default_bp),ec=Number(f.earn_month_cap),uc=Number(f.use_store_month_cap);if(c+d>data.points.totalBp){msg.textContent='상인회+매장 권장 비율이 '+pct(data.points.totalBp)+'를 넘습니다.';return}if(confirm('적립 '+(on?'켜기':'끄기')+'\n상인회 부담 '+pct(c)+' · 매장 권장 '+pct(d)+'\n한 손님 월 적립 상한 '+digits(ec)+' · 한 가게 월 사용 한도 '+digits(uc)+'\n상인회 부담분은 적립금이 쓰일 때 상인회가 매장에 정산할 비용입니다. 저장할까요?'))run('points_program',{enabled:on,cgma_bp:c,store_default_bp:d,earn_month_cap:ec,use_store_month_cap:uc,verified:true});return}
     if(e.target.className==='terms'){
