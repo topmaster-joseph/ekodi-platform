@@ -73,11 +73,27 @@
     return h('span',{class:'rs-move'},sel,b);}
   function alertMsg(e){var n=document.getElementById('rsAlert');if(n)n.textContent=e.message||String(e);if(e.code==='SECOND_FACTOR_REQUIRED'){clearGrant();stepCode('인증 시간이 지났습니다. 다시 인증해 주세요.');}}
 
+  // 2026-12-30 소유자 지시: 교회 사전 구축(홈페이지 구독 관리)의 주소·담임목사는 이 명부를 출처로 채운다.
+  // 2중확인을 통과한 이 화면에서만, 로그인한 최고관리자의 권한으로 보낸다(DB 함수가 다시 확인). 명부 원본은 그대로 D1에만 있다.
+  function churchFactsBySection(){var out={};entries.forEach(function(x){if(x.kind!=='church'||!x.church)return;var sec=x.section;if(!/^(목포|목포동|신안|신안동부|함무)$/.test(sec))return;
+      var lead=(x.ministers||[]).filter(function(m){return m&&(m.role==='담임'||m.role==='위임');})[0];
+      (out[sec+'시찰']=out[sec+'시찰']||[]).push({name:x.church+'교회',address:x.address||'',pastor:lead?lead.name:''});});return out;}
+  function syncChurchFacts(){var by=churchFactsBySection(),districts=Object.keys(by),alertBox=document.getElementById('rsAlert');
+    if(!districts.length){if(alertBox)alertBox.textContent='반영할 교회가 없습니다.';return;}
+    if(!window.confirm(districts.join(', ')+'의 교회 주소·담임목사를 교회 사전 구축에 반영할까요? (이름이 같은 교회만 채웁니다)'))return;
+    var done=[],un=[];
+    districts.reduce(function(p,d){return p.then(function(){return fetch(CFG.url+'/rest/v1/rpc/church_service_registry_sync_from_roster',{method:'POST',cache:'no-store',
+        headers:{apikey:CFG.key,authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({p_district:d,p_rows:by[d]})})
+      .then(function(r){return r.json().then(function(j){if(!r.ok||!j||j.ok===false)throw new Error((j&&(j.error||j.message))||('HTTP '+r.status));done.push(d+' '+j.updated+'곳');(j.unmatched||[]).forEach(function(n){un.push(n);});});});});},Promise.resolve())
+      .then(function(){if(alertBox){alertBox.className='vw-ok';alertBox.textContent='반영 완료: '+done.join(', ')+(un.length?' · 사전 구축 목록에 없는 교회: '+un.length+'곳':'');}})
+      .catch(function(e){if(alertBox){alertBox.className='vw-err';alertBox.textContent='반영하지 못했습니다: '+(e.message==='forbidden'?'최고관리자 계정만 반영할 수 있습니다.':e.message);}});}
+
   function render(){
     var view=h('div',{class:'rs-view'});
     var g=readGrant();
     var search=h('input',{type:'search',placeholder:'교회·이름·주소 검색',value:query,'aria-label':'명부 검색',on:{input:function(){query=search.value.trim();draw();}}});
     var bar=h('div',{class:'rs-bar'},search,h('span',{class:'note',text:'열람 유지: '+(g?new Date(g.expiresAt).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})+'까지':'—')}),
+      h('button',{type:'button',class:'rp-link',text:'교회 사전 구축에 반영',title:'시찰별 교회 주소·담임목사를 홈페이지 구독 관리(교회 사전 구축)에 반영합니다. 최고관리자 전용.',on:{click:syncChurchFacts}}),
       h('button',{type:'button',class:'rp-link',text:'명부 닫기',on:{click:function(){clearGrant();stepCode('명부를 닫았습니다.');}}}));
     var body=h('div');
     function draw(){

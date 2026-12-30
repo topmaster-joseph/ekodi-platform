@@ -49,6 +49,7 @@ on:
       - 'supabase/migrations/20261208160000_homepage_design_history.sql'
       - 'supabase/migrations/20261210010000_church_service_registry.sql'
       - 'supabase/migrations/20261230090000_church_registry_facts_edit.sql'
+      - 'supabase/migrations/20261230130000_church_apply_facts_roster_sync.sql'
       - 'supabase/migrations/20261210090000_church_service_preview.sql'
       - 'test/church-preview.test.mjs'
       - 'test/church-service-registry.test.mjs'
@@ -152,6 +153,7 @@ on:
       - 'supabase/migrations/20261208160000_homepage_design_history.sql'
       - 'supabase/migrations/20261210010000_church_service_registry.sql'
       - 'supabase/migrations/20261230090000_church_registry_facts_edit.sql'
+      - 'supabase/migrations/20261230130000_church_apply_facts_roster_sync.sql'
       - 'supabase/migrations/20261210090000_church_service_preview.sql'
       - 'test/church-preview.test.mjs'
       - 'test/church-service-registry.test.mjs'
@@ -538,6 +540,8 @@ jobs:
           apply_migration "supabase/migrations/20261229230000_homepage_ai_auto_update_admin_queue.sql"
           apply_dev_migration "supabase/migrations/20261230090000_church_registry_facts_edit.sql"
           apply_migration "supabase/migrations/20261230090000_church_registry_facts_edit.sql"
+          apply_dev_migration "supabase/migrations/20261230130000_church_apply_facts_roster_sync.sql"
+          apply_migration "supabase/migrations/20261230130000_church_apply_facts_roster_sync.sql"
           ! grep -Eiq 'drop[[:space:]]+(table|function)|delete[[:space:]]+from|truncate' "supabase/migrations/20261228120000_homepage_owner_cancel_request.sql"
           apply_dev_migration "supabase/migrations/20261228120000_homepage_owner_cancel_request.sql"
           apply_migration "supabase/migrations/20261228120000_homepage_owner_cancel_request.sql"
