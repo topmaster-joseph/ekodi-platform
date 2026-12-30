@@ -29,17 +29,22 @@ export function churchPreviewHtml(church) {
   const plans = Object.entries(HOMEPAGE_PLAN_FOR_AUDIENCE.church || {}).map(([plan, text]) => `<li><strong>${esc(plan)}</strong><span>${esc(text)}</span></li>`).join('');
   const until = (() => { try { return new Date(church.expires_at).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' }); } catch { return ''; } })();
   const where = [church.presbytery, church.district].filter(Boolean).map(esc).join(' · ');
+  const addr = church.address ? `<p class="ch-note" data-ch-address>${esc(church.address)}</p>` : '<p class="ch-note">교회 확인 후 채워집니다.</p>';
+  const pastor = church.pastor_name ? `<p class="ch-lead" data-ch-pastor>담임목사 ${esc(church.pastor_name)}</p>` : '';
+  const banner = church.admin_view
+    ? '<p class="ch-preview-banner" role="note" data-ch-admin-view>최고관리자 <strong>확인용 미리보기</strong>입니다. 30분 동안만 열리고 교회에는 보이지 않습니다.</p>'
+    : `<p class="ch-preview-banner" role="note">교회 승인 전 <strong>비공개 미리보기</strong>입니다. 검색되거나 공유 미리보기로 보이지 않으며${until ? `, ${esc(until)}까지 열립니다` : ''}.</p>`;
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive,nosnippet,noimageindex"><meta name="referrer" content="no-referrer">
 <title>${esc(church.name)} 홈페이지 미리보기 (비공개)</title><link rel="stylesheet" href="/churches/app.css"></head>
 <body class="ch"><a class="ch-skip" href="#main">본문 바로가기</a>
-<p class="ch-preview-banner" role="note">교회 승인 전 <strong>비공개 미리보기</strong>입니다. 검색되거나 공유 미리보기로 보이지 않으며${until ? `, ${esc(until)}까지 열립니다` : ''}.</p>
+${banner}
 <main id="main">
-<section class="ch-hero" aria-labelledby="ch-h1"><p class="ch-kicker">${where}</p><h1 id="ch-h1">${esc(church.name)}</h1>
+<section class="ch-hero" aria-labelledby="ch-h1"><p class="ch-kicker">${where}</p><h1 id="ch-h1">${esc(church.name)}</h1>${pastor}
 <p class="ch-lead">에코디 홈페이지 구독의 교회 유형으로 미리 준비한 화면입니다. 예배 시간·주소·담임목사 정보는 교회에서 확인해 주시면 채워 넣습니다.</p></section>
 <section aria-labelledby="ch-worship"><h2 id="ch-worship">예배 안내</h2><p class="ch-note">교회 확인 후 채워집니다.</p></section>
 <section aria-labelledby="ch-news"><h2 id="ch-news">교회 소식</h2><p class="ch-note">주보·설교·행사 소식이 이곳에 실립니다.</p></section>
-<section aria-labelledby="ch-visit"><h2 id="ch-visit">오시는 길</h2><p class="ch-note">교회 확인 후 채워집니다.</p></section>
+<section aria-labelledby="ch-visit"><h2 id="ch-visit">오시는 길</h2>${addr}</section>
 <section aria-labelledby="ch-plan"><h2 id="ch-plan">요금제별로 더해지는 교회 기능</h2><ul class="ch-grid ch-plans">${plans}</ul>
 <p class="ch-cta"><a class="ch-btn" href="/homepage?audience=church#church" rel="noreferrer">교회 홈페이지 구독 안내 보기</a></p></section>
 </main>

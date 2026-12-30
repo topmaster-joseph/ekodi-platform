@@ -80,12 +80,12 @@
       (out[sec+'시찰']=out[sec+'시찰']||[]).push({name:x.church+'교회',address:x.address||'',pastor:lead?lead.name:''});});return out;}
   function syncChurchFacts(){var by=churchFactsBySection(),districts=Object.keys(by),alertBox=document.getElementById('rsAlert');
     if(!districts.length){if(alertBox)alertBox.textContent='반영할 교회가 없습니다.';return;}
-    if(!window.confirm(districts.join(', ')+'의 교회 주소·담임목사를 교회 사전 구축에 반영할까요? (이름이 같은 교회만 채웁니다)'))return;
-    var done=[],un=[];
+    if(!window.confirm(districts.join(', ')+'의 교회 이름·주소·담임목사를 교회 사전 구축에 반영할까요? (목록에 없는 교회는 비공개로 새로 만듭니다)'))return;
+    var done=[],un=[],made=0;
     districts.reduce(function(p,d){return p.then(function(){return fetch(CFG.url+'/rest/v1/rpc/church_service_registry_sync_from_roster',{method:'POST',cache:'no-store',
         headers:{apikey:CFG.key,authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({p_district:d,p_rows:by[d]})})
-      .then(function(r){return r.json().then(function(j){if(!r.ok||!j||j.ok===false)throw new Error((j&&(j.error||j.message))||('HTTP '+r.status));done.push(d+' '+j.updated+'곳');(j.unmatched||[]).forEach(function(n){un.push(n);});});});});},Promise.resolve())
-      .then(function(){if(alertBox){alertBox.className='vw-ok';alertBox.textContent='반영 완료: '+done.join(', ')+(un.length?' · 사전 구축 목록에 없는 교회: '+un.length+'곳':'');}})
+      .then(function(r){return r.json().then(function(j){if(!r.ok||!j||j.ok===false)throw new Error((j&&(j.error||j.message))||('HTTP '+r.status));done.push(d+' '+j.updated+'곳');made+=Number(j.created||0);(j.unmatched||[]).forEach(function(n){un.push(n);});});});});},Promise.resolve())
+      .then(function(){if(alertBox){alertBox.className='vw-ok';alertBox.textContent='반영 완료: '+done.join(', ')+(made?' · 비공개로 새로 사전 구축: '+made+'곳':'')+(un.length?' · 반영하지 못한 교회: '+un.length+'곳':'');}})
       .catch(function(e){if(alertBox){alertBox.className='vw-err';alertBox.textContent='반영하지 못했습니다: '+(e.message==='forbidden'?'최고관리자 계정만 반영할 수 있습니다.':e.message);}});}
 
   function render(){
