@@ -109,7 +109,7 @@ test('two independent official boards share only published future schedule metad
   assert.ok(!JSON.stringify(fromChurch.data).includes('비공개 논의 없음'));
   assert.ok(!JSON.stringify(fromChurch.data).includes('author_person_id'));
   assert.equal((await f.fetch('ekodichurch','/api/shared-schedules','POST',{date:next})).status,405);
-  assert.match((await f.fetch('ekodichurch','/?category=schedule')).data,/<h1>주요일정<\/h1>/);
+  assert.match((await f.fetch('ekodichurch','/?category=schedule')).data,/<h1>일정<\/h1>/);
   assert.match((await f.fetch('ekodichurch','/?category=schedule')).data,/에코디교회 홈으로/);
   assert.equal((await f.fetch('ekodimission','/api/posts?category=mission-schedule','GET',null,'visitor')).data.items.length,1);
  }finally{f.sql.close();}

@@ -25,7 +25,7 @@ test('Church schedule category hides JSON excerpt and links retain tenant',async
   const html=await response.text();
   assert.match(html,/href="\/ekodichurch\/board\/post\/10"/);
   assert.doesNotMatch(html,/\\\"date\\\"|&quot;date&quot;|\{&quot;date/);
-  assert.match(html,/주요일정/);
+  assert.match(html,/<h1>일정<\/h1>/);
 });
 
 test('Mission board uses its own shell and never inherits church identity',async()=>{
