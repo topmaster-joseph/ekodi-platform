@@ -14,6 +14,7 @@ on:
       - 'supabase/migrations/20261230090000_mission_trip_fukuoka_new_year_sea.sql'
       - 'supabase/migrations/20261230100000_mission_trip_fukuoka_train_saver.sql'
       - 'supabase/migrations/20261230110000_mission_trip_fukuoka_ferry_subsidy10.sql'
+      - 'supabase/migrations/20261230120000_mission_trip_fukuoka_dates_0117.sql'
       - 'test/activity-applicants.test.mjs'
       - 'scripts/sql/mission-trip-postflight.sql'
       - 'scripts/deploy-mission-trip-schema.sh'
@@ -63,9 +64,9 @@ jobs:
         run: |
           set -euo pipefail
           # MISSION-TRIP-MODULE-001 (#12047): the reviewed blob is pinned exactly.
-          test "$(git hash-object supabase/migrations/20261213100000_mission_trip_module.sql)" = 'de00e83f2dd4262ca567babb0954e0d8a36f6b0a'
+          test "$(git hash-object supabase/migrations/20261213100000_mission_trip_module.sql)" = '18078d1a5d4877d538265186618a7c37265ca324'
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate)' supabase/migrations/20261213100000_mission_trip_module.sql
-          test "$(git hash-object supabase/migrations/20261213120000_mission_trip_seed_text_repair.sql)" = 'afb871e9a191ea8d5e6044161ab83104df6de58b'
+          test "$(git hash-object supabase/migrations/20261213120000_mission_trip_seed_text_repair.sql)" = 'f94893257c89f338b9ba50949d2e5f1bac654082'
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate|delete[[:space:]]+from)' supabase/migrations/20261213120000_mission_trip_seed_text_repair.sql
           test "$(git hash-object supabase/migrations/20261213150000_ekodi_travel_cohosts.sql)" = 'a12e893e9a558a53c0b3ea0a8fafb791a4adb783'
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate)' supabase/migrations/20261213150000_ekodi_travel_cohosts.sql
@@ -75,18 +76,20 @@ jobs:
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate|delete[[:space:]]+from)' supabase/migrations/20261225120000_activity_public_applicants.sql
           test "$(git hash-object supabase/migrations/20261227130000_mission_trip_guest_apply.sql)" = '302c44c690234be141fd9e8a7fd4e0cc56744a09'
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate|delete[[:space:]]+from)' supabase/migrations/20261227130000_mission_trip_guest_apply.sql
-          test "$(git hash-object supabase/migrations/20261228030000_mission_trip_fukuoka_ferry_onsen.sql)" = '129a77896feecf14071e5fbb6813264ceec2ddb6'
+          test "$(git hash-object supabase/migrations/20261228030000_mission_trip_fukuoka_ferry_onsen.sql)" = 'fab829a6e235be8e745006e0a93427333d4c0673'
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate|delete[[:space:]]+from)' supabase/migrations/20261228030000_mission_trip_fukuoka_ferry_onsen.sql
-          test "$(git hash-object supabase/migrations/20261230070000_mission_trip_fukuoka_dates_budget.sql)" = '767476bce600bfb8b9f677a687d34323f4f7bf04'
+          test "$(git hash-object supabase/migrations/20261230070000_mission_trip_fukuoka_dates_budget.sql)" = 'a1c601822170936ca7875ae0a4fe13b71e9f8f3b'
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate|delete[[:space:]]+from)' supabase/migrations/20261230070000_mission_trip_fukuoka_dates_budget.sql
           test "$(git hash-object supabase/migrations/20261230080000_mission_trip_fukuoka_mission_only.sql)" = 'cee6af98d5312d3626b845eb22b8eeada86d6a46'
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate)' supabase/migrations/20261230080000_mission_trip_fukuoka_mission_only.sql
-          test "$(git hash-object supabase/migrations/20261230090000_mission_trip_fukuoka_new_year_sea.sql)" = '4c8d27725bc96f5325cd70274af3fa46e5b74cbf'
+          test "$(git hash-object supabase/migrations/20261230090000_mission_trip_fukuoka_new_year_sea.sql)" = 'd4a3c591bcc126c2fc32c39b4a033d92e91de5a7'
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate|delete[[:space:]]+from)' supabase/migrations/20261230090000_mission_trip_fukuoka_new_year_sea.sql
-          test "$(git hash-object supabase/migrations/20261230100000_mission_trip_fukuoka_train_saver.sql)" = '493ae19d2381c2e8cfe234eb00fc53dbcc26a8d2'
+          test "$(git hash-object supabase/migrations/20261230100000_mission_trip_fukuoka_train_saver.sql)" = '2441f6110da3214f0de6b8bbc204570d18a3c285'
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate|delete[[:space:]]+from)' supabase/migrations/20261230100000_mission_trip_fukuoka_train_saver.sql
-          test "$(git hash-object supabase/migrations/20261230110000_mission_trip_fukuoka_ferry_subsidy10.sql)" = 'a046990e1d5899020774e60d2e3390dab2e8c12d'
+          test "$(git hash-object supabase/migrations/20261230110000_mission_trip_fukuoka_ferry_subsidy10.sql)" = '6582c301a9b86de309fe708bf873d1a21d45c3c5'
           ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate|delete[[:space:]]+from)' supabase/migrations/20261230110000_mission_trip_fukuoka_ferry_subsidy10.sql
+          test "$(git hash-object supabase/migrations/20261230120000_mission_trip_fukuoka_dates_0117.sql)" = 'd38657b2444a5b9d44dfc1ce96b086e9e6aa93fb'
+          ! grep -Eiq '(^|[[:space:]])(drop[[:space:]]+(table|column)|truncate|delete[[:space:]]+from)' supabase/migrations/20261230120000_mission_trip_fukuoka_dates_0117.sql
           bash -n scripts/deploy-mission-trip-schema.sh
       - name: Prove migration and permission scenario on real PostgreSQL
         env:

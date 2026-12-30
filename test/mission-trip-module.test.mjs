@@ -28,7 +28,7 @@ test('budget: odd headcount rounds rooms up and fixed costs split',()=>{
   assert.equal(computeMissionTripBudget(SEED.budget,{people:4}).people,4);
 });
 test('seed: honest proposal — nothing confirmed, partners uncontacted, Muan marked unavailable',()=>{
-  assert.equal(SEED.basic.stage,'proposal');assert.equal(SEED.basic.startDate,'2027-01-03');assert.equal(SEED.basic.endDate,'2027-01-06');assert.match(SEED.basic.organizer.ko,/^에코디선교회 주관$/);assert.equal(SEED.basic.capacity,10);
+  assert.equal(SEED.basic.stage,'proposal');assert.equal(SEED.basic.startDate,'2027-01-17');assert.equal(SEED.basic.endDate,'2027-01-20');assert.match(SEED.basic.organizer.ko,/^에코디선교회 주관$/);assert.equal(SEED.basic.capacity,10);
   assert.equal(SEED.schedule.days.length,4);
   for(const d of SEED.schedule.days)for(const i of d.items){assert.ok(MISSION_TRIP_ITEM_STATUSES.includes(i.status),i.id);assert.notEqual(i.status,'confirmed',i.id)}
   for(const p of SEED.partners.items){assert.equal(p.contactStatus,'not_contacted',p.key);assert.ok(MISSION_TRIP_PARTNER_STATUSES.includes(p.contactStatus))}
@@ -49,8 +49,8 @@ test('plan: Busan ferry both ways, optional onsen on an open day, glanceable day
   const ids=SEED.schedule.days.map(d=>d.items.map(i=>i.id));const item=id=>SEED.schedule.days.flatMap(d=>d.items).find(i=>i.id===id);
   assert.equal(item('d1-sail').time,'22:30');assert.equal(item('d2-arrive').time,'07:30');assert.equal(item('d4-sail').time,'12:30');assert.equal(item('d4-busan').time,'18:30');
   assert.match(item('d3-onsen').place.ko,/나미하노유/);assert.match(item('d3-onsen').prep.ko,/참여는 자유.*문신.*입장 불가.*전화로 확인/);
-  // Port Tower is closed until 3 January and on Wednesdays; Shin-Shin closes Wednesdays: both sit on Monday the 4th. The island needs a same-day boat back.
-  assert.ok(ids[1].includes('d2-porttower')&&ids[1].includes('d2-lunch'));assert.equal(SEED.schedule.days[1].date,'2027-01-04');assert.equal(item('d3-ainoshima').time,'09:20');assert.equal(item('d3-return').time,'13:50');
+  // Port Tower and Shin-Shin close on Wednesdays: both sit on Monday the 18th. The island needs a same-day boat back.
+  assert.ok(ids[1].includes('d2-porttower')&&ids[1].includes('d2-lunch'));assert.equal(SEED.schedule.days[1].date,'2027-01-18');assert.equal(item('d3-ainoshima').time,'09:20');assert.equal(item('d3-return').time,'13:50');
   const spots=SEED.schedule.spots;assert.deepEqual(['main','beach','island'].map(k=>spots.filter(x=>x.kind===k).length),[6,2,2]);
   for(const x of spots){assert.ok(x.title.ko&&x.title.en&&x.title.ja&&x.note.ja);assert.match(x.url,/^https:/);assert.ok(x.day===null||[2,3].includes(x.day));if(x.kind==='main')assert.ok(x.day,'recommended places are in the plan')}
   assert.equal(new Set(ids.flat()).size,ids.flat().length);
@@ -153,6 +153,15 @@ test('ferry fare and 10% subsidy update: verbatim seed, only the untouched revis
   assert.match(sql,/a\.metadata->>'revision'='5'/);assert.match(sql,/'plan',x\.before_plan/);
   assert.match(await read('scripts/deploy-mission-trip-schema.sh'),/cat "\$ferrysub"/);assert.match(await read('scripts/converge-orchestrated-pr-merge.mjs'),/20261230110000_mission_trip_fukuoka_ferry_subsidy10\.sql/);
   const pinned=/20261230110000_mission_trip_fukuoka_ferry_subsidy10\.sql\)" = '([0-9a-f]{40})'/.exec(await read('.github/workflows/deploy-mission-trip-schema.yml'))?.[1];
+  assert.equal(pinned,execFileSync('git',['hash-object',file],{encoding:'utf8'}).trim());
+});
+
+test('17 January dates update: verbatim seed, only the untouched revision 6, previous plan and dates kept, pinned in the guarded lane',async()=>{
+  const file='supabase/migrations/20261230120000_mission_trip_fukuoka_dates_0117.sql';const sql=await read(file);
+  assert.deepEqual(JSON.parse(/\$seed\$([\s\S]*?)\$seed\$/.exec(sql)[1]),JSON.parse(JSON.stringify(SEED)));
+  assert.match(sql,/a\.metadata->>'revision'='6'/);assert.match(sql,/'plan',x\.before_plan/);
+  assert.match(await read('scripts/deploy-mission-trip-schema.sh'),/cat "\$dates0117"/);assert.match(await read('scripts/converge-orchestrated-pr-merge.mjs'),/20261230120000_mission_trip_fukuoka_dates_0117\.sql/);
+  const pinned=/20261230120000_mission_trip_fukuoka_dates_0117\.sql\)" = '([0-9a-f]{40})'/.exec(await read('.github/workflows/deploy-mission-trip-schema.yml'))?.[1];
   assert.equal(pinned,execFileSync('git',['hash-object',file],{encoding:'utf8'}).trim());
 });
 
@@ -279,16 +288,16 @@ test('postgres: migration + permission scenario',{skip:!process.env.MISSION_TRIP
   q(`update public.activities set metadata=metadata||'{"revision":2,"plan":{"old":true}}'::jsonb,starts_at='2027-01-18T05:00:00+09:00' ${where}`);
   assert.match(run('scripts/sql/mission-trip-postflight.sql'),/"fukuoka_dates_budget": false/);
   run(DATES);run(DATES);assert.equal(q(moved),'1');
-  assert.equal(q(`select metadata->>'revision'||' '||(metadata->'plan'->'basic'->>'startDate')||' '||to_char(starts_at at time zone 'Asia/Seoul','MM-DD HH24:MI') from public.activities ${where}`),'3 2027-01-03 01-03 13:00');
+  assert.equal(q(`select metadata->>'revision'||' '||(metadata->'plan'->'basic'->>'startDate')||' '||to_char(starts_at at time zone 'Asia/Seoul','MM-DD HH24:MI') from public.activities ${where}`),'3 2027-01-17 01-17 13:00');
   assert.equal(q("select before_value->'plan'->>'old' from public.mission_trip_audit where action='plan_dates_budget'"),'true');
   assert.match(run('scripts/sql/mission-trip-postflight.sql'),/"fukuoka_dates_budget": true/);
   // New Year/sea update proof: operator edits skipped, applies once to the untouched revision 3, previous plan kept.
   const SEA='supabase/migrations/20261230090000_mission_trip_fukuoka_new_year_sea.sql';const sea="select count(*) from public.mission_trip_audit where action='plan_new_year_sea'";
   q(`update public.activities set metadata=metadata||'{"revision":4,"plan":{"operator":true}}'::jsonb ${where}`);run(SEA);assert.equal(q(sea),'0','operator revision is never overwritten');
-  q(`update public.activities set metadata=metadata||'{"revision":3,"plan":{"old":true}}'::jsonb,starts_at='2027-01-17T13:00:00+09:00' ${where}`);
+  q(`update public.activities set metadata=metadata||'{"revision":3,"plan":{"old":true}}'::jsonb,starts_at='2027-01-10T13:00:00+09:00' ${where}`);
   assert.match(run('scripts/sql/mission-trip-postflight.sql'),/"fukuoka_new_year_sea": false/);
   run(SEA);run(SEA);assert.equal(q(sea),'1');
-  assert.equal(q(`select metadata->>'revision'||' '||(metadata->'plan'->'basic'->>'startDate')||' '||to_char(starts_at at time zone 'Asia/Seoul','MM-DD HH24:MI')||' '||to_char(ends_at at time zone 'Asia/Seoul','MM-DD') from public.activities ${where}`),'4 2027-01-03 01-03 13:00 01-06');
+  assert.equal(q(`select metadata->>'revision'||' '||(metadata->'plan'->'basic'->>'startDate')||' '||to_char(starts_at at time zone 'Asia/Seoul','MM-DD HH24:MI')||' '||to_char(ends_at at time zone 'Asia/Seoul','MM-DD') from public.activities ${where}`),'4 2027-01-17 01-17 13:00 01-20');
   assert.equal(q("select before_value->'plan'->>'old' from public.mission_trip_audit where action='plan_new_year_sea'"),'true');
   assert.match(run('scripts/sql/mission-trip-postflight.sql'),/"fukuoka_new_year_sea": true/);
   // Train saver proof: operator edits skipped, applies once to the untouched revision 4, previous plan kept.
@@ -297,7 +306,7 @@ test('postgres: migration + permission scenario',{skip:!process.env.MISSION_TRIP
   q(`update public.activities set metadata=metadata||'{"revision":4,"plan":{"old":true}}'::jsonb ${where}`);
   assert.match(run('scripts/sql/mission-trip-postflight.sql'),/"fukuoka_train_saver": false/);
   run(TRAIN);run(TRAIN);assert.equal(q(train),'1');
-  assert.equal(q(`select metadata->>'revision'||' '||(metadata->'plan'->'budget'->>'subsidyPerPerson')||' '||to_char(starts_at at time zone 'Asia/Seoul','MM-DD HH24:MI') from public.activities ${where}`),'5 61000 01-03 13:00');
+  assert.equal(q(`select metadata->>'revision'||' '||(metadata->'plan'->'budget'->>'subsidyPerPerson')||' '||to_char(starts_at at time zone 'Asia/Seoul','MM-DD HH24:MI') from public.activities ${where}`),'5 61000 01-17 13:00');
   assert.equal(q("select before_value->'plan'->>'old' from public.mission_trip_audit where action='plan_train_saver'"),'true');
   assert.match(run('scripts/sql/mission-trip-postflight.sql'),/"fukuoka_train_saver": true/);
   // Ferry fare and 10% subsidy proof: operator edits skipped, applies once to the untouched revision 5, previous plan kept.
@@ -306,7 +315,16 @@ test('postgres: migration + permission scenario',{skip:!process.env.MISSION_TRIP
   q(`update public.activities set metadata=metadata||'{"revision":5,"plan":{"old":true}}'::jsonb ${where}`);
   assert.match(run('scripts/sql/mission-trip-postflight.sql'),/"fukuoka_ferry_subsidy10": false/);
   run(FERRY10);run(FERRY10);assert.equal(q(ferry10),'1');
-  assert.equal(q(`select metadata->>'revision'||' '||(metadata->'plan'->'budget'->>'subsidyPerPerson')||' '||to_char(starts_at at time zone 'Asia/Seoul','MM-DD HH24:MI') from public.activities ${where}`),'6 61000 01-03 13:00');
+  assert.equal(q(`select metadata->>'revision'||' '||(metadata->'plan'->'budget'->>'subsidyPerPerson')||' '||to_char(starts_at at time zone 'Asia/Seoul','MM-DD HH24:MI') from public.activities ${where}`),'6 61000 01-17 13:00');
   assert.equal(q("select before_value->'plan'->>'old' from public.mission_trip_audit where action='plan_ferry_subsidy10'"),'true');
   assert.match(run('scripts/sql/mission-trip-postflight.sql'),/"fukuoka_ferry_subsidy10": true/);
+  // 17 January dates proof: operator edits skipped, applies once to the untouched revision 6, both timestamps move, previous plan kept.
+  const D17='supabase/migrations/20261230120000_mission_trip_fukuoka_dates_0117.sql';const d17="select count(*) from public.mission_trip_audit where action='plan_dates_0117'";
+  q(`update public.activities set metadata=metadata||'{"revision":7,"plan":{"operator":true}}'::jsonb ${where}`);run(D17);assert.equal(q(d17),'0','operator revision is never overwritten');
+  q(`update public.activities set metadata=metadata||'{"revision":6,"plan":{"old":true}}'::jsonb,starts_at='2027-01-03T13:00:00+09:00',ends_at='2027-01-06T23:30:00+09:00' ${where}`);
+  assert.match(run('scripts/sql/mission-trip-postflight.sql'),/"fukuoka_dates_0117": false/);
+  run(D17);run(D17);assert.equal(q(d17),'1');
+  assert.equal(q(`select metadata->>'revision'||' '||(metadata->'plan'->'basic'->>'startDate')||' '||to_char(starts_at at time zone 'Asia/Seoul','MM-DD HH24:MI')||' '||to_char(ends_at at time zone 'Asia/Seoul','MM-DD') from public.activities ${where}`),'7 2027-01-17 01-17 13:00 01-20');
+  assert.equal(q("select before_value->'plan'->>'old' from public.mission_trip_audit where action='plan_dates_0117'"),'true');
+  assert.match(run('scripts/sql/mission-trip-postflight.sql'),/"fukuoka_dates_0117": true/);
 });
