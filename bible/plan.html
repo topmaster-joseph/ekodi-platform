@@ -78,18 +78,12 @@
           <button type="button" id="playerPrev" aria-label="이전 절">이전</button>
           <button type="button" id="playerToggle" class="plan-read">듣기</button>
           <button type="button" id="playerNext" aria-label="다음 절">다음</button>
-          <button type="button" id="speedToggle" aria-expanded="false" aria-controls="speedPanel">속도 1배</button>
+          <button type="button" id="speedToggle" aria-expanded="false" aria-controls="speedPanel">1배</button>
+          <button type="button" id="playerReset">처음으로</button>
           <span id="playerStatus" class="plan-muted" role="status"></span>
         </div>
-        <div class="plan-player-panel" id="speedPanel" hidden>
-          <div class="plan-player-row" id="speedButtons" role="group" aria-label="낭독 속도"></div>
-          <div class="plan-player-row">
-            <label id="voiceLabel" hidden>목소리
-              <select id="voiceSelect"></select>
-            </label>
-            <button type="button" id="playerStop">처음으로</button>
-          </div>
-        </div>
+        <div class="plan-player-row" id="speedPanel" role="group" aria-label="낭독 속도" hidden></div>
+        <div class="plan-player-row" id="narratorButtons" role="group" aria-label="낭독 목소리" hidden></div>
       </div>
       <p id="playerUnsupported" class="plan-note" hidden>이 브라우저는 본문 낭독을 지원하지 않습니다. 크롬이나 삼성 인터넷, 사파리에서 열어 주세요.</p>
       <div id="readerBody" class="plan-scripture"></div>
