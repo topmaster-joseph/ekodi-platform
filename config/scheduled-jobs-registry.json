@@ -809,6 +809,17 @@
       "decided": "2026-12-06"
     },
     {
+      "id": "gha:ekodi-site-ai-fleet-inspection.yml:17 21 * * *",
+      "platform": "GitHub Actions",
+      "source": ".github/workflows/ekodi-site-ai-fleet-inspection.yml",
+      "name": "EKODI Site AI Fleet Inspection",
+      "cron": "17 21 * * *",
+      "timezone": "UTC",
+      "purpose": "에코디선교회·비즈·카페·글로벌트레이딩·연구소·공방 사이트AI가 자기 화면을 스스로 점검하고 문제를 수리작업으로 등록·해결 시 종료",
+      "reason": "목사님 지시(2026-12-31): 상인회는 보류하고 에코디 사이트부터 매일 자체점검. 새벽 06:17 KST는 교회 점검(05:47) 뒤이고 배포 시간대와 정각 혼잡을 피한 시각",
+      "decided": "2026-12-31"
+    },
+    {
       "id": "gha:ekodi-trend-research-snapshot.yml:37 20 * * *",
       "platform": "GitHub Actions",
       "source": ".github/workflows/ekodi-trend-research-snapshot.yml",

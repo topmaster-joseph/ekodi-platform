@@ -7,7 +7,7 @@ project="$1"
 case "$project" in lxcxwbdwwojjkgybbqii|renzehysxirjilvdxacv) ;; *) exit 1;; esac
 : "${SUPABASE_ACCESS_TOKEN:?protected credential required}"
 # SITE-ADMIN-REGISTRY-003 (owner rule 2026-12-25): default super admins on every site, applied after -002.
-migrations=(supabase/migrations/20261212233000_site_admin_registry_service_sites.sql supabase/migrations/20261225030000_default_super_admins_every_site.sql)
+migrations=(supabase/migrations/20261212233000_site_admin_registry_service_sites.sql supabase/migrations/20261225030000_default_super_admins_every_site.sql supabase/migrations/20261231080000_site_ai_auditor_role.sql)
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 query() {

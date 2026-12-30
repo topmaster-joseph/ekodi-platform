@@ -1,0 +1,13 @@
+{
+  "policy": "SITE-AI-FLEET-INSPECTION-001",
+  "approved": "2026-12-31 소유자: 상인회는 보류, 에코디로 시작하는 사이트 먼저",
+  "note": "admin 화면은 읽기 전용 site_ai_auditor 역할로만 연다. public 화면은 로그인 없이 연다. 에코디교회는 ekodi-site-ai-self-inspection.yml이 맡는다.",
+  "sites": {
+    "ekodimission": { "name": "에코디선교회", "tenant": "ekodimission", "admin": ["overview", "finance", "records"], "public": ["/ekodimission", "/ekodimission/live"] },
+    "ekodibiz": { "name": "에코디비즈", "tenant": "ekodi-biz", "admin": ["overview", "finance", "records"], "public": ["/ekodibiz"] },
+    "ekodicafe": { "name": "에코디 카페", "tenant": "ekodi-cafe", "admin": ["overview", "records"], "public": ["/ekodicafe"] },
+    "ekoditrade": { "name": "EKODI Global Trading", "tenant": "ekoditrade", "admin": ["overview", "records"], "public": ["/ekoditrade"] },
+    "ekodilab": { "name": "에코디연구소", "tenant": "", "admin": [], "public": ["/ekodilab/"] },
+    "gongbang": { "name": "에코디공방", "tenant": "", "admin": [], "public": ["/gongbang/", "/gongbang/order"] }
+  }
+}
