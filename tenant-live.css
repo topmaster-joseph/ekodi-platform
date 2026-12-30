@@ -237,3 +237,28 @@ body[data-tenant="ekodichurch"] .church-rehearsal-playback{
   #studioView#studioView>.stage.portrait{width:min(100%,560px);justify-self:center}
   #studioView#studioView .compact-panel{zoom:1.7}
 }
+
+/* LIVE-PAGE-CHROME-001 (2026-12-30 소유자 지시): 한 줄 머리글과 가운데 정렬 푸터. */
+.live-header{gap:12px;padding-block:12px}
+.live-header .brand{flex:none;min-width:0;max-width:52%}.live-header .mark{flex:none}
+.live-header .brand strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}.live-header .brand span:last-child{min-width:0}
+.live-header .header-actions>*{align-self:center;margin:0}
+.live-header .header-actions{flex:0 1 auto;align-items:center;flex-flow:row nowrap;justify-content:flex-end;min-width:0;font-size:14px}
+.live-header .header-actions a{text-decoration:none}
+.live-header #liveState{flex:none;padding:5px 11px;border:1px solid #cfdcd3;border-radius:999px;background:#f1f6f2;color:#43594c;font-size:12px;font-weight:750;line-height:1.4;white-space:nowrap}
+.live-header .live-home{flex:none;display:inline-flex;align-items:center;min-height:40px;font-weight:700;white-space:nowrap}
+.live-header .header-actions [data-ekodi-mypage-entry]{flex:0 1 auto;min-width:0;display:block!important;line-height:40px;overflow:hidden;text-overflow:ellipsis}
+.live-footer{border-top:1px solid #dbe4dc;background:#f3f7f4;color:#4b5f54;text-align:center;font-size:14px;line-height:1.6}
+.live-footer-inner{display:grid;justify-items:center;gap:6px;width:min(960px,calc(100% - 32px));margin:0 auto;padding:30px 0 18px}
+.live-footer p,.live-footer address{margin:0;font-style:normal;word-break:keep-all;text-wrap:balance}
+.live-footer a{display:inline-flex;align-items:center;min-height:40px;color:#23503c;text-decoration:none}.live-footer a:hover{text-decoration:underline}
+.live-footer .live-footer-brand{font-size:17px;font-weight:850;color:#1f3529}
+.live-footer-contact,.live-footer nav{display:flex;flex-wrap:wrap;justify-content:center;gap:0 18px}.live-footer nav{font-weight:700}
+.live-footer small{font-size:12px;color:#5b6d63}
+.live-footer>.ekodi-footer-traffic[data-ekodi-footer-traffic]{padding:12px 16px 22px;border-top-color:#dbe4dc!important}
+.live-intro h1{word-break:keep-all;overflow-wrap:anywhere}
+@media(max-width:560px){
+  .live-header{padding-inline:14px}.live-header .live-home{display:none}
+  .live-header .header-actions{gap:9px}.live-header .brand{gap:8px}
+  .mission-live-intro{min-height:calc(100svh - 300px)}
+}
