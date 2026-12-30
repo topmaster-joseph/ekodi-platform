@@ -185,8 +185,9 @@ body[data-tenant="ekodichurch"] .church-rehearsal-playback{
 .connection-check{margin:8px 0 6px;padding:8px 10px;border:1px solid #d6e4da;border-radius:12px;background:#f6faf7}
 .connection-check[data-state="partial"],.connection-check[data-state="internal"]{border-color:#e7d6ae;background:#fffaf0}
 .connection-check-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
-.connection-check-head strong{font-size:13px}
-.connection-check-head span{flex:1 1 auto;font-size:12px;color:#455a4f}
+.connection-check[hidden],.connection-check-body[hidden]{display:none}
+.connection-check-head strong{flex:1 1 auto;font-size:13px}
+.connection-check-head span{order:3;flex:1 1 100%;font-size:12px;color:#455a4f}
 .connection-check-head button{min-height:30px;padding:4px 10px;border-radius:999px;border:1px solid #c7d6cc;background:#fff;font:inherit;font-size:12px;cursor:pointer}
 .connection-check-body{display:grid;gap:6px;margin-top:8px}
 .connection-row{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-radius:10px;background:#fff}

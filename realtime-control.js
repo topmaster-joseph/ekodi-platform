@@ -1,7 +1,7 @@
 import { canonicalAiSubject, personalAiSubjectCandidates, resolveCanonicalEkodiIdentity } from './personal-ai-bridge.js';
 import { entitlementSnapshot, evaluateRealtimeRequest, resolveRealtimeTier } from './src/realtime/entitlement.mjs';
 import { planAdaptiveMedia } from './src/realtime/adaptive-media.mjs';
-import { realtimeTenant, realtimeTenantAliases, realtimeTenantList } from './realtime-tenant-registry.js';
+import { realtimeChannelAdminPath, realtimeTenant, realtimeTenantAliases, realtimeTenantList } from './realtime-tenant-registry.js';
 import { EKODI_LIVE_SHORTS_OIDC, verifyGitHubActionsOidc } from './github-actions-oidc.js';
 import { handleLiveInterpretation } from './live-interpretation-control.js';
 import { handleRealtimeMeeting, meetingAccessGuard, meetingChatGuard, meetingPublishGuard } from './realtime-meeting.js';
@@ -121,7 +121,8 @@ async function destinationCatalogRows(env,tenant){
     const key=`${row.provider}:${row.external_account_id||row.display_name||row.id}`;if(seen.has(key))return false;seen.add(key);return true;
   }).map(row=>{
     const configJson=parseJson(row.config_json,{});
-    const connected=row.status==='active'&&Boolean(row.credential_ref);
+    // 사이트관리에서 연결한 채널은 자격정보를 연결 전용 저장소에 두고 credential_ref를 비워 둔다. 연결이 안 됐거나 끊기면 status가 active가 아니다.
+    const connected=row.status==='active';
     const liveConfigured=configJson.liveBroadcastEnabled===true||configJson.liveBroadcastEnabled==='true';
     const supported=['youtube','facebook'].includes(String(row.provider||'').toLowerCase());
     const selectable=connected&&supported&&liveConfigured&&distributionReady;
@@ -392,7 +393,7 @@ async function recordingRoutes(request,env,url,input){
     const recording=await recordingById(env,decodeURIComponent(youtube[1]));if(!recording||recording.status!=='ready')return json(request,env,{ok:false,error:'recording_not_ready'},409);
     const access=await tenantAdminAccess(request,env,recording.tenant_id);if(!access.allowed)return json(request,env,{ok:false,error:'tenant_host_permission_required'},403);
     await env.DB.prepare(`UPDATE realtime_recordings SET youtube_status='connection_required',updated_at=? WHERE id=?`).bind(new Date().toISOString(),recording.id).run();
-    return json(request,env,{ok:false,error:'youtube_connection_required',recording:safeRecording(await recordingById(env,recording.id)),connectUrl:'https://ekodi.kr/admin/?route=marketing-channels'},409);
+    return json(request,env,{ok:false,error:'youtube_connection_required',recording:safeRecording(await recordingById(env,recording.id)),connectUrl:`https://ekodi.kr${realtimeChannelAdminPath(realtimeTenant(recording.tenant_id))||'/admin/?route=marketing-channels'}`},409);
   }
   return null;
 }
