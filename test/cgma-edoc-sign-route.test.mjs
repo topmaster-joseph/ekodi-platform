@@ -86,3 +86,9 @@ test('the shared /edocs/sign/ page serves every other site with the same policy'
   assert.equal(redirect.status,308);
   assert.equal(new URL(redirect.headers.get('location')).pathname,'/edocs/sign/');
 });
+test('static delivery of /edocs/sign/ carries the same policy as the route (assets answer before the Worker)',()=>{
+  const csp=read('cgma-edoc-sign-route.js').match(/const CSP="([^"]+)"/)[1];
+  const block=read('_headers').split('\n\n').find(x=>x.split('\n').includes('/edocs/sign/*'));
+  assert.ok(block.includes(`  ! Content-Security-Policy\n  Content-Security-Policy: ${csp}\n`));
+  assert.ok(block.includes('  ! Cache-Control\n  Cache-Control: no-store'));
+});
