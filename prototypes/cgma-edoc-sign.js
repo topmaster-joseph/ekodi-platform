@@ -5,7 +5,7 @@ const SHARED_PAGE=location.pathname.startsWith('/edocs/');
 const API=SHARED_PAGE?'/api/workspace-edocs/sign':'/api/cgma/edocs/sign';
 const SVG_NS='http://www.w3.org/2000/svg';
 const app=document.getElementById('app');
-const token=(location.hash||'').replace(/^#/,'').trim();
+let token=(location.hash||'').replace(/^#/,'').trim();
 let view=null,fileUrl='';
 
 function el(tag,{className='',text='',attrs={}}={},children=[]){
@@ -35,9 +35,52 @@ export function strokesSvg(strokes){
   return svg;
 }
 
+// 본인 확인(각자 검토): 지정된 구글 계정으로 에코디 로그인. 서명 링크는 이 탭에만 잠시 두었다가 돌아오면 이어서 연다.
+const SB='https://renzehysxirjilvdxacv.supabase.co',SB_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
+const SESSION_KEY='sb-renzehysxirjilvdxacv-auth-token',RETURN_KEY='ekodi-edoc-sign-return';
+const readSession=()=>{try{const raw=JSON.parse(localStorage.getItem(SESSION_KEY)||'null');const s=raw?.currentSession||raw?.session||raw;return s?.access_token?s:null}catch{return null}};
+const saveSession=s=>{try{localStorage.setItem(SESSION_KEY,JSON.stringify({access_token:s.access_token,refresh_token:s.refresh_token,token_type:s.token_type||'bearer',expires_in:s.expires_in,expires_at:s.expires_at||Math.floor(Date.now()/1000)+Number(s.expires_in||3600),user:s.user||{}}))}catch{}};
+const authCall=async(path,body)=>{const r=await fetch(SB+'/auth/v1/'+path,{method:'POST',cache:'no-store',headers:{apikey:SB_KEY,'content-type':'application/json'},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok||!d.access_token)throw new Error('로그인을 확인하지 못했습니다. 다시 로그인해 주세요.');saveSession(d);return d;};
+async function accessToken(){
+  const s=readSession();if(!s)return '';
+  if(Number(s.expires_at||0)>Date.now()/1000+60)return s.access_token;
+  if(!s.refresh_token)return '';
+  try{return (await authCall('token?grant_type=refresh_token',{refresh_token:s.refresh_token})).access_token}catch{return ''}
+}
+function startLogin(){
+  const here=location.origin+location.pathname+'#'+token;
+  // 카카오톡 안에서는 구글 로그인이 막히므로, 링크 그대로 기본 브라우저에서 다시 연다.
+  if(/KAKAOTALK/i.test(navigator.userAgent)){location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(here);return;}
+  try{sessionStorage.setItem(RETURN_KEY,JSON.stringify({path:location.pathname,token}))}catch{}
+  location.assign('/auth/?site=cgma&direct=1&return_to='+encodeURIComponent('https://ekodi.kr/cgma/sign/'));
+}
+/** 로그인하고 돌아온 화면이면 세션을 저장하고 원래 서명 링크로 되돌아간다. */
+async function finishLogin(){
+  const h=new URLSearchParams(location.hash.slice(1)),proof=h.get('ekodi_token');
+  if(!proof)return false;
+  history.replaceState(null,'',location.pathname);
+  let back=null;try{back=JSON.parse(sessionStorage.getItem(RETURN_KEY)||'null');sessionStorage.removeItem(RETURN_KEY)}catch{}
+  await authCall('verify',{token_hash:proof,type:h.get('ekodi_type')||'email'});
+  if(!/^[A-Za-z0-9_-]{43}$/.test(back?.token||''))throw Object.assign(new Error('로그인되었습니다. 받으신 검토 링크를 다시 열어 주세요.'),{done:true});
+  if(back.path!==location.pathname&&back.path==='/edocs/sign/'){location.replace(back.path+'#'+back.token);return true;}
+  token=back.token;history.replaceState(null,'',location.pathname+'#'+token);
+  return false;
+}
+const mask=email=>{const [id,host]=String(email||'').split('@');return host?`${id.slice(0,2)}***@${host}`:''};
+function identityBox(){
+  const mine=mask(readSession()?.user?.email),expected=view.me.account,ok=mine&&expected.split(', ').includes(mine);
+  const go=el('button',{className:ok?'':'primary',text:ok?'다른 계정으로 로그인':'구글 계정으로 본인 확인',attrs:{type:'button'}});
+  go.addEventListener('click',()=>{if(mine)try{localStorage.removeItem(SESSION_KEY)}catch{}startLogin();});
+  const box=el('section',{className:'no-print'},[el('h2',{text:'본인 확인'}),
+    ok?notice(`${mine} 계정으로 확인했습니다.`,'ok'):el('p',{text:`${view.me.role_title} ${view.me.signer_name} 님의 계정(${expected})으로 로그인해야 의결할 수 있습니다.`,attrs:{style:'margin:0 0 10px'}}),
+    mine&&!ok?notice(`지금은 ${mine} 계정입니다. 지정된 계정으로 바꿔 주세요.`,'error'):null,el('div',{className:'row'},[go])]);
+  return {box,ok};
+}
+
 async function api(path='',options={}){
   const headers=new Headers(options.headers||{});
   headers.set('x-ekodi-sign-token',token);
+  if(options.body&&view?.me?.account){const access=await accessToken();if(access)headers.set('authorization','Bearer '+access);}
   if(options.body){headers.set('content-type','application/json');headers.set('x-ekodi-edoc-request','1');}
   const response=await fetch(API+path,{cache:'no-store',credentials:'omit',...options,headers});
   if(path==='/file')return response;
@@ -194,7 +237,8 @@ function render(flash=''){
   }
   nodes.push(el('section',{},[el('h2',{text:reviewing()?'검토 현황':'서명 순서'}),reviewing()&&d.status!=='completed'?el('p',{text:'순서 없이 각자 검토합니다. 다른 분의 의견은 모두 마친 뒤에 보입니다.',attrs:{style:'margin:0 0 10px;font-size:14px'}}):null,chain()]));
   nodes.push(documentSection());
-  if(view.can_sign)nodes.push(signForm());
+  if(view.can_sign&&me.account){const id=identityBox();nodes.push(id.box);if(id.ok)nodes.push(signForm());}
+  else if(view.can_sign)nodes.push(signForm());
   if(view.waiting_for){const again=el('button',{className:'no-print',text:'서명 차례 다시 확인',attrs:{type:'button'}});again.addEventListener('click',()=>load());nodes.push(el('div',{className:'row'},[again]));}
   if(d.status==='completed'){if(reviewing())nodes.push(reviewResult());nodes.push(certificate());}
   app.replaceChildren(...nodes);
@@ -213,5 +257,9 @@ async function load(flash=''){
   catch(error){app.replaceChildren(notice(error.message||'서명 정보를 불러오지 못했습니다.','error'));}
 }
 
-if(!/^[A-Za-z0-9_-]{43}$/.test(token))app.replaceChildren(notice('서명 링크가 올바르지 않습니다. 받으신 링크 전체를 다시 열어 주세요.','error'));
-else load();
+async function open(){
+  if(await finishLogin())return;
+  if(!/^[A-Za-z0-9_-]{43}$/.test(token))app.replaceChildren(notice('서명 링크가 올바르지 않습니다. 받으신 링크 전체를 다시 열어 주세요.','error'));
+  else await load();
+}
+open().catch(error=>app.replaceChildren(notice(error.message,error.done?'ok':'error')));

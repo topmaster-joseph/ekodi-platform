@@ -37,6 +37,7 @@
 import { resolveTenantAccessAuthority } from './tenant-access-authority.js';
 import { BILLING_ENABLED, SITE_PLANS, defaultSitePlan, planAllows, resolveSitePlan, setSitePlan } from './site-subscription-plans.js';
 import { insertItems, insertReview, isReview, loadItems, loadReviews, prepareMinutes, publishMinutes, reviewView, tally, validateReview, validateReviewItems } from './cgma-edoc-review.js';
+import { accountProblem, insertAccount, loadAccounts, maskAccounts, normalizeAccounts, verifySigner } from './cgma-edoc-identity.js';
 import { edocAdminPath, canonicalEdocTenant, edocDocCode, edocKeyPrefix, edocProfile, edocSignPage, isEdocTenant } from './workspace-edoc-profiles.js';
 
 export const EDOC_API_PREFIX='/api/cgma/edocs';
@@ -140,7 +141,9 @@ export function validateSigners(list){
   for(const item of list){
     const roleTitle=clean(item?.role_title),signerName=clean(item?.signer_name);
     if(!within(roleTitle,30)||[...signerName].length>30)return null;
-    signers.push({roleTitle,signerName});
+    const account=normalizeAccounts(item?.email);
+    if(account===null)return null;
+    signers.push({roleTitle,signerName,account});
   }
   return signers;
 }
@@ -419,7 +422,7 @@ async function createDocument(request,env,{actor,now,ws}){
           .bind(id,ws.tenant,docNo,d.title,d.category,d.summary,d.contentKind,d.bodyText,contentSha,d.signers.length,actor,stamp,stamp,d.mode,d.docDate,d.sourceNote,d.sourceUrl),
         ...d.signers.map((s,i)=>env.DB.prepare(`INSERT INTO cgma_edoc_signers (doc_id,seq,role_title,signer_name,status,created_at,updated_at) VALUES (?,?,?,?,'waiting',?,?)`)
           .bind(id,i+1,s.roleTitle,s.signerName,stamp,stamp)),
-        ...(d.items.length?[insertItems(env,id,d.items,stamp)]:[]),
+        ...(d.items.length?[insertItems(env,id,d.items,stamp),...d.signers.flatMap((s,i)=>s.account?[insertAccount(env,id,i+1,s.account)]:[])]:[]),
         event,
       ]);
       return json({ok:true,id,doc_no:docNo},201);
@@ -525,6 +528,8 @@ async function startDocument(env,{doc,actor,now}){
   if(!signers.length)return fail('SIGNERS_INVALID','서명자가 없습니다.',409);
   const unnamed=signers.filter(s=>!String(s.signer_name||'').trim()).map(s=>s.role_title);
   if(unnamed.length)return fail('SIGNER_NAMES_REQUIRED',`서명자 성명을 먼저 입력해 주세요: ${unnamed.join(', ')}`,409);
+  const accounts=isReview(doc)?await loadAccounts(env,doc.id):new Map(),problem=isReview(doc)?accountProblem(signers,accounts):'';
+  if(problem)return fail('SIGNER_ACCOUNTS_REQUIRED',problem,409);
   const stamp=new Date(now).toISOString(),expires=new Date(now+LINK_TTL_MS).toISOString(),nonce=crypto.randomUUID();
   const guard=nonceGuard(doc.id,nonce);
   const tokens=[];
@@ -537,7 +542,7 @@ async function startDocument(env,{doc,actor,now}){
   }
   const results=await chainedBatch(env,doc.id,async prevHash=>{
     const {statement:event}=await eventStatement(env,{docId:doc.id,action:'started',actor,createdAt:stamp,prevHash,guard,
-      detail:{content_sha256:doc.content_sha256,order:signers.map(s=>`${s.seq}. ${s.role_title} ${s.signer_name}`),links_expire_at:expires}});
+      detail:{content_sha256:doc.content_sha256,order:signers.map(s=>`${s.seq}. ${s.role_title} ${s.signer_name}`),accounts:accounts.size?signers.map(s=>maskAccounts(accounts.get(Number(s.seq)))):undefined,links_expire_at:expires}});
     return [
       env.DB.prepare(`UPDATE cgma_edoc_documents SET status='in_progress',current_seq=1,started_at=?,op_nonce=?,updated_at=? WHERE id=? AND status='draft' AND content_sha256<>''`).bind(stamp,nonce,stamp,doc.id),
       ...signerStatements,event,
@@ -621,6 +626,8 @@ async function updateSigners(request,env,{doc,actor,now}){
       env.DB.prepare(`DELETE FROM cgma_edoc_signers WHERE doc_id=? AND ${guard.sql}`).bind(doc.id,...guard.binds),
       ...signers.map((s,i)=>env.DB.prepare(`INSERT INTO cgma_edoc_signers (doc_id,seq,role_title,signer_name,status,created_at,updated_at) SELECT ?,?,?,?,'waiting',?,? WHERE ${guard.sql}`)
         .bind(doc.id,i+1,s.roleTitle,s.signerName,stamp,stamp,...guard.binds)),
+      ...(isReview(doc)?[env.DB.prepare(`DELETE FROM cgma_edoc_signer_accounts WHERE doc_id=? AND ${guard.sql}`).bind(doc.id,...guard.binds),
+        ...signers.flatMap((s,i)=>s.account?[insertAccount(env,doc.id,i+1,s.account,guard)]:[])]:[]),
       event,
     ];
   });
@@ -629,7 +636,7 @@ async function updateSigners(request,env,{doc,actor,now}){
 }
 
 async function documentDetail(env,{doc,now}){
-  const signers=await loadSigners(env,doc.id);
+  const signers=await loadSigners(env,doc.id),accounts=isReview(doc)?await loadAccounts(env,doc.id):new Map();
   const events=await env.DB.prepare('SELECT action,actor,detail_json,prev_hash,event_hash,created_at FROM cgma_edoc_events WHERE doc_id=? ORDER BY rowid').bind(doc.id).all();
   const list=(events?.results||[]).map(e=>({action:e.action,actor:e.actor,detail:(()=>{try{return JSON.parse(e.detail_json)}catch{return {}}})(),prev_hash:e.prev_hash,event_hash:e.event_hash,created_at:e.created_at}));
   let chainValid=true;
@@ -637,7 +644,7 @@ async function documentDetail(env,{doc,now}){
     const e=list[i],expected=i?list[i-1].event_hash:'';
     if(e.prev_hash!==expected||e.event_hash!==await eventHash({prevHash:e.prev_hash,docId:doc.id,action:e.action,actor:e.actor,detailJson:JSON.stringify(e.detail),createdAt:e.created_at}))chainValid=false;
   }
-  return json({ok:true,document:publicDocument(doc),signers:signers.map(s=>publicSigner(s,{withLink:true,doc,now})),events:list,chain_valid:chainValid,review:isReview(doc)?await reviewView(env,doc,signers):undefined,sign_page:edocSignPage(doc.workspace_id||EDOC_TENANT)});
+  return json({ok:true,document:publicDocument(doc),signers:signers.map(s=>({...publicSigner(s,{withLink:true,doc,now}),...(isReview(doc)?{email:accounts.get(Number(s.seq))||''}:{})})),events:list,chain_valid:chainValid,review:isReview(doc)?await reviewView(env,doc,signers):undefined,sign_page:edocSignPage(doc.workspace_id||EDOC_TENANT)});
 }
 
 async function streamFile(env,doc){
@@ -670,13 +677,14 @@ async function signerView(env,{signer,doc,expired}){
   const canSign=doc.status==='in_progress'&&signer.status==='active'&&!expired;
   const ws=edocWorkspace(doc.workspace_id||EDOC_TENANT);
   const hideOthers=isReview(doc)&&doc.status!=='completed';
+  const account=isReview(doc)?(await loadAccounts(env,doc.id)).get(Number(signer.seq))||'':'';
   return json({ok:true,document:publicDocument(doc),signers:signers.map(s=>hideOthers&&Number(s.seq)!==Number(signer.seq)?{...publicSigner(s),signature:[],signed_name:''}:publicSigner(s)),
     review:isReview(doc)?await reviewView(env,doc,signers):undefined,workspace:{tenant:ws.tenant,label:ws.label},
-    me:{seq:Number(signer.seq),role_title:signer.role_title,signer_name:signer.signer_name,status:signer.status,signed_at:signer.signed_at},
+    me:{seq:Number(signer.seq),role_title:signer.role_title,signer_name:signer.signer_name,status:signer.status,signed_at:signer.signed_at,...(account?{account:maskAccounts(account)}:{})},
     can_sign:canSign,link_expired:expired&&signer.status!=='signed',
     waiting_for:signer.status==='waiting'&&active?{seq:Number(active.seq),role_title:active.role_title,signer_name:active.signer_name}:null});
 }
-async function submitSignature(request,env,{signer,doc,tokenHash,expired,now}){
+async function submitSignature(request,env,{signer,doc,tokenHash,expired,now,resolveSigner}){
   if(doc.status==='completed')return fail('ALREADY_COMPLETED','이미 모든 서명이 끝난 문서입니다.',409);
   if(doc.status!=='in_progress')return fail('NOT_IN_PROGRESS','서명할 수 없는 문서입니다(취소 또는 준비 중).',409);
   if(signer.status==='signed')return fail('ALREADY_SIGNED','이미 서명하셨습니다.',409);
@@ -685,6 +693,10 @@ async function submitSignature(request,env,{signer,doc,tokenHash,expired,now}){
     const active=await env.DB.prepare("SELECT role_title,signer_name FROM cgma_edoc_signers WHERE doc_id=? AND status='active' LIMIT 1").bind(doc.id).first();
     return fail('SIGN_NOT_YOUR_TURN',active?`앞 순서(${active.role_title} ${active.signer_name})의 서명이 끝난 뒤 서명할 수 있습니다.`:'아직 서명 순서가 아닙니다.',409);
   }
+  // 본인 확인: 계정이 지정된 검토자는 그 계정으로 로그인해야 한다.
+  const account=isReview(doc)?(await loadAccounts(env,doc.id)).get(Number(signer.seq))||'':'';
+  const verified=account?await verifySigner(request,account,resolveSigner):null;
+  if(verified&&!verified.ok)return fail(verified.code,verified.error,verified.status);
   const parsed=await readJson(request);
   if(parsed.invalidType)return fail('CONTENT_TYPE_INVALID','JSON 요청만 허용됩니다.',415);
   if(parsed.tooLarge)return fail('TOO_LARGE','서명 데이터가 너무 큽니다.',413);
@@ -710,7 +722,7 @@ async function submitSignature(request,env,{signer,doc,tokenHash,expired,now}){
   const people=review?await loadSigners(env,doc.id):[],left=people.filter(s=>s.status!=='signed'&&Number(s.seq)!==seq).length;
   if(review)isLast=left===0;
   const signedEvent=await eventStatement(env,{docId:doc.id,action:'signed',actor:`signer:${seq}`,createdAt:stamp,prevHash,guard,
-    detail:{seq,role_title:signer.role_title,signer_name:signer.signer_name,signed_name:signedName,content_sha256:doc.content_sha256,signature_id:signatureId,client_hash:clientHash}});
+    detail:{seq,role_title:signer.role_title,signer_name:signer.signer_name,signed_name:signedName,...(verified?{verified_account:maskAccounts(verified.email)}:{}),content_sha256:doc.content_sha256,signature_id:signatureId,client_hash:clientHash}});
   const statements=[
     env.DB.prepare(`UPDATE cgma_edoc_signers SET status='signed',signed_at=?,signed_name=?,signature_strokes=?,signed_content_sha256=?,signature_id=?,client_hash=?,user_agent=?,link_token='',updated_at=?
         WHERE doc_id=? AND seq=? AND status='active' AND token_hash=?
@@ -828,7 +840,7 @@ export async function handleWorkspaceEdocs(request,env,options={}){
       if(ctx.response)return ctx.response;
       if(sub==='/sign/file'&&method==='GET')return streamFile(env,ctx.doc);
       if(sub==='/sign'&&method==='GET')return signerView(env,ctx);
-      if(sub==='/sign'&&method==='POST')return submitSignature(request,env,{...ctx,now});
+      if(sub==='/sign'&&method==='POST')return submitSignature(request,env,{...ctx,now,resolveSigner:options.resolveSigner});
       return fail('METHOD_NOT_ALLOWED','허용되지 않은 요청입니다.',405);
     }
     if(route.signer)return fail('NOT_FOUND','요청한 기능이 없습니다.',404);
