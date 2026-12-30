@@ -313,10 +313,10 @@ async function recordingMedia(request,env,url){
 export const LIVE_SHORTS_TENANTS=Object.freeze(['ekodimission','ekodichurch','cgma']);
 // 방송 운영공간 이름 → 쇼츠·자동게시 사이트 이름(교회만 다르다).
 const LIVE_SHORTS_SITES=Object.freeze({ekodichurch:'ekodi-church'});
-const LIVE_SHORTS_WINDOW_MS=3*86400000;
+const LIVE_SHORTS_DAYS=3,LIVE_SHORTS_MAX_DAYS=14;
 const LIVE_SHORTS_SQL=`SELECT r.id,r.room_id,r.tenant_id,r.storage_key,r.mime_type,r.byte_size,r.created_at,m.title AS room_title
   FROM realtime_recordings r JOIN realtime_rooms m ON m.id=r.room_id
-  WHERE r.status='ready' AND r.byte_size>0 AND m.status='ended' AND m.anonymous_viewers_enabled=1
+  WHERE r.status='ready' AND r.byte_size>0 AND (m.status='ended' OR r.created_at<?) AND m.anonymous_viewers_enabled=1
     AND r.tenant_id IN (${LIVE_SHORTS_TENANTS.map(()=>'?').join(',')}) AND r.created_at>=?`;
 export async function liveShortsSource(request,env,url,{verify=verifyGitHubActionsOidc,now=Date.now()}={}){
   const media=url.pathname.match(/^\/api\/realtime\/live-shorts\/([A-Za-z0-9_]{8,80})\/media$/);
@@ -325,15 +325,21 @@ export async function liveShortsSource(request,env,url,{verify=verifyGitHubActio
   const token=bearer(request);
   const oidc=token?await verify(token,EKODI_LIVE_SHORTS_OIDC):{ok:false};
   if(!oidc.ok)return json(request,env,{ok:false,error:'live_shorts_worker_required'},401);
-  const since=new Date(now-LIVE_SHORTS_WINDOW_MS).toISOString();
+  // 평소에는 최근 3일, 지난 방송을 다시 만들 때만 ?days=로 14일까지 본다. 진행자가 창을 그냥 닫아 '방송 중'으로 남은 방송은 12시간 뒤 끝난 것으로 본다.
+  const ago=ms=>new Date(now-ms).toISOString(),stale=ago(12*3600000);
+  const days=media?LIVE_SHORTS_MAX_DAYS:Math.min(LIVE_SHORTS_MAX_DAYS,Math.max(1,Number(url.searchParams.get('days'))||LIVE_SHORTS_DAYS));
+  const since=ago(days*86400000);
   if(!media){
-    const rows=await env.DB.prepare(`${LIVE_SHORTS_SQL} ORDER BY r.created_at DESC LIMIT 40`).bind(...LIVE_SHORTS_TENANTS,since).all();
+    const rows=await env.DB.prepare(`${LIVE_SHORTS_SQL} ORDER BY r.created_at DESC LIMIT 40`).bind(stale,...LIVE_SHORTS_TENANTS,since).all();
+    // 쇼츠가 안 만들어진 까닭을 알 수 있게 상태별 개수만 함께 알린다(제목·내용 없음).
+    const seen=await env.DB.prepare(`SELECT m.tenant_id AS tenant,m.status AS room,m.anonymous_viewers_enabled AS public,COALESCE(r.status,'none') AS recording,COUNT(*) AS count,MAX(r.byte_size) AS maxBytes,MAX(m.created_at) AS latest
+      FROM realtime_rooms m LEFT JOIN realtime_recordings r ON r.room_id=m.id WHERE m.tenant_id IN (${LIVE_SHORTS_TENANTS.map(()=>'?').join(',')}) AND m.created_at>=? GROUP BY 1,2,3,4 LIMIT 60`).bind(...LIVE_SHORTS_TENANTS,since).all();
     // 방송 하나에 녹화가 여러 개면(재접속 등) 가장 큰 것 하나만.
     const byRoom=new Map();
     for(const row of rows.results||[])if(Number(row.byte_size)>Number(byRoom.get(row.room_id)?.byte_size||0))byRoom.set(row.room_id,row);
-    return json(request,env,{ok:true,items:[...byRoom.values()].map(row=>({id:row.id,roomId:row.room_id,site:LIVE_SHORTS_SITES[row.tenant_id]||row.tenant_id,title:row.room_title||'',mimeType:row.mime_type,bytes:Number(row.byte_size),createdAt:row.created_at}))});
+    return json(request,env,{ok:true,items:[...byRoom.values()].map(row=>({id:row.id,roomId:row.room_id,site:LIVE_SHORTS_SITES[row.tenant_id]||row.tenant_id,title:row.room_title||'',mimeType:row.mime_type,bytes:Number(row.byte_size),createdAt:row.created_at})),seen:seen.results||[]});
   }
-  const row=await env.DB.prepare(`${LIVE_SHORTS_SQL} AND r.id=? LIMIT 1`).bind(...LIVE_SHORTS_TENANTS,since,media[1]).first();
+  const row=await env.DB.prepare(`${LIVE_SHORTS_SQL} AND r.id=? LIMIT 1`).bind(stale,...LIVE_SHORTS_TENANTS,since,media[1]).first();
   if(!row)return json(request,env,{ok:false,error:'recording_not_found'},404);
   if(!env.LIVE_RECORDINGS_BUCKET)return json(request,env,{ok:false,error:'recording_storage_not_configured'},503);
   const object=await env.LIVE_RECORDINGS_BUCKET.get(row.storage_key);

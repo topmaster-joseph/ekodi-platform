@@ -170,7 +170,7 @@ def render(src, spots, png, cards, out, sound):
   for i in range(1, len(spans)):
     graph.append(f'[{v}][v{i}]xfade=transition=fade:duration={FADE}:offset={at - FADE:.3f}[x{i}];[{a}][a{i}]acrossfade=d={FADE}[y{i}]'); v, a = f'x{i}', f'y{i}'; at += spans[i] - FADE
   total = min(30.0, at)
-  run(['ffmpeg', '-v', 'error', '-y', *inputs, '-filter_complex', ';'.join(graph), '-map', f'[{v}]', '-map', f'[{a}]', '-t', f'{total:.2f}', '-r', '30', '-c:v', 'libx264', '-preset', 'medium', '-crf', '21',
+  run(['ffmpeg', '-v', 'error', '-y', *inputs, '-filter_complex', ';'.join(graph), '-map', f'[{v}]', '-map', f'[{a}]', '-t', f'{total:.2f}', '-r', '30', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'medium', '-crf', '21',
        '-maxrate', '8M', '-bufsize', '16M', '-c:a', 'aac', '-ar', '48000', '-b:a', '160k', '-movflags', '+faststart', out])
   return total
 

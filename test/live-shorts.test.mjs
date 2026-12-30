@@ -31,7 +31,7 @@ test('only finished public mission broadcasts are listed, one recording per broa
   const { items } = await (await get(e)).json();
   assert.deepEqual(items.map(i => i.id), ['rec_bbbbbbbb', 'rec_cccccccc']);
   assert.match(e.calls[0].sql, /anonymous_viewers_enabled=1/); assert.match(e.calls[0].sql, /m\.status='ended'/);
-  assert.equal(e.calls[0].args[0], 'ekodimission'); assert.equal(e.calls[0].args[1], 'ekodichurch'); assert.equal(e.calls[0].args[2], 'cgma');
+  assert.deepEqual(e.calls[0].args.slice(1, 4), ['ekodimission', 'ekodichurch', 'cgma']);
   assert.equal(await (await get(e, '/rec_cccccccc/media')).text(), 'video:k/rec_cccccccc');
   assert.equal((await get(e, '/rec_dddddddd/media')).status, 404);
 });
@@ -110,4 +110,10 @@ parts=[(100+i*8,105+i*8,x) for i,x in enumerate([core,'김 집사 님께서 병 
 print([a for a,b in l.pick(parts,900,'주일예배',22)])`;
   try { execFileSync('python3', ['-c', 'import numpy']); } catch { return t.skip('numpy 없음'); }
   assert.deepEqual(JSON.parse(execFileSync('python3', ['-c', code], { encoding:'utf8' })), [99.8, 123.8]);
+});
+
+test('older broadcasts are searched only on request and never beyond 14 days; output plays on phones', async () => {
+  const span = async q => { const e = env([]); await get(e, q); return Math.round((Date.now() - Date.parse(e.calls[0].args.at(-1))) / 86400000); };
+  assert.deepEqual([await span(''), await span('?days=10'), await span('?days=99')], [3, 10, 14]);
+  for (const f of ['live_highlight.py', 'live_core.py']) assert.match(readFileSync(new URL(`../scripts/ekodi-shorts/${f}`, import.meta.url), 'utf8'), /'libx264', '-pix_fmt', 'yuv420p', '-preset', 'medium'/);
 });
