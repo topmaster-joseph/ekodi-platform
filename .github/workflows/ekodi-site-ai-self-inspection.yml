@@ -112,10 +112,11 @@ jobs:
           set -euo pipefail
           mkdir -p artifacts
           if [ "$VERIFIER_ROLE" = site_ai_auditor ]; then
-            # worship is a tenant_admin-only editing screen; the read-only auditor would only see its permission wall
-            pages='overview people attendance care calendar offerings receipts reports'
+            # Only screens that still render inside the church admin: people was removed (2026-12-20) and
+            # care/worship now redirect to /ekodichurch/my/. A listed screen that is gone stops the whole run.
+            pages='overview attendance calendar offerings receipts reports'
           else
-            pages='overview worship calendar'
+            pages='overview calendar'
           fi
           actions="$(for p in $pages; do
               [ "$p" = overview ] || jq -nc --arg p "/ekodichurch/admin/$p" '{type:"goto",path:$p}'

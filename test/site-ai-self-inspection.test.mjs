@@ -63,3 +63,20 @@ test('self inspection workflow: main only, viewer verifier, redacted, no artifac
   assert.match(wf, /rm -rf artifacts/);
   assert.match(wf, /issues: write/);
 });
+
+test('SITE-AI-INSPECTION-SCREENS-001: every inspected church screen still exists and does not redirect away', async () => {
+  // 2026-12-20 the registry screen was removed but stayed in this list, so every daily run stopped there.
+  const { isChurchPastorAdminPath, churchWorshipEditorRedirect } = await import('../church-pastor-admin-page.js');
+  const page = await read('church-pastor-admin-page.js');
+  const wf = await read('.github/workflows/ekodi-site-ai-self-inspection.yml');
+  const lists = [...wf.matchAll(/^\s*pages='([^']+)'/gm)].map(m => m[1].split(/\s+/));
+  assert.equal(lists.length, 2);
+  const moved = [...page.matchAll(/async function (\w+)\(\)\{state\('이동'\);location\.replace/g)].map(m => m[1]);
+  assert.ok(moved.includes('care'));
+  for (const screen of lists.flat()) {
+    const path = '/ekodichurch/admin/' + screen;
+    assert.equal(isChurchPastorAdminPath(path), true, path);
+    assert.equal(churchWorshipEditorRedirect(path), null, path);
+    assert.ok(!moved.includes(screen), path);
+  }
+});
