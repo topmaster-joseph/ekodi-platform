@@ -45,7 +45,7 @@ async function fixture(over = {}) {
   const buy = async (u, o) => {
     const { id } = await send(u, 'reserve', { offer: o, gross: 20000, method: '카드' });
     await send(u, 'report', { id });
-    await send(owner, 'complete', { id, confirm: true, net: 15000 });
+    await send(owner, 'complete', { id, confirm: true, net: 15000, approval: '1234' });
     return id;
   };
   const bills = async (u = owner) => (await send(u, 'read')).settlements;
@@ -73,7 +73,7 @@ test('매장은 본인 매장으로만 참여하고 한 번만 참여한다', as
 test('지원 쿠폰은 손님이 결제를 알려야 완료되고, 확인 필요로 돌려도 우회할 수 없다', async () => {
   const { send, offer } = await fixture();
   const { id } = await send(guest(1), 'reserve', { offer: await offer(), gross: 20000, method: '카드' });
-  const sale = { id, confirm: true, net: 15000 };
+  const sale = { id, confirm: true, net: 15000, approval: '1234' };
   await assert.rejects(send(owner, 'complete', sale));
   await assert.rejects(send(owner, 'problem', sale));
   await send(guest(1), 'report', { id });
