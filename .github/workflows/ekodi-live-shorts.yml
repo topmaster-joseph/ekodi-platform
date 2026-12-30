@@ -1,6 +1,6 @@
 name: EKODI Live Shorts
 
-# LIVE-SHORTS-001 · 에코디선교회·에코디교회 모임·행사 라이브방송이 끝나면 녹화본에서 10초 쇼츠를 만든다.
+# LIVE-SHORTS-001 · 에코디선교회·에코디교회 모임·행사 라이브방송이 끝나면 녹화본의 핵심으로 최대 30초 쇼츠를 만든다(여는 화면·핵심·홈페이지 안내).
 # 녹화본은 GitHub OIDC로 확인된 이 작업만 읽고, 러너 임시 폴더에서 바로 지운다. 완성된 쇼츠만 media/shorts에 14일 둔다.
 # 업로드는 기존 자동게시 루프(OWNED-SHORTS-AUTOPILOT-009)가 유튜브가 연결된 뒤에 한다.
 on:
@@ -19,13 +19,15 @@ concurrency:
 jobs:
   clip:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
       API: https://ekodi.kr/api/realtime/live-shorts
     steps:
       - uses: actions/checkout@v5
         with:
-          sparse-checkout: scripts/ekodi-shorts
+          sparse-checkout: |
+            scripts/ekodi-shorts
+            education/study/live/img
       - name: Check for finished broadcasts
         id: check
         run: |
@@ -43,13 +45,28 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends ffmpeg fonts-noto-cjk python3-pil python3-numpy
-      - name: Make 10-second shorts
+      - name: Prepare on-runner speech recognition
+        # 방송 내용은 외부 AI로 보내지 않고 이 작업 서버 안에서만 글로 옮긴다. 받지 못하면 활기찬 장면으로 만든다.
+        if: steps.check.outputs.new != '0'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          sudo python3 -m pip install -q --break-system-packages sherpa-onnx==2.0.4
+          BASE=https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models; cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o speech.tar.bz2 "$BASE/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2"
+          mkdir -p speech; curl -fsSL --retry 3 -o speech/silero_vad.onnx "$BASE/silero_vad.onnx"
+          echo '7d1efa2138a65b0b488df37f8b89e3d91a60676e416f515b952358d83dfd347e  speech.tar.bz2' | sha256sum -c -
+          echo '9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6  speech/silero_vad.onnx' | sha256sum -c -
+          tar xjf speech.tar.bz2 -C speech --strip-components=1
+          echo "SPEECH_MODEL=$RUNNER_TEMP/speech" >> "$GITHUB_ENV"
+      - name: Make shorts from the core message
         if: steps.check.outputs.new != '0'
         id: make
         run: |
           set -euo pipefail
           /usr/bin/python3 -I scripts/ekodi-shorts/live_highlight.py --pending "$RUNNER_TEMP/pending.json" --manifest "$RUNNER_TEMP/manifest.json" \
-            --packs scripts/ekodi-shorts/content-packs.json --font /usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc --out "$RUNNER_TEMP/shorts" --api "$API"
+            --packs scripts/ekodi-shorts/content-packs.json --font /usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc --serif /usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc \
+            --portrait education/study/live/img/instructor.jpg --speech-model "${SPEECH_MODEL:-}" --out "$RUNNER_TEMP/shorts" --api "$API"
           echo "changed=$(jq -r .changed "$RUNNER_TEMP/shorts/result.json")" >> "$GITHUB_OUTPUT"
       - name: Publish to media/shorts branch (keep 14 days)
         if: steps.make.outputs.changed == 'true'

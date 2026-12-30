@@ -1,14 +1,22 @@
-"""EKODI 라이브 쇼츠(LIVE-SHORTS-001) · 방송 녹화본에서 10초 장면을 골라 세로 영상(1080x1920)으로 만든다.
+"""EKODI 라이브 쇼츠(LIVE-SHORTS-001) · 방송 녹화본의 핵심을 최대 30초 세로 영상(1080x1920)으로 만든다.
+여는 화면(로고·목사님 사진·제목) → 핵심 장면(방송 길이에 맞춰) → 맺음 화면(홈페이지 안내) 순서다. (LIVE-SHORTS-002, 2026-12-30 소유자 지시)
 사용: python -I live_highlight.py --pending pending.json --manifest manifest.json --packs content-packs.json --font F --out out --api URL
       (녹화본은 GitHub OIDC 토큰으로 받아 임시 폴더에만 두고 바로 지운다)
-장면 고르기: 소리가 10초 내내 이어지고 가장 활기찬 구간 → 검은 화면·멈춘 화면은 건너뛴다.
+장면 고르기: 말씀을 글로 옮겨 핵심 문장을 고른다(live_story.py). 말소리가 없거나 음성 인식을 쓸 수 없으면 소리가 10초 내내 이어지고 가장 활기찬 구간 → 검은 화면·멈춘 화면은 건너뛴다.
 교회 예배는 찬양(음원 저작권 신고 우려)보다 말소리 구간을 먼저 고르고, 기도회는 기도 대상자 이름이 나가지 않게 소리를 뺀다.
 시험 방송(5분 미만, 제목에 시험·테스트·리허설)은 만들지 않는다. 공개 로그에는 방송 제목을 남기지 않는다."""
-import argparse, datetime, json, os, re, subprocess, urllib.request
+import argparse, datetime, json, os, re, subprocess, sys, urllib.request, wave
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # python -I 에서도 같은 폴더 모듈을 쓴다
+import live_story
+from render_devotion import MOODS, SITES as LOOKS, backdrop, cutout, ramp, vertical, wrap as wrap_words
+
 CLIP, RATE, STEP = 10, 8000, 0.5
+INTRO, OUTRO, FADE = 2.8, 4.6, 0.35
+LOGOS = {'ekodi-church': 'church-logo.png'}
+HOMES = {'ekodi-church': 'ekodi.kr/church', 'ekodimission': 'ekodi.kr/mission'}
 MIN_SECONDS = 300
 TEST_TITLE = re.compile(r'테스트|리허설|시험\s*(방송|송출)|방송\s*연습|\btest\b|rehearsal', re.I)
 VOICE_SITES = {'ekodi-church'}
@@ -58,19 +66,26 @@ def candidates(levels, total, limit=8, speech=None):
     if len(picked) == limit: break
   return picked or [first + (last - first) * f for f in (.5, .3, .7)]
 
-def picture(path, at):
+def picture(path, at, length=CLIP):
   """'black' 검은 화면 · 'still' 멈춘 화면 · 'ok'."""
-  log = subprocess.run(['ffmpeg', '-hide_banner', '-ss', str(at), '-t', str(CLIP), '-i', path, '-an', '-vf', 'blackdetect=d=1:pix_th=0.08,freezedetect=n=0.002:d=5', '-f', 'null', '-'], capture_output=True).stderr.decode(errors='ignore')
+  log = subprocess.run(['ffmpeg', '-hide_banner', '-ss', str(at), '-t', str(length), '-i', path, '-an', '-vf', 'blackdetect=d=1:pix_th=0.08,freezedetect=n=0.002:d=5', '-f', 'null', '-'], capture_output=True).stderr.decode(errors='ignore')
   if 'black_start' in log or not re.search(r'frame=\s*[1-9]', log): return 'black'
   return 'still' if 'freeze_start' in log else 'ok'
 
-def choose(path, total, spoken=False):
-  spots = candidates(loudness(path), total, speech=voice(path) if spoken else None); still = None
-  for at in spots:
-    state = picture(path, at)
-    if state == 'ok': return at
-    if state == 'still' and still is None: still = at
-  return still
+def moments(path, total, spoken, title, model):
+  """쇼츠 가운데에 넣을 (시작, 끝) 목록. 핵심 말씀 → 활기찬 장면 순으로 찾는다."""
+  body = live_story.target_seconds(total) - INTRO - OUTRO
+  if model and not PRAYER_TITLE.search(title):
+    try: spots = live_story.pick(live_story.listen(path, model), total, title, body)
+    except Exception as e: print('speech step failed', type(e).__name__); spots = []
+    spots = [(a, b) for a, b in spots if picture(path, a, b - a) != 'black']
+    if spots: return spots, True
+  count = 1 if body < 10 else 2 if body < 20 else 3; each = body / count; spots, still = [], []
+  for at in candidates(loudness(path), total, speech=voice(path) if spoken else None):
+    state = picture(path, at, each)
+    if state != 'black': (spots if state == 'ok' else still).append((at, min(total, at + each)))
+    if len(spots) == count: break
+  return sorted((spots + still)[:count]), False
 
 def wrap(draw, text, font, width, lines=2):
   out, cur = [], ''
@@ -89,13 +104,66 @@ def label(path, title, name, day, font_path):
   d.text((540, 1500), f"{name} · {day.strftime('%Y.%m.%d')}", font=small, fill=(255, 206, 120), anchor='mm', stroke_width=4, stroke_fill=(0, 0, 0, 170))
   im.save(path)
 
-def render(src, at, png, out, sound):
-  graph = ('[0:v]fps=30,split[a][b];[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=28:2,eq=brightness=-0.12[bg];'
-           '[b]scale=1080:1920:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2[v];[v][1:v]overlay=0:0,setsar=1,format=yuv420p[out]')
-  audio = ['-map', '0:a:0', '-af', f'loudnorm=I=-15:TP=-1.5,afade=t=in:d=0.3,afade=t=out:st={CLIP - .5}:d=0.5,apad'] if sound else ['-map', '2:a']
-  extra = [] if sound else ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo']
-  run(['ffmpeg', '-v', 'error', '-y', '-ss', str(at), '-t', str(CLIP), '-i', src, '-i', png, *extra, '-filter_complex', graph, '-map', '[out]', *audio,
-       '-t', str(CLIP), '-r', '30', '-c:v', 'libx264', '-preset', 'medium', '-crf', '21', '-maxrate', '8M', '-bufsize', '16M', '-c:a', 'aac', '-ar', '48000', '-b:a', '160k', '-movflags', '+faststart', out])
+def card(path, kind, site, name, title, day, fonts, portrait, assets):
+  """여는·맺음 화면. 사진은 얼굴을 고치지 않고 흰 배경만 걷어 내 배경에 얹는다."""
+  look = LOOKS[site]; mood = list(MOODS)[(day.toordinal() + (3 if kind == 'outro' else 0)) % len(MOODS)]; light = MOODS[mood][2]
+  im = backdrop(mood, f'live-{day.date()}-{kind}'); photo = cutout(portrait); w = 980 if kind == 'intro' else 860
+  photo = photo.resize((w, int(photo.height * w / photo.width)), Image.LANCZOS); floor = 1420 if kind == 'intro' else 1290
+  im.paste(photo, ((1080 - w) // 2, floor - photo.height), photo)
+  im = Image.composite(vertical(look['mid'], look['dark']), im, ramp(floor - 330, floor - 20)); d = ImageDraw.Draw(im)
+  sans, serif = fonts; font = lambda size, f=sans: ImageFont.truetype(f, size, index=1)
+  strong, soft = (look['dark'], look['mid']) if light else ((255, 255, 255), look['accent'])
+  def lines(text, y, size, fill, f=sans, limit=2):
+    while size > 44 and sum(len(wrap_words(d, t, font(size, f), 920)) for t in text.split('\n')) > max(limit, text.count('\n') + 1): size -= 6
+    for part in text.split('\n'):
+      for line in wrap_words(d, part, font(size, f), 920): d.text((540, y), line, font=font(size, f), fill=fill, anchor='ma'); y += int(size * 1.4)
+    return y
+  top = 150
+  logo = LOGOS.get(site) and os.path.join(assets, LOGOS[site]); small = font(58)
+  if logo and os.path.exists(logo):   # 로고와 교회 이름을 한 줄로 묶어 가운데에 놓는다.
+    mark = Image.open(logo).convert('RGB'); mark = mark.resize((int(mark.width * 128 / mark.height), 128), Image.LANCZOS)
+    x = int(540 - (176 + 26 + d.textlength(name, font=small)) / 2)
+    plate = Image.new('L', (352, 352)); ImageDraw.Draw(plate).ellipse([0, 0, 351, 351], fill=255); plate = plate.resize((176, 176), Image.LANCZOS)
+    im.paste((255, 255, 255), (x, top), plate); im.paste(mark, (x + 88 - mark.width // 2, top + 24)); d.text((x + 202, top + 88), name, font=small, fill=strong, anchor='lm')
+  else: d.text((540, top + 88), name, font=font(66), fill=strong, anchor='mm')
+  if kind == 'intro':
+    y = lines(title, 1370, 84, (255, 255, 255), serif); d.text((540, y + 14), day.strftime('%Y.%m.%d') + ' 라이브', font=font(42), fill=look['accent'], anchor='ma')
+  else:
+    y = lines('자세한 내용은\n홈페이지에서 확인하세요', 1250, 72, (255, 255, 255), limit=2)
+    f = font(58); wide = d.textlength(HOMES[site], font=f) + 90; y += 22
+    d.rounded_rectangle([540 - wide / 2, y, 540 + wide / 2, y + 108], 54, fill=look['accent']); d.text((540, y + 54), HOMES[site], font=f, fill=look['dark'], anchor='mm')
+  im.save(path)
+
+def chime(path, seconds, chord):
+  """여는·맺음 화면의 잔잔한 화음(직접 합성, 외부 음원 없음)."""
+  rate = 48000; t = np.arange(int(seconds * rate)) / rate
+  x = sum(np.sin(2 * np.pi * hz * t + i) * np.exp(-t * .5) for i, hz in enumerate(chord)) / len(chord)
+  x *= np.minimum(1, t / .4) * np.minimum(1, (seconds - t) / .8) * .22
+  with wave.open(path, 'wb') as f: f.setnchannels(1); f.setsampwidth(2); f.setframerate(rate); f.writeframes((np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes())
+
+def render(src, spots, png, cards, out, sound):
+  """여는 화면 + 핵심 장면들 + 맺음 화면을 부드럽게 이어 붙인다. 돌려주는 값은 전체 길이(초)."""
+  tones = [cards[0] + '.wav', cards[1] + '.wav']; chime(tones[0], INTRO, (261.6, 329.6, 392.0)); chime(tones[1], OUTRO, (220.0, 261.6, 329.6, 392.0))
+  inputs, graph, spans = [], [], []
+  def still(i, image, tone, span):
+    inputs.extend(['-loop', '1', '-framerate', '30', '-t', str(span), '-i', image, '-i', tone]); n = 2 * i
+    graph.append(f"[{n}:v]scale=2160:3840,zoompan=z='1+0.0004*on':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=1080x1920:fps=30,setsar=1,format=yuv420p,trim=duration={span},setpts=PTS-STARTPTS[v{i}];[{n + 1}:a]aresample=48000,aformat=channel_layouts=stereo[a{i}]"); spans.append(span)
+  still(0, cards[0], tones[0], INTRO)
+  for i, (a, b) in enumerate(spots, 1):
+    span = round(b - a, 2); n = 2 * i
+    inputs.extend(['-ss', f'{a:.2f}', '-t', str(span), '-i', src, '-i', png])
+    graph.append(f'[{n}:v]fps=30,split[p{i}][q{i}];[p{i}]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=28:2,eq=brightness=-0.12[bg{i}];'
+                 f'[q{i}]scale=1080:1920:force_original_aspect_ratio=decrease:force_divisible_by=2[fg{i}];[bg{i}][fg{i}]overlay=(W-w)/2:(H-h)/2[c{i}];[c{i}][{n + 1}:v]overlay=0:0,setsar=1,format=yuv420p,'
+                 f'tpad=stop_mode=clone:stop_duration=1,trim=duration={span},setpts=PTS-STARTPTS[v{i}]')
+    graph.append((f'[{n}:a:0]aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo,loudnorm=I=-15:TP=-1.5,aresample=48000,' if sound else 'anullsrc=r=48000:cl=stereo,') + f'apad,atrim=duration={span},asetpts=PTS-STARTPTS[a{i}]'); spans.append(span)
+  still(len(spots) + 1, cards[1], tones[1], OUTRO)
+  v, a, at = 'v0', 'a0', spans[0]
+  for i in range(1, len(spans)):
+    graph.append(f'[{v}][v{i}]xfade=transition=fade:duration={FADE}:offset={at - FADE:.3f}[x{i}];[{a}][a{i}]acrossfade=d={FADE}[y{i}]'); v, a = f'x{i}', f'y{i}'; at += spans[i] - FADE
+  total = min(30.0, at)
+  run(['ffmpeg', '-v', 'error', '-y', *inputs, '-filter_complex', ';'.join(graph), '-map', f'[{v}]', '-map', f'[{a}]', '-t', f'{total:.2f}', '-r', '30', '-c:v', 'libx264', '-preset', 'medium', '-crf', '21',
+       '-maxrate', '8M', '-bufsize', '16M', '-c:a', 'aac', '-ar', '48000', '-b:a', '160k', '-movflags', '+faststart', out])
+  return total
 
 def worker_token():
   """수명이 짧은 확인용 토큰. 내려받을 때마다 새로 받는다."""
@@ -104,7 +172,7 @@ def worker_token():
 
 def item_key(item): return f"live-{item['site']}-{item['roomId'][-24:]}"
 
-def make(item, raw, pack, font, out):
+def make(item, raw, pack, fonts, out, portrait, assets, model=''):
   """성공하면 made 항목, 만들지 않으면 이유(문자열)를 돌려준다."""
   if TEST_TITLE.search(item.get('title') or ''): return 'test_title'
   fixed = raw + '.mkv'   # 브라우저 녹화본은 길이 정보가 없어 먼저 다시 담는다(화질 그대로).
@@ -112,25 +180,27 @@ def make(item, raw, pack, font, out):
     run(['ffmpeg', '-v', 'error', '-y', '-i', raw, '-c', 'copy', fixed])
     total = duration(fixed)
     if total < MIN_SECONDS: return 'too_short'
-    at = choose(fixed, total, item['site'] in VOICE_SITES)
-    if at is None: return 'no_picture'
     when = datetime.datetime.fromisoformat(item['createdAt'].replace('Z', '+00:00')).astimezone(KST)
     title = (item.get('title') or '').strip() or '모임 라이브'
+    spots, spoken = moments(fixed, total, item['site'] in VOICE_SITES, title, model)
+    if not spots: return 'no_picture'
     rel = f"{item['site']}/{when.strftime('%Y-%m-%d-%H%M%S')}.mp4"
     os.makedirs(os.path.join(out, item['site']), exist_ok=True)
-    png = raw + '.png'; label(png, title, pack['name'], when, font)
+    png = raw + '.png'; label(png, title, pack['name'], when, fonts[0]); cards = [raw + '.intro.png', raw + '.outro.png']
+    for path, kind in zip(cards, ('intro', 'outro')): card(path, kind, item['site'], pack['name'], title, when, fonts, portrait, assets)
     sound = bool(run(['ffprobe', '-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', fixed]).stdout.strip()) and not (item['site'] in VOICE_SITES and PRAYER_TITLE.search(title))
-    render(fixed, at, png, os.path.join(out, rel), sound)
+    seconds = render(fixed, spots, png, cards, os.path.join(out, rel), sound); print('scenes', len(spots), 'spoken' if spoken else 'lively', round(seconds, 1))
     return {'site': item['site'], 'key': item_key(item), 'date': when.strftime('%Y-%m-%d'), 'file': rel, 'live': True,
-            'title': f"{title[:50]} 10초 하이라이트 · {'' if pack['name'] in title else pack['name'] + ' '}{when.strftime('%Y.%m.%d')}"[:95],
-            'caption': f"{title} 라이브방송의 한 장면입니다.\n\n{pack['link']}\n{pack['hashtags']}"[:1900], 'linkUrl': pack['link']}
+            'title': f"{title[:50]} 핵심 {round(seconds)}초 · {'' if pack['name'] in title else pack['name'] + ' '}{when.strftime('%Y.%m.%d')}"[:95],
+            'caption': f"{title} 라이브방송의 핵심입니다.\n자세한 내용은 홈페이지에서 확인하세요.\n\n{pack['link']}\n{pack['hashtags']}"[:1900], 'linkUrl': pack['link']}
   finally:
-    for p in (fixed, raw + '.png'):
+    for p in [fixed, raw + '.png'] + [raw + f'.{k}.png{x}' for k in ('intro', 'outro') for x in ('', '.wav')]:
       if os.path.exists(p): os.remove(p)
 
 def main():
   ap = argparse.ArgumentParser()
-  for k in ('pending', 'manifest', 'packs', 'font', 'out', 'api'): ap.add_argument('--' + k, required=True)
+  for k in ('pending', 'manifest', 'packs', 'font', 'serif', 'portrait', 'out', 'api'): ap.add_argument('--' + k, required=True)
+  ap.add_argument('--speech-model', default='')
   a = ap.parse_args(); os.makedirs(a.out, exist_ok=True)
   packs = json.load(open(a.packs, encoding='utf-8'))
   known = json.load(open(a.manifest, encoding='utf-8')) if os.path.exists(a.manifest) else {}
@@ -145,7 +215,7 @@ def main():
       with urllib.request.urlopen(req, timeout=120) as r, open(raw, 'wb') as f:
         while chunk := r.read(1 << 20): f.write(chunk)
       if os.path.getsize(raw) != item['bytes']: raise RuntimeError('incomplete download')
-      result = make(item, raw, packs[item['site']], a.font, a.out)
+      result = make(item, raw, packs[item['site']], (a.font, a.serif), a.out, a.portrait, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets'), a.speech_model)
       if isinstance(result, dict): made.append(result); print('made', result['file'])
       else: skipped.append({'key': item_key(item), 'date': datetime.datetime.now(KST).strftime('%Y-%m-%d'), 'reason': result}); print('skipped', result)
     except Exception as e:   # 다음 차례에 다시 시도한다.
