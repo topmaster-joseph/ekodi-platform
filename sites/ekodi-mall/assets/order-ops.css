@@ -46,3 +46,4 @@
 [data-embed=my] body{background:transparent;padding:0;min-height:0}
 [data-embed=my] .header,[data-embed=my] .footer,[data-embed=my] .oo-back,[data-embed=my] .oo-sub,[data-embed=my] .notice:not([data-state=error]){display:none!important}
 [data-embed=my] .oo-main{width:auto!important;max-width:none!important;margin:0!important;padding:4px 4px 16px!important}
+[data-embed=my] :is(footer,[data-ekodi-user-footer]){display:none!important}
