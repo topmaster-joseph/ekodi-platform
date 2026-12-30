@@ -901,6 +901,9 @@ const sharedSiteTouched=changedFiles.some(file=>
   file==='cgma-board-service-worker.js'||
   file==='scripts/verify-admin-provider-control-production.mjs'||
   file==='scripts/build.mjs'||
+  // `npm run build` post-steps rewrite dist/ (footer, page CSP, link previews): a fix there must ship.
+  file==='scripts/footer-traffic-postbuild.mjs'||
+  file==='scripts/link-preview-postbuild.mjs'||
   file==='scripts/finalize-seonammedi-release.mjs'||
   file==='scripts/verify-seonammedi-release-live.mjs'||
   // Board live verifier is an authoritative post-promotion Site Core gate.

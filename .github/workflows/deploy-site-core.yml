@@ -488,6 +488,9 @@ on:
       - 'test/openai-workspace-release-contract.test.mjs'
       - 'test/shared-site-admin-probe.test.mjs'
       - 'scripts/build.mjs'
+      # npm run build post-steps that rewrite dist/ (footer + page CSP, link previews).
+      - 'scripts/footer-traffic-postbuild.mjs'
+      - 'scripts/link-preview-postbuild.mjs'
       # EKODI Print pages are copied by scripts/build.mjs; JS/HTML/CSS-only
       # changes must promote through the guarded Shared Site release too.
       - 'print-studio/**'
