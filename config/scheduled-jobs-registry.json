@@ -688,6 +688,17 @@
       "decided": "확인필요"
     },
     {
+      "id": "cf:wrangler.bible.toml:25 */3 * * *",
+      "platform": "Cloudflare Worker",
+      "source": "wrangler.bible.toml",
+      "name": "ekodi-bible-conversation",
+      "cron": "25 */3 * * *",
+      "timezone": "UTC",
+      "purpose": "매일묵상 원고 자동 작성 — 공통본문은 등록됐지만 원고가 없는 날을 하루치씩 미리 작성",
+      "reason": "무료 AI 한도를 나눠 쓰려고 3시간마다 한 편(하루 8편, 한 달치 약 4일). 쓸 날이 없으면 AI를 부르지 않음",
+      "decided": "2026-12-30 (최고관리자 지시)"
+    },
+    {
       "id": "cf:wrangler.marketing-domains.development.toml:*/10 * * * *",
       "platform": "Cloudflare Worker",
       "source": "wrangler.marketing-domains.development.toml",

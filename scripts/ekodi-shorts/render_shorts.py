@@ -31,13 +31,13 @@ def card(text, theme, font_path, index, total, site_name, small=False):
 
 def main():
   ap = argparse.ArgumentParser(); ap.add_argument('--packs'); ap.add_argument('--font'); ap.add_argument('--out'); ap.add_argument('--date')
-  ap.add_argument('--root'); ap.add_argument('--serif'); ap.add_argument('--portrait')
+  ap.add_argument('--root'); ap.add_argument('--serif'); ap.add_argument('--portrait'); ap.add_argument('--voice-model', default=''); ap.add_argument('--voice-preview', action='store_true'); ap.add_argument('--offline', action='store_true')
   a = ap.parse_args(); packs = json.load(open(a.packs, encoding='utf-8'))
   day = datetime.date.fromisoformat(a.date); ordinal = day.toordinal(); made = []
   if a.root and a.serif and a.portrait:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I에서는 스크립트 폴더가 빠진다
     import render_devotion
-    made = render_devotion.make(a.root, a.out, day, a.font, a.serif, a.portrait)
+    made = render_devotion.make(a.root, a.out, day, a.font, a.serif, a.portrait, a.voice_model, a.voice_preview, not a.offline)
   done = {m['site'] for m in made}
   for site, pack in packs.items():
     if site.startswith('_') or site in done: continue

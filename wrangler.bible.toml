@@ -10,7 +10,16 @@ pattern = "bible.ekodi.kr"
 zone_name = "ekodi.kr"
 custom_domain = true
 
+# DEVOTION-AUTO-AUTHOR-001 (최고관리자 지시 2026-12-30): 공통본문이 정해지면 묵상 원고를 미리 자동 작성.
+# 3시간마다 하루치 한 편만 쓴다(무료 AI 한도 보호). 쓸 날이 없으면 AI를 부르지 않는다. 끄려면 DEVOTION_AUTO_AUTHOR = "off".
+[triggers]
+crons = ["25 */3 * * *"]
+
+[ai]
+binding = "AI"
+
 [vars]
+DEVOTION_AUTO_AUTHOR = "on"
 DATA_ENABLED = "true"
 DATA_MODE = "production"
 SUPABASE_URL = "https://renzehysxirjilvdxacv.supabase.co"

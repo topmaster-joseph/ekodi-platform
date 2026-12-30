@@ -1,0 +1,17 @@
+{
+  "schema": "ekodi.devotion-shorts.voice.v1",
+  "status": "pending-owner-review",
+  "engine": "supertonic-3 (sherpa-onnx 2.0.4, int8)",
+  "archive": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2",
+  "sha256": "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427",
+  "modelLicense": "OpenRAIL-M",
+  "voices": { "male": { "voice": "M4", "speakerId": 8 }, "female": { "voice": "F5", "speakerId": 4 } },
+  "portraits": { "instructor.jpg": "male" },
+  "matchRule": "영상에 쓰는 사진이 남성이면 남성 음성, 여성이면 여성 음성(최고관리자 2026-12-30). 성별은 추정하지 않고 portraits에 등록한 값만 쓰며, 등록되지 않은 사진이면 음성을 넣지 않는다.",
+  "speed": 1.05,
+  "steps": 10,
+  "speakerCloning": false,
+  "disclosure": "낭독: 에코디 AI 음성",
+  "review": { "by": "", "at": "", "note": "" },
+  "rule": "status가 approved일 때만 공개 영상에 음성을 넣는다. 목사님이 견본을 직접 듣고 확인한 날짜와 내용을 review에 적은 뒤 바꾼다(config/ekodi-voice-reuse-policy.json의 publicReleaseRequiresHumanAudioReview)."
+}
