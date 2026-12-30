@@ -1,6 +1,9 @@
 // EKODI-MALL-ORDER-OPS-001: 주문 · 발주 관리 화면.
 (() => {
   const API = '/ekodimall/api';
+  // 사이트관리 메뉴 아래(같은 출처 프레임)에서는 머리글·로그아웃 없이 본문만 보인다.
+  const EMBED = new URLSearchParams(location.search).get('embed') === 'my' && window.top !== window;
+  if (EMBED) document.documentElement.dataset.embed = 'my';
   const SUPABASE_URL = 'https://renzehysxirjilvdxacv.supabase.co';
   const PUBLISHABLE_KEY = 'sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
   if (!window.supabase) return;
@@ -30,8 +33,8 @@
     return body;
   }
   async function exchangeCentralToken() { const p = new URLSearchParams(location.hash.slice(1)); const t = p.get('ekodi_token'); if (!t) return; const { error } = await sb.auth.verifyOtp({ token_hash: t, type: p.get('ekodi_type') || 'email' }); if (error) throw error; history.replaceState(null, '', location.pathname + location.search); }
-  function login() { const a = new URL('https://ekodi.kr/auth/'); a.searchParams.set('site', 'mall-seller'); a.searchParams.set('return_to', location.href.split('#')[0]); location.assign(a.href); }
-  function sync() { const on = Boolean(session); ui.login.hidden = on; ui.logout.hidden = !on; ui.reload.disabled = !on; ui.filter.disabled = !on; if (ui.source) ui.source.disabled = !on; }
+  function login() { const a = new URL('https://ekodi.kr/auth/'); a.searchParams.set('site', 'mall-seller'); a.searchParams.set('return_to', EMBED ? 'https://ekodi.kr/ekodimall/order-ops' : location.href.split('#')[0]); (EMBED ? window.top : window).location.assign(a.href); }
+  function sync() { const on = Boolean(session); ui.login.hidden = on; ui.logout.hidden = !on || EMBED; ui.reload.disabled = !on; ui.filter.disabled = !on; if (ui.source) ui.source.disabled = !on; }
   function badge(map, key) { const [t, c] = map[key] || [key || '-', 'mute']; return el('span', `oo-badge ${c}`.trim(), t); }
   function render(data) {
     const s = data.summary || {};

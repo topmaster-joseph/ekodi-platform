@@ -323,7 +323,8 @@ const MALL_CSP = [
   "font-src 'self' https://fonts.gstatic.com",
   "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://js.tosspayments.com https://t1.daumcdn.net https://t1.kakaocdn.net",
   "connect-src 'self' https://ekodi.kr https://mall-api.ekodi.kr https://mall-api-staging.ekodi.kr https://renzehysxirjilvdxacv.supabase.co https://*.tosspayments.com https://*.toss.im",
-  "frame-src https://*.tosspayments.com https://*.toss.im https://postcode.map.daum.net https://postcode.map.kakao.com",
+  // EKODI-MALL-SITE-ADMIN-INLINE-001: 'self' = 몰 마이페이지 「사이트관리」가 같은 출처 관리 화면을 메뉴 아래에 연다(없으면 회색 오류 화면).
+  "frame-src 'self' https://*.tosspayments.com https://*.toss.im https://postcode.map.daum.net https://postcode.map.kakao.com",
   "img-src 'self' data: blob: https:",
   "frame-ancestors 'none'",
   "base-uri 'self'",
@@ -331,6 +332,7 @@ const MALL_CSP = [
   "object-src 'none'",
 ].join('; ');
 
+const MALL_MY_EMBED_CSP = MALL_CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'");
 const MALL_ADMIN_EMBED_CSP = MALL_CSP.replace("frame-ancestors 'none'", 'frame-ancestors https://ekodi.kr');
 
 const ADMIN_CSP = [
@@ -566,14 +568,20 @@ async function proxyMallService(request, publicPrefix = MALL_PREFIX) {
   const apiSurface = incoming.pathname === `${publicPrefix}/api` || incoming.pathname.startsWith(`${publicPrefix}/api/`);
   const verificationOpsSurface = isMallVerificationOpsPath(incoming.pathname, publicPrefix);
   const adminEmbed = incoming.searchParams.get('embed') === 'admin';
+  // 주문·발주 관리만, 같은 출처 사이트관리 프레임(?embed=my)에서 본문만 연다. 다른 운영 화면은 계속 프레임 금지.
+  const orderOpsEmbed = incoming.searchParams.get('embed') === 'my' && /^\/order-ops\/?$/.test(incoming.pathname.slice(publicPrefix.length));
   const cacheControl = adminSurface || apiSurface || verificationOpsSurface || adminEmbed ? 'no-store'
     : (mallPublicStartupAssetCacheControl(request, upstreamResponse, incoming.pathname, publicPrefix)
        || 'public, max-age=0, must-revalidate');
   const route = adminSurface ? 'admin-mall-proxy' : apiSurface ? 'mall-api-proxy' : verificationOpsSurface ? 'mall-verification-ops' : 'public-ekodi-mall';
-  const mallCsp = adminEmbed ? MALL_ADMIN_EMBED_CSP : MALL_CSP;
+  const mallCsp = adminEmbed ? MALL_ADMIN_EMBED_CSP : orderOpsEmbed ? MALL_MY_EMBED_CSP : MALL_CSP;
   const response = withHostSecurity(new Response(responseBody, { status: upstreamResponse.status, statusText: upstreamResponse.statusText, headers }), mallCsp, cacheControl, route);
   if (adminSurface || apiSurface || verificationOpsSurface || adminEmbed) response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
   if (adminEmbed) response.headers.delete('X-Frame-Options');
+  if (orderOpsEmbed) {
+    response.headers.set('X-Frame-Options', 'SAMEORIGIN');
+    return response;
+  }
   const shelled = injectEkodiShell(response, 'mall', adminSurface ? 'admin' : 'public');
   if (adminSurface || apiSurface || verificationOpsSurface || adminEmbed) return shelled;
   return decorateDiscoveryResponse(shelled, incoming.pathname);

@@ -58,7 +58,8 @@ test('Mall admin dashboard contract is authenticated, canonical and operator-fac
   ]);
   assert.match(worker,/\/v1\/mall\/dashboard/);
   assert.match(worker,/subject\.key !== 'ekodimall'/);
-  assert.match(workspace,/NEXT BEST ACTION/);
+  assert.match(workspace,/오늘 처리할 주문/);
+  assert.match(workspace,/다음 추천 행동/);
   assert.match(workspace,/관측 수수료 · 30일/);
   assert.match(workspace,/채널별 예상수익은 인과 수익으로 표시하지 않습니다/);
   assert.match(workspace,/if\(section==='analytics'\)return mallAnalytics\(\)/);
