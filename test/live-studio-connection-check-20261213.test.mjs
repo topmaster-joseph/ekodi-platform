@@ -16,7 +16,7 @@ test('studio shows an admin-only 연결 설정 panel above the controls, hidden 
 
 test('connection check renders per-channel steps from the admin-only catalog and hides on 401/403', async () => {
   const live = await read('tenant-live.js');
-  assert.match(live, /renderExternalDestinations\(data\.channels\|\|\[\]\);renderConnectionCheck\(data\)/);
+  assert.match(live, /renderExternalDestinations\(data\.channels\|\|\[\],Boolean\(data\.cloudRelay\)\);renderConnectionCheck\(data\)/);
   for (const step of ['계정 연결', '실시간 지원', '실시간 권한', '송출 엔진']) assert.ok(live.includes(`'${step}'`), step);
   assert.match(live, /error\.status===401\|\|error\.status===403\)&&\$\('connectionCheck'\)\)\$\('connectionCheck'\)\.hidden=true/);
   assert.doesNotMatch(live, /ekodi\.kr\/admin\//, 'never sends a site admin to the platform admin login');
