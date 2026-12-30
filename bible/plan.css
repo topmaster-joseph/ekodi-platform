@@ -40,7 +40,7 @@ main section { background: var(--paper); border: 1px solid var(--line); border-r
 .plan-note { background: var(--green-soft); border-left: 4px solid var(--wood); padding: 8px 10px; border-radius: 6px; }
 
 .plan-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
-.plan-controls label { display: grid; gap: 2px; font-size: .85em; color: var(--muted); }
+.plan-controls label { display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: .85em; color: var(--muted); }
 select, input[type="number"], input[type="date"], button { font: inherit; }
 select, input[type="number"], input[type="date"] { min-height: 44px; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; background: var(--paper); color: var(--ink); }
 .plan-view-tools { display: flex; gap: 6px; margin-left: auto; }
@@ -51,7 +51,7 @@ button { min-height: 44px; min-width: 44px; border-radius: 10px; border: 1px sol
 .plan-reading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; }
 .plan-reading.compact { padding: 6px 8px; font-size: .92em; }
 .plan-check { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; cursor: pointer; }
-.plan-check input, .plan-table input { width: 24px; height: 24px; accent-color: var(--green); }
+.plan-check input { width: 24px; height: 24px; accent-color: var(--green); }
 .plan-col { font-size: .78em; color: var(--wood); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; }
 .plan-reading strong { font-size: 1.12em; }
 .plan-read { background: var(--green); color: var(--on-green); border-color: var(--green); white-space: nowrap; }
@@ -86,33 +86,28 @@ button { min-height: 44px; min-width: 44px; border-radius: 10px; border: 1px sol
 .plan-meter { height: 12px; background: var(--green-soft); border-radius: 999px; overflow: hidden; margin: 8px 0 4px; }
 .plan-meter span { display: block; height: 100%; width: 0; background: var(--green); transition: width .3s; }
 
-.plan-table-wrap { overflow-x: auto; margin-top: 8px; }
-.plan-table { width: 100%; border-collapse: collapse; font-size: .9em; }
-.plan-table th, .plan-table td { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: left; vertical-align: middle; white-space: nowrap; }
-.plan-table thead th { color: var(--muted); font-weight: 600; }
-.plan-table tr.is-today { background: var(--green-soft); }
-.plan-table td { display: table-cell; }
-.plan-table td input { flex: 0 0 auto; margin: 0 6px 0 0; vertical-align: middle; }
-.plan-link { border: 0; background: none; min-height: 36px; padding: 0 4px; color: var(--ink); text-decoration: underline dotted; white-space: nowrap; text-align: left; }
+/* 월별 날짜 띠 */
+.plan-days { display: flex; gap: 6px; overflow-x: auto; padding: 8px 2px; scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
+.plan-day { flex: 0 0 48px; min-width: 48px; display: grid; justify-items: center; gap: 0; padding: 5px 0; line-height: 1.35; scroll-snap-align: center; }
+.plan-day small { font-size: .7em; color: var(--muted); }
+.plan-day span { font-size: .8em; color: var(--muted); min-height: 1.35em; }
+.plan-day.is-part { border-color: var(--wood); }
+.plan-day.is-part span { color: var(--wood); font-weight: 700; }
+.plan-day.is-full { background: var(--green); color: var(--on-green); border-color: var(--green); }
+.plan-day.is-full small, .plan-day.is-full span { color: inherit; }
+.plan-day.is-today { box-shadow: inset 0 0 0 2px var(--wood); }
+.plan-day[aria-expanded="true"] { outline: 3px solid var(--focus); outline-offset: -1px; }
+.plan-legend { margin: 0; }
+.plan-day-detail { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 
 @media (max-width: 640px) {
   .plan-view-tools { margin-left: 0; }
-  /* 월간표: 휴대폰에서는 날짜별 카드 — 체크칸과 본문이 겹치거나 옆으로 넘치지 않게 */
-  .plan-table-wrap { overflow-x: visible; }
-  .plan-table thead { display: none; }
-  .plan-table, .plan-table tbody, .plan-table tr { display: block; width: 100%; }
-  .plan-table tr { border-bottom: 1px solid var(--line); padding: 8px 6px; border-radius: 10px; }
-  .plan-table tbody th { display: block; border: 0; padding: 2px 0 4px; font-size: 1.05em; color: var(--green); }
-  .plan-table tbody th::after { content: "일"; }
-  .plan-table td { display: flex; align-items: center; gap: 8px; border: 0; padding: 4px 0; white-space: normal; min-height: 44px; }
-  .plan-table td::before { content: attr(data-col); flex: 0 0 3.6em; font-size: .78em; color: var(--wood); }
-  .plan-table td input { margin: 0; }
-  .plan-link { white-space: normal; flex: 1 1 auto; min-height: 44px; }
   .plan-hero { padding: 12px 0; }
   .plan-tabs > a { flex: 1 1 30% !important; }
   .plan-hero h1 { font-size: 1.3em !important; white-space: nowrap; }
   .plan-slogan span { display: none; }
-  .plan-controls { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 8px; }
+  .plan-controls { display: grid; gap: 6px; }
+  .plan-controls label { display: grid; grid-template-columns: 5.2em minmax(0, 1fr); }
   .plan-view-tools { grid-column: 1 / -1; }
   .plan-view-tools button { white-space: nowrap; min-height: 40px; }
   .plan-controls select, .plan-controls input { width: 100%; padding: 6px 8px; font-size: .95rem; }

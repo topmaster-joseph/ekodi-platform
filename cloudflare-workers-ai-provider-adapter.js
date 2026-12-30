@@ -15,6 +15,7 @@ const NEURON_LEDGER_ID='cloudflare-workers-ai:neurons';
 // Neurons per 1M tokens from the official pricing table. Unlisted models use the most expensive 8B-class
 // rate so the estimate can only over-reserve, never under-reserve, the shared free allocation.
 const NEURON_RATES=Object.freeze({
+  '@cf/meta/llama-3.3-70b-instruct-fp8-fast':Object.freeze({input:26668,output:204805}),
   '@cf/meta/llama-3.1-8b-instruct-fp8-fast':Object.freeze({input:4119,output:34868}),
   '@cf/meta/llama-3.1-8b-instruct-fp8':Object.freeze({input:13778,output:26128}),
   '@cf/meta/llama-3.1-8b-instruct-awq':Object.freeze({input:11161,output:24215}),
