@@ -9,6 +9,7 @@ import {routeMissionTripApi} from '../mission-trip-route.js';
 const read=p=>readFile(new URL('../'+p,import.meta.url),'utf8');
 const MIGRATION='supabase/migrations/20261213150000_ekodi_travel_cohosts.sql';
 const ORG_CODES='supabase/migrations/20261213170000_ekodi_travel_org_codes.sql';
+const HOST_ONLY='supabase/migrations/20261230080000_mission_trip_fukuoka_mission_only.sql';
 const env={DATA_ENABLED:'true',SUPABASE_URL:'https://example.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test'};
 const helpers={json:(e,data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json'}}),withHeaders:(e,r)=>r};
 const stub=responder=>{const calls=[];return{calls,fetchImpl:async(url,init)=>{calls.push({url:String(url),body:init?.body?JSON.parse(init.body):null,auth:init?.headers?.authorization});const r=await responder(String(url));return new Response(JSON.stringify(r.body),{status:r.status||200})}}};
@@ -26,7 +27,8 @@ test('api: database list with host links; seed fallback only when the store is u
   assert.equal(r.headers.get('cache-control'),'no-store');assert.equal(r.headers.get('x-ekodi-route'),'travel-api');
   const missing=stub(()=>({status:404,body:{code:'PGRST202'}}));
   r=await routeTravel(new Request('https://ekodi.kr/travel/api/trips?org=ekodichurch'),env,helpers,{fetchImpl:missing.fetchImpl});d=await r.json();
-  assert.equal(d.source,'bundled-seed');assert.equal(d.trips.length,1);assert.equal(d.trips[0].cohosts[0].org,'ekodichurch');
+  assert.equal(d.source,'bundled-seed');assert.equal(d.trips.length,0,'Fukuoka is hosted by EKODI Mission only');
+  r=await routeTravel(new Request('https://ekodi.kr/travel/api/trips?org=ekodimission'),env,helpers,{fetchImpl:missing.fetchImpl});d=await r.json();assert.equal(d.trips.length,1);assert.deepEqual(d.trips[0].cohosts,[]);
   r=await routeTravel(new Request('https://ekodi.kr/travel/api/trips?org=nobody'),env,helpers,{fetchImpl:missing.fetchImpl});d=await r.json();assert.equal(d.trips.length,0);
   r=await routeTravel(new Request('https://ekodi.kr/travel/api/trips?org=Bad!'),env,helpers,{fetchImpl:live.fetchImpl});assert.equal(r.status,400);
   r=await routeTravel(new Request('https://ekodi.kr/travel/api/trips',{method:'POST'}),env,helpers,{fetchImpl:live.fetchImpl});assert.equal(r.status,405);
@@ -78,7 +80,9 @@ test('migration and lane: least privilege, listing-only co-hosts, wired into the
   assert.equal(pinned,execFileSync('git',['hash-object',MIGRATION],{encoding:'utf8'}).trim());
   const pinned2=/git hash-object supabase\/migrations\/20261213170000_ekodi_travel_org_codes\.sql\)" = '([0-9a-f]{40})'/.exec(wf)?.[1];
   assert.equal(pinned2,execFileSync('git',['hash-object',ORG_CODES],{encoding:'utf8'}).trim());
-  assert.match(sh,/cat "\$orgcodes"/);assert.match(post,/'travel_church_cohost',/);assert.match(conv,/20261213170000_ekodi_travel_org_codes\.sql/);
+  assert.match(sh,/cat "\$orgcodes"/);assert.match(post,/'travel_org_codes',/);assert.match(sh,/cat "\$hostonly"/);assert.match(conv,/20261230080000_mission_trip_fukuoka_mission_only\.sql/);
+  assert.equal(/20261230080000_mission_trip_fukuoka_mission_only\.sql\)" = '([0-9a-f]{40})'/.exec(wf)?.[1],execFileSync('git',['hash-object',HOST_ONLY],{encoding:'utf8'}).trim());
+  for(const f of [sql,await read(ORG_CODES)])assert.doesNotMatch(f,/2027-fukuoka/,'re-applied files never re-seed a released co-host');assert.match(conv,/20261213170000_ekodi_travel_org_codes\.sql/);
   const oc=await read(ORG_CODES);assert.match(oc,/revoke all on function public\.travel_org_tenant\(text\) from public, anon, authenticated;/);assert.doesNotMatch(oc,/\b(drop\s+table|truncate|drop\s+column)\b/i);
   assert.match(worker,/import \{ routeTravel \} from '\.\/travel-hub\.js';/);assert.match(worker,/if\(\/\^\\\/travel\(\?:\\\/\|\$\)\/\.test\(url\.pathname\)\)/);
   assert.match(await read('space/ekodimission-mission-trip.js'),/api\('admin_cohost'/);
@@ -91,9 +95,15 @@ test('postgres: co-host listing and permissions',{skip:!process.env.MISSION_TRIP
   run('supabase/migrations/20261213100000_mission_trip_module.sql');
   // Order-independent: CI runs the module test first on the same database, which already seeds the co-host.
   q("delete from public.mission_trip_cohosts");run(MIGRATION);
-  // Production regression: the church tenant slug is 'ekodi-church', so the first travel migration seeded no co-host.
   assert.equal(q("set role anon; select jsonb_array_length(public.travel_public_list(null)->'trips'->0->'cohosts')"),'0');
   run(ORG_CODES);run(MIGRATION);run(ORG_CODES);
+  // Owner decision 2026-12-30: the church co-host is released once, logged, and not brought back or removed again afterwards.
+  q("delete from public.mission_trip_audit where action='cohost_mission_only'");
+  const seedCohost="insert into public.mission_trip_cohosts(activity_id,tenant_id) select id,public.travel_org_tenant('ekodichurch') from public.activities where metadata->>'trip_slug'='2027-fukuoka'";
+  const cohosts=()=>q("set role anon; select jsonb_array_length(public.travel_public_list(null)->'trips'->0->'cohosts')");
+  q(seedCohost);assert.equal(cohosts(),'1');run(HOST_ONLY);assert.equal(cohosts(),'0');
+  run(MIGRATION);run(ORG_CODES);run(HOST_ONLY);assert.equal(cohosts(),'0');assert.equal(q("select count(*) from public.mission_trip_audit where action='cohost_mission_only'"),'1');
+  q(seedCohost);run(HOST_ONLY);assert.equal(cohosts(),'1','a co-host an operator adds later is kept');
   assert.equal(q("set role anon; select public.travel_public_list(null)->'trips'->0->'cohosts'->0->>'org'"),'ekodichurch','co-host is exposed by org code, not tenant slug');
   assert.equal(q("set role anon; select public.travel_public_list('ekodichurch')->'trips'->0->>'host'"),'ekodimission');
   assert.equal(q("set role anon; select jsonb_array_length(public.travel_public_list('nobody')->'trips')"),'0');
