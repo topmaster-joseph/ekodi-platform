@@ -78,9 +78,9 @@ class Cards:
     s, top = self.s, 240; paper = Image.new('RGB', (W, H), s['cream']); layer = Image.new('RGB', (W, H), 'white'); layer.paste(self.photo, (0, top))
     im = Image.composite(vertical(s['mid'], s['dark']), ImageChops.multiply(paper, layer), ramp(top + self.photo.height - 440, top + self.photo.height - 150))
     d = ImageDraw.Draw(im); self.logo(d, 96); return im, d, top + self.photo.height - 150   # 쇼츠 앱이 가리는 아래쪽을 피해 글자를 위로 둔다
-  def intro(self, title, day):
+  def intro(self, title, day, note=''):
     im, d, y = self.base(); y = self.text(d, title, y, 78, 'white') + 14
-    self.text(d, f"{day.strftime('%Y.%m.%d')} 라이브 핵심", y, 46, self.s['accent'], 1); return im
+    self.text(d, note or f"{day.strftime('%Y.%m.%d')} 라이브 핵심", y, 46, self.s['accent'], 1); return im
   def outro(self):
     im, d, y = self.base(); y = self.text(d, '자세한 내용은\n홈페이지에서 확인하세요', y - 20, 70, 'white') + 26; f = self.font(64); w = d.textlength(self.s['home'], font=f) / 2 + 48
     d.rounded_rectangle([W / 2 - w, y, W / 2 + w, y + 112], 56, fill=self.s['accent']); d.text((W / 2, y + 54), self.s['home'], font=f, fill=self.s['dark'], anchor='mm')

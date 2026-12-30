@@ -25,7 +25,7 @@
     ]
   },
   "cgma": {
-    "name": "청계면상인회", "theme": "local", "link": "https://ekodi.kr/cgma/",
+    "name": "청계면상인회", "theme": "local", "daily": false, "link": "https://ekodi.kr/cgma/",
     "hashtags": "#청계면상인회 #무안 #청계면 #목포대 #동네가게 #Shorts",
     "sets": [
       ["청계면상인회", "목포대 후문,\n청계면 동네 가게들", "오늘도 정성껏\n문을 엽니다", "청계면에서\n만나요"],

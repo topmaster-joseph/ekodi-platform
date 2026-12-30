@@ -17,7 +17,8 @@ export const OWNED_TENANT_AUTOPOST_ROLLOUT = Object.freeze([
   // OWNED-SHORTS-AUTOPILOT-009 · 최고관리자 지시(2026-12-11): 꺼져 있던 직영 사이트도 특성별 쇼츠 자동 제작·업로드.
   Object.freeze({order:5,subjectType:'tenant',subjectKey:'ekodi-church',name:'에코디교회',templateId:'devotional_daily',ownedDefault:true}),
   Object.freeze({order:6,subjectType:'tenant',subjectKey:'ekodimission',name:'에코디선교회',templateId:'event_promo',ownedDefault:true}),
-  Object.freeze({order:7,subjectType:'tenant',subjectKey:'cgma',name:'청계면상인회',templateId:'event_promo',ownedDefault:true}),
+  // EVENT-SHORTS-001 · 회장 지시(2026-12-30): 상인회는 매일 홍보 쇼츠를 올리지 않고 행사 안내·라이브방송 쇼츠만 올린다.
+  Object.freeze({order:7,subjectType:'tenant',subjectKey:'cgma',name:'청계면상인회',templateId:'event_promo',ownedDefault:true,dailyCards:false}),
 ]);
 
 // 쇼츠 공장(GitHub Actions)이 만든 영상 목록. 공개 저장소의 media/shorts 브랜치에만 두고 14일 뒤 지운다.
@@ -62,6 +63,7 @@ export function autopostContentEligible(row = {}, now = Date.now()) {
   if (!['approved','auto_approved'].includes(String(row.approval_state || ''))) return false;
   const data = safeParse(row.content_json,{});
   if (data.shortsKey && row.created_at && now - Date.parse(row.created_at) > SHORTS_FRESH_MS) return false;
+  if (data.eventUntil && String(data.eventUntil) < kstDay(now)) return false;   // 끝난 행사의 안내는 올리지 않는다.
   const day = shortsDay(data.shortsKey);
   if (day && !isLiveHighlight(row) && row.approval_state === 'auto_approved' && day !== kstDay(now)) return false;
   return data.autopostEligible === true && data.autopostDisabled !== true;
@@ -79,13 +81,16 @@ export function autopostChannelCompatible(content = {}, channel = {}) {
   return type === 'facebook_page' && provider === 'meta';
 }
 
+// 매일 문구 쇼츠를 끈 사이트에서 공장이 만든 자동승인 카드. 관리자가 직접 승인한 것은 올린다.
+const dailyCardOff = (subject, row) => subject.dailyCards === false && row.approval_state === 'auto_approved' && Boolean(safeParse(row.content_json,{}).shortsKey) && !isLiveHighlight(row);
+
 async function recentEligibleContent(env, subject, limit = 80) {
   const result = await env.DB.prepare(`SELECT id,title,content_type,caption,asset_url,link_url,content_json,approval_state,created_at,updated_at
     FROM marketing_content_items
     WHERE subject_type=? AND subject_key=? AND approval_state IN ('approved','auto_approved')
     ORDER BY updated_at DESC,id DESC LIMIT ?`)
     .bind(subject.subjectType,subject.subjectKey,Math.max(1,Math.min(200,Number(limit)||80))).all();
-  return (result.results || []).filter(row=>autopostContentEligible(row));
+  return (result.results || []).filter(row=>autopostContentEligible(row) && !dailyCardOff(subject,row));
 }
 
 const humanApproved = row => String(row?.approval_state || '') === 'approved';
@@ -182,7 +187,8 @@ async function alreadyScheduled(env, subject, contentId, channelId) {
 
 // 날짜가 지난 자동승인 쇼츠의 대기 작업을 취소한다. 남겨 두면 대기(pending)로 잡혀 오늘 영상이 등록되지 않는다.
 export async function cancelExpiredShorts(env, subject, now = Date.now()) {
-  const dayStart = new Date(Date.parse(`${kstDay(now)}T00:00:00Z`) - KST_MS).toISOString();
+  // 매일 쇼츠를 끈 사이트는 오늘 만든 카드까지 모두 취소한다.
+  const dayStart = subject.dailyCards === false ? new Date(now + 60000).toISOString() : new Date(Date.parse(`${kstDay(now)}T00:00:00Z`) - KST_MS).toISOString();
   await env.DB.prepare(`UPDATE marketing_publication_jobs SET status='cancelled',last_error='SHORTS_EXPIRED',updated_at=?
     WHERE subject_type=? AND subject_key=? AND requested_by='ai' AND status IN ('scheduled','queued','retrying') AND content_id IN (
       SELECT id FROM marketing_content_items WHERE subject_type=? AND subject_key=? AND created_by='ekodi-shorts-factory' AND approval_state='auto_approved' AND content_json NOT LIKE '%"liveHighlight":true%' AND created_at<?)`)
@@ -292,6 +298,7 @@ export async function ingestShortsManifest(env, {rollout = OWNED_TENANT_AUTOPOST
   for (const entry of Array.isArray(manifest.items) ? manifest.items.slice(0,60) : []) {
     const subject = keys.get(clean(entry.site,60));
     if (!subject || !shortsAssetAllowed(entry.assetUrl)) continue;
+    if (subject.dailyCards === false && entry.live !== true) continue;
     if (now - Date.parse(entry.createdAt || 0) > 3*86400000) continue;
     const key = clean(entry.key,120);
     if (subject.ownedDefault !== true) {
@@ -304,7 +311,7 @@ export async function ingestShortsManifest(env, {rollout = OWNED_TENANT_AUTOPOST
     await env.DB.prepare(`INSERT INTO marketing_content_items(subject_type,subject_key,title,content_type,caption,asset_url,link_url,content_json,source,approval_state,created_by,created_at,updated_at)
       VALUES(?,?,?,'short_video',?,?,?,?,'ai','auto_approved','ekodi-shorts-factory',?,?)`)
       .bind(subject.subjectType,subject.subjectKey,clean(entry.title,100),clean(entry.caption,2000),clean(entry.assetUrl,2048),clean(entry.linkUrl,2048),
-        safeJson({autopostEligible:true,shortsKey:key,templateId:subject.templateId,providers:['youtube'],privacyStatus:'public',generator:'ekodi-shorts-factory',...(entry.live === true ? {liveHighlight:true} : {})}),at,at).run();
+        safeJson({autopostEligible:true,shortsKey:key,templateId:subject.templateId,providers:['youtube'],privacyStatus:'public',generator:'ekodi-shorts-factory',...(entry.live === true ? {liveHighlight:true} : {}),...(/^\d{4}-\d{2}-\d{2}$/.test(String(entry.eventUntil || '')) ? {eventUntil:entry.eventUntil} : {})}),at,at).run();
     inserted += 1;
   }
   return {ok:true,status:'ingested',inserted};
