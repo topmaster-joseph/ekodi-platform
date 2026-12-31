@@ -300,16 +300,18 @@ function setupSimulcast(){
   const STATE={live:'송출 중',connecting:'연결 중',retrying:'다시 연결 중',stalled:'신호 끊김',ended:'종료',idle:'대기'};
   const sender={stream:null,recorder:null,ws:null,on:false,tries:0,timer:0,outputs:[],message:''};
   const relayMime=()=>['video/webm;codecs=h264,opus','video/webm;codecs=avc1.42E01F,opus','video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/mp4;codecs=avc1.42E01F,opus'].find(t=>globalThis.MediaRecorder?.isTypeSupported?.(t))||'';
-  let cloud=null;
+  let cloud=null,liveTest=null;
+  const goesOut=d=>d.enabled&&(!liveTest||d.platform==='youtube');
   const errorHint=o=>/refused|timed? ?out|resolve/i.test(o.error||'')?'채널에 연결하지 못했습니다':'스트림 키가 맞는지, 채널에서 라이브를 쓸 수 있는지 확인하세요';
   function relayBanner(){
-    const on=(cloud?.destinations||[]).filter(d=>d.enabled);
+    const on=(cloud?.destinations||[]).filter(goesOut);
+    if(liveTest&&!liveTest.youtube)return ['wait','◐ 시험방송 중 — 에코디 안에서만 확인하고 외부로 나가지 않습니다.'];
     if(!on.length)return ['off','○ 켜 둔 외부 채널이 없습니다. 아래에서 채널을 연결하세요.'];
     if(!sender.on)return ['wait',`◐ 준비됨 — 「방송 시작」을 누르면 ${on.map(d=>d.label).join('·')}(으)로 함께 나갑니다.`];
     if(sender.message)return ['bad','⚠ '+sender.message];
     const live=sender.outputs.filter(o=>o.state==='live').length,bad=sender.outputs.find(o=>['retrying','stalled'].includes(o.state));
     if(bad){const d=on.find(x=>x.id===bad.id);return ['bad',`⚠ ${d?.label||'외부 채널'}: 다시 연결 중 — ${errorHint(bad)}`]}
-    return live&&live===sender.outputs.length?['ok',`● 지금 ${on.map(d=>d.label).join('·')}(으)로 함께 나가고 있습니다.`]:['wait','◐ 외부 채널에 연결하고 있습니다. 처음에는 30초쯤 걸립니다.'];
+    return live&&live===sender.outputs.length?['ok',`● ${liveTest?'시험방송: ':''}지금 ${on.map(d=>d.label).join('·')}(으)로 함께 나가고 있습니다.`]:['wait','◐ 외부 채널에 연결하고 있습니다. 처음에는 30초쯤 걸립니다.'];
   }
   function paintRelay(){
     const node=content.querySelector('.live-simulcast-banner');if(!node||!cloud)return;
@@ -326,7 +328,7 @@ function setupSimulcast(){
     clearTimeout(sender.timer);if(!sender.on)return;
     const retry=text=>{if(!sender.on)return;sender.message=text;paintRelay();clearTimeout(sender.timer);sender.timer=setTimeout(connectSender,Math.min(15000,1500*2**Math.min(sender.tries++,4)))};
     let ticket;
-    try{ticket=await api('/cloud-relay/ticket',{method:'POST',payload:{tenant}})}
+    try{ticket=await api('/cloud-relay/ticket',{method:'POST',payload:{tenant,...(liveTest?{test:true}:{})}})}
     catch(error){if(error.message==='relay_no_enabled_destination'){sender.on=false;paintRelay();return}retry('중계장치에 연결하지 못해 다시 시도합니다. 에코디 방송은 계속됩니다.');return}
     if(!sender.on)return;
     const ws=new WebSocket(ticket.ingestUrl);sender.ws=ws;
@@ -348,8 +350,9 @@ function setupSimulcast(){
   }
   async function startSender(stream){
     if(!stream||sender.on)return;
+    if(liveTest&&!liveTest.youtube){paintRelay();return}
     try{cloud=await api(`/cloud-relay?${q}`)}catch{return}
-    if(!cloud.destinations?.some(d=>d.enabled))return;
+    if(!cloud.destinations?.some(goesOut))return;
     sender.stream=stream;sender.on=true;sender.tries=0;
     if(!relayMime()){sender.message='이 브라우저는 외부 동시송출을 지원하지 않습니다. PC의 Chrome 또는 Edge로 방송해 주세요.';paintRelay();return}
     void connectSender();
@@ -357,8 +360,8 @@ function setupSimulcast(){
   // 방송 중에 채널을 켜고 끄면 곧바로 새 목록으로 다시 연결한다.
   async function relayChanged(){window.dispatchEvent(new CustomEvent('ekodi:live:relay-changed'));const stream=liveStream;if(stream){const had=sender.on;if(had){stopSender();await new Promise(r=>setTimeout(r,1000))}await startSender(stream)}await load()}
   let liveStream=null;
-  window.addEventListener('ekodi:live:room-live',event=>{liveStream=event.detail?.stream||null;void startSender(liveStream)});
-  window.addEventListener('ekodi:live:room-ended',()=>{liveStream=null;stopSender()});
+  window.addEventListener('ekodi:live:room-live',event=>{liveStream=event.detail?.stream||null;liveTest=event.detail?.test||null;void startSender(liveStream)});
+  window.addEventListener('ekodi:live:room-ended',()=>{liveStream=null;liveTest=null;stopSender()});
   function renderCloud(){
     const [tone,text]=relayBanner();status.textContent='';
     const list=el('div',{class:'destination-options'});
