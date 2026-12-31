@@ -61,6 +61,8 @@ export const MISSION_OFFICIAL_NOTICES=Object.freeze([
   Object.freeze({site:'ekodichurch',key:'supporter-letter-2027-01-02',publishedAt:'2027-01-01T01:25:00+09:00',
     title:'2027년 1~2월 후원자 기도편지',
     shareToken:'supporter-letter-2027-01-02',
+    // 2027-01-01 소유자 지시: 수입·지출 공개 줄을 뺀다. 이미 게시된 글에서도 이 줄만 지운다.
+    corrections:Object.freeze([Object.freeze({from:'\n수입·지출 공개 https://ekodi.kr/ekodichurch/accounting',to:''})]),
     photos:Object.freeze([
       Object.freeze({name:'12월 25일 목포 언약교회와 함께한 성탄',url:'https://ekodi.kr/mission/assets/christmas-2026-prep-26.jpg',size:226538}),
       Object.freeze({name:'12월 5일 목포무지개교회와 함께한 연탄봉사',url:'https://ekodi.kr/volunteer/assets/coal-2026/20.jpg',size:117944})
@@ -103,8 +105,7 @@ export const MISSION_OFFICIAL_NOTICES=Object.freeze([
 2027년 1월 1일
 에코디교회 정찬균 목사 드림
 
-교회 이메일 ekodichurch@gmail.com
-수입·지출 공개 https://ekodi.kr/ekodichurch/accounting`})
+교회 이메일 ekodichurch@gmail.com`})
 ]);
 
 // Settled keys are remembered per isolate and database, so ordinary board reads cost nothing.

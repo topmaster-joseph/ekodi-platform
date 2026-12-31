@@ -157,7 +157,7 @@ test('the Church supporter letter lives on the Church board only and opens throu
   assert.equal(page.status,200);
   assert.match(page.text,/<h1>2027년 1~2월 후원자 기도편지<\/h1>/);
   assert.match(page.text,/og:site_name" content="에코디교회"/);
-  assert.match(page.text,/<a href="https:\/\/ekodi\.kr\/ekodichurch\/accounting">/);assert.match(page.text,/<a href="mailto:ekodichurch@gmail\.com">/);
+  assert.doesNotMatch(page.text,/수입·지출 공개/);assert.match(page.text,/<a href="mailto:ekodichurch@gmail\.com">/);
   assert.match(page.text,/<main class="ekodi-board-content"><div data-shared-post>/,'the shared shell must style this page');
   assert.match(page.text,/og:url" content="https:\/\/ekodi\.kr\/ekodichurch\/board\/share\/supporter-letter-2027-01-02"/);
   assert.doesNotMatch(page.text,/· 에코디선교회<\/title>/);
@@ -172,4 +172,14 @@ test('the Church supporter letter lives on the Church board only and opens throu
   assert.equal((await church('/api/posts/900/share',{method:'POST',token:'reader'})).status,403);
   const item=(await church('/api/posts?category=notice',{token:'reader'})).data.items.find(i=>/후원자 기도편지/.test(i.title));
   assert.equal(item.canShare,true);assert.match(item.shareUrl,/ekodichurch\/board\/share/);assert.equal(item.photos.length,2);
+});
+
+test('the already published supporter letter loses only its accounting line',async()=>{
+  const f=fixture();await handleSiteBoardRequest(new Request('https://ekodi.kr/ekodichurch/board/api/health'),f.env);
+  const instance=f.sql.prepare("SELECT * FROM ekodi_board_instances WHERE site_id='ekodichurch'").get();
+  const letter=MISSION_OFFICIAL_NOTICES.find(item=>item.site==='ekodichurch'),[fix]=letter.corrections;
+  const at=new Date('2027-01-02T00:00:00Z');
+  await syncMissionOfficialNotices({DB:database(f.sql)},instance,at,[{...letter,corrections:[],body:letter.body+fix.from}]);
+  await syncMissionOfficialNotices({DB:database(f.sql)},instance,at);
+  assert.equal(f.sql.prepare("SELECT body FROM ekodi_board_posts WHERE author_person_id LIKE 'system:church-official-letter:%'").get().body,letter.body);
 });
