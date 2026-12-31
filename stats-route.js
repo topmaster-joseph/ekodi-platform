@@ -9,12 +9,18 @@ import { analyze, ENGINE_VERSION, LIMITS } from './stats-foundry/analysis-engine
 import { ASOS_STATIONS, storeBoundaryUrl, storeListUrl, asosUrl, datagokrCacheId, parseStoreText, parseAsosText, normalizeAsos, summarizeStores, listStores } from './stats-foundry/datagokr.mjs';
 import { SGIS_PROVINCE_NAMES, sgisAuthUrl, sgisStatsUrl, sgisCacheId, parseSgisAuth, parseSgisStats, normalizeSgisRows, findByName } from './stats-foundry/sgis.mjs';
 import { ECOS_SERIES, ecosUrl, ecosCacheId, parseEcos, normalizeEcos, ym as ecosYm } from './stats-foundry/ecos.mjs';
+import { MUAN, aptTradeUrl, stdgPopUrl, realdataCacheId, parseAptTradeText, summarizeAptTrades, parseStdgPopText, sumArea } from './stats-foundry/realdata.mjs';
 import { SITE_TOPICS, resolveSiteTopic, kosisSearchUrl, kosisSearchCacheId, parseKosisSearch } from './stats-foundry/site-topics.mjs';
 import { KOSIS_POPULATION, DEFAULT_KOSIS_REGIONS, kosisUrl, kosisCacheId, parseKosisRows, regionIndex, resolveRegions, normalizeKosisSeries, predecessorNames, shiftMonth, stitchSeries } from './stats-foundry/kosis.mjs';
 
 export const STATS_ROUTE='ekodi-stats';
 const PREFIX='/stats';
 const CSP="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
+// STATS-LINK-CHECK-003 (2026-12-31 owner 「해외접속으로 차단되는 것을 우회하거나 개선」): 서버(해외 클라우드)가 막힌 기관
+// 링크는 방문자 기기(국내)에서 한 번 더 확인한다. 화면 CSP는 목록에 있는 공식 기관 출처(https)만 connect-src에 더하고,
+// 요청은 no-cors·자격증명 없음으로 보내 응답 내용은 읽지 않는다(연결 가능 여부만).
+const LINK_ORIGINS=[...new Set(sources.map(s=>{try{const u=new URL(s.url);return u.protocol==='https:'?u.origin:''}catch{return ''}}).filter(Boolean))];
+const PAGE_CSP=CSP.replace("connect-src 'self'","connect-src 'self' "+LINK_ORIGINS.join(' '));
 export const STATS_MENUS=Object.freeze([
   ['korea','대한민국 통계','Korea'],['world','세계 통계','World'],['region','지역 통계','Regions'],['economy','경제·산업','Economy'],
   ['population','인구·사회','Population'],['health','보건·복지','Health'],['education','교육·문화','Education'],['environment','환경·기후','Environment'],
@@ -161,7 +167,7 @@ export async function sourceFetch(name,url,ttl,{parse,cacheId,fetchImpl,ctx,now,
     st.failures=0;st.lastSuccessAt=new Date(t).toISOString();cachePut(key,data,ctx,ttl);cachePut(lgKey,data,ctx,SOURCE_POLICY.lastGoodTtlSec);
     return {data,cache:'miss',stale:false};
   }catch(error){
-    const msg=String(error?.message||error).slice(0,80),own=msg.startsWith(name+'_error_');
+    const msg=String(error?.message||error).slice(0,80),own=msg.startsWith(name+'_error_')||(name==='molit'||name==='mois')&&msg.startsWith('datagokr_error_'); // 실거래가·주민등록은 공공데이터포털 게이트웨이 오류 형식을 쓴다
     if(!own){st.failures++;if(st.failures>=SOURCE_POLICY.breakerThreshold)st.openUntil=t+SOURCE_POLICY.breakerOpenMs}
     st.lastFailureAt=new Date(t).toISOString();st.lastError=msg;
     if(stale)return {data:stale,cache:'stale',stale:true,staleReason:'upstream_failed'};
@@ -212,6 +218,37 @@ export async function loadWeather(env,{station='mokpo',days=30,fetchImpl=globalT
     retrievedAt:new Date(now()).toISOString(),station:st.ko,stationEn:st.en,stationId:st.id,start,end,stale:r.stale,
     summary:{avgTa:avg(v('avgTa')),minTa:v('minTa').length?Math.min(...v('minTa')):null,maxTa:v('maxTa').length?Math.max(...v('maxTa')):null,sumRn:Math.round(v('sumRn').reduce((x,y)=>x+y,0)*10)/10,rainDays:daysOut.filter(d=>(d.sumRn||0)>=0.1).length},days:daysOut};
 }
+// ---------- 국토교통부 실거래가 · 행정안전부 주민등록 인구 (EKODI-STATS-003, 2026-12-31) ----------
+const kstYm=(ms,back)=>{const d=new Date(ms+9*3600e3);d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-back);return d.toISOString().slice(0,7).replace('-','')};
+export async function loadAptTrades(env,{months=6,fetchImpl=globalThis.fetch,ctx,now=()=>Date.now()}={}){
+  if(!datagokrConnected(env))throw Object.assign(new Error('datagokr_not_connected'),{status:503});
+  const key=env.DATA_GO_KR_SERVICE_KEY.trim(),opt={fetchImpl,ctx,now,text:true,cacheId:realdataCacheId,parse:parseAptTradeText};
+  const yms=Array.from({length:Math.max(1,Math.min(12,months))},(_,i)=>kstYm(now(),months-1-i));
+  const res=await Promise.allSettled(yms.map((ym,i)=>sourceFetch('molit',aptTradeUrl(key,{ym}),i===yms.length-1?6*3600:7*86400,opt)));
+  const ok=res.map((r,i)=>r.status==='fulfilled'?{ym:yms[i],rows:r.value.data,stale:r.value.stale}:null).filter(Boolean);
+  if(!ok.length){const e=res.find(r=>r.status==='rejected')?.reason;throw Object.assign(new Error(String(e?.message||'molit_failed').slice(0,60)),{status:e?.status||502})}
+  const sum=summarizeAptTrades(ok);
+  return {source:'molit-rtms',publisher:'국토교통부 아파트 매매 실거래가 자료 (공공데이터포털)',sourceUrl:'https://www.data.go.kr/data/15126469/openapi.do',
+    retrievedAt:new Date(now()).toISOString(),region:MUAN.ko,lawdCd:MUAN.lawd,from:ok[0].ym,to:ok[ok.length-1].ym,missingMonths:yms.filter(y=>!ok.some(o=>o.ym===y)),
+    stale:ok.some(o=>o.stale),note:'계약일 기준 신고 자료로, 최근 달은 신고기한(30일) 때문에 더 늘어날 수 있습니다. 해제된 거래는 뺐습니다.',...sum};
+}
+export async function loadResidentPopulation(env,{fetchImpl=globalThis.fetch,ctx,now=()=>Date.now()}={}){
+  if(!datagokrConnected(env))throw Object.assign(new Error('datagokr_not_connected'),{status:503});
+  const key=env.DATA_GO_KR_SERVICE_KEY.trim(),opt={fetchImpl,ctx,now,text:true,cacheId:realdataCacheId,parse:parseStdgPopText};
+  let last=null;
+  for(const back of [1,2,3]){ // 매월 말일 집계 → 지난달부터 거슬러 찾는다
+    const ym=kstYm(now(),back);
+    try{const r=await sourceFetch('mois',stdgPopUrl(key,{ym,lv:3}),12*3600,opt);const rows=r.data;
+      const focus=sumArea(rows,MUAN.focus);
+      if(!rows.length){last=new Error('no_rows_'+ym);continue}
+      const total=rows.every(x=>x.pop!=null)?rows.reduce((a,x)=>a+x.pop,0):null;
+      return {source:'mois-jumin',publisher:'행정안전부 법정동별 주민등록 인구 및 세대현황 (공공데이터포털)',sourceUrl:'https://www.data.go.kr/data/15108071/openapi.do',
+        retrievedAt:new Date(now()).toISOString(),ym,region:MUAN.ko,stale:r.stale,focus,
+        areas:rows.map(x=>({name:x.name,pop:x.pop,hh:x.hh,male:x.male,female:x.female})).sort((a,b)=>(b.pop||0)-(a.pop||0)).slice(0,20),total};
+    }catch(e){last=e;if(!/no_rows|datagokr_error_(03|NODATA)/i.test(String(e?.message)))break}
+  }
+  throw Object.assign(new Error(String(last?.message||'mois_failed').slice(0,60)),{status:last?.status||502});
+}
 // ---------- 오늘의 지표 brief (EKODI-STATS-001, 2026-12-25) ----------
 // 모든 에코디 사이트가 공통으로 쓰는 가벼운 요약. 각 항목은 이미 검증된 원출처 어댑터의 캐시를 재사용하고,
 // 실패한 항목은 빼고 보낸다(가상 수치 없음). 공개 통계라 자격증명 없이 어느 에코디 도메인에서도 읽을 수 있다.
@@ -242,13 +279,15 @@ const signed=v=>(v>0?'+':'')+Number(v).toLocaleString('ko-KR');
 export async function loadSiteTopic(env,site,{fetchImpl=globalThis.fetch,ctx,now=()=>Date.now()}={}){
   const topic=resolveSiteTopic(site),opt={fetchImpl,ctx,now},want=new Set(topic.items);
   const off=Promise.reject(new Error('off'));off.catch(()=>{});
-  const [sg,st,kp,ec,wx,tb]=await Promise.allSettled([
+  const [sg,st,kp,ec,wx,tb,apt,jm]=await Promise.allSettled([
     ['cheonggye_population','cheonggye_avg_age','cheonggye_households','cheonggye_companies','cheonggye_workers'].some(id=>want.has(id))&&sgisConnected(env)?loadSgisLocal(env,opt):off,
     (want.has('cheonggye_stores')||want.has('cheonggye_top_industry'))&&datagokrConnected(env)?loadLocalStores(env,opt):off,
     (want.has('muan_population')||want.has('region_yoy'))&&kosisConnected(env)?loadKosisPopulation(env,{...opt,regions:['전남광주통합특별시','무안군'],months:13}):off,
     (want.has('base_rate')||want.has('cpi')||want.has('usdkrw'))&&ecosConnected(env)?loadEcosIndicators(env,{...opt,months:13}):off,
     (want.has('mokpo_temp30')||want.has('mokpo_rain30'))&&datagokrConnected(env)?loadWeather(env,opt):off,
-    kosisConnected(env)?sourceFetch('kosis',kosisSearchUrl(env.KOSIS_API_KEY.trim(),topic.search,4,topic.org||''),24*3600,{...opt,cacheId:kosisSearchCacheId,parse:p=>parseKosisSearch(p,4)}):off]);
+    kosisConnected(env)?sourceFetch('kosis',kosisSearchUrl(env.KOSIS_API_KEY.trim(),topic.search,4,topic.org||''),24*3600,{...opt,cacheId:kosisSearchCacheId,parse:p=>parseKosisSearch(p,4)}):off,
+    (want.has('muan_apt_deals')||want.has('muan_apt_price'))&&datagokrConnected(env)?loadAptTrades(env,opt):off,
+    want.has('cheonggye_resident_pop')&&datagokrConnected(env)?loadResidentPopulation(env,opt):off]);
   const pool=new Map(),put=(id,x)=>pool.set(id,{id,...x});
   if(sg.status==='fulfilled'){const c=sg.value.rows.find(r=>r.name==='청계면'),y=sg.value.populationYear,by=sg.value.businessYear;
     if(c?.population!=null)put('cheonggye_population',{ko:'청계면 인구',en:'Cheonggye population',value:c.population,unit:'명',basis:y+'년 총조사',source:'SGIS'});
@@ -269,6 +308,12 @@ export async function loadSiteTopic(env,site,{fetchImpl=globalThis.fetch,ctx,now
   if(wx.status==='fulfilled'){const w=wx.value,end='~'+w.end.slice(4,6)+'.'+w.end.slice(6);
     if(w.summary.avgTa!=null)put('mokpo_temp30',{ko:'목포 30일 평균기온',en:'Mokpo 30-day temp',value:w.summary.avgTa,unit:'℃',basis:end,source:'기상청 ASOS'});
     if(w.summary.sumRn!=null)put('mokpo_rain30',{ko:'목포 30일 강수량 · '+w.summary.rainDays+'일',en:'Mokpo 30-day rain · '+w.summary.rainDays+' days',value:w.summary.sumRn,unit:'mm',basis:end,source:'기상청 ASOS'});}
+  if(apt.status==='fulfilled'&&apt.value.latest){const a=apt.value,l=a.latest,ym=l.ym.slice(0,4)+'.'+l.ym.slice(4);
+    put('muan_apt_deals',{ko:'무안군 아파트 매매',en:'Muan apartment sales',value:l.count,unit:'건',basis:ym+' 계약 · 신고 진행 중',source:'국토교통부 실거래가'});
+    if(a.medianPrice!=null)put('muan_apt_price',{ko:'무안군 아파트 중위 매매가',en:'Muan median apt price',value:a.medianPrice,unit:'만원',basis:a.from.slice(0,4)+'.'+a.from.slice(4)+'~'+ym+' · '+a.total+'건',source:'국토교통부 실거래가'});}
+  if(jm.status==='fulfilled'&&jm.value.focus?.pop!=null){const f=jm.value.focus,ym=jm.value.ym;
+    put('cheonggye_resident_pop',{ko:'청계면 주민등록 인구',en:'Cheonggye registered pop.',value:f.pop,unit:'명',basis:ym.slice(0,4)+'.'+ym.slice(4)+' 말'+(f.hh!=null?' · '+f.hh.toLocaleString('ko-KR')+'세대':''),source:'행정안전부 주민등록'});
+    pool.delete('cheonggye_population');} // 월별 주민등록 수치가 있으면 연 1회 총조사 수치는 겹쳐 보이지 않게 뺀다
   const items=topic.items.map(id=>pool.get(id)).filter(Boolean);
   const tables=tb.status==='fulfilled'?tb.value.data:[];
   return {service:'ekodi-stats',generatedAt:new Date(now()).toISOString(),site:topic.site,
@@ -364,6 +409,14 @@ export async function routeStats(request,env,ctx,{fetchImpl=globalThis.fetch}={}
     try{return json({ok:true,...await loadLocalStores(env,{fetchImpl,ctx,list:url.searchParams.get('list')==='1'})},200,{'cache-control':'public, max-age=3600'})}
     catch(error){return json({ok:false,error:String(error?.message||'stores_failed').slice(0,60),source:'datagokr'},error.status||502,{'retry-after':'60'})}
   }
+  if(path===PREFIX+'/api/molit/apt'){
+    try{return json({ok:true,...await loadAptTrades(env,{fetchImpl,ctx})},200,{'cache-control':'public, max-age=3600','access-control-allow-origin':'*'})}
+    catch(error){return json({ok:false,error:String(error?.message||'molit_failed').slice(0,60),source:'molit'},error.status||502,{'retry-after':'60'})}
+  }
+  if(path===PREFIX+'/api/mois/population'){
+    try{return json({ok:true,...await loadResidentPopulation(env,{fetchImpl,ctx})},200,{'cache-control':'public, max-age=3600','access-control-allow-origin':'*'})}
+    catch(error){return json({ok:false,error:String(error?.message||'mois_failed').slice(0,60),source:'mois'},error.status||502,{'retry-after':'60'})}
+  }
   if(path===PREFIX+'/api/weather/daily'){
     try{return json({ok:true,...await loadWeather(env,{fetchImpl,ctx})},200,{'cache-control':'public, max-age=1800'})}
     catch(error){return json({ok:false,error:String(error?.message||'weather_failed').slice(0,60),source:'datagokr'},error.status||502,{'retry-after':'60'})}
@@ -399,7 +452,7 @@ export async function routeStats(request,env,ctx,{fetchImpl=globalThis.fetch}={}
   }
   if(path===PREFIX+'/')return new Response(null,{status:308,headers:{location:new URL(PREFIX+url.search,url).toString(),'cache-control':'no-store','x-ekodi-route':STATS_ROUTE}});
   if(path!==PREFIX)return new Response(head?null:'Not Found',{status:404,headers:headers('text/plain; charset=utf-8',{'cache-control':'no-store'})});
-  return new Response(head?null:statsHtml(),{headers:headers('text/html; charset=utf-8',{'content-security-policy':CSP})});
+  return new Response(head?null:statsHtml(),{headers:headers('text/html; charset=utf-8',{'content-security-policy':PAGE_CSP})});
 }
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -547,13 +600,15 @@ function csv(){const rows=[['geography','geography_label','year','value','unit',
  const text='\\ufeff'+rows.map(r=>r.map(v=>{v=String(v);return /[",\\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\\r\\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));a.download='ekodi-stats-'+last.indicator+'.csv';document.body.appendChild(a);a.click();a.remove()}
 function fav(){const f=store.get('ekodiStatsFav',[]);const item={indicator:sel.indicator,countries:sel.countries,start:sel.start,end:sel.end};if(!f.some(x=>JSON.stringify(x)===JSON.stringify(item)))f.unshift(item);store.set('ekodiStatsFav',f.slice(0,20));$('stFav').textContent='✓'}
 function sourcesList(scope){return '<ul class="st-list">'+C.sources.filter(s=>!scope||s.scope===scope).map(s=>'<li><b>'+esc(s.name)+'</b> '+(s.mode==='live_adapter'?'<span class="st-badge st-live">'+(lang==='en'?'live':'실시간 연동')+'</span>':s.mode==='credential_required'?'<span class="st-badge st-key">'+(lang==='en'?'key required · not connected':'인증키 필요 · 미연동')+'</span>':'<span class="st-badge st-cat">'+(lang==='en'?'catalog only':'출처 안내 · 미연동')+'</span>')+' <span class="st-badge st-cat st-link" data-link-id="'+esc(s.id)+'">'+(lang==='en'?'checking link':'링크 확인 중')+'</span><br><a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.url)+'</a></li>').join('')+'</ul>'}
+async function deviceCheck(url){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),7000);await fetch(url,{mode:'no-cors',credentials:'omit',cache:'no-store',redirect:'follow',signal:c.signal});clearTimeout(t);return true}catch{return false}}
 async function loadLinks(){const marks=document.querySelectorAll('[data-link-id]');if(!marks.length)return;
  try{const r=await fetch('/stats/api/links',{headers:{accept:'application/json'}});const j=await r.json();if(!j.ok)throw new Error('links');const by=new Map(j.links.map(x=>[x.id,x]));
   const when=new Date(j.checkedAt).toLocaleString(lang==='en'?'en-US':'ko-KR');
   marks.forEach(m=>{const x=by.get(m.dataset.linkId);if(!x)return;const blocked=x.restricted||[401,403,405,429].includes(x.status);
    m.className='st-badge st-link '+(x.ok?'st-live':blocked?'st-key':'st-bad');
    m.textContent=x.ok?(lang==='en'?'link OK':'링크 정상'):blocked?(lang==='en'?'bot-restricted · check needed':'자동확인 제한 · 확인필요'):(lang==='en'?'link failed':'연결 실패');
-   m.title=(x.status?'HTTP '+x.status:(x.error||''))+' · '+when})}
+   m.title=(x.status?'HTTP '+x.status:(x.error||''))+' · '+when;
+   if(!x.ok&&blocked){const src=C.sources.find(s=>s.id===m.dataset.linkId);if(src)deviceCheck(src.url).then(ok=>{if(!ok)return;m.className='st-badge st-link st-live';m.textContent=lang==='en'?'link OK · checked on this device':'링크 정상 · 내 기기 확인';m.title=(lang==='en'?'The server abroad is blocked; your device reached it':'해외 서버 점검은 막혔지만 이 기기에서는 연결됨')+' · '+new Date().toLocaleString(lang==='en'?'en-US':'ko-KR')})}})}
  catch{marks.forEach(m=>{m.textContent=lang==='en'?'link check unavailable':'링크 확인 불가'})}}
 function L(ko,en){return lang==='en'?en:ko}
 function subTabs(key,all){const items=all.filter(x=>x[2]);if(items.length<2)return items.map(x=>x[2]).join('');const saved=store.get('ekodiStatsSub',{})[key];const cur=items.some(x=>x[0]===saved)?saved:items[0][0];
