@@ -1,6 +1,6 @@
 // EKODI-CONSTITUTION-AI-001: ekodi.kr/constitution — 쉬운 헌법, 에코디헌법AI 안내, 사이트별 적용 현황.
 // 공개·읽기 전용. 질문은 브라우저 안에서만 처리하고 보내거나 저장하지 않는다. 유료 AI를 부르지 않는다.
-import { ARTICLES, CHECKS, CONSTITUTION_SOURCE_URL, GUIDE_VERSION, PILLARS } from './constitution-ai-catalog.js';
+import { ARTICLES, CHECKS, CONSTITUTION_SOURCE_URL, GUIDE_VERSION, PILLARS, PREAMBLE } from './constitution-ai-catalog.js';
 const PREFIX='/constitution';
 export const CONSTITUTION_SNAPSHOT_KEY='constitution/site-application.json';
 const SCHEMA='ekodi-constitution-ai/1';
@@ -33,7 +33,7 @@ export function constitutionHtml(s=null,now=Date.now()){
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>에코디헌법 — 에코디가 지키는 약속</title><meta name="description" content="에코디의 모든 사이트가 함께 지키는 약속을 쉬운 말로 풀고, 사이트별로 지켜지는지 보여 드립니다."><link rel="canonical" href="https://ekodi.kr/constitution"><link rel="stylesheet" href="${PREFIX}/app.css"></head><body><main class="cs-wrap" id="constitutionPage">
 <header class="cs-hero"><h1>에코디가 지키는 약속</h1><p>에코디의 모든 사이트는 하나의 헌법을 따릅니다.</p></header>
 <nav class="cs-tabs" aria-label="에코디헌법 메뉴"><a href="#easy">쉬운 헌법</a><a href="#ask">헌법AI에게 묻기</a><a href="#sites">사이트별 적용</a><a href="#source">원문·개정</a></nav>
-<section id="easy" class="cs-panel"><h2>쉬운 헌법</h2>${drift}<div class="cs-pillars">${PILLARS.map(p=>`<div><b>${p.name}</b><span>${p.plain}</span><p>${p.means}</p></div>`).join('')}</div><div class="cs-articles">${articles}</div></section>
+<section id="easy" class="cs-panel"><h2>쉬운 헌법</h2>${drift}<details class="cs-preamble"><summary>헌법 전문 읽기</summary>${PREAMBLE.map(p=>`<p>${esc(p)}</p>`).join('')}</details><div class="cs-pillars">${PILLARS.map(p=>`<div><b>${p.name}</b><span>${p.plain}</span><p>${p.means}</p></div>`).join('')}</div><div class="cs-articles">${articles}</div></section>
 <section id="ask" class="cs-panel"><h2>에코디헌법AI에게 묻기</h2><p>궁금한 점을 적으면 관련된 조항을 찾아 쉬운 말로 알려 드립니다. 사이트 이름을 적으면 그 사이트의 점검 결과도 보여 드립니다.</p>
 <div class="cs-ask"><label for="q">질문</label><input id="q" type="text" maxlength="200" autocomplete="off" placeholder="내 연락처가 다른 사이트에 넘어가나요?"><button id="askBtn" type="button">묻기</button></div>
 <div class="cs-samples"><button type="button">구독을 끊으면 어떻게 되나요?</button><button type="button">AI가 마음대로 결정하나요?</button><button type="button">에코디교회는 잘 지키고 있나요?</button></div>
@@ -72,6 +72,7 @@ export const CONSTITUTION_CSS=`.cs-wrap{max-width:1040px;margin:0 auto;padding:1
 .cs-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}.cs-tabs a{display:flex;align-items:center;justify-content:center;min-height:44px;padding:4px 6px;text-align:center;border:1px solid #b9cbc6;border-radius:8px;color:#12403c;background:#fff;text-decoration:none;font-weight:600}.cs-tabs a.on{background:#12403c;color:#fff;border-color:#12403c}
 .cs-panel h2{margin:14px 0 8px;font-size:1.3rem}.cs-panel h3{margin:14px 0 4px;font-size:1.05rem}.cs-panel p{margin:4px 0}.cs-panel a{color:#0c5f56}
 .cs-pillars{display:grid;grid-template-columns:repeat(4,1fr);border-top:2px solid #12403c;border-bottom:1px solid #cfdcd8;margin-bottom:12px}.cs-pillars div{padding:10px 12px;border-left:1px solid #cfdcd8}.cs-pillars div:first-child{border-left:0}.cs-pillars b{display:block;font-size:1.1rem;color:#12403c}.cs-pillars span{font-weight:600;font-size:.92rem}.cs-pillars p{font-size:.9rem;color:#4a5b58}
+.cs-preamble{border:1px solid #cfdcd8;border-radius:8px;padding:0 14px;margin:0 0 10px}.cs-preamble summary{min-height:44px;display:flex;align-items:center;font-weight:600;color:#12403c;cursor:pointer}.cs-preamble p{margin:0 0 10px}
 .cs-articles{display:grid;grid-template-columns:repeat(2,1fr);gap:0 26px}.cs-article{padding:10px 0;border-bottom:1px solid #dbe5e2;scroll-margin-top:90px}.cs-article h3{margin:0 0 4px;display:flex;gap:8px}.cs-article h3 span{color:#a4532a;min-width:1.2em}.cs-ex{color:#4a5b58;font-size:.94rem}.cs-src,.cs-note{color:#5c6d69;font-size:.85rem}
 .cs-ask{display:grid;grid-template-columns:1fr auto;gap:6px;margin:10px 0}.cs-ask label{grid-column:1/-1;font-weight:600}.cs-ask input{min-width:0;min-height:46px;padding:0 12px;border:1px solid #8ea6a0;border-radius:8px;font:inherit}.cs-ask button,.cs-answer button,.cs-button{min-height:44px;padding:0 18px;border:0;border-radius:8px;background:#12403c;color:#fff!important;font:inherit;font-weight:600;cursor:pointer}.cs-button{display:inline-flex;align-items:center;text-decoration:none}
 .cs-samples{display:flex;flex-wrap:wrap;gap:6px}.cs-samples button{min-height:40px;padding:4px 12px;border:1px solid #b9cbc6;border-radius:8px;background:#fff;color:#12403c;font:inherit;font-size:.92rem;cursor:pointer}#answer{margin:10px 0}.cs-answer{background:#eef5f2;border-radius:10px;padding:12px 14px;margin:8px 0}.cs-answer h3{margin:0 0 4px}

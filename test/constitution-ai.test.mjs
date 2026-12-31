@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { ARTICLES, CHECKS, PILLARS, constitutionSites } from '../constitution-ai-catalog.js';
+import { ARTICLES, CHECKS, GUIDE_VERSION, PILLARS, PREAMBLE, constitutionSites } from '../constitution-ai-catalog.js';
 import { evaluateSite, legacyHosts, summarize } from '../constitution-ai-checks.mjs';
 import { buildSnapshot, buildTasks, inspectSite } from '../scripts/constitution-ai-inspection.mjs';
 import { CONSTITUTION_JS, constitutionHtml, isConstitutionPath, readConstitutionSnapshot, routeConstitution } from '../constitution-route.js';
@@ -20,6 +20,13 @@ test('풀이는 실제 원문 조항만 가리키고, 점검 항목과 조항이
   for(const [k,c] of Object.entries(CHECKS))assert.ok(ARTICLES.find(a=>a.id===c.article)?.checks.includes(k),k);
   for(const a of ARTICLES)assert.equal(a.guard==='auto',a.checks.length>0,a.id);
   assert.deepEqual(PILLARS.map(p=>p.name),['에클레시아','코이노니아','디아스포라','희년']);
+});
+test('전문은 원문과 글자까지 같고, 네 기둥을 모두 담는다',()=>{
+  const text=read('CONSTITUTION.md').split('## Preamble')[1].split('\n## ')[0];
+  assert.deepEqual(text.trim().split('\n\n').slice(1),[...PREAMBLE]);
+  for(const p of PILLARS)assert.ok(PREAMBLE.join('').includes(p.name),p.name);
+  const c=JSON.parse(read('governance/constitution/constitution.json'));assert.equal(c.version,GUIDE_VERSION);assert.equal(c.preamble.grantsAuthority,false);
+  assert.ok(constitutionHtml(null).includes(PREAMBLE[4]));
 });
 test('사이트 목록: 주소 중복 없음, 비공개로 돌린 매장 제외',()=>{
   const s=constitutionSites(),paths=s.map(x=>x.path);assert.equal(new Set(paths).size,paths.length);assert.equal(new Set(s.map(x=>x.id)).size,s.length);
