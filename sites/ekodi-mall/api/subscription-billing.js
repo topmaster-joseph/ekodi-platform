@@ -29,7 +29,7 @@ const fail = (code, message, status = 400) => Object.assign(new Error(message), 
 // ── 상품·가격 ─────────────────────────────────────────────
 export function subscriptionPlans() {
   return Object.fromEntries(Object.values(HOMEPAGE_PRICING.plans).map(p => [p.id, {
-    id: p.id, name: `에코디 홈페이지 구독 ${p.id} ${p.name}`, monthly: p.monthly, annual: p.monthly * 10,
+    id: p.id, name: `에코디 홈페이지 구독 ${String(p.name).startsWith(p.id) ? p.name : `${p.id} ${p.name}`}`, monthly: p.monthly, annual: p.monthly * 10,
   }]));
 }
 export function priceFor(planId, contract) {

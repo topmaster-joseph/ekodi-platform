@@ -47,6 +47,7 @@ test('only test secret keys work until live is explicitly approved; prices come 
   assert.equal(billingMode({ TOSS_BILLING_SECRET_KEY: 'live_sk_x1', SUBSCRIPTION_LIVE_ENABLED: 'true' }).mode, 'live');
   assert.deepEqual([priceFor('S1', 'monthly').amount, priceFor('s4', 'annual').amount], [9900, 499000]);
   assert.throws(() => priceFor('S9', 'monthly'), e => e.code === 'UNKNOWN_PLAN');
+  assert.doesNotMatch(priceFor('S1', 'monthly').plan.name, /S1 S1/);
 });
 
 test('vault round-trip and no plaintext billing key in the DB', async () => {
