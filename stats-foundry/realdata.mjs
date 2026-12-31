@@ -11,7 +11,9 @@
 
 export const APT_TRADE_URL='https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade';
 export const STDG_POP_URL='https://apis.data.go.kr/1741000/stdgPpltnHhStus/selectStdgPpltnHhStus';
-export const MUAN=Object.freeze({lawd:'46840',stdgCd:'4684000000',ko:'무안군',focus:'청계면'});
+// 2026-12-31: 전남광주통합특별시 출범(2026.07)으로 코드가 바뀌었다. KOSIS 운영 응답에서 무안군 = 12810(시도 12) 확인.
+// newLawd를 먼저, 옛 46840은 2026.06 이전 기간용으로 함께 조회한다.
+export const MUAN=Object.freeze({lawd:'46840',newLawd:'12810',stdgCd:'4684000000',ko:'무안군',focus:'청계면'});
 
 function checkKey(key){if(!key||typeof key!=='string'||key.length<20||key.length>200||/[\s<>"']/.test(key))throw new TypeError('datagokr_key_invalid');}
 const ym6=v=>{if(!/^\d{6}$/.test(String(v)))throw new TypeError('invalid_ym');return String(v)};

@@ -209,7 +209,7 @@ export async function loadLocalStores(env,{sigungu='무안군',highlight='청계
   }
   const sum=summarizeStores(all,{highlight});
   return {source:'datagokr-store',publisher:'소상공인시장진흥공단 상가(상권)정보 (공공데이터포털)',sourceUrl:'https://www.data.go.kr/data/15012005/openapi.do',
-    retrievedAt:new Date(now()).toISOString(),sigungu,highlight,complete:all.length>=total,reportedTotal:total,stale,...sum,...(list?{stores:listStores(all,{dong:highlight})}:{})};
+    retrievedAt:new Date(now()).toISOString(),sigungu,sigunguCd:code,highlight,complete:all.length>=total,reportedTotal:total,stale,...sum,...(list?{stores:listStores(all,{dong:highlight})}:{})};
 }
 const kstDate=(ms,days)=>{const d=new Date(ms+9*3600e3-days*86400e3);return d.toISOString().slice(0,10).replace(/-/g,'')};
 export async function loadWeather(env,{station='mokpo',days=30,fetchImpl=globalThis.fetch,ctx,now=()=>Date.now()}={}){
@@ -225,32 +225,52 @@ export async function loadWeather(env,{station='mokpo',days=30,fetchImpl=globalT
 }
 // ---------- 국토교통부 실거래가 · 행정안전부 주민등록 인구 (EKODI-STATS-003, 2026-12-31) ----------
 const kstYm=(ms,back)=>{const d=new Date(ms+9*3600e3);d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-back);return d.toISOString().slice(0,7).replace('-','')};
+// 2026-12-31 운영 확인: 전남광주통합특별시 출범(2026.07)으로 법정동코드가 새로 바뀌어 옛 무안군 코드(46840)는
+// 2026.07 이후 실거래 0건·주민등록 NODATA였다. 새 코드는 이름으로 찾고(상가정보 시군구 목록), 옛 코드는 이전 기간용으로 함께 쓴다.
+async function muanCodes(env,opt){
+  const out=[];
+  try{const key=env.DATA_GO_KR_SERVICE_KEY.trim();
+    const cty=(await sourceFetch('datagokr',storeBoundaryUrl(key,'cty'),7*86400,{...opt,text:true,cacheId:datagokrCacheId,parse:parseStoreText})).data.items;
+    for(const r of cty)if(String(r.signguNm||'').trim()===MUAN.ko&&DG_PROVINCES.includes(String(r.ctprvnNm||'').trim())&&/^\d{5}$/.test(String(r.signguCd||'')))out.push(String(r.signguCd));
+  }catch{}
+  for(const c of String(env.MUAN_LAWD_CODES||'').split(','))if(/^\d{5}$/.test(c.trim()))out.push(c.trim());
+  out.push(MUAN.newLawd,MUAN.lawd);
+  return [...new Set(out)];
+}
 export async function loadAptTrades(env,{months=6,fetchImpl=globalThis.fetch,ctx,now=()=>Date.now()}={}){
   if(!datagokrConnected(env))throw Object.assign(new Error('datagokr_not_connected'),{status:503});
   const key=env.DATA_GO_KR_SERVICE_KEY.trim(),opt={fetchImpl,ctx,now,text:true,cacheId:realdataCacheId,parse:parseAptTradeText};
   const yms=Array.from({length:Math.max(1,Math.min(12,months))},(_,i)=>kstYm(now(),months-1-i));
-  const res=await Promise.allSettled(yms.map((ym,i)=>sourceFetch('molit',aptTradeUrl(key,{ym}),i===yms.length-1?6*3600:7*86400,opt)));
+  const codes=await muanCodes(env,{fetchImpl,ctx,now});
+  const jobs=yms.flatMap((ym,i)=>codes.map(lawd=>({ym,lawd,ttl:i===yms.length-1?6*3600:7*86400})));
+  const settled=await Promise.allSettled(jobs.map(j=>sourceFetch('molit',aptTradeUrl(key,{lawd:j.lawd,ym:j.ym}),j.ttl,opt)));
+  const usedCodes=new Set();
+  const res=yms.map(ym=>{const mine=settled.map((r,k)=>({r,j:jobs[k]})).filter(x=>x.j.ym===ym);
+    const good=mine.filter(x=>x.r.status==='fulfilled');
+    if(!good.length)return mine[0]?.r||{status:'rejected',reason:new Error('molit_failed')};
+    for(const g of good)if(g.r.value.data.length)usedCodes.add(g.j.lawd);
+    return {status:'fulfilled',value:{data:good.flatMap(g=>g.r.value.data),stale:good.some(g=>g.r.value.stale)}}});
   const ok=res.map((r,i)=>r.status==='fulfilled'?{ym:yms[i],rows:r.value.data,stale:r.value.stale}:null).filter(Boolean);
   if(!ok.length){const e=res.find(r=>r.status==='rejected')?.reason;throw Object.assign(new Error(String(e?.message||'molit_failed').slice(0,60)),{status:e?.status||502})}
   const sum=summarizeAptTrades(ok);
   return {source:'molit-rtms',publisher:'국토교통부 아파트 매매 실거래가 자료 (공공데이터포털)',sourceUrl:'https://www.data.go.kr/data/15126469/openapi.do',
-    retrievedAt:new Date(now()).toISOString(),region:MUAN.ko,lawdCd:MUAN.lawd,from:ok[0].ym,to:ok[ok.length-1].ym,missingMonths:yms.filter(y=>!ok.some(o=>o.ym===y)),
+    retrievedAt:new Date(now()).toISOString(),region:MUAN.ko,lawdCd:[...usedCodes][0]||codes[0],lawdCodesTried:codes,from:ok[0].ym,to:ok[ok.length-1].ym,missingMonths:yms.filter(y=>!ok.some(o=>o.ym===y)),
     stale:ok.some(o=>o.stale),note:'계약일 기준 신고 자료로, 최근 달은 신고기한(30일) 때문에 더 늘어날 수 있습니다. 해제된 거래는 뺐습니다.',...sum};
 }
 export async function loadResidentPopulation(env,{fetchImpl=globalThis.fetch,ctx,now=()=>Date.now()}={}){
   if(!datagokrConnected(env))throw Object.assign(new Error('datagokr_not_connected'),{status:503});
   const key=env.DATA_GO_KR_SERVICE_KEY.trim(),opt={fetchImpl,ctx,now,text:true,cacheId:realdataCacheId,parse:parseStdgPopText};
-  let last=null;
-  for(const back of [1,2,3]){ // 매월 말일 집계 → 지난달부터 거슬러 찾는다
+  let last=null;const codes=await muanCodes(env,{fetchImpl,ctx,now});
+  for(const back of [1,2,3])for(const code of codes){ // 매월 말일 집계 → 지난달부터, 새 코드 먼저
     const ym=kstYm(now(),back);
-    try{const r=await sourceFetch('mois',stdgPopUrl(key,{ym,lv:3}),12*3600,opt);const rows=r.data;
+    try{const r=await sourceFetch('mois',stdgPopUrl(key,{stdgCd:code+'00000',ym,lv:3}),12*3600,opt);const rows=r.data;
       const focus=sumArea(rows,MUAN.focus);
       if(!rows.length){last=new Error('no_rows_'+ym);continue}
       const total=rows.every(x=>x.pop!=null)?rows.reduce((a,x)=>a+x.pop,0):null;
       return {source:'mois-jumin',publisher:'행정안전부 법정동별 주민등록 인구 및 세대현황 (공공데이터포털)',sourceUrl:'https://www.data.go.kr/data/15108071/openapi.do',
-        retrievedAt:new Date(now()).toISOString(),ym,region:MUAN.ko,stale:r.stale,focus,
+        retrievedAt:new Date(now()).toISOString(),ym,region:MUAN.ko,stdgCd:code+'00000',stale:r.stale,focus,
         areas:rows.map(x=>({name:x.name,pop:x.pop,hh:x.hh,male:x.male,female:x.female})).sort((a,b)=>(b.pop||0)-(a.pop||0)).slice(0,20),total};
-    }catch(e){last=e;if(!/no_rows|datagokr_error_(03|NODATA)/i.test(String(e?.message)))break}
+    }catch(e){last=e;if(!/no_rows|datagokr_error_(03|NODATA)/i.test(String(e?.message)))throw Object.assign(new Error(String(e?.message||'mois_failed').slice(0,60)),{status:e?.status||502})}
   }
   throw Object.assign(new Error(String(last?.message||'mois_failed').slice(0,60)),{status:last?.status||502});
 }
