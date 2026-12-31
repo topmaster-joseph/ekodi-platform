@@ -22,6 +22,9 @@ export function tenantLivePage(tenant){
   // LIVE-GUIDE-MISSION-001 (2026-12-24 소유자 지시): 에코디선교회 토요모임도 교회 주일모임처럼 라이브에 순서지·PPT·나눔원고를 붙이고,
   // 진행자가 넘기는 위치를 시청자가 따라가며, 방송 화면에 PPT·순서지를 겹쳐 내보낼 수 있다(같은 엔진, 자료만 사이트별).
   const guideShell=churchShell||missionShell;
+  // LIVE-PROGRAM-BIZ-001 (2026-12-31 소유자 지시): 에코디비즈도 교회처럼 방송 종류·화면 배치·내용·진행을 사업용으로 고른다.
+  const bizShell=tenant.id==='ekodi-biz';
+  const programShell=guideShell||bizShell;
   const guideOrg=churchShell?'에코디교회':'에코디선교회';
   const assetVersion='20261231-youtube';
   const shellHead=churchShell?'<link rel="stylesheet" href="/tenant-live-church.css">':missionShell?'<link rel="stylesheet" href="/ekodimission/assets/shell.css"><link rel="stylesheet" href="/tenant-live-church.css">':'';
@@ -77,7 +80,7 @@ export function tenantLivePage(tenant){
     <a href="${churchShell?'/ekodichurch/mypage/':'/ekodimission/my/?tab=site&admin=saturday'}">${churchShell?'교회 마이페이지 · 예배자료 검토·공개':'선교회 모임준비실 · 순서지 검토·공개'}</a>
   </details>`:'';
   const shellScript=churchShell?'<script src="/tenant-live-church.js" defer></script>':missionShell?'<script src="/ekodimission/assets/shell.js" defer></script>':'';
-  const body=`<!doctype html><html lang="ko-KR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="${robots}"><title>${title}</title><meta name="description" content="${name} 실시간 방송"><link rel="stylesheet" href="/tenant-live.css?v=${assetVersion}-stack1-chrome3"><link rel="stylesheet" href="/live-interpretation.css?v=20261231-youtube">${shellHead}</head>
+  const body=`<!doctype html><html lang="ko-KR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="${robots}"><title>${title}</title><meta name="description" content="${name} 실시간 방송"><link rel="stylesheet" href="/tenant-live.css?v=${assetVersion}-stack1-chrome3-biz1"><link rel="stylesheet" href="/live-interpretation.css?v=20261231-youtube">${shellHead}</head>
 <body data-tenant="${esc(tenant.apiTenant)}" data-room-mode="${esc(tenant.mode)}" data-live-path="${path}" data-channel-admin="${esc(realtimeChannelAdminPath(tenant))}" data-auth-site="${esc(tenant.authSite)}" data-name="${name}" data-default-title="${title}">
 ${header}
 <main class="live-shell">
@@ -88,7 +91,7 @@ ${header}
   <aside class="panel compact-panel">
     <div class="studio-title"><div><small>LIVE STUDIO</small><h2 id="roomTitle">${title}</h2></div><div class="studio-live-meta"><span id="connectionState">대기</span><span id="liveElapsed" class="live-elapsed">00:00</span></div></div>
     <div class="studio-status-strip" aria-label="장비 상태"><span id="cameraControlState">카메라 꺼짐</span><span id="micControlState">마이크 꺼짐</span><span id="screenControlState">화면공유 꺼짐</span></div>
-    ${guideShell?`<section id="programPicker" class="program-picker" aria-label="방송 종류와 화면 배치"><label>방송 종류<select id="programSelect"><option value="">일정 확인 중</option></select></label><label>화면 배치<select id="programLayoutSelect"><option value="text">말씀·순서 크게</option><option value="half">반반</option><option value="video">영상 크게</option></select></label></section>`:''}
+    ${programShell?`<section id="programPicker" class="program-picker" aria-label="방송 종류와 화면 배치"><label>방송 종류<select id="programSelect"><option value="">일정 확인 중</option></select></label><label>화면 배치<select id="programLayoutSelect"><option value="text">${bizShell?'내용 크게':'말씀·순서 크게'}</option><option value="half">반반</option><option value="video">영상 크게</option></select></label></section>`:''}
     <section id="connectionCheck" class="connection-check" aria-labelledby="connectionCheckTitle" hidden><div class="connection-check-head"><strong id="connectionCheckTitle">연결 설정</strong><span id="connectionCheckSummary">확인 중</span><button id="connectionCheckRefresh" type="button">다시 확인</button><button id="connectionCheckToggle" type="button" aria-expanded="false" aria-controls="connectionCheckBody">자세히</button></div><div id="connectionCheckBody" class="connection-check-body" hidden></div></section>
     <div id="roomLinks" class="hidden compact-links studio-share-links"><label>참여 링크<input id="shareLink" readonly></label><div><button id="openViewerButton" type="button">시청 화면</button><button id="copyLinkButton" type="button">링크 복사</button></div></div>
     <div class="controls compact-controls"><button id="cameraButton" type="button" aria-pressed="false">카메라</button><button id="micButton" type="button" aria-pressed="false">마이크</button><button id="screenButton" type="button" aria-pressed="false">화면공유</button><button id="openManagementCameraButton" type="button">QR카메라</button></div>
@@ -101,7 +104,8 @@ ${header}
       <button id="chatOverlaySource" class="source-card" type="button" draggable="true"><b>채팅</b><span>화면에 추가</span></button>${guideShell?`
       <button id="slidesOverlaySource" class="source-card" type="button" draggable="true"><b>PPT</b><span>화면에 추가</span></button>
       <button id="orderOverlaySource" class="source-card" type="button" draggable="true"><b>순서지</b><span>화면에 추가</span></button>
-      <button id="worshipLayoutSource" class="source-card source-card-wide" type="button" aria-pressed="true" title="왼쪽 3분의 2: 순서·말씀·악보 / 오른쪽 위: 방송 제목 / 오른쪽 아래: 인도자 카메라"><b>예배 배치</b><span>켜짐 · 끄기</span></button>`:''}
+      <button id="worshipLayoutSource" class="source-card source-card-wide" type="button" aria-pressed="true" title="왼쪽 3분의 2: 순서·말씀·악보 / 오른쪽 위: 방송 제목 / 오른쪽 아래: 인도자 카메라"><b>예배 배치</b><span>켜짐 · 끄기</span></button>`:bizShell?`
+      <button id="worshipLayoutSource" class="source-card source-card-wide" type="button" aria-pressed="true" title="왼쪽: 안내 내용 / 오른쪽 위: 방송 제목 / 오른쪽 아래: 발표자 카메라"><b>안내 배치</b><span>켜짐 · 끄기</span></button>`:''}
       <div class="camera-connect"><select id="extraCameraSelect" aria-label="이 기기 추가 카메라"><option value="">이 기기 카메라</option></select><button id="connectExtraCameraButton" type="button">연결</button></div>
       <div id="extraCameraSources" class="source-list"></div>
     </details>
@@ -120,7 +124,12 @@ ${header}
     <details class="delivery-settings compact-section"><summary>송출·저장</summary><div class="delivery-fixed"><span class="delivery-check" aria-hidden="true">✓</span><div><strong>EKODI · 자동 저장</strong></div><span class="delivery-default">기본</span></div><div class="external-head"><strong>외부 동시방송</strong><button id="refreshDestinationsButton" type="button">확인</button></div><div id="externalDestinations" class="destination-options"><small>로그인 후 확인</small></div><div class="live-simulcast" data-live-simulcast></div></details>
 
     ${churchHostGuide}
-    ${guideShell?`<details class="program-content compact-section"><summary>내용</summary>
+    ${bizShell?`<details class="program-progress compact-section" id="programProgress"><summary>진행</summary>
+      <div class="program-progress-move"><button type="button" id="programPrev">← 이전</button><strong id="programCount">1 / 1</strong><button type="button" id="programNext">다음 →</button></div>
+      <ol id="programPages" class="program-pages" aria-label="왼쪽 화면 순서"></ol>
+      <p class="program-help">누르면 왼쪽 화면이 바로 바뀝니다. 문구는 「내용」 탭에서 고칩니다.</p>
+    </details>`:''}
+    ${programShell?`<details class="program-content compact-section"><summary>내용</summary>
       <div id="programPublished" hidden><p id="programPublishedText"></p><div id="programPublishedLinks" class="program-links"></div></div>
       <div id="programEditor"><label>방송 제목<input id="programTitle" maxlength="80" autocomplete="off"></label>
       <label>왼쪽 화면 내용<textarea id="programText" rows="10" maxlength="6000" spellcheck="false"></textarea></label>
@@ -152,7 +161,7 @@ ${header}
 ${churchShell?"<footer class=\"church-live-site-footer site-footer church-footer\" data-ekodi-service-footer>\n  <div class=\"church-live-site-footer-inner church-footer-inner\">\n    <strong>EKODI CHURCH</strong>\n    <div class=\"church-live-site-footer-info\"><span>전남광주통합특별시 무안군 청계면 백련동1길 17-4, 1층</span><span>에코디교회 정찬균</span><span>고유번호 307-82-82097</span><a href=\"mailto:ekodichurch@gmail.com\">ekodichurch@gmail.com</a></div>\n    <nav aria-label=\"법적 고지\"><a href=\"/privacy\">개인정보처리방침</a><a href=\"/terms\">이용약관</a><a href=\"mailto:ekodibiz@gmail.com\">문의</a></nav>\n    <div class=\"church-live-site-footer-bottom\"><span>© 2026 EKODI CHURCH</span><a href=\"#top\">맨 위로 ↑</a></div>\n  </div>\n</footer>":missionShell?'':liveFooter(tenant)}
 
 <dialog id="managementCameraDialog" class="camera-pair-dialog"><form method="dialog"><button class="dialog-close" aria-label="닫기">×</button></form><p class="eyebrow">QR CAMERA</p><h2>관리카메라 추가</h2><canvas id="managementCameraQr" width="196" height="196" aria-label="관리카메라 연결 QR"></canvas><p class="pair-copy">QR을 찍고 승인합니다.</p><input id="managementCameraUrl" readonly aria-label="관리카메라 연결 주소"><div class="pair-actions"><button id="copyManagementCameraUrlButton" type="button">링크 복사</button><button id="newManagementCameraPairButton" type="button">새 QR</button></div><div id="managementCameraPairs" class="pair-list"></div></dialog>
-${shellScript}<script src="/tenant-live.js?v=${assetVersion}" defer></script><script src="/live-interpretation.js?v=20261231-youtube" defer></script></body></html>`;
+${shellScript}<script src="/tenant-live.js?v=${assetVersion}-biz1" defer></script><script src="/live-interpretation.js?v=20261231-youtube" defer></script></body></html>`;
   const headers={'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'};
   // Only the requested public viewer mode can opt into same-origin framing.
   // Studio and every other tenant remain DENY via the platform edge policy.
