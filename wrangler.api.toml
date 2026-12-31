@@ -133,6 +133,12 @@ binding = "LIVE_RELAY_CONTROL"
 service = "ekodi-live-relay"
 entrypoint = "LiveRelayControl"
 
+# YOUTUBE-LIVE-AUTO-001: 유튜브 라이브 자동 설정(RPC 전용, 토큰은 marketing-growth 금고에만 있다).
+[[services]]
+binding = "MARKETING_GROWTH"
+service = "ekodi-marketing-growth"
+entrypoint = "MarketingGrowthPublisher"
+
 [observability.logs]
 enabled = true
 invocation_logs = true

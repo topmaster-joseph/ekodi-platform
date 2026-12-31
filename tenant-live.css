@@ -280,3 +280,34 @@ body[data-tenant="ekodichurch"] .church-rehearsal-playback{
 .delivery-settings.compact-section .external-head[hidden],#externalDestinations[hidden]{display:none}
 /* 탭 7개가 한 줄에 나란히(선교회에서 「예배」 탭만 아래로 떨어지던 문제). */
 @media(min-width:901px){#studioView .studio-tabs{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}}
+
+/* LIVE-PROGRAM-001 (2026-12-31): 방송 종류·화면 배치·왼쪽 화면 내용·시험방송 */
+.program-picker{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px;margin:8px 0}
+#programStage[data-layout="video"]>#programBadge{top:14px;bottom:auto}
+.program-picker label,.program-content label{display:grid;gap:4px;font-size:12px;font-weight:700;color:#455a4f}
+.program-picker select,.program-content input,.program-content textarea{width:100%;min-width:0;box-sizing:border-box;min-height:40px;padding:8px 10px;border:1px solid #c7d6cc;border-radius:10px;background:#fff;color:#173730;font:inherit;font-size:14px;font-weight:500}
+.program-content textarea{line-height:1.6;resize:vertical}
+#programEditor{display:grid;gap:8px}#programEditor[hidden],#programPublished[hidden],.test-live-panel[hidden]{display:none}
+.program-help,#programStatus,#programPublished p{margin:0;font-size:12px;line-height:1.6;color:#455a4f}
+.program-actions,.program-links{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.program-actions button,.program-links a,.test-live-panel button{min-height:40px;padding:8px 14px;border:1px solid #c7d6cc;border-radius:999px;background:#fff;color:#173730;font:inherit;font-size:13px;font-weight:700;text-decoration:none;cursor:pointer}
+.program-actions button.primary{background:#1c3a2e;border-color:#1c3a2e;color:#fff}
+.test-live-panel{margin:8px 0;padding:10px 12px;border:1px solid #e7d6ae;border-radius:12px;background:#fffaf0;font-size:13px}
+.test-live-panel p{margin:4px 0 8px;font-size:12px;line-height:1.6}.test-live-panel button{margin:0 6px 6px 0}
+.slides-on .program-picker,.slides-on .studio-tab[data-tab="내용"]{display:none!important}
+.test-live-panel{scroll-margin-bottom:120px}
+@media(max-width:900px){#studioView#studioView .broadcast-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#studioView#studioView .broadcast-actions #endLiveButton:not(.hidden){grid-column:1/-1}}
+
+/* LIVE-PROGRAM-BIZ-001: 에코디비즈 방송 「진행」 탭 */
+.program-progress-move{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin:4px 0 8px}
+.program-progress-move button{min-height:44px;border:1px solid #1c3a2e;border-radius:12px;background:#1c3a2e;color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.program-progress-move button:disabled{border-color:#c7d6cc;background:#f1f5f2;color:#5d6f65;cursor:default}
+.program-progress-move strong{min-width:52px;text-align:center;font-size:14px}
+.program-pages{display:grid;gap:6px;margin:0 0 8px;padding:0;list-style:none}
+.program-pages button{display:grid;gap:2px;width:100%;min-height:44px;padding:8px 12px;border:1px solid #d5e0d8;border-radius:10px;background:#fff;color:#173730;font:inherit;text-align:left;cursor:pointer}
+.program-pages button strong{font-size:14px}
+.program-pages button small{overflow:hidden;color:#455a4f;font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+.program-pages button.active{border-color:#1c3a2e;background:#e8f1eb;box-shadow:inset 3px 0 0 #1c3a2e}
+.slides-on .studio-tab[data-tab="진행"]{display:none!important}
+/* 미리보기 칸이 16:9보다 낮을 때 방송 화면 아래가 잘리지 않고 통째로 보이게 한다. */
+body[data-tenant="ekodi-biz"] #programStage>#mainVideo{position:absolute;inset:0}

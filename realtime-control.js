@@ -466,7 +466,7 @@ async function publicRoutes(request,env,url){
     const tenant=config.apiTenant;
     const aliases=[config.apiTenant,config.id,...config.aliases];
     const placeholders=aliases.map(()=>'?').join(',');
-    let row=await env.DB.prepare(`SELECT * FROM realtime_rooms WHERE tenant_id IN (${placeholders}) AND status='live' ORDER BY updated_at DESC LIMIT 1`).bind(...aliases).first();
+    let row=await env.DB.prepare(`SELECT * FROM realtime_rooms WHERE tenant_id IN (${placeholders}) AND status='live' AND anonymous_viewers_enabled=1 ORDER BY updated_at DESC LIMIT 1`).bind(...aliases).first();
     if(row)row=await recoverStaleLiveRoom(env,row);
     const live=row?.status==='live';
     return json(request,env,{ok:true,tenant,canonicalTenant:config.id,live,room:live?safeRoom(row):null});

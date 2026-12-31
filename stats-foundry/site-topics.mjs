@@ -7,21 +7,21 @@
 
 export const SITE_TOPICS=Object.freeze({
   community:{ko:'지역 공동체',en:'Local community',lead:'교회·선교 공동체가 함께하는 청계면·무안군의 사람과 변화',leadEn:'People and change in Cheonggye and Muan',
-    items:['cheonggye_population','cheonggye_avg_age','cheonggye_households','muan_population','region_yoy'],search:'종교',org:'101'},
+    items:['cheonggye_resident_pop','cheonggye_population','cheonggye_avg_age','cheonggye_households','muan_population','region_yoy'],search:'종교',org:'101'},
   market:{ko:'상권·소상공인',en:'Local business',lead:'청계면 상권의 점포·업종·사업체와 금리',leadEn:'Shops, industries, businesses and rates in Cheonggye',
-    items:['cheonggye_stores','cheonggye_top_industry','cheonggye_companies','cheonggye_workers','base_rate'],search:'소상공인'},
+    items:['cheonggye_stores','cheonggye_top_industry','cheonggye_companies','cheonggye_workers','muan_apt_deals','muan_apt_price','base_rate'],search:'소상공인'},
   village:{ko:'마을·생활환경',en:'Village life',lead:'마을 인구와 고령화, 최근 날씨',leadEn:'Village population, ageing and recent weather',
-    items:['cheonggye_population','cheonggye_avg_age','muan_population','mokpo_temp30','mokpo_rain30'],search:'귀농'},
+    items:['cheonggye_resident_pop','cheonggye_avg_age','muan_population','muan_apt_deals','mokpo_temp30','mokpo_rain30'],search:'귀농'},
   finance:{ko:'가계·금융',en:'Household finance',lead:'보험·가계 결정에 영향을 주는 금리·물가·환율',leadEn:'Rates, prices and exchange that shape household decisions',
-    items:['base_rate','cpi','usdkrw','muan_population'],search:'가계금융복지'},
+    items:['base_rate','cpi','usdkrw','muan_apt_price','muan_population'],search:'가계금융복지'},
   education:{ko:'교육·인구',en:'Education & population',lead:'배움 공동체가 마주한 지역 인구와 연령',leadEn:'Local population and age for learning communities',
-    items:['cheonggye_population','cheonggye_avg_age','muan_population','region_yoy'],search:'평생교육'},
+    items:['cheonggye_resident_pop','cheonggye_avg_age','muan_population','region_yoy'],search:'평생교육'},
   family:{ko:'혼인·가족',en:'Marriage & family',lead:'지역의 가구·연령과 인구 흐름',leadEn:'Households, age and population trend',
-    items:['cheonggye_households','cheonggye_avg_age','muan_population','region_yoy'],search:'혼인'},
+    items:['cheonggye_resident_pop','cheonggye_households','cheonggye_avg_age','muan_population','region_yoy'],search:'혼인'},
   health:{ko:'지역 의료',en:'Regional healthcare',lead:'서남권 의료 수요를 이루는 인구·고령화',leadEn:'Population and ageing behind regional healthcare demand',
     items:['region_yoy','muan_population','cheonggye_avg_age','cheonggye_population'],search:'의료인력'},
   local:{ko:'우리 지역',en:'Our area',lead:'청계면·무안군 기본 현황',leadEn:'Basic facts for Cheonggye and Muan',
-    items:['cheonggye_population','cheonggye_stores','muan_population','base_rate'],search:'무안군'}
+    items:['cheonggye_resident_pop','cheonggye_stores','muan_apt_deals','muan_population','base_rate'],search:'무안군'}
 });
 
 // Site key = first path segment on ekodi.kr, or the first host label elsewhere (ekodibiz.kr → ekodibiz).

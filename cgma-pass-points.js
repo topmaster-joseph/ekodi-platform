@@ -17,6 +17,12 @@ export const STAMP_TITLE = '적립 전용';
 // 유효기간 적립일부터 1년, 한 번에 (주문액−할인액)의 50%까지. 같은 매장에서는 그 매장 적립분을 먼저 쓴다.
 export const POINT_LIFE_MS = 365 * 86400000;
 export const POINT_USE_CAP = 50; // %
+// 금액 단위(2026-12-31 회장 제안): 적립은 10원 단위(미만 버림), 적립금 사용은 100원 단위.
+export const EARN_UNIT = 10;
+export const USE_UNIT = 100;
+const unit = (v, u) => Math.floor(v / u) * u;
+// 일부 환불은 '거래번호#1', '거래번호#2'로 남긴다(기록은 고치지 않고 덧붙인다).
+const PIECES = "(order_id=? OR (order_id>=?||'#' AND order_id<?||'$'))";
 const WAITING = "('held','reported','problem')";
 export const pointTables = [
   "CREATE TABLE IF NOT EXISTS cp_point_program(id TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0, cgma_rate INTEGER NOT NULL DEFAULT 5, store_default INTEGER NOT NULL DEFAULT 5, actor TEXT NOT NULL DEFAULT '', changed INTEGER NOT NULL DEFAULT 0)",
@@ -53,18 +59,18 @@ const EARNED = "('earn','reverse','bonus','unbonus')"; // 적립(기본+추가)�
 export async function program(db) {
   return (await db.prepare('SELECT * FROM cp_point_rules WHERE id=?').bind(PROGRAM).all()).results?.[0] || { ...RULE_DEFAULTS };
 }
-/** 적립액(원 단위 내림): 가게 비율은 (전체 상한 − 상인회 비율)을 넘지 않는다. */
+/** 적립액(10원 단위 내림): 가게 비율은 (전체 상한 − 상인회 비율)을 넘지 않는다. */
 export function split(base, storeBp, cgmaBp, totalBp = RULE_DEFAULTS.total_bp) {
   const c = Math.min(cgmaBp, totalBp), st = Math.max(0, Math.min(storeBp, totalBp - c));
-  return { store_part: Math.floor((base * st) / 10000), cgma_part: Math.floor((base * c) / 10000) };
+  return { store_part: unit((base * st) / 10000, EARN_UNIT), cgma_part: unit((base * c) / 10000, EARN_UNIT) };
 }
 /** 한 손님 월 적립 상한: 남은 만큼만, 상인회·가게 비율대로 줄인다. */
 export function capParts(parts, remaining) {
   const total = parts.store_part + parts.cgma_part;
   if (remaining <= 0) return { store_part: 0, cgma_part: 0 };
   if (total <= remaining) return parts;
-  const cgma = Math.floor((remaining * parts.cgma_part) / total);
-  return { store_part: remaining - cgma, cgma_part: cgma };
+  const cgma = unit((remaining * parts.cgma_part) / total, EARN_UNIT);
+  return { store_part: unit(remaining, EARN_UNIT) - cgma, cgma_part: cgma };
 }
 
 /** 매장이 수납 확인으로 완료한 거래 1건에 적립. 프로그램이 꺼져 있으면 아무것도 하지 않는다. */
@@ -74,12 +80,12 @@ export async function earn(db, orderId, now) {
   const o = (await db.prepare(`SELECT r.id,r.buyer,r.gross,o.discount,o.store,${STORE_BP('o.store')} rate,
     COALESCE((SELECT bp FROM cp_point_store_extra WHERE store=o.store),0) extra,
     COALESCE((SELECT store_amt+cgma_amt FROM cp_point_holds WHERE order_id=r.id),0) used
-    FROM cp_orders r JOIN cp_offers o ON o.id=r.offer WHERE r.id=? AND r.state='done'`).bind(orderId).all()).results?.[0];
+    FROM cp_orders r JOIN cp_offers o ON o.id=r.offer JOIN cp_stores s ON s.id=o.store WHERE r.id=? AND r.state='done' AND s.state!='practice'`).bind(orderId).all()).results?.[0];
   if (!o) return null;
   // 적립금으로 낸 부분에는 다시 적립하지 않는다(실제로 낸 돈 기준).
   const base = Math.max(0, Number(o.gross) - Number(o.discount) - Number(o.used));
   // 가게 추가 적립(가게 단독 부담, 월 상한 밖).
-  const bonus = Math.floor((base * Math.min(Number(o.extra), EXTRA_MAX_BP)) / 10000);
+  const bonus = unit((base * Math.min(Number(o.extra), EXTRA_MAX_BP)) / 10000, EARN_UNIT);
   if (bonus > 0) await db.prepare('INSERT OR IGNORE INTO cp_points VALUES(?,?,?,?,?,?,?,?)').bind(o.id, 'bonus', o.buyer, o.store, base, bonus, 0, now).run();
   // 기본 적립: 가게가 참여했을 때만, 비율은 상인회가 정한 가게 기본 몫 + 상인회 몫(2026-12-30·31 회장 결정).
   if (!(Number(o.rate) > 0)) return bonus ? { store_part: 0, cgma_part: 0, bonus } : null;
@@ -91,12 +97,31 @@ export async function earn(db, orderId, now) {
     .bind(o.id, 'earn', o.buyer, o.store, base, parts.store_part, parts.cgma_part, now).run();
   return { ...parts, bonus };
 }
-/** 환불 기록된 거래의 적립을 같은 금액만큼 되돌린다(적립이 있었을 때만). */
+/** 한 거래에서 아직 남은 kind 합계를 back으로 모두 되돌린다(일부 환불로 이미 되돌린 만큼은 뺀다). */
+const undo = (db, id, kind, back, now) => db.prepare(`INSERT OR IGNORE INTO cp_points SELECT ?,?,uid,store,-SUM(base),-SUM(store_part),-SUM(cgma_part),? FROM cp_points
+  WHERE ${PIECES} AND kind IN (?,?) GROUP BY uid,store HAVING SUM(store_part+cgma_part)!=0`).bind(id, back, now, id, id, id, kind, back).run();
+/** 환불 기록된 거래의 적립을 남은 금액만큼 되돌린다(적립이 있었을 때만). */
 export async function reverse(db, orderId, now) {
-  await db.prepare(`INSERT OR IGNORE INTO cp_points SELECT order_id,'reverse',uid,store,-base,-store_part,-cgma_part,? FROM cp_points WHERE order_id=? AND kind='earn'`)
-    .bind(now, orderId).run();
-  await db.prepare(`INSERT OR IGNORE INTO cp_points SELECT order_id,'unbonus',uid,store,-base,-store_part,0,? FROM cp_points WHERE order_id=? AND kind='bonus'`)
-    .bind(now, orderId).run();
+  await undo(db, orderId, 'earn', 'reverse', now);
+  await undo(db, orderId, 'bonus', 'unbonus', now);
+}
+/** 일부 환불 n번째: 적립은 남은 결제액(cash) 비율로 줄이고, 쓴 적립금 중 back 만큼을 손님에게 돌려준다(상인회분 먼저). */
+export async function adjustPartial(db, orderId, n, cash, back, now) {
+  const rows = (await db.prepare(`SELECT * FROM cp_points WHERE ${PIECES}`).bind(orderId, orderId, orderId).all()).results || [];
+  const sum = (kinds, k) => rows.filter((r) => kinds.includes(r.kind)).reduce((a, r) => a + Number(r[k]), 0);
+  const add = (kind, r, base, st, cg) => db.prepare('INSERT OR IGNORE INTO cp_points VALUES(?,?,?,?,?,?,?,?)').bind(`${orderId}#${n}`, kind, r.uid, r.store, base, st, cg, now).run();
+  for (const [kind, undoKind] of [['earn', 'reverse'], ['bonus', 'unbonus']]) {
+    const first = rows.find((r) => r.kind === kind);
+    if (!first || !(first.base > 0)) continue;
+    const cut = (k) => Math.max(0, sum([kind, undoKind], k) - unit((Number(first[k]) * cash) / first.base, EARN_UNIT));
+    const st = cut('store_part'), cg = cut('cgma_part');
+    if (st + cg > 0) await add(undoKind, first, cash - sum([kind, undoKind], 'base'), -st, -cg);
+  }
+  const use = rows.find((r) => r.kind === 'use');
+  if (use && back > 0) {
+    const cg = Math.min(back, -sum(['use', 'unuse'], 'cgma_part')), st = Math.min(back - cg, -sum(['use', 'unuse'], 'store_part'));
+    if (st + cg > 0) await add('unuse', use, 0, st, cg);
+  }
 }
 
 /**
@@ -119,7 +144,7 @@ export function walletFrom(rows, now) {
       if (!v) continue;
       if (r.kind === 'earn' || r.kind === 'bonus' || r.kind === 'unuse') lots.push({ bucket, order: r.order_id, amount: v, expires: r.at + POINT_LIFE_MS });
       else if (r.kind === 'reverse' || r.kind === 'unbonus') {
-        const lot = lots.find((l) => l.bucket === bucket && l.order === r.order_id);
+        const lot = lots.find((l) => l.bucket === bucket && l.order === String(r.order_id).split('#')[0]);
         const back = Math.min(lot ? lot.amount : 0, -v);
         if (lot) lot.amount -= back;
         if (-v > back) take(bucket, -v - back, r.at); // 이미 쓴 적립을 되돌리면 남은 적립에서 뺀다
@@ -147,7 +172,7 @@ export async function wallet(all, uid, now) {
 /** 이 매장에서 이번 결제에 쓸 수 있는 최대 금액과 나눔(매장분 먼저). */
 export function plan(w, store, base, want, storeLeft = Infinity) {
   const cap = Math.floor((Math.max(0, base) * POINT_USE_CAP) / 100);
-  const max = Math.max(0, Math.min(cap, (w.stores[store] || 0) + w.cgma, storeLeft));
+  const max = unit(Math.max(0, Math.min(cap, (w.stores[store] || 0) + w.cgma, storeLeft)), USE_UNIT);
   const use = Math.min(want, max);
   const store_amt = Math.min(use, w.stores[store] || 0);
   return { cap, max, store_amt, cgma_amt: use - store_amt };
@@ -156,6 +181,7 @@ export function plan(w, store, base, want, storeLeft = Infinity) {
 export async function checkUse(all, check, { uid, offer, gross, want, now }) {
   const o = (await all('SELECT store,discount FROM cp_offers WHERE id=?', offer))[0];
   check(o, '쿠폰을 찾을 수 없습니다.');
+  check(want % USE_UNIT === 0, `적립금은 ${USE_UNIT}원 단위로 쓸 수 있습니다.`);
   const left = await storeLeft(all, o.store, now);
   const p = plan(await wallet(all, uid, now), o.store, Number(gross) - Number(o.discount), want, left);
   check(p.store_amt + p.cgma_amt === want, `이 매장에서 지금 쓸 수 있는 적립금은 ${p.max.toLocaleString('ko-KR')}원입니다. (결제액의 ${POINT_USE_CAP}%까지, 이 매장 이번 달 남은 사용 한도 ${Math.max(0, left).toLocaleString('ko-KR')}원)`);
@@ -189,9 +215,9 @@ export async function confirmUse(db, orderId, now) {
   await db.prepare(`INSERT OR IGNORE INTO cp_points SELECT h.order_id,'use',h.uid,h.store,0,-h.store_amt,-h.cgma_amt,?
     FROM cp_point_holds h JOIN cp_orders r ON r.id=h.order_id WHERE h.order_id=? AND r.state='done' AND h.store_amt+h.cgma_amt>0`).bind(now, orderId).run();
 }
-/** 환불 기록: 쓴 적립금을 손님에게 돌려준다(새 1년). */
+/** 환불 기록: 쓴 적립금 중 아직 돌려주지 않은 만큼을 손님에게 돌려준다(새 1년). */
 export async function undoUse(db, orderId, now) {
-  await db.prepare(`INSERT OR IGNORE INTO cp_points SELECT order_id,'unuse',uid,store,0,-store_part,-cgma_part,? FROM cp_points WHERE order_id=? AND kind='use'`).bind(now, orderId).run();
+  await undo(db, orderId, 'use', 'unuse', now);
 }
 
 export async function readPoints(all, { uid, member, manager }, now) {
@@ -212,7 +238,7 @@ export async function readPoints(all, { uid, member, manager }, now) {
         (SELECT COALESCE(-SUM(store_part+cgma_part),0) FROM cp_points WHERE store=s.id AND kind IN ('use','unuse') AND at>=${since}) month_used,
         (SELECT COALESCE(SUM(store_part),0) FROM cp_points WHERE store=s.id AND kind IN ${EARNED}) given,
         (SELECT COALESCE(-SUM(cgma_part),0) FROM cp_points WHERE store=s.id AND kind IN ('use','unuse')) cgma_used
-        FROM cp_stores s WHERE s.owner=?`, uid) : [],
+        FROM cp_stores s WHERE s.owner=? AND s.state!='practice'`, uid) : [],
     },
   };
   if (manager) {
@@ -241,14 +267,14 @@ export async function pointAction({ sql, one, check }, user, b, now) {
     check(user.member, '상인회 회원 권한이 필요합니다.', 403);
     const join = typeof b.join === 'boolean' ? b.join : Number(b.bp) > 0;
     check(typeof b.store === 'string' && /^[\w-]{8,64}$/.test(b.store));
-    await one(`INSERT INTO cp_point_store_bp(store,bp,actor,changed) SELECT id,?,?,? FROM cp_stores WHERE id=? AND owner=?
+    await one(`INSERT INTO cp_point_store_bp(store,bp,actor,changed) SELECT id,?,?,? FROM cp_stores WHERE id=? AND owner=? AND state!='practice'
       ON CONFLICT(store) DO UPDATE SET bp=excluded.bp,actor=excluded.actor,changed=excluded.changed`, join ? 1 : 0, user.uid, now, b.store, user.uid);
   } else {
     // 가게 추가 적립: 가게가 단독 부담하는 비율(0~10%, 0.5% 단위).
     check(user.member, '상인회 회원 권한이 필요합니다.', 403);
     check(bpOk(b.bp, EXTRA_MAX_BP), `추가 적립은 0.5% 단위로 ${EXTRA_MAX_BP / 100}%까지 정할 수 있습니다.`);
     check(typeof b.store === 'string' && /^[\w-]{8,64}$/.test(b.store));
-    await one(`INSERT INTO cp_point_store_extra(store,bp,actor,changed) SELECT id,?,?,? FROM cp_stores WHERE id=? AND owner=?
+    await one(`INSERT INTO cp_point_store_extra(store,bp,actor,changed) SELECT id,?,?,? FROM cp_stores WHERE id=? AND owner=? AND state!='practice'
       ON CONFLICT(store) DO UPDATE SET bp=excluded.bp,actor=excluded.actor,changed=excluded.changed`, b.bp, user.uid, now, b.store, user.uid);
   }
   return { ok: true };

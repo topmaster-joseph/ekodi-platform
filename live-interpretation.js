@@ -25,7 +25,7 @@ async function api(path,{method='GET',payload}={}){
   return data;
 }
 const q=`tenant=${encodeURIComponent(tenant)}`;
-const ERR={cloud_relay_not_ready:'중계장치가 잠시 응답하지 않습니다. 에코디 방송은 정상입니다.',relay_no_enabled_destination:'켜 둔 외부 채널이 없습니다.',authentication_required:'로그인 세션이 만료됐습니다. 다시 로그인해 주세요.',tenant_host_permission_required:'이 사이트의 방송 관리자 권한이 필요합니다.',stream_not_configured:'동시송출 엔진(Cloudflare Stream)이 아직 켜지지 않았습니다.',invalid_stream_key:'스트림 키를 다시 확인해 주세요.',ingest_host_not_allowed_for_platform:'선택한 플랫폼의 송출 주소가 아닙니다.',ingest_url_must_be_rtmp:'송출 주소는 rtmp:// 또는 rtmps:// 로 시작해야 합니다.',ingest_url_must_be_rtmps:'이 채널은 rtmps:// 주소만 사용할 수 있습니다.',target_language_required:'통역할 언어를 하나 이상 고르세요.',caption_session_ended:'통역 자막이 종료되었습니다.',speech_recognition_unavailable:'서버 음성 인식을 쓸 수 없습니다. 직접 입력하세요.',caption_audio_invalid:'음성 조각이 너무 깁니다. 잠시 뒤 다시 시도하세요.',stream_input_not_created:'먼저 송출 주소를 만드세요.',simulcast_destination_limit:'동시송출 채널은 최대 10개입니다.',relay_device_not_bound:'먼저 송출 PC를 지정하세요.',relay_binding_super_admin_required:'송출 PC 지정은 에코디 플랫폼 소유자 계정만 할 수 있습니다.',relay_device_not_found:'송출 PC를 찾을 수 없습니다.'};
+const ERR={destination_label_required:'채널 이름을 적어 주세요.',destination_label_duplicate:'같은 이름의 채널이 이미 있습니다.',cloud_relay_not_ready:'중계장치가 잠시 응답하지 않습니다. 에코디 방송은 정상입니다.',relay_no_enabled_destination:'켜 둔 외부 채널이 없습니다.',authentication_required:'로그인 세션이 만료됐습니다. 다시 로그인해 주세요.',tenant_host_permission_required:'이 사이트의 방송 관리자 권한이 필요합니다.',stream_not_configured:'동시송출 엔진(Cloudflare Stream)이 아직 켜지지 않았습니다.',invalid_stream_key:'스트림 키를 다시 확인해 주세요.',ingest_host_not_allowed_for_platform:'선택한 플랫폼의 송출 주소가 아닙니다.',ingest_url_must_be_rtmp:'송출 주소는 rtmp:// 또는 rtmps:// 로 시작해야 합니다.',ingest_url_must_be_rtmps:'이 채널은 rtmps:// 주소만 사용할 수 있습니다.',target_language_required:'통역할 언어를 하나 이상 고르세요.',caption_session_ended:'통역 자막이 종료되었습니다.',speech_recognition_unavailable:'서버 음성 인식을 쓸 수 없습니다. 직접 입력하세요.',caption_audio_invalid:'음성 조각이 너무 깁니다. 잠시 뒤 다시 시도하세요.',stream_input_not_created:'먼저 송출 주소를 만드세요.',simulcast_destination_limit:'동시송출 채널은 최대 10개입니다.',relay_device_not_bound:'먼저 송출 PC를 지정하세요.',relay_binding_super_admin_required:'송출 PC 지정은 에코디 플랫폼 소유자 계정만 할 수 있습니다.',relay_device_not_found:'송출 PC를 찾을 수 없습니다.'};
 const say=error=>ERR[error?.message]||ERR[error?.data?.error]||'처리하지 못했습니다. 잠시 뒤 다시 시도하세요.';
 
 /* ---------------- viewer captions ---------------- */
@@ -216,7 +216,7 @@ function setupSimulcast(){
   };
   const channelForm=(platforms,onAdded,enabled=true)=>{
     const wrap=el('div',{class:'live-simulcast-add live-simulcast-wizard'});
-    const title=el('strong',{class:'live-simulcast-add-title',text:'＋ 채널 연결하기 — 연결할 곳을 누르세요'});
+    const title=el('strong',{class:'live-simulcast-add-title',text:'＋ 채널 추가'});
     const picks=el('div',{class:'live-simulcast-picks'});
     const panel=el('div',{class:'live-simulcast-steps',hidden:true});
     wrap.append(title,picks,panel);
@@ -228,7 +228,7 @@ function setupSimulcast(){
       const paste=target=>el('button',{type:'button',text:'붙여넣기',onclick:async()=>{try{target.value=(await navigator.clipboard.readText()).trim();target.dispatchEvent(new Event('input'))}catch{target.focus();status.textContent='붙여넣기 권한이 없어요. 칸을 길게 눌러 붙여넣기 하세요.'}}});
       const save=el('button',{type:'submit',class:'primary',text:'저장',disabled:!enabled});
       const form=el('form',{class:'live-simulcast-key'},[
-        el('ol',{},g.steps.map(t=>el('li',{text:t}))),
+        el('details',{class:'live-simulcast-adv'},[el('summary',{text:'스트림 키 찾는 방법'}),el('ol',{},g.steps.map(t=>el('li',{text:t})))]),
         p.keyHelpUrl?el('a',{class:'live-simulcast-open',target:'_blank',rel:'noopener',href:p.keyHelpUrl,text:`${p.label} 라이브 관리 열기 ↗`}):el('span'),
         p.defaultUrl?el('details',{class:'live-simulcast-adv'},[el('summary',{text:'서버 주소(자동 입력됨)'}),url]):el('label',{class:'live-simulcast-field'},[el('span',{text:'스트림 URL'}),url,paste(url)]),
         el('label',{class:'live-simulcast-field'},[el('span',{text:'스트림 키'}),key,paste(key)]),
@@ -300,16 +300,52 @@ function setupSimulcast(){
   const STATE={live:'송출 중',connecting:'연결 중',retrying:'다시 연결 중',stalled:'신호 끊김',ended:'종료',idle:'대기'};
   const sender={stream:null,recorder:null,ws:null,on:false,tries:0,timer:0,outputs:[],message:''};
   const relayMime=()=>['video/webm;codecs=h264,opus','video/webm;codecs=avc1.42E01F,opus','video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/mp4;codecs=avc1.42E01F,opus'].find(t=>globalThis.MediaRecorder?.isTypeSupported?.(t))||'';
-  let cloud=null;
+  let cloud=null,liveTest=null;
+  const goesOut=d=>d.enabled&&(!liveTest||d.platform==='youtube');
   const errorHint=o=>/refused|timed? ?out|resolve/i.test(o.error||'')?'채널에 연결하지 못했습니다':'스트림 키가 맞는지, 채널에서 라이브를 쓸 수 있는지 확인하세요';
+  // YOUTUBE-LIVE-AUTO-001: 방송을 시작하면 유튜브 제목·공개 상태를 스스로 맞춘다.
+  let yt=null,ytLive=null;
+  const YT_WHY={youtube_live_not_enabled:'이 유튜브 채널은 아직 실시간 방송을 쓸 수 없습니다. 전화번호 인증 뒤 하루쯤 걸립니다.',youtube_live_permission:'유튜브 권한이 만료되었습니다. 「유튜브 자동 설정 켜기」를 다시 눌러 주세요.',youtube_live_quota:'유튜브의 오늘 방송 만들기 한도를 넘었습니다.',youtube_live_privacy:'유튜브가 공개 상태를 다르게 만들어 내보내지 않았습니다.'};
+  const youtubeRow={id:'youtube_auto',platform:'youtube',label:'YouTube(자동)',enabled:true};
+  const outRows=()=>{const rows=cloud?.destinations||[];return yt?.ready&&!rows.some(d=>d.platform==='youtube')?[...rows,youtubeRow]:rows};
+  async function loadYoutube(){try{yt=await api(`/cloud-relay/youtube?${q}`)}catch{yt=null}window.dispatchEvent(new CustomEvent('ekodi:live:youtube-auto',{detail:{ready:Boolean(yt?.ready)}}));return yt}
+  async function startYoutube(){
+    const own=(cloud?.destinations||[]).filter(d=>d.platform==='youtube'),off=own.length>0&&!own.some(d=>d.enabled);
+    // 방송 중 다른 채널을 켜고 꺼도 이미 나가는 유튜브 방송은 그대로 이어 간다.
+    if(ytLive?.active){if(off)stopYoutube();return true}
+    ytLive=null;if(off)return true;if(!yt)await loadYoutube();if(!yt?.ready)return true;
+    try{ytLive=await api('/cloud-relay/youtube/start',{method:'POST',payload:{tenant,title:document.getElementById('roomTitle')?.textContent.replace(/^\[시험\]\s*/,'')||'',...(liveTest?{test:true}:{})}})}catch{ytLive={active:false,reason:'youtube_live_failed'}}
+    // 자동 설정을 켠 채널의 시험방송은, 일부 공개로 만들지 못하면 유튜브로 내보내지 않는다.
+    if(ytLive.reason==='youtube_live_permission')renderCloud();
+    return ytLive.active||ytLive.reason==='youtube_off'||!liveTest;
+  }
+  function stopYoutube(){if(!ytLive?.active)return;const watchUrl=ytLive.watchUrl;ytLive=null;setTimeout(()=>void api('/cloud-relay/youtube/stop',{method:'POST',payload:{tenant,watchUrl}}).catch(()=>{}),2500)}
+  async function connectYoutube(note){
+    const tab=window.open('about:blank','ekodi-youtube-connect');
+    try{
+      const auth=(await window.EKODI_LIVE_AUTH?.())||token(),key=yt?.subjectKey||tenant;
+      const response=await fetch(`/marketing-connect-api/v1/connect/youtube/start?subject_type=tenant&subject_key=${encodeURIComponent(key)}`,{method:'POST',headers:{authorization:`Bearer ${auth}`,'content-type':'application/json'},body:JSON.stringify({live:true,returnUrl:`https://ekodi.kr${location.pathname}?ekodi_youtube=1`})});
+      const data=await response.json().catch(()=>({}));if(!response.ok||!/^https:\/\/accounts\.google\.com\//.test(data.authorizationUrl||''))throw new Error(data.error||'connect_failed');
+      if(tab)tab.location.replace(data.authorizationUrl);else location.assign(data.authorizationUrl);
+      note.textContent=`새 창에서 ${data.targetAccount?data.targetAccount+' ':''}구글 계정을 고른 뒤 ${yt?.expected?`「${yt.expected}」 채널을 고르고 `:''}모두 허용해 주세요.`;
+    }catch(error){tab?.close();note.textContent=/FORBIDDEN|READ_ONLY|AUTH/.test(error.message)?'채널을 연결할 권한이 없습니다. 최고관리자 계정으로 로그인해 주세요.':'구글 연결을 시작하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'}
+  }
+  if('BroadcastChannel' in window){const done=new BroadcastChannel('ekodi-live-youtube');done.onmessage=()=>void loadYoutube().then(()=>cloud&&renderCloud())}
+  function youtubeBox(){
+    if(!yt)return null;const note=el('small',{role:'status'});
+    if(yt.ready&&ytLive?.reason!=='youtube_live_permission')return el('div',{class:'live-youtube-auto live-youtube-auto--on'},[el('b',{text:`✓ 유튜브 자동 설정 · ${yt.channel}`}),...(ytLive?.watchUrl?[el('a',{href:ytLive.watchUrl,target:'_blank',rel:'noopener',text:'유튜브에서 보기'})]:[])]);
+    return el('div',{class:'live-youtube-auto'},[el('button',{type:'button',class:'primary',text:'유튜브 자동 설정 켜기',onclick:()=>void connectYoutube(note)}),el('small',{text:'구글에서 한 번만 허용하면 됩니다.'}),note]);
+  }
   function relayBanner(){
-    const on=(cloud?.destinations||[]).filter(d=>d.enabled);
-    if(!on.length)return ['off','○ 켜 둔 외부 채널이 없습니다. 아래에서 채널을 연결하세요.'];
-    if(!sender.on)return ['wait',`◐ 준비됨 — 「방송 시작」을 누르면 ${on.map(d=>d.label).join('·')}(으)로 함께 나갑니다.`];
+    const on=outRows().filter(goesOut);
+    if(liveTest&&!liveTest.youtube)return ['wait','◐ 시험방송 중 — 에코디 안에서만 확인하고 외부로 나가지 않습니다.'];
+    if(!on.length)return ['off','○ 켜 둔 외부 채널이 없습니다.'];
+    if(ytLive&&!ytLive.active&&liveStream&&ytLive.reason!=='youtube_off')return ['bad',`⚠ 유튜브 자동 설정 실패: ${YT_WHY[ytLive.reason]||'잠시 뒤 다시 시도해 주세요.'}${liveTest?' 안전을 위해 유튜브로 보내지 않습니다.':cloud?.destinations?.some(d=>d.platform==='youtube'&&d.enabled)?' 등록해 둔 스트림 키로 내보냅니다.':''}`];
+    if(!sender.on)return ['wait',`◐ 준비됨 · ${on.map(d=>d.label).join('·')}`];
     if(sender.message)return ['bad','⚠ '+sender.message];
     const live=sender.outputs.filter(o=>o.state==='live').length,bad=sender.outputs.find(o=>['retrying','stalled'].includes(o.state));
     if(bad){const d=on.find(x=>x.id===bad.id);return ['bad',`⚠ ${d?.label||'외부 채널'}: 다시 연결 중 — ${errorHint(bad)}`]}
-    return live&&live===sender.outputs.length?['ok',`● 지금 ${on.map(d=>d.label).join('·')}(으)로 함께 나가고 있습니다.`]:['wait','◐ 외부 채널에 연결하고 있습니다. 처음에는 30초쯤 걸립니다.'];
+    return live&&live===sender.outputs.length?['ok',`● ${liveTest?'시험방송: ':''}나가는 중 · ${on.map(d=>d.label).join('·')}`]:['wait','◐ 채널에 연결하는 중 (30초쯤)'];
   }
   function paintRelay(){
     const node=content.querySelector('.live-simulcast-banner');if(!node||!cloud)return;
@@ -326,7 +362,7 @@ function setupSimulcast(){
     clearTimeout(sender.timer);if(!sender.on)return;
     const retry=text=>{if(!sender.on)return;sender.message=text;paintRelay();clearTimeout(sender.timer);sender.timer=setTimeout(connectSender,Math.min(15000,1500*2**Math.min(sender.tries++,4)))};
     let ticket;
-    try{ticket=await api('/cloud-relay/ticket',{method:'POST',payload:{tenant}})}
+    try{ticket=await api('/cloud-relay/ticket',{method:'POST',payload:{tenant,...(liveTest?{test:true}:{})}})}
     catch(error){if(error.message==='relay_no_enabled_destination'){sender.on=false;paintRelay();return}retry('중계장치에 연결하지 못해 다시 시도합니다. 에코디 방송은 계속됩니다.');return}
     if(!sender.on)return;
     const ws=new WebSocket(ticket.ingestUrl);sender.ws=ws;
@@ -348,32 +384,48 @@ function setupSimulcast(){
   }
   async function startSender(stream){
     if(!stream||sender.on)return;
+    if(liveTest&&!liveTest.youtube){paintRelay();return}
     try{cloud=await api(`/cloud-relay?${q}`)}catch{return}
-    if(!cloud.destinations?.some(d=>d.enabled))return;
+    if(!relayMime()&&(yt?.ready||cloud.destinations?.some(goesOut))){sender.stream=stream;sender.on=true;sender.message='이 브라우저는 외부 동시송출을 지원하지 않습니다. PC의 Chrome 또는 Edge로 방송해 주세요.';paintRelay();return}
+    if(!(await startYoutube())){paintRelay();return}
+    if(liveStream!==stream){stopYoutube();return}
+    if(!cloud.destinations?.some(goesOut)&&!ytLive?.active){paintRelay();return}
     sender.stream=stream;sender.on=true;sender.tries=0;
-    if(!relayMime()){sender.message='이 브라우저는 외부 동시송출을 지원하지 않습니다. PC의 Chrome 또는 Edge로 방송해 주세요.';paintRelay();return}
     void connectSender();
   }
   // 방송 중에 채널을 켜고 끄면 곧바로 새 목록으로 다시 연결한다.
   async function relayChanged(){window.dispatchEvent(new CustomEvent('ekodi:live:relay-changed'));const stream=liveStream;if(stream){const had=sender.on;if(had){stopSender();await new Promise(r=>setTimeout(r,1000))}await startSender(stream)}await load()}
   let liveStream=null;
-  window.addEventListener('ekodi:live:room-live',event=>{liveStream=event.detail?.stream||null;void startSender(liveStream)});
-  window.addEventListener('ekodi:live:room-ended',()=>{liveStream=null;stopSender()});
+  window.addEventListener('ekodi:live:room-live',event=>{liveStream=event.detail?.stream||null;liveTest=event.detail?.test||null;void startSender(liveStream)});
+  window.addEventListener('ekodi:live:room-ended',()=>{liveStream=null;liveTest=null;stopSender();stopYoutube()});
+  // LIVE-DEST-EDIT-001: 목록에서 바로 이름·스트림 키를 고치거나 삭제한다.
+  function destinationRow(d,toggle){
+    const auto=d.platform==='youtube'&&yt?.ready,row=el('div',{class:'live-simulcast-row'}),path=`/cloud-relay/destinations/${encodeURIComponent(d.id)}`;
+    const view=()=>row.replaceChildren(el('label',{},[toggle,el('b',{text:d.label}),el('small',{text:auto?'자동':`키 ${d.keyHint}`}),el('small',{'data-relay-state':d.id})]),el('button',{type:'button',text:'수정',onclick:edit}));
+    const edit=()=>{
+      const name=el('input',{value:d.label,maxlength:'40','aria-label':'채널 이름',autocomplete:'off'}),key=el('input',{type:'password',placeholder:`새 스트림 키 (비우면 그대로 ${d.keyHint})`,'aria-label':'새 스트림 키',autocomplete:'off'});
+      const run=async(button,work,ok)=>{button.disabled=true;try{await work();await relayChanged();status.textContent=ok}catch(error){status.textContent=say(error);button.disabled=false}};
+      const form=el('form',{class:'live-simulcast-edit'},[name,key,el('div',{class:'live-simulcast-edit-actions'},[el('button',{type:'submit',class:'primary',text:'저장'}),el('button',{type:'button',text:'취소',onclick:view}),el('button',{type:'button',class:'danger',text:'삭제',onclick:e=>{if(confirm(`${d.label} 채널을 삭제할까요?`))void run(e.target,()=>api(`${path}?${q}`,{method:'DELETE'}),'삭제했습니다.')}})])]);
+      form.addEventListener('submit',e=>{e.preventDefault();if(!name.value.trim()){status.textContent='채널 이름을 적어 주세요.';name.focus();return}void run(form.querySelector('[type=submit]'),()=>api(path,{method:'POST',payload:{tenant,label:name.value.trim(),streamKey:key.value.trim()}}),'저장했습니다.')});
+      row.replaceChildren(form);name.focus();
+    };
+    view();return row;
+  }
   function renderCloud(){
     const [tone,text]=relayBanner();status.textContent='';
     const list=el('div',{class:'destination-options'});
     for(const d of cloud.destinations){
       const toggle=el('input',{type:'checkbox',checked:d.enabled,onchange:async e=>{e.target.disabled=true;try{await api(`/cloud-relay/destinations/${encodeURIComponent(d.id)}`,{method:'POST',payload:{tenant,enabled:e.target.checked}});await relayChanged()}catch(error){e.target.checked=!e.target.checked;e.target.disabled=false;status.textContent=say(error)}}});
-      list.append(el('div',{class:'live-simulcast-row'},[el('label',{},[toggle,el('b',{text:d.label}),el('small',{text:`키 ${d.keyHint}`}),el('small',{'data-relay-state':d.id})]),el('button',{type:'button',text:'삭제',onclick:async()=>{if(!confirm(`${d.label} 채널을 삭제할까요?`))return;try{await api(`/cloud-relay/destinations/${encodeURIComponent(d.id)}?${q}`,{method:'DELETE'});await relayChanged()}catch(error){status.textContent=say(error)}}})]));
+      list.append(destinationRow(d,toggle));
     }
     if(!cloud.destinations.length)list.append(el('small',{text:'아직 연결된 채널이 없습니다.'}));
     const add=channelForm(cloud.platforms||[],async payload=>{await api('/cloud-relay/destinations',{method:'POST',payload:{tenant,...payload}});await relayChanged()},true);
-    content.replaceChildren(banner(tone,text),el('p',{class:'live-addon-note',text:'스트림 키를 한 번 등록하면, 「방송 시작」을 누를 때 켜 둔 채널로 함께 나갑니다. PC의 Chrome 또는 Edge를 쓰세요.'}),list,add);
+    content.replaceChildren(...[youtubeBox()].filter(Boolean),banner(tone,text),list,add);
     paintRelay();
   }
   async function load(retried=false){
     status.textContent='확인 중';
-    try{cloud=await api(`/cloud-relay?${q}`);renderCloud();return}
+    try{[cloud]=await Promise.all([api(`/cloud-relay?${q}`),loadYoutube()]);renderCloud();return}
     catch(error){
       if(!retried&&error?.status===401){await new Promise(r=>setTimeout(r,1200));try{await window.EKODI_LIVE_AUTH?.()}catch{}return load(true)}
       if(error?.status===401||error?.status===403){fail(error);return}
@@ -409,6 +461,13 @@ function setupSimulcast(){
   if(!host.closest('details'))load();
 }
 
-function boot(){setupViewer();setupConsole();setupSimulcast();setupStreamViewer();pollCaptions();document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollCaptions()})}
+// 구글 동의를 마치고 돌아온 새 창: 방송 준비 화면에 알리고 스스로 닫는다.
+function finishYoutubeConnect(){
+  const p=new URLSearchParams(location.search);if(p.get('ekodi_youtube')!=='1'||!p.get('ekodi_connect'))return false;
+  const ok=p.get('ekodi_connect')==='success';try{const c=new BroadcastChannel('ekodi-live-youtube');c.postMessage({ok});setTimeout(()=>c.close(),500)}catch{}
+  document.body.replaceChildren(el('main',{class:'live-youtube-done'},[el('h1',{text:ok?'유튜브 연결을 마쳤습니다':'유튜브를 연결하지 못했습니다'}),el('p',{text:ok?'이 창을 닫고 방송 준비 화면으로 돌아가세요.':'구글 계정과 채널을 확인한 뒤 방송 준비 화면에서 다시 눌러 주세요.'}),...(ok?[]:[el('p',{text:'확인 코드: '+String(p.get('reason')||'').replace(/[^A-Za-z0-9_ .:-]/g,'').slice(0,80)})]),el('button',{type:'button',text:'창 닫기',onclick:()=>window.close()})]));
+  if(ok)setTimeout(()=>window.close(),2500);return true;
+}
+function boot(){if(finishYoutubeConnect())return;setupViewer();setupConsole();setupSimulcast();setupStreamViewer();pollCaptions();document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollCaptions()})}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 })();

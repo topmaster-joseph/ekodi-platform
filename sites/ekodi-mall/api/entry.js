@@ -5,6 +5,7 @@ import { maskPublicProductFields } from './supplier-mask.js';
 import { runSupplyCuration, runSupplyGate } from './worker.js';
 import { withMerchantKeys, keyDiagnostics } from '../../../ekodipay-core.js';
 import { digitalReadiness } from './digital-gateway.js';
+import { handleSubscriptionRequest, runSubscriptionBilling } from './subscription-billing.js';
 import { handleTransactionRehearsal, transactionRehearsalEnabled } from './transaction-rehearsal.js';
 import { handleSourcingRequest, sourcingSchemaReady } from './sourcing.js';
 import { handleSourcingPlanRequest } from './sourcing-plan.js';
@@ -206,6 +207,11 @@ export default {
       response.headers.set('allow','GET');
       return response;
     }
+    // MALL-SUBSCRIPTION-BILLING-SERVER-001: 홈페이지 구독 정기결제(테스트 키 전용으로 시작).
+    if (url.pathname.startsWith('/api/subscriptions') || url.pathname.startsWith('/subscriptions')) {
+      const sub = await handleSubscriptionRequest(request, rawEnv);
+      if (sub) return reply(sub.body, sub.status, origin, env);
+    }
     // MALL-DIGITAL-GOODS-001: 무형상품 결제 가능 여부(키·MID 값 비노출). rawEnv로 판단해 'mall' 키가 섞이지 않게 한다.
     if (url.pathname === '/api/public/digital-readiness') {
       if (request.method !== 'GET') { const r = reply({ error:'Method not allowed' },405,origin,env); r.headers.set('allow','GET'); return r; }
@@ -356,6 +362,9 @@ export default {
     // EKODI-OPERATOR-NOTIFY-001: 내부 자동운영 진행상황을 운영자에게 메시지로 전달(즉시·재알림·일일 요약).
     const operatorNotice = env?.DB ? deliverOperatorNotices(env).then(r => { if (r.sent || r.failed || r.waiting || r.daily) console.log('mall operator notice', JSON.stringify(r)); }).catch(e => console.error('mall operator notice failed', e?.message)) : Promise.resolve();
     if (ctx?.waitUntil) ctx.waitUntil(operatorNotice); else await operatorNotice;
+    // MALL-SUBSCRIPTION-BILLING-SERVER-001: 정기결제(만기 결제·3일 간격 3회 재시도·연납 10일 전 알림). 준비 전에는 아무것도 하지 않는다.
+    const subscriptionRun = runSubscriptionBilling(rawEnv).then(r => { if (r.charged || r.failed || r.notices) console.log('mall subscription billing', JSON.stringify(r)); }).catch(e => console.error('mall subscription billing failed', e?.message));
+    if (ctx?.waitUntil) ctx.waitUntil(subscriptionRun); else await subscriptionRun;
     if (!['1','true','yes','on'].includes(String(env.PAYMENTS_ENABLED || '').toLowerCase())) return;
     const run = reconcileMallPayments(env).then(summary => {
       if (summary.checked || summary.errors) console.log('mall payment reconciliation', JSON.stringify(summary));

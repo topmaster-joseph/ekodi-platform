@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const source = await readFile(new URL('../my/docs/hwpx.js', import.meta.url), 'utf8');
-const { patchTextTags } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+// Import the real module so its relative, locally hosted dependencies resolve correctly.
+const { patchTextTags } = await import('../my/docs/hwpx.js');
 
 test('HWPX source preservation refuses DTD and unavailable XML validation', () => {
   assert.throws(() => patchTextTags('<!DOCTYPE r><r/>', new Map()), /XML declarations/);

@@ -34,7 +34,7 @@ test('선교회 라이브 화면: 안내(순서지·PPT·나눔원고)·진행 �
     for (const id of ['churchLiveGuide', 'churchGuideOrderList', 'churchGuideSlidesTab', 'churchGuideScriptTab', 'churchGuideScriptBody', 'churchHostGuide', 'churchHostNext', 'slidesOverlaySource', 'orderOverlaySource']) assert.match(html, new RegExp(`id="${id}"`), id);
     assert.match(html, /토요모임 진행 안내/); assert.match(html, /선교회 모임준비실 · 순서지 검토·공개/);
     assert.match(html, /href="\/tenant-live-church\.css"/); assert.doesNotMatch(html, /교회 마이페이지 · 예배자료/);
-    assert.match(html, /tenant-live\.js\?v=20261230-simulcast/);
+    assert.match(html, /tenant-live\.js\?v=20261231-youtube/);
     assert.doesNotMatch(church, /churchGuideScriptTab/); assert.match(church, /id="slidesOverlaySource"/);
   });
 });
@@ -77,9 +77,9 @@ test('worship layout composes left two-thirds guide, right-top title and right-b
   const js = await readFile(new URL('../tenant-live.js', import.meta.url), 'utf8');
   const page = await readFile(new URL('../tenant-live-page.js', import.meta.url), 'utf8');
   assert.match(js, /function drawWorshipLayout\(ctx,w,h,camera\)/);
-  assert.match(js, /leftW=Math\.round\(w\*2\/3\)/);
-  assert.match(js, /drawCovered\(ctx,camera,rightX,cy,rightW,ch\)/);
-  assert.match(js, /if\(state\.worshipLayout&&!\(state\.screen&&screen\?\.videoWidth\)\)/);
+  assert.match(js, /share=mode==='half'\?1\/2:2\/3/);
+  assert.match(js, /drawCameraCard\(ctx,camera,rightX,cy,rightW,ch,unit\)/);
+  assert.match(js, /if\(state\.worshipLayout&&!\(state\.screen&&screen\?\.videoWidth\)&&/);
   assert.match(js, /image:typeof slide\?\.image==='string'\?slide\.image:''/);
   assert.match(js, /if\(\$\('worshipLayoutSource'\)\)\{state\.worshipLayout=true;/);
   assert.match(page, /id="worshipLayoutSource"[^>]*><b>예배 배치<\/b>/);

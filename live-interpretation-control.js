@@ -11,7 +11,9 @@ import { runWorkersAi } from './ekodi-workers-ai.js';
 // Stream keys never reach viewers. Destination keys are forwarded to Cloudflare
 // Stream once and never stored by EKODI; only a masked hint is kept.
 
-import { LIVE_RELAY_INGEST_PATH } from './live-relay-policy.js';
+import { livePrivacy } from './youtube-live-control.js';
+import { EXPECTED_YOUTUBE_CHANNELS } from './channel-expected-accounts.js';
+import { LIVE_RELAY_INGEST_PATH, cleanProgram, cleanDestinationEdit } from './live-relay-policy.js';
 import { SIMULCAST_RELAY_CAPABILITY, SIMULCAST_RELAY_COMMANDS, SIMULCAST_RELAY_FFMPEG, SIMULCAST_RELAY_INGEST, SIMULCAST_RELAY_MAX_DESTINATIONS, SIMULCAST_RELAY_POLICY_ID, sanitizeSimulcastRelayPayload, summarizeSimulcastRelayResult } from './simulcast-relay-policy.js';
 
 export const LIVE_TRANSLATION_MODEL = '@cf/meta/m2m100-1.2b';
@@ -435,11 +437,41 @@ export async function cloudRelayRoute({request,env,url,input,json,requireHost}){
       return done(result,201);
     }
     const match=path.match(/^\/api\/realtime\/cloud-relay\/destinations\/(cloud_[a-f0-9]{16,40})$/);
+    if(match&&method==='POST'&&input?.label!==undefined){const check=cleanDestinationEdit(input);if(!check.ok)return json(request,env,check,400);const result=await relay.updateDestination(tenant,match[1],check.edit);if(result.ok)await log('cloud-relay.destination.edit',{id:match[1],keyChanged:Boolean(check.edit.streamKey)});return done(result)}
     if(match&&method==='POST'){const enabled=input?.enabled!==false,result=await relay.toggleDestination(tenant,match[1],enabled);if(result.ok)await log('cloud-relay.destination.toggle',{id:match[1],enabled});return done(result)}
     if(match&&method==='DELETE'){const result=await relay.removeDestination(tenant,match[1]);if(result.ok)await log('cloud-relay.destination.delete',{id:match[1]});return done(result)}
+    // LIVE-PROGRAM-001: 방송 종류별 제목·왼쪽 화면 내용·배치(사이트 방송 관리자만 읽고 저장).
+    if(path==='/api/realtime/cloud-relay/programs'&&method==='GET')return json(request,env,{ok:true,programs:await relay.programs(tenant)});
+    if(path==='/api/realtime/cloud-relay/programs'&&method==='POST'){
+      const check=cleanProgram(input||{});if(!check.ok)return json(request,env,check,400);
+      const result=await relay.saveProgram(tenant,{activity:check.activity,...check.program});if(result.ok)await log('live-program.save',{activity:check.activity});
+      return done(result);
+    }
+    // YOUTUBE-LIVE-AUTO-001: 유튜브 라이브 자동 설정(제목·공개 상태·시작·종료). 스트림 키는 응답에 담지 않는다.
+    if(path.startsWith('/api/realtime/cloud-relay/youtube')){
+      const growth=env.MARKETING_GROWTH,subjectKeys=[...new Set([tenant,host.config.id,...(host.config.aliases||[])].filter(Boolean))];
+      if(!growth)return json(request,env,{ok:false,error:'youtube_live_unavailable'},503);
+      if(path.endsWith('/youtube')&&method==='GET')return json(request,env,{...(await growth.youtubeLiveStatus({subjectKeys})),subjectKey:host.config.id||tenant,expected:EXPECTED_YOUTUBE_CHANNELS[host.config.id]?.handle||'',privacy:{live:livePrivacy(false),test:livePrivacy(true)}});
+      const finish=async()=>{const old=await relay.youtubeLive(tenant);await relay.setYoutubeLive(tenant,null);if(old?.broadcastId){const r=await growth.youtubeLiveStop({subjectKeys,broadcastId:old.broadcastId}).catch(()=>({ok:false}));await log('youtube-live.stop',{broadcastId:old.broadcastId,ok:r.ok===true,state:r.state||r.error||''})}};
+      if(path.endsWith('/youtube/stop')&&method==='POST'){
+        // 늦게 도착한 종료 신호가 그사이 새로 시작한 방송을 끄지 않게, 같은 방송일 때만 끝낸다.
+        const now=await relay.youtubeLive(tenant);if(now&&now.watchUrl===input?.watchUrl)await finish();return json(request,env,{ok:true})}
+      if(path.endsWith('/youtube/start')&&method==='POST'){
+        const test=input?.test===true;
+        if(!(await relay.youtubeAllowed(tenant)))return json(request,env,{ok:true,active:false,reason:'youtube_off'});
+        await finish();
+        const live=await growth.youtubeLiveStart({subjectKeys,test,title:clean(input?.title,100),description:`${clean(input?.title,100)}\n\n${host.config.name} https://ekodi.kr${host.config.home||'/'}`});
+        if(!live.ok)return json(request,env,{ok:true,active:false,reason:live.error});
+        await relay.setYoutubeLive(tenant,{broadcastId:live.broadcastId,watchUrl:live.watchUrl,privacy:live.privacy,url:live.url,streamKey:live.streamKey});
+        await log('youtube-live.start',{broadcastId:live.broadcastId,privacy:live.privacy,test});
+        return json(request,env,{ok:true,active:true,watchUrl:live.watchUrl,privacy:live.privacy,channel:live.channel});
+      }
+    }
     if(path==='/api/realtime/cloud-relay/ticket'&&method==='POST'){
-      const result=await relay.issueTicket(tenant);if(!result.ok)return done(result);
-      await log('cloud-relay.start',{});
+      const test=input?.test===true,result=await relay.issueTicket(tenant,{test});if(!result.ok)return done(result);
+      // 중계장치가 시험 범위를 모르는 옛 판이면 페이스북까지 나갈 수 있으므로 입장권을 내주지 않는다.
+      if(test&&result.scope!=='test')return json(request,env,{ok:false,error:'cloud_relay_not_ready'},503);
+      await log('cloud-relay.start',{test});
       return json(request,env,{ok:true,ingestUrl:`wss://ekodi.kr${LIVE_RELAY_INGEST_PATH}?tenant=${encodeURIComponent(tenant)}&ticket=${result.ticket}`});
     }
     if(path==='/api/realtime/cloud-relay/stop'&&method==='POST'){await relay.stop(tenant);await log('cloud-relay.stop',{});return json(request,env,{ok:true})}

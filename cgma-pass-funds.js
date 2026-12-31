@@ -2,6 +2,9 @@
 // 돈을 맡거나 옮기지 않는다. 누가 얼마를 부담하는지와 실제 지급 사실만 기록하고, 지급은 부담 주체가 매장에 직접 한다.
 // 계좌번호와 손님 정보는 정산 자료에 담지 않는다.
 import { papers } from './cgma-pass-papers.js';
+import { lostSupport, openAsk } from './cgma-pass-refunds.js';
+import { hasProof } from './cgma-pass-proofs.js';
+export const MONEY_UNIT = 100; // 할인액·지원금은 100원 단위(2026-12-31)
 export const FUND_KINDS = Object.freeze({ cgma: '상인회', agency: '기관' });
 export const fundTables = [
   "CREATE TABLE IF NOT EXISTS cp_funds(id TEXT PRIMARY KEY, kind TEXT NOT NULL, payer TEXT NOT NULL, title TEXT NOT NULL, basis TEXT NOT NULL, minimum INTEGER NOT NULL, discount INTEGER NOT NULL, support INTEGER NOT NULL, per_person INTEGER NOT NULL, stock INTEGER NOT NULL, budget INTEGER NOT NULL, ends INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'active', actor TEXT NOT NULL, created INTEGER NOT NULL, changed INTEGER NOT NULL)",
@@ -24,7 +27,7 @@ export const fundTables = [
 ];
 export const FUND_JOIN = ' LEFT JOIN cp_fund_offers fo ON fo.offer=o.id LEFT JOIN cp_funds f ON f.id=fo.fund ';
 // 이미 쓰였거나 잡혀 있는 지원금. 취소된 거래는 예산으로 돌아간다.
-const USED = "(SELECT coalesce(sum(x.support),0) FROM cp_fund_offers x JOIN cp_orders y ON y.offer=x.offer WHERE x.fund=f.id AND y.state!='cancelled')";
+const USED = "(SELECT coalesce(sum(x.support),0) FROM cp_fund_offers x JOIN cp_orders y ON y.offer=x.offer WHERE x.fund=f.id AND y.state!='cancelled' AND NOT " + lostSupport('y.id') + ')';
 // 바인딩 1개: 현재 시각.
 export const FUND_OPEN = ` (fo.offer IS NULL OR (f.state='active' AND f.ends>? AND ${USED}+fo.support<=f.budget)) `;
 // 바인딩 1개: 구매자.
@@ -41,7 +44,10 @@ export async function readFunds(all, { uid, member, manager, email }, now) {
   const settlements = (where, ...a) =>
     all(
       `SELECT t.id,t.fund,t.store,t.state,t.until,t.memo,t.created,t.changed,s.name,s.owner=? mine,f.title,f.payer,f.kind,${AMOUNT} amount,
-      (SELECT count(*) FROM cp_settlement_items WHERE settlement=t.id) count
+      (SELECT count(*) FROM cp_settlement_items WHERE settlement=t.id) count,
+      (SELECT count(*) FROM cp_settlement_items i WHERE i.settlement=t.id AND i.kind='pay' AND ${openAsk('i.order_id')}) asks,
+      (SELECT count(*) FROM cp_settlement_items i WHERE i.settlement=t.id AND i.kind='pay') pays,
+      (SELECT count(*) FROM cp_settlement_items i WHERE i.settlement=t.id AND i.kind='pay' AND ${hasProof('i.order_id')}) proofs
       FROM cp_settlements t JOIN cp_stores s ON s.id=t.store JOIN cp_funds f ON f.id=t.fund
       WHERE t.state!='void' AND EXISTS(SELECT 1 FROM cp_settlement_items WHERE settlement=t.id) ${where} ORDER BY t.created DESC,s.name LIMIT 300`,
       uid,
@@ -57,8 +63,8 @@ export async function readFunds(all, { uid, member, manager, email }, now) {
       : [],
     owed: member
       ? await all(
-          `SELECT fo.store,f.payer,f.title,count(*) count,sum(fo.support) amount FROM cp_orders r JOIN cp_fund_offers fo ON fo.offer=r.offer JOIN cp_funds f ON f.id=fo.fund JOIN cp_stores s ON s.id=fo.store
-          WHERE s.owner=? AND r.state='done' AND NOT EXISTS(SELECT 1 FROM cp_settlement_items i WHERE i.order_id=r.id AND i.kind='pay') GROUP BY fo.store,f.id`,
+          `SELECT fo.store,f.payer,f.title,count(*) count,sum(fo.support) amount,sum(CASE WHEN ${hasProof('r.id')} THEN 0 ELSE 1 END) unproven FROM cp_orders r JOIN cp_fund_offers fo ON fo.offer=r.offer JOIN cp_funds f ON f.id=fo.fund JOIN cp_stores s ON s.id=fo.store
+          WHERE s.owner=? AND r.state='done' AND NOT ${lostSupport('r.id')} AND NOT EXISTS(SELECT 1 FROM cp_settlement_items i WHERE i.order_id=r.id AND i.kind='pay') GROUP BY fo.store,f.id`,
           uid,
         )
       : [],
@@ -68,7 +74,7 @@ export async function readFunds(all, { uid, member, manager, email }, now) {
       `SELECT f.id,f.kind,f.payer,f.title,f.basis,f.minimum,f.discount,f.support,f.per_person,f.stock,f.budget,f.ends,f.state,
       q.officer,q.audience,q.domains,q.days,q.pay_when,q.pay_proof,q.note,q.agreed,q.officer=? officer_me,${USED} used,(SELECT count(*) FROM cp_fund_offers WHERE fund=f.id) stores,
       (SELECT count(*) FROM cp_fund_codes WHERE fund=f.id) codes,(SELECT count(*) FROM cp_fund_codes WHERE fund=f.id AND uid IS NOT NULL) codes_used,
-      (SELECT coalesce(sum(x.support),0) FROM cp_fund_offers x JOIN cp_orders y ON y.offer=x.offer WHERE x.fund=f.id AND y.state='done' AND NOT EXISTS(SELECT 1 FROM cp_settlement_items i WHERE i.order_id=y.id AND i.kind='pay')) waiting,
+      (SELECT coalesce(sum(x.support),0) FROM cp_fund_offers x JOIN cp_orders y ON y.offer=x.offer WHERE x.fund=f.id AND y.state='done' AND NOT ${lostSupport('y.id')} AND NOT EXISTS(SELECT 1 FROM cp_settlement_items i WHERE i.order_id=y.id AND i.kind='pay')) waiting,
       (SELECT coalesce(sum(i.support),0) FROM cp_settlement_items i JOIN cp_settlements t ON t.id=i.settlement WHERE t.fund=f.id AND t.state IN ('paid','received')) paid
       FROM cp_funds f JOIN cp_fund_terms q ON q.fund=f.id WHERE f.state!='dropped' AND (?=1 OR q.officer=?) ORDER BY f.state='closed',f.created DESC LIMIT 100`,
       who,
@@ -96,6 +102,7 @@ export async function fundAction({ db, sql, all, one, check, word, num }, user, 
     check(Object.hasOwn(FUND_KINDS, b.kind), '부담 주체를 선택하세요.');
     check(num(b.discount) < num(b.minimum), '할인액은 최소 주문액보다 작아야 합니다.');
     check(num(b.support) <= b.discount, '지원금은 할인액보다 클 수 없습니다.');
+    check(b.discount % MONEY_UNIT === 0 && b.support % MONEY_UNIT === 0, `할인액과 지원금은 ${MONEY_UNIT}원 단위로 정해 주세요.`);
     check(num(b.budget, 1000000000) >= b.support, '예산은 쿠폰 한 장의 지원금보다 커야 합니다.');
     const officer = b.kind === 'agency' ? word(b.officer, 120).toLowerCase() : '';
     check(b.kind !== 'agency' || /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(officer), '기관 담당자의 이메일을 확인하세요.');
@@ -199,14 +206,16 @@ export async function fundAction({ db, sql, all, one, check, word, num }, user, 
     for (const { store } of stores) {
       const sid = crypto.randomUUID();
       const r = await db.batch([
-        sql("INSERT OR IGNORE INTO cp_settlement_items SELECT r.id,'pay',?,fo.support FROM cp_orders r JOIN cp_fund_offers fo ON fo.offer=r.offer WHERE fo.fund=? AND fo.store=? AND r.state='done' AND r.updated<=?", sid, fund, store, until),
-        sql("INSERT OR IGNORE INTO cp_settlement_items SELECT p.order_id,'back',?,-p.support FROM cp_settlement_items p JOIN cp_settlements t ON t.id=p.settlement JOIN cp_orders r ON r.id=p.order_id WHERE p.kind='pay' AND t.state IN ('paid','received') AND t.fund=? AND t.store=? AND r.state='cancelled'", sid, fund, store),
+        // 손님의 취소 요청을 매장이 아직 확인하지 않았거나 결제 증빙이 없는 거래는 다음 정산으로 미룬다(2026-12-31 회장 결정: 증빙 필수).
+        sql(`INSERT OR IGNORE INTO cp_settlement_items SELECT r.id,'pay',?,fo.support FROM cp_orders r JOIN cp_fund_offers fo ON fo.offer=r.offer WHERE fo.fund=? AND fo.store=? AND r.state='done' AND r.updated<=? AND NOT ${lostSupport('r.id')} AND NOT ${openAsk('r.id')} AND ${hasProof('r.id')}`, sid, fund, store, until),
+        sql(`INSERT OR IGNORE INTO cp_settlement_items SELECT p.order_id,'back',?,-p.support FROM cp_settlement_items p JOIN cp_settlements t ON t.id=p.settlement JOIN cp_orders r ON r.id=p.order_id WHERE p.kind='pay' AND t.state IN ('paid','received') AND t.fund=? AND t.store=? AND (r.state='cancelled' OR ${lostSupport('r.id')})`, sid, fund, store),
         sql("INSERT INTO cp_settlements(id,fund,store,until,actor,created,changed) SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM cp_settlement_items WHERE settlement=?)", sid, fund, store, until, uid, now, now, sid),
       ]);
       count += r[2].meta.changes >= 1 ? 1 : 0;
     }
-    check(count > 0, '새로 정산할 거래가 없습니다.', 409);
-    return { ok: true, count };
+    const [left] = await all(`SELECT count(*) n FROM cp_orders r JOIN cp_fund_offers fo ON fo.offer=r.offer WHERE fo.fund=? AND r.state='done' AND r.updated<=? AND NOT ${lostSupport('r.id')} AND NOT ${hasProof('r.id')} AND NOT EXISTS(SELECT 1 FROM cp_settlement_items i WHERE i.order_id=r.id AND i.kind='pay')`, fund, until);
+    check(count > 0, left.n ? `결제 증빙이 없는 거래 ${left.n}건만 남아 있어 정산할 수 없습니다. 매장에 증빙을 요청해 주세요.` : '새로 정산할 거래가 없습니다.', 409);
+    return { ok: true, count, unproven: left.n };
   } else if (['agree', 'dispute', 'received'].includes(action)) {
     check(member && b.confirm === true, '내용을 확인해 주세요.', 403);
     const [to, a, c] = { agree: ['confirmed', 'open', 'open'], dispute: ['dispute', 'open', 'confirmed'], received: ['received', 'paid', 'paid'] }[action];
@@ -218,6 +227,8 @@ export async function fundAction({ db, sql, all, one, check, word, num }, user, 
     const [t] = await all('SELECT fund FROM cp_settlements WHERE id=?', ref());
     check(t, '정산서를 찾을 수 없습니다.', 404);
     await mustRun(t.fund);
+    const [miss] = await all(`SELECT count(*) n FROM cp_settlement_items i WHERE i.settlement=? AND i.kind='pay' AND NOT ${hasProof('i.order_id')}`, ref());
+    check(!miss.n, `결제 증빙이 없는 거래가 ${miss.n}건 있습니다. 매장이 증빙을 남긴 뒤 지급해 주세요.`, 409);
     // 본인 매장의 지급 확인은 다른 담당자가 한다. 화면에 보인 금액과 지금 금액이 다르면 거절한다.
     await one(
       `UPDATE cp_settlements AS t SET state='paid',memo=?,actor=?,changed=? WHERE id=? AND state IN ('open','confirmed') AND ${AMOUNT}=? AND store IN (SELECT id FROM cp_stores WHERE owner!=?)`,
@@ -226,7 +237,7 @@ export async function fundAction({ db, sql, all, one, check, word, num }, user, 
   } else if (action === 'unpay') {
     mustManage();
     await one(
-      "UPDATE cp_settlements SET state='open',memo='',actor=?,changed=? WHERE id=? AND state='paid' AND store IN (SELECT id FROM cp_stores WHERE owner!=?) AND NOT EXISTS(SELECT 1 FROM cp_settlement_items p JOIN cp_orders r ON r.id=p.order_id WHERE p.settlement=cp_settlements.id AND p.kind='pay' AND r.state!='done')",
+      `UPDATE cp_settlements SET state='open',memo='',actor=?,changed=? WHERE id=? AND state='paid' AND store IN (SELECT id FROM cp_stores WHERE owner!=?) AND NOT EXISTS(SELECT 1 FROM cp_settlement_items p JOIN cp_orders r ON r.id=p.order_id WHERE p.settlement=cp_settlements.id AND p.kind='pay' AND (r.state!='done' OR ${lostSupport('r.id')}))`,
       uid, now, ref(), uid,
     );
   } else if (action === 'void') {
@@ -242,8 +253,9 @@ export async function fundAction({ db, sql, all, one, check, word, num }, user, 
     check(member || all_stores, '권한이 없습니다.', 403);
     return {
       rows: await all(
-        `SELECT t.id settlement,t.state,t.memo,s.name,f.payer,f.title,i.kind,i.support,substr(r.id,1,8) code,r.updated,r.gross,o.discount,r.method
-        FROM cp_settlement_items i JOIN cp_settlements t ON t.id=i.settlement JOIN cp_funds f ON f.id=t.fund JOIN cp_stores s ON s.id=t.store JOIN cp_orders r ON r.id=i.order_id JOIN cp_offers o ON o.id=r.offer
+        `SELECT t.id settlement,t.state,t.memo,s.name,f.payer,f.title,i.kind,i.support,substr(r.id,1,8) code,r.updated,r.gross-COALESCE((SELECT cancelled FROM cp_partials WHERE order_id=r.id),0) gross,o.discount,r.method,r.id order_id,(SELECT count(*) FROM ledger_evidence e WHERE e.scope='cgpass' AND e.entry_id=r.id AND e.deleted_at IS NULL) photos,
+        (SELECT approval FROM cp_order_proofs WHERE order_id=r.id) approval,n.proof_kind,n.paid_on,n.last4
+        FROM cp_settlement_items i JOIN cp_settlements t ON t.id=i.settlement JOIN cp_funds f ON f.id=t.fund JOIN cp_stores s ON s.id=t.store JOIN cp_orders r ON r.id=i.order_id JOIN cp_offers o ON o.id=r.offer LEFT JOIN cp_proof_notes n ON n.order_id=r.id
         WHERE (t.id=? OR t.fund=?) AND t.state!='void' AND (?=1 OR s.owner=?) ORDER BY s.name,r.updated LIMIT 5000`,
         b.id ? ref() : '', b.fund ? word(b.fund, 64) : '', all_stores ? 1 : 0, uid,
       ),
@@ -253,7 +265,7 @@ export async function fundAction({ db, sql, all, one, check, word, num }, user, 
 }
 // 환불: 아직 지급 전이면 정산서에서 빼고 매장이 다시 확인하게 한다. 이미 지급했으면 다음 정산서에서 차감된다.
 export function refundCleanup(sql, order, uid, now) {
-  const unpaid = `SELECT i.settlement FROM cp_settlement_items i JOIN cp_settlements t ON t.id=i.settlement JOIN cp_orders r ON r.id=i.order_id WHERE i.order_id=? AND i.kind='pay' AND r.state='cancelled' AND t.state IN ${UNPAID}`;
+  const unpaid = `SELECT i.settlement FROM cp_settlement_items i JOIN cp_settlements t ON t.id=i.settlement JOIN cp_orders r ON r.id=i.order_id WHERE i.order_id=? AND i.kind='pay' AND (r.state='cancelled' OR ${lostSupport('r.id')}) AND t.state IN ${UNPAID}`;
   return [
     sql(`UPDATE cp_settlements SET state='open',actor=?,changed=? WHERE id IN (${unpaid})`, uid, now, order),
     sql(`DELETE FROM cp_settlement_items WHERE order_id=? AND kind='pay' AND settlement IN (${unpaid})`, order, order),

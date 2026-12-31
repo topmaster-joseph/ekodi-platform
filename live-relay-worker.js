@@ -8,7 +8,7 @@
 // - 스트림 키는 사이트별 중계방 저장소에만 있고, 다시 읽어 주는 기능은 없다(가린 끝자리만).
 import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
 import { withEdgeTrafficShield } from './edge-traffic-shield.js';
-import { LIVE_RELAY_POLICY_ID, LIVE_RELAY_INGEST_PATH, LIVE_RELAY_HEALTH_PATH, LIVE_RELAY_MAX_DESTINATIONS, TICKET_TTL_MS, IDLE_STOP_MS, MAX_RUN_MS, destinationView, tenantKey, relayStatusView } from './live-relay-policy.js';
+import { LIVE_RELAY_POLICY_ID, LIVE_RELAY_INGEST_PATH, LIVE_RELAY_HEALTH_PATH, LIVE_RELAY_MAX_DESTINATIONS, TICKET_TTL_MS, IDLE_STOP_MS, MAX_RUN_MS, destinationView, tenantKey, relayStatusView, cleanProgram, relayTargets, youtubeAutoAllowed } from './live-relay-policy.js';
 
 const PORT = 8080;
 const reply = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
@@ -32,16 +32,36 @@ export class LiveRelay extends DurableObject {
     row.enabled = Boolean(enabled); await this.ctx.storage.put('destinations', rows);
     return { ok: true, destination: destinationView(row) };
   }
+  async updateDestination(id, edit) {
+    const rows = await this.list(), row = rows.find(r => r.id === id);
+    if (!row) return { ok: false, error: 'simulcast_destination_not_found' };
+    if (rows.some(r => r.id !== id && r.platform === row.platform && r.label === edit.label)) return { ok: false, error: 'destination_label_duplicate' };
+    Object.assign(row, { label: edit.label, ...(edit.streamKey ? { streamKey: edit.streamKey, keyHint: edit.keyHint } : {}) });
+    await this.ctx.storage.put('destinations', rows);
+    return { ok: true, destination: destinationView(row) };
+  }
   async removeDestination(id) {
     const rows = await this.list(), next = rows.filter(r => r.id !== id);
     if (next.length === rows.length) return { ok: false, error: 'simulcast_destination_not_found' };
     await this.ctx.storage.put('destinations', next); return { ok: true };
   }
-  async issueTicket() {
-    if (!(await this.list()).some(d => d.enabled)) return { ok: false, error: 'relay_no_enabled_destination' };
+  async programs() { return (await this.ctx.storage.get('programs')) || {}; }
+  async saveProgram(input) {
+    const next = cleanProgram(input); if (!next.ok) return next;
+    const program = { ...next.program, updatedAt: new Date().toISOString() }, programs = { ...(await this.programs()), [next.activity]: program };
+    await this.ctx.storage.put('programs', programs);
+    return { ok: true, activity: next.activity, program };
+  }
+  // 이번 방송에만 쓰는 유튜브 자동 방송 정보. 키는 여기(중계방 저장소)에만 있고 화면으로 돌려주지 않는다.
+  async youtubeAllowed() { return youtubeAutoAllowed(await this.list()); }
+  async setYoutubeLive(live) { if (live) await this.ctx.storage.put('youtubeLive', { ...live, at: Date.now() }); else await this.ctx.storage.delete('youtubeLive'); return { ok: true }; }
+  async youtubeLive() { const live = await this.ctx.storage.get('youtubeLive'); return live ? { broadcastId: live.broadcastId, watchUrl: live.watchUrl, privacy: live.privacy } : null; }
+  async issueTicket(options = {}) {
+    const scope = options?.test === true ? 'test' : 'live';
+    if (!relayTargets(await this.list(), scope, await this.ctx.storage.get('youtubeLive')).length) return { ok: false, error: 'relay_no_enabled_destination' };
     const ticket = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join('');
-    await this.ctx.storage.put('ticket', { ticket, expires: Date.now() + TICKET_TTL_MS });
-    return { ok: true, ticket };
+    await this.ctx.storage.put('ticket', { ticket, scope, expires: Date.now() + TICKET_TTL_MS });
+    return { ok: true, ticket, scope };
   }
   async status() {
     const destinations = await this.destinations();
@@ -93,7 +113,7 @@ export class LiveRelay extends DurableObject {
     await this.ctx.storage.delete('ticket');
     try {
       await this.boot();
-      const destinations = (await this.list()).filter(d => d.enabled).map(({ id, url, streamKey }) => ({ id, url, streamKey }));
+      const destinations = relayTargets(await this.list(), saved.scope, await this.ctx.storage.get('youtubeLive')).map(({ id, url, streamKey }) => ({ id, url, streamKey }));
       await this.call('/prepare', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ destinations }) });
       return await this.call('/ingest', { headers: { upgrade: 'websocket' } });
     } catch (error) { console.error('live relay start failed', String(error?.message || error).slice(0, 160)); return reply({ ok: false, error: 'relay_engine_unavailable' }, 503); }
@@ -106,10 +126,16 @@ export class LiveRelayControl extends WorkerEntrypoint {
   destinations(tenant) { return roomOf(this.env, tenant).destinations(); }
   addDestination(tenant, d) { return roomOf(this.env, tenant).addDestination(d); }
   toggleDestination(tenant, id, enabled) { return roomOf(this.env, tenant).toggleDestination(id, enabled); }
+  updateDestination(tenant, id, edit) { return roomOf(this.env, tenant).updateDestination(id, edit); }
   removeDestination(tenant, id) { return roomOf(this.env, tenant).removeDestination(id); }
   status(tenant) { return roomOf(this.env, tenant).status(); }
   stop(tenant) { return roomOf(this.env, tenant).stop(); }
-  issueTicket(tenant) { return roomOf(this.env, tenant).issueTicket(); }
+  issueTicket(tenant, options) { return roomOf(this.env, tenant).issueTicket(options); }
+  youtubeAllowed(tenant) { return roomOf(this.env, tenant).youtubeAllowed(); }
+  setYoutubeLive(tenant, live) { return roomOf(this.env, tenant).setYoutubeLive(live); }
+  youtubeLive(tenant) { return roomOf(this.env, tenant).youtubeLive(); }
+  programs(tenant) { return roomOf(this.env, tenant).programs(); }
+  saveProgram(tenant, input) { return roomOf(this.env, tenant).saveProgram(input); }
 }
 
 const entry = {

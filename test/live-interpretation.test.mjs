@@ -334,7 +334,7 @@ test('after 방송 시작 the studio shows the viewing link with copy and share 
   const studio=fs.readFileSync(new URL('../tenant-live.js',import.meta.url),'utf8');
   assert.match(page,/id="endLiveButton" disabled>방송 종료<\/button><\/div>\n    <div id="liveShare" class="live-share hidden"/);
   for(const id of ['liveShareUrl','liveShareCopy','liveShareSend','liveShareOpen'])assert.match(page,new RegExp(`id="${id}"`));
-  assert.match(studio,/state\.isLive=true;void keepAwake\(true\);showLiveShare\(true\);/);
+  assert.match(studio,/state\.isLive=true;void keepAwake\(true\);showLiveShare\(!state\.testMode\);/);
   assert.match(studio,/void keepAwake\(false\);showLiveShare\(false\);/);
   const mainEnd=studio.indexOf('\n})();');
   assert.ok(studio.indexOf('function showLiveShare')<mainEnd&&studio.indexOf('function keepAwake')<mainEnd,'share helper must live in the same closure as goLive/endLive (production ReferenceError 2026-11-28)');
@@ -354,5 +354,5 @@ test('live interpretation offers the expanded language set on both server and vi
   assert.ok(Object.keys(LIVE_LANGUAGES).length >= 27);
   assert.equal(LIVE_LANGUAGES.kac, undefined, '번역 모델이 지원하지 않는 언어는 넣지 않는다');
   assert.match(client, /el\('p',\{text:line,dir:'auto'\}\)/, '아랍어·우르두어 자막은 제 방향으로');
-  assert.match(readFileSync(new URL('../tenant-live-page.js', import.meta.url), 'utf8'), /\/live-interpretation\.js\?v=20261230-simulcast/);
+  assert.match(readFileSync(new URL('../tenant-live-page.js', import.meta.url), 'utf8'), /\/live-interpretation\.js\?v=20261231-youtube/);
 });

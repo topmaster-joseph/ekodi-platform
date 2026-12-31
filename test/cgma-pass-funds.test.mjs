@@ -21,6 +21,8 @@ function database() {
     },
   };
 }
+// 증빙 필수(2026-12-31): 정산 검사는 영수증 사진이 있는 거래로 한다.
+const prove = (db, id) => db.prepare("INSERT INTO ledger_evidence(id,scope,entry_id,r2_key,content_type,uploaded_by,uploaded_at) VALUES(?,'cgpass',?,'k','image/jpeg','t','t')").bind(crypto.randomUUID(), id).run();
 const owner = { uid: 'store-a', member: true }, owner2 = { uid: 'store-b', member: true };
 const boss = { uid: 'boss', member: true, manager: true }, boss2 = { uid: 'boss2', member: true, manager: true };
 const guest = (n) => ({ uid: 'guest-' + n });
@@ -46,6 +48,7 @@ async function fixture(over = {}) {
     const { id } = await send(u, 'reserve', { offer: o, gross: 20000, method: '카드' });
     await send(u, 'report', { id });
     await send(owner, 'complete', { id, confirm: true, net: 15000, approval: '1234' });
+    await prove(db, id);
     return id;
   };
   const bills = async (u = owner) => (await send(u, 'read')).settlements;
