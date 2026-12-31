@@ -20,6 +20,7 @@ train=supabase/migrations/20261230100000_mission_trip_fukuoka_train_saver.sql
 ferrysub=supabase/migrations/20261230110000_mission_trip_fukuoka_ferry_subsidy10.sql
 dates0117=supabase/migrations/20261230120000_mission_trip_fukuoka_dates_0117.sql
 saver=supabase/migrations/20270101030000_mission_trip_fukuoka_saver.sql
+seven=supabase/migrations/20270101050000_mission_trip_fukuoka_seven.sql
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 query() {
@@ -36,7 +37,7 @@ query() {
     return 1
   fi
 }
-{ echo 'begin;'; cat "$migration"; cat "$repair"; cat "$travel"; cat "$orgcodes"; cat "$applicants"; cat "$guest"; cat "$ferry"; cat "$dates"; cat "$hostonly"; cat "$newyear"; cat "$train"; cat "$ferrysub"; cat "$dates0117"; cat "$saver"; echo "notify pgrst, 'reload schema';"; echo 'commit;'; } > "$tmp/transaction.sql"
+{ echo 'begin;'; cat "$migration"; cat "$repair"; cat "$travel"; cat "$orgcodes"; cat "$applicants"; cat "$guest"; cat "$ferry"; cat "$dates"; cat "$hostonly"; cat "$newyear"; cat "$train"; cat "$ferrysub"; cat "$dates0117"; cat "$saver"; cat "$seven"; echo "notify pgrst, 'reload schema';"; echo 'commit;'; } > "$tmp/transaction.sql"
 query "$tmp/transaction.sql" false "$tmp/write.json"
 query scripts/sql/mission-trip-postflight.sql true "$tmp/post.json"
 jq -c '.[0].result' "$tmp/post.json"
