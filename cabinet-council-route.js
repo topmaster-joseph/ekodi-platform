@@ -264,7 +264,8 @@ async function refreshCabinetList({fetcher,prev}){
   const merged=new Map();
   // 지난 회차는 바뀌지 않으므로 전체 쪽은 정상본이 아예 없을 때만 읽는다. 평소에는 1쪽·새 회차·영상만.
   const full=!prev?.items?.length;
-  if(!full)for(const it of prev.items)merged.set(it.id,it);
+  // 상단 영역 항목(newsId 없음)은 매번 1쪽에서 다시 읽으므로 이전 정상본에서는 이어 받지 않는다(낡은 회차가 남지 않게).
+  if(!full)for(const it of prev.items)if(it.detail!==false)merged.set(it.id,it);
   let okPages=0;
   if(first.ok){
     if(first.items.length)okPages++;

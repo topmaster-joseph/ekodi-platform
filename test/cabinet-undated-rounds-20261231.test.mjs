@@ -37,3 +37,15 @@ test('「영상 제N회 … 결과 브리핑」 문구는 별도 회차로 만�
  const html='<div><a href="/briefing/policyBriefingView.do?newsId=156795300">영상 제55회 임시국무회의 결과 브리핑</a><span>2026.12.24</span></div><p>영상 제55회 임시국무회의 결과 브리핑 2026.12.24</p>';
  assert.ok(!parseCabinetList(html).some(x=>x.kind==='briefing'));
 });
+
+test('이전 정상본의 상단 영역 항목(newsId 없음)은 다음 갱신으로 이어지지 않는다',async()=>{
+ const {loadCabinetList}=await import('../cabinet-council-route.js');
+ const row='<a href="/briefing/stateCouncilView.do?newsId=148978505">제54회 국무회의 브리핑</a> 2026.12.22';
+ let page=row+'<a href="https://www.korea.kr/briefing/pageParam">제55회 임시국무회의 결과 브리핑</a> 2026.12.24';
+ const fetcher=async url=>/stateCouncilList/.test(url)?'<html>'+page+'</html>':/youtube/.test(url)?'<feed></feed>':'<html></html>';
+ const a=await loadCabinetList({fetcher,force:true});
+ assert.ok(a.items.some(x=>x.detail===false&&x.round===55));
+ page=row;
+ const b=await loadCabinetList({fetcher,force:true});
+ assert.ok(!b.items.some(x=>x.detail===false&&x.round===55),JSON.stringify(b.items));
+});
