@@ -115,6 +115,10 @@ export function centralSiteAdminRole(contexts,slug){
   }
   return '';
 }
+// COMMON-SITE-DOC-ACCESS-001 (owner approval 2026-12-31): 에코디 동행·투자는 고객 테넌트(D1) 없이 중앙 명단으로만
+// 관리자를 등록한다. 이 두 사이트의 전자문서·문서함에 한해 중앙 명단의 관리자 역할을 인정한다. 다른 사이트·다른 기능은 그대로 거절한다.
+export const CENTRAL_ONLY_DOCUMENT_SITES=Object.freeze(['singles','invest']);
+export const CENTRAL_ONLY_DOCUMENT_ITEMS=Object.freeze(['edocs','documents']);
 async function centralSiteContexts(request,fetcher=fetch){
   const auth=String(request.headers.get('authorization')||'');
   const token=auth.toLowerCase().startsWith('bearer ')?auth.slice(7).trim():'';
@@ -165,7 +169,7 @@ export async function resolveTenantAccessAuthority(request,env,options={}){
   return decision.allowed?authority:Object.freeze({ok:false,status:decision.status,code:decision.code});
 }
 
-async function resolveRoleAuthority(request,env,{tenantSlug='',fetchCentral=centralSiteContexts}={}){
+async function resolveRoleAuthority(request,env,{tenantSlug='',accessItem='',fetchCentral=centralSiteContexts}={}){
   const session=await adminSession(request,env);
   if(session?.role==='super_admin'){
     return Object.freeze({
@@ -191,6 +195,14 @@ async function resolveRoleAuthority(request,env,{tenantSlug='',fetchCentral=cent
   if(!slug)return Object.freeze({ok:false,status:403,code:'TENANT_CONTEXT_REQUIRED'});
 
   const tenant=await tenantRow(env,slug);
+  if(!tenant&&CENTRAL_ONLY_DOCUMENT_SITES.includes(slug)&&CENTRAL_ONLY_DOCUMENT_ITEMS.includes(accessItem)){
+    const centralRole=centralSiteAdminRole(await fetchCentral(request),slug);
+    if(!centralRole)return Object.freeze({ok:false,status:403,code:'TENANT_ACCESS_MANAGE_FORBIDDEN'});
+    return Object.freeze({
+      ok:true,scope:'tenant',email:normalize(principal.email),role:centralRole,
+      tenantSlug:slug,tenantId:null,canManageAllTenants:false,source:'central-site-access',
+    });
+  }
   if(!tenant||tenant.status!=='active')return Object.freeze({ok:false,status:404,code:'TENANT_NOT_FOUND'});
 
   const parentSlug=slug==='cheonggye-pass'?'cheonggye-local':'';
