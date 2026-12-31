@@ -22,6 +22,8 @@ const CANONICAL_REDIRECT_URI = 'https://ekodi.kr/storage/api/control/storage/goo
 const MARKETING_YOUTUBE_CALLBACK = 'https://ekodi.kr/marketing-connect-api/oauth/youtube/callback';
 const ALLOWED_GOOGLE_REDIRECT_URIS = new Set([REDIRECT_URI,CANONICAL_REDIRECT_URI]);
 const ALLOWED_MARKETING_GOOGLE_REDIRECT_URIS = new Set([MARKETING_YOUTUBE_CALLBACK]);
+// YOUTUBE-LIVE-AUTO-001: 라이브 관리 권한은 라이브 자동 설정을 켤 때만 요청한다(다른 연결은 그대로).
+const YOUTUBE_LIVE_SCOPE = 'https://www.googleapis.com/auth/youtube';
 const YOUTUBE_SCOPES = ['openid','email','https://www.googleapis.com/auth/youtube.upload','https://www.googleapis.com/auth/youtube.readonly'];
 const GOOGLE_USERINFO = 'https://openidconnect.googleapis.com/v1/userinfo';
 // admin.ekodi.kr only redirects to the apex admin home and drops the path, so
@@ -341,18 +343,18 @@ export async function refreshGoogleAccessToken(env,{refreshToken}={}) {
 async function createMarketingYouTubeTicket(env,{token,targetAccount='',authorizedEmail=''}={}) {
   if(!token?.access_token||!token?.refresh_token) throw Object.assign(new Error('YOUTUBE_REFRESH_TOKEN_MISSING'),{code:'YOUTUBE_REFRESH_TOKEN_MISSING'});
   const ticket=b64url(crypto.getRandomValues(new Uint8Array(32)));
-  const encrypted=await encryptCredential(env,{access_token:String(token.access_token),refresh_token:String(token.refresh_token),expires_in:Number(token.expires_in||0),authorized_email:String(authorizedEmail||'').trim().toLowerCase(),target_account:String(targetAccount||'').trim().toLowerCase()});
+  const encrypted=await encryptCredential(env,{access_token:String(token.access_token),refresh_token:String(token.refresh_token),expires_in:Number(token.expires_in||0),scope:String(token.scope||''),authorized_email:String(authorizedEmail||'').trim().toLowerCase(),target_account:String(targetAccount||'').trim().toLowerCase()});
   const now=new Date(), exp=new Date(now.getTime()+5*60*1000);
   await env.DB.prepare('DELETE FROM storage_google_oauth_tickets WHERE expires_at<=?').bind(now.toISOString()).run();
   await env.DB.prepare('INSERT INTO storage_google_oauth_tickets(ticket_hash,credential_ciphertext,credential_iv,expires_at,created_at) VALUES(?,?,?,?,?)').bind(await nonceHash(ticket),encrypted.ciphertext,encrypted.iv,exp.toISOString(),now.toISOString()).run();
   return ticket;
 }
-export async function startMarketingYouTubeOAuth(env,{state,accountHint}={}) {
+export async function startMarketingYouTubeOAuth(env,{state,accountHint,live}={}) {
   if(!ready(env)) throw Object.assign(new Error('GOOGLE_OAUTH_BROKER_NOT_CONFIGURED'),{code:'GOOGLE_OAUTH_BROKER_NOT_CONFIGURED'});
   await ensureSchema(env.DB); const marketingState=String(state||'').trim(); if(!marketingState) throw new Error('MARKETING_STATE_REQUIRED');
   const redirectUri=marketingYouTubeRedirectUri(env);
   const signed=await signState(env,{purpose:'marketing_youtube',marketingState,targetAccount:String(accountHint||'').trim().toLowerCase(),redirectUri,exp:Date.now()+10*60*1000});
-  const params=new URLSearchParams({client_id:googleClientId(env),redirect_uri:redirectUri,response_type:'code',access_type:'offline',prompt:'consent select_account',include_granted_scopes:'true',scope:YOUTUBE_SCOPES.join(' '),state:signed});
+  const params=new URLSearchParams({client_id:googleClientId(env),redirect_uri:redirectUri,response_type:'code',access_type:'offline',prompt:'consent select_account',include_granted_scopes:'true',scope:[...YOUTUBE_SCOPES,...(live===true?[YOUTUBE_LIVE_SCOPE]:[])].join(' '),state:signed});
   const hint=String(accountHint||'').trim(); if(hint) params.set('login_hint',hint);
   return {authorizationUrl:`${AUTH_URL}?${params}`,callbackUrl:redirectUri};
 }

@@ -648,6 +648,7 @@ addEventListener('ekodi:live:program',event=>{const d=event.detail||{};state.pro
 let testStopTimer=null;
 function armTestStop(){clearTimeout(testStopTimer);testStopTimer=setTimeout(()=>{if(state.testMode&&state.isLive)void endLive()},5*60*1000)}
 async function startTestBroadcast(youtube){if(state.isLive||state.hosting)return;if(state.room)return note('이미 방송방이 준비되어 있습니다. 화면을 새로고침한 뒤 시험방송을 눌러 주세요.');$('testLivePanel').hidden=true;state.testMode={youtube};await startBroadcast();if(!state.isLive){/* 시작에 실패한 비공개 시험방을 다음 실제 방송이 이어 쓰지 않게 정리한다. */const room=state.room;if(room)await api(`/rooms/${encodeURIComponent(room.id)}/status`,{method:'POST',body:JSON.stringify({status:'ended'})}).catch(()=>{});try{state.pc?.close()}catch{}Object.assign(state,{room:null,session:null,pc:null,hosting:false,testMode:null});$('goLiveButton').disabled=!state.studioPrepared}}
+addEventListener('ekodi:live:youtube-auto',event=>{const help=$('testLiveYoutubeHelp');if(help)help.hidden=Boolean(event.detail?.ready);if($('testLiveYoutube'))$('testLiveYoutube').textContent=event.detail?.ready?'유튜브까지 시험 (일부 공개)':'유튜브까지 시험'});
 $('testLiveButton')?.addEventListener('click',()=>{const box=$('testLivePanel');box.hidden=!box.hidden;if(!box.hidden)box.scrollIntoView({block:'end'})});
 $('testLiveYoutube')?.addEventListener('click',()=>void startTestBroadcast(true));
 $('testLiveInternal')?.addEventListener('click',()=>void startTestBroadcast(false));

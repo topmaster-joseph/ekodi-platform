@@ -67,3 +67,14 @@
 .live-simulcast-banner--wait{background:#fff6dc;color:#7a5600}
 .live-simulcast-banner--off{background:#eef1ef;color:#3d4d44}
 .live-simulcast-banner--bad{background:#fde8e6;color:#a1271a}
+
+/* YOUTUBE-LIVE-AUTO-001 */
+.live-youtube-auto{display:grid;justify-items:start;gap:6px;padding:12px;border:1px solid #cfdcd2;border-radius:12px;background:#fff;font-size:13px;color:#173b2d}
+.live-youtube-auto--on{background:#eef6f0;border-color:#b9d3c2}.live-youtube-auto small{font-size:12px;line-height:1.6;color:#455a4f}.live-youtube-auto small:empty{display:none}
+.live-youtube-auto button{min-height:42px;padding:9px 16px;border:0;border-radius:999px;background:#1c3a2e;color:#fff;font:inherit;font-weight:700;cursor:pointer}.live-youtube-auto a{color:#1c5a3f;font-weight:700}
+.live-youtube-done{max-width:460px;margin:12vh auto;padding:24px;text-align:center;line-height:1.7}.live-youtube-done h1{font-size:22px}.live-youtube-done button{min-height:44px;padding:10px 22px;border:0;border-radius:999px;background:#1c3a2e;color:#fff;font:inherit;font-weight:700}
+
+/* LIVE-DEST-EDIT-001 */
+.live-simulcast-edit{display:grid;gap:8px;width:100%}.live-simulcast-edit input{width:100%;box-sizing:border-box;min-height:42px;padding:8px 10px;border:1px solid #c7d6cc;border-radius:10px;background:#fff;font:inherit;font-size:14px}
+.live-simulcast-edit-actions{display:flex;gap:6px}.live-simulcast-edit-actions button{min-height:40px;padding:8px 14px}.live-simulcast-edit-actions .primary{background:#1c3a2e;color:#fff}.live-simulcast-edit .live-simulcast-edit-actions button.danger{margin-left:auto;background:#fff;border:1px solid #e0b4b1;color:#a3302b}
+.live-simulcast-row small:empty{display:none}
