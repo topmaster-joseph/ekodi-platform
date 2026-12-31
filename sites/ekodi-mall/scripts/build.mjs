@@ -527,7 +527,12 @@ await write('digital/index.html', fill(pageTemplate, {
         <p class="sb-msg" id="sbMsg" role="alert"></p><p class="sb-mode" id="sbMode"></p>
       </aside>
     </div>` },
-    'subscribe/billing/success/index.html': { MODE: 'success', PAGE_TITLE: '카드 등록 완료', TOSS_SCRIPT: '', BODY: `<section class="sb-card sb-result"><div class="seal">✓</div><h1>카드 등록이 완료되었습니다</h1><p>테스트 결제창으로 진행되어 실제 결제·청구는 되지 않았습니다. 정기결제 상점 계약 후에는 이 단계에서 첫 결제가 이루어지고 홈페이지가 공개됩니다.</p><div class="sb-actions"><a class="sb-btn" href="/digital/">디지털·구독 상품 보기</a></div></section>` },
+    'subscribe/billing/success/index.html': { MODE: 'success', PAGE_TITLE: '구독 신청 결과', TOSS_SCRIPT: '', BODY: `<section class="sb-card sb-result"><div class="seal">✓</div><h1 id="sbResultTitle">카드 등록을 확인하고 있습니다</h1><p id="sbResultText">잠시만 기다려 주세요.</p><div class="sb-actions"><a class="sb-btn" id="sbManage" href="/digital/" hidden>내 구독 관리(해지·환불 조회)</a><a class="sb-btn ghost" href="/digital/">디지털·구독 상품 보기</a></div><p class="sb-mode" id="sbManageNote" hidden>구독 관리 링크를 즐겨찾기에 저장해 두세요. 해지·환불 조회·다음 결제일 확인에 쓰입니다.</p></section>` },
+    'subscribe/manage/index.html': { MODE: 'manage', PAGE_TITLE: '내 구독 관리', TOSS_SCRIPT: '', BODY: `<section class="sb-card"><h1>내 구독 관리</h1><p class="sb-msg" id="sbMMsg" role="status"></p>
+      <div id="sbManageBox" hidden><table class="sb-table"><tbody>
+      <tr><th>상품</th><td id="sbMPlan"></td></tr><tr><th>상태</th><td id="sbMStatus"></td></tr><tr><th>등록 카드</th><td id="sbMCard"></td></tr>
+      <tr><th>다음 자동결제일</th><td id="sbMNext"></td></tr><tr><th>해지 시 환불</th><td id="sbMRefund"></td></tr></tbody></table>
+      <div class="sb-actions"><button type="button" class="sb-btn ghost" id="sbCancel" hidden>구독 해지</button></div></div></section>` },
     'subscribe/billing/fail/index.html': { MODE: 'fail', PAGE_TITLE: '카드 등록 미완료', TOSS_SCRIPT: '', BODY: `<section class="sb-card sb-result"><div class="seal">!</div><h1>카드 등록이 완료되지 않았습니다</h1><p>청구된 금액은 없습니다. 다시 시도해 주세요.</p><div class="sb-actions"><a class="sb-btn" href="/subscribe/order/">주문서로 돌아가기</a></div></section>` },
   };
   for (const [file, values] of Object.entries(pagesOut)) await write(file, fill(subscribeTemplate, { ...values, PLANS_JSON: plansJson }));
