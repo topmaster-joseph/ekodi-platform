@@ -68,14 +68,16 @@ function securityHeaders(extra = {}) {
     ...extra,
   };
 }
-function html(body, { status = 200, method = 'GET', scriptNonce = '', env } = {}) {
+function html(body, { status = 200, method = 'GET', scriptNonce = '', env, googleIdentity = false } = {}) {
+  // 신청 화면은 공통 로그인(/auth/)을 쓰므로 구글 장치를 싣지 않는다. 관리자 화면만 허용한다(헌법 3A-1).
+  const google = path => googleIdentity ? ` https://accounts.google.com/gsi/${path}` : '';
   const csp = [
     "default-src 'self'",
     "img-src 'self' data: https://www.qtm.or.kr https://qtm.or.kr https://*.tosspayments.com https://*.toss.im",
-    "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
-    `script-src 'self' ${scriptNonce ? `'nonce-${scriptNonce}'` : ''} https://js.tosspayments.com https://accounts.google.com/gsi/client`,
-    `connect-src 'self' https://*.tosspayments.com https://*.toss.im ${CENTRAL_SUPABASE_URL} https://accounts.google.com/gsi/`,
-    'frame-src https://*.tosspayments.com https://*.toss.im https://accounts.google.com/gsi/',
+    `style-src 'self' 'unsafe-inline'${google('style')}`,
+    `script-src 'self' ${scriptNonce ? `'nonce-${scriptNonce}'` : ''} https://js.tosspayments.com${google('client')}`,
+    `connect-src 'self' https://*.tosspayments.com https://*.toss.im ${CENTRAL_SUPABASE_URL}${google('')}`,
+    `frame-src https://*.tosspayments.com https://*.toss.im${google('')}`,
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self' https://*.tosspayments.com https://*.toss.im",
@@ -603,7 +605,7 @@ async function createOrder(env, body, now = new Date(), request = null) {
     buyer = { data: { guest: true, userId: '', email: '' } };
   } else {
     buyer = request ? await buyerIdentity(request) : { error: 'login_required', status: 401 };
-    if (buyer.error) return { status: 401, data: { error: '구글 로그인 후 신청할 수 있습니다. 로그인 없이 신청하려면 「비회원으로 신청하기」를 선택해 주세요.', code: 'login_required' } };
+    if (buyer.error) return { status: 401, data: { error: '로그인 후 신청할 수 있습니다. 로그인 없이 신청하려면 「비회원으로 신청하기」를 선택해 주세요.', code: 'login_required' } };
   }
   let testActor = '';
   if (readiness.mode !== 'live') {
@@ -695,7 +697,7 @@ label.f input,label.f textarea{border:1px solid var(--line);border-radius:10px;p
 .bar .wrap{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}.total{font-size:15px}.total b{font-size:22px;letter-spacing:-.02em}
 .pay{display:flex;gap:8px}.btn{border:0;border-radius:12px;padding:13px 18px;font:inherit;font-weight:800;cursor:pointer;background:var(--accent);color:var(--accent-ink)}
 .btn.alt{background:#fff;color:var(--accent);border:1.5px solid var(--accent)}.btn[disabled]{opacity:.45;cursor:not-allowed}
-.msg{margin:12px 0 0;color:var(--danger);font-weight:600;min-height:1em}.gbtn{min-height:44px;margin:6px 0}.acct{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0;font-weight:700}.acct .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block}button.link{background:none;border:0;color:var(--accent);text-decoration:underline;font:inherit;font-weight:600;cursor:pointer;padding:0}.mine{border-top:1px solid var(--line);padding:10px 0;font-size:14px}.mine b{font-size:15px}.note{font-size:13px;color:var(--muted)}footer{padding:28px 0 90px;color:var(--muted);font-size:13px}
+.msg{margin:12px 0 0;color:var(--danger);font-weight:600;min-height:1em}.acct{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0;font-weight:700}.acct .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block}button.link{background:none;border:0;color:var(--accent);text-decoration:underline;font:inherit;font-weight:600;cursor:pointer;padding:0}.mine{border-top:1px solid var(--line);padding:10px 0;font-size:14px}.mine b{font-size:15px}.note{font-size:13px;color:var(--muted)}footer{padding:28px 0 90px;color:var(--muted);font-size:13px}
 table.r{width:100%;border-collapse:collapse;margin:12px 0}table.r td,table.r th{border-bottom:1px solid var(--line);padding:9px 6px;text-align:left;font-size:14px}
 .empty{padding:40px 20px;text-align:center;background:var(--card);border:1px dashed var(--line);border-radius:16px;color:var(--muted)}
 .staging{background:#173e2e;color:#fff;padding:10px 14px;border-radius:12px;margin-top:12px;font-size:14px}`;
@@ -783,10 +785,10 @@ export function renderOrderPage(data, { org = '', scriptNonce = '' } = {}) {
   ${products.length ? QTIN_STEP_NAV : ''}
   ${products.length ? `<section class="qtin-catalog" aria-labelledby="qtinCatalogTitle"><div class="qtin-catalog-head"><div><p>BOOK SELECTION · ${escapeHtml(issue)}</p><h2 id="qtinCatalogTitle" class="qtin-sr">도서 선택</h2><p>대상별 탭으로 찾아보세요. 탭을 바꿔도 선택한 도서와 수량은 유지됩니다.</p></div><span class="qtin-catalog-count">전체 ${products.length}종</span></div><div class="qtin-catalog-tabs" role="tablist" aria-label="대상별 큐티인 도서">${catalogTabs}</div><p class="qtin-catalog-result" id="qtinCatalogResult" role="status" aria-live="polite">전체 ${products.length}종</p><div id="qtinBookGrid" class="grid" role="tabpanel" aria-labelledby="qtin-tab-all" tabindex="0">${cards}</div></section>` : `<div class="empty">${open || state === 'scheduled' ? `${escapeHtml(issue)} 도서 정보를 QTM에서 확인하고 있습니다. 잠시 후 다시 열어 주세요.` : '이번 달 신청이 마감되었습니다. 매월 15일에 다음달호 큐티인 신청이 열립니다.'}</div>`}
   ${products.length ? '<div class="qtin-mode" id="qtinMode" role="group" aria-label="신청 방법"><button type="button" data-qtin-mode="member" aria-pressed="true">회원으로 신청하기</button><button type="button" data-qtin-mode="guest" aria-pressed="false">비회원으로 신청하기</button></div>' : ''}
-  <section class="panel" id="account" aria-labelledby="accountTitle"><h2 id="accountTitle">회원으로 신청하기 · 구글 계정</h2>
+  <section class="panel" id="account" aria-labelledby="accountTitle"><h2 id="accountTitle">회원으로 신청하기 · 로그인</h2>
     <div id="signedOut">
-      <p class="note">책을 고르신 뒤 구글 계정으로 로그인하면 연락처를 입력하고 바로 결제하실 수 있습니다. 다음 달에는 입력하신 정보가 자동으로 채워집니다.</p>
-      <div id="googleButton" class="gbtn" aria-live="polite"></div>
+      <p class="note">편한 방법으로 로그인하시면 됩니다. 고르신 책과 입력하신 내용은 로그인하고 돌아와도 그대로 있습니다.</p>
+      <button class="btn" id="ekodiLogin" type="button">로그인</button>
       <p class="note" id="accountStatus"></p>
     </div>
     <div id="signedIn" hidden><p class="acct"><span class="dot"></span><span id="accountEmail"></span> 로그인됨 <button type="button" class="link" id="logout">로그아웃</button></p></div>
@@ -814,7 +816,7 @@ export function renderOrderPage(data, { org = '', scriptNonce = '' } = {}) {
       <label class="f" id="departmentRow" hidden><span id="departmentLabel">소속 교회·단체 이름(필수)</span><input id="department" maxlength="80" placeholder="예: ○○교회 청년부, 개인"></label>
     </div>
     <label class="f" style="margin-top:14px">요청사항(선택)<textarea id="memo" rows="2" maxlength="300"></textarea></label>
-    <label class="consent"><input type="checkbox" id="consent"><span>[필수] 신청·결제·수령 안내를 위해 구글 계정 이메일(회원 신청 시), 이름, 휴대전화, 이메일, 신청 구분, 배송지(택배 선택 시)를 수집·이용하는 데 동의합니다. 보관기간: 신청일로부터 약 1년(이후 자동 비식별 처리). 결제·구매대행: EKODIBIZ.</span></label>
+    <label class="consent"><input type="checkbox" id="consent"><span>[필수] 신청·결제·수령 안내를 위해 로그인 계정 이메일(회원 신청 시), 이름, 휴대전화, 이메일, 신청 구분, 배송지(택배 선택 시)를 수집·이용하는 데 동의합니다. 보관기간: 신청일로부터 약 1년(이후 자동 비식별 처리). 결제·구매대행: EKODIBIZ.</span></label>
     ${paymentNote}
   </section>
   <section class="panel" id="reviewPanel" aria-labelledby="reviewTitle"><h2 id="reviewTitle">주문 내역 확인</h2><div id="reviewBody"></div><p class="note">내용이 맞으면 아래 결제 버튼을 눌러 주세요. 고칠 곳이 있으면 위의 「도서 선택」·「배송 선택」을 누르면 됩니다.</p></section>
@@ -834,11 +836,10 @@ export function renderOrderPage(data, { org = '', scriptNonce = '' } = {}) {
   <p class="note"><a id="introLink" href="${QTM_ORIGIN}/" target="_blank" rel="noopener">QTM 스토어에서 자세히 보기</a></p>
 </form></dialog>
 <div class="bar"><div class="wrap"><div class="total">합계 <b id="total">0원</b> · <span id="count">0권</span></div>
-  <div class="pay"><button class="btn" id="stepNext" type="button">배송 선택 →</button><button class="btn" id="loginCta" type="button" disabled>구글 로그인하고 신청</button><button class="btn" id="payCard" type="button" hidden disabled>카드로 결제</button><button class="btn alt" id="payTransfer" type="button" hidden disabled>계좌이체</button></div></div></div>
+  <div class="pay"><button class="btn" id="stepNext" type="button">배송 선택 →</button><button class="btn" id="loginCta" type="button" disabled>로그인하고 신청</button><button class="btn" id="payCard" type="button" hidden disabled>카드로 결제</button><button class="btn alt" id="payTransfer" type="button" hidden disabled>계좌이체</button></div></div></div>
 ${qtinPortalFooter(org)}
 <script nonce="${scriptNonce}">window.__QTIN__=${JSON.stringify({ campaignId: campaign.id, open, paymentReady: Boolean(payment.ready), testMode: Boolean(payment.testMode), widget: Boolean(payment.widget), org, shippingFee: SHIPPING_FEE }).replace(/</g, '\\u003c')};</script>
 <script src="https://js.tosspayments.com/v2/standard"></script>
-<script src="https://accounts.google.com/gsi/client" async></script>
 <script nonce="${scriptNonce}">${clientScript(orderClient)}</script>
 ${products.length ? `<script nonce="${scriptNonce}">${clientScript(qtinStepsClient)}</script>` : ''}`;
   return shell(`${issue} 큐티인 신청 · EKODI`, body, scriptNonce, `<style>${QTIN_PORTAL_CSS}${QTIN_FOOTER_CSS}${products.length ? QTIN_STEPS_CSS : ''}</style>`);
@@ -893,7 +894,7 @@ function qtinStepsClient() {
   function check(to) {
     if (to >= 2 && !chosen().length) { say('먼저 신청할 큐티인을 1권 이상 골라 주세요.'); return 1; }
     if (to >= 3) {
-      if ($('buyerForm')?.hidden) { say('「회원으로 신청하기」에서 구글 로그인하거나 「비회원으로 신청하기」를 눌러 주세요.'); return 2; }
+      if ($('buyerForm')?.hidden) { say('「회원으로 신청하기」에서 로그인하거나 「비회원으로 신청하기」를 눌러 주세요.'); return 2; }
       if (!cfg.org && !document.querySelector('input[name="org"]:checked')) { say('신청 구분(에코디교회·에코디선교회·기타)을 선택해 주세요.'); return 2; }
       if (($('name')?.value || '').trim().length < 2) { say('이름을 입력해 주세요.'); return 2; }
       if (!/\d{2,3}-?\d{3,4}-?\d{4}/.test($('phone')?.value || '')) { say('휴대전화 번호를 입력해 주세요.'); return 2; }
@@ -933,6 +934,7 @@ function qtinStepsClient() {
   for (const m of modes) m.addEventListener('click', () => setMode(m.dataset.qtinMode));
   document.body.dataset.qtinMode = 'member';
   for (const b of navs) b.addEventListener('click', () => go(Number(b.dataset.qtinStep)));
+  window.__qtinGo = step => go(Math.max(1, Math.min(3, Number(step) || 1)), false);
   $('stepNext')?.addEventListener('click', () => go(Number(document.body.dataset.qtinStep || 1) + 1));
   go(1, false);
 }
@@ -991,7 +993,7 @@ function orderClient() {
 
 
 
-  // ---- session (Google-verified central EKODI account) ----
+  // ---- session (verified central EKODI account) ----
   function read(store, key) { try { return JSON.parse(store.getItem(key) || 'null'); } catch { return null; } }
   function normalize(d, c = {}) { return { accessToken: d.access_token || d.accessToken || '', refreshToken: d.refresh_token || d.refreshToken || c.refreshToken || '', expiresAt: Number(d.expires_at || d.expiresAt || 0) || Math.floor(Date.now() / 1000) + Number(d.expires_in || 3600) }; }
   function clearSignedOut() { try { localStorage.removeItem(SIGNED_OUT_KEY); sessionStorage.removeItem(SIGNED_OUT_KEY); } catch {} }
@@ -1007,7 +1009,7 @@ function orderClient() {
       const value = read(localStorage, CENTRAL_KEY) || {};
       const token = { access_token: v.accessToken, refresh_token: v.refreshToken, expires_at: v.expiresAt };
       if (newlyVerified) {
-        // Fresh Google login replaces the entire previous principal; never keep a former user's profile.
+        // Fresh login replaces the entire previous principal; never keep a former user's profile.
         localStorage.setItem(CENTRAL_KEY, JSON.stringify({ ...newlyVerified, ...token }));
       } else if (value?.currentSession) {
         localStorage.setItem(CENTRAL_KEY, JSON.stringify({ ...value, currentSession: { ...value.currentSession, ...token } }));
@@ -1074,55 +1076,62 @@ function orderClient() {
     return d;
   }
 
-  // ---- Google sign-in, rendered in this page (same flow as ekodi.kr/auth) ----
+  // ---- 공통 로그인(EKODI-QTIN-COMMON-LOGIN-001, 2026-12-31): /auth/ 에서 방법을 고르고 이 화면으로 돌아온다 ----
   function setStatus(text, error = false) { const n = $('accountStatus'); n.textContent = text || ''; n.style.color = error ? 'var(--danger)' : ''; }
-  function waitForGoogle() {
-    return new Promise((resolve, reject) => {
-      const started = Date.now();
-      (function poll() {
-        if (window.google?.accounts?.id) return resolve();
-        if (Date.now() - started > 10000) return reject(new Error('google_library_failed'));
-        setTimeout(poll, 100);
-      })();
-    });
-  }
-  async function prepareGoogle() {
-    setStatus('구글 로그인을 준비하고 있습니다.');
+  // 로그인하러 다녀오는 동안만 이 탭에 보관한다. 한 번 되살리면 지우고, 30분이 지나면 버린다. 동의 체크는 되살리지 않는다.
+  const DRAFT_KEY = 'ekodi-qtin-login-draft';
+  const DRAFT_FIELDS = ['name', 'phone', 'email', 'department', 'memo', 'postalCode', 'address1', 'address2'];
+  const sessionMark = () => String(centralStored()?.accessToken || '').slice(-12);
+  function saveDraft() {
     try {
-      const [challenge] = await Promise.all([post(IDENTITY + '/challenge'), waitForGoogle()]);
-      window.google.accounts.id.initialize({ client_id: challenge.clientId, nonce: challenge.nonce, auto_select: false, use_fedcm_for_prompt: true, callback: r => onCredential(r, challenge) });
-      const host = $('googleButton');
-      host.replaceChildren();
-      window.google.accounts.id.renderButton(host, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', logo_alignment: 'left', width: Math.min(360, Math.max(240, host.clientWidth || 320)) });
-      setStatus('');
-    } catch (e) {
-      setStatus('구글 로그인을 준비하지 못했습니다. 새로고침 후 다시 시도해 주세요.', true);
-    }
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ at: Date.now(), campaignId: cfg.campaignId, path: location.pathname, org, prior: sessionMark(),
+        step: Number(document.body?.dataset?.qtinStep) || 1, parcel: deliveryMethod() === 'parcel',
+        items: items().map(i => [i.productId, i.quantity]), fields: DRAFT_FIELDS.map(id => [id, $(id)?.value || '']) }));
+    } catch {}
   }
-  async function onCredential(response, challenge) {
-    if (!response?.credential) { setStatus('구글 인증이 완료되지 않았습니다. 다시 시도해 주세요.', true); return; }
-    setStatus('구글 계정을 확인하고 있습니다.');
+  function takeDraft() {
+    const d = read(sessionStorage, DRAFT_KEY);
+    try { sessionStorage.removeItem(DRAFT_KEY); } catch {}
+    return d && d.campaignId === cfg.campaignId && d.path === location.pathname && Date.now() - Number(d.at) < 30 * 60 * 1000 ? d : null;
+  }
+  function restoreDraft(d) {
+    const quantity = new Map(d.items || []);
+    for (const b of books) if (quantity.has(b.dataset.id)) b.querySelector('input').value = Math.max(0, Math.min(50, Math.trunc(Number(quantity.get(b.dataset.id))) || 0));
+    for (const [id, value] of d.fields || []) if (DRAFT_FIELDS.includes(id) && $(id) && value) $(id).value = String(value);
+    if (d.parcel && $('delParcel')) $('delParcel').checked = true;
+    if (!cfg.org && d.org) chooseOrg(d.org);
+    refresh();
+    window.__qtinGo?.(d.step);
+  }
+  function startLogin() {
+    if (busy) return;
+    saveDraft();
+    const signedOutHere = Boolean(read(localStorage, SIGNED_OUT_KEY) || read(sessionStorage, SIGNED_OUT_KEY));
+    const target = new URL('/auth/', location.origin);
+    // 여기서 로그아웃한 뒤 다시 로그인할 때는 다른 계정도 고를 수 있어야 한다.
+    target.searchParams.set('site', signedOutHere ? 'portal' : 'qtin');
+    if (signedOutHere) target.searchParams.set('select_account', '1');
+    target.searchParams.set('return_to', location.origin + location.pathname + location.search);
+    setStatus('로그인 화면으로 이동합니다.');
+    location.assign(target.href);
+  }
+  // 공통 로그인은 같은 출처에 세션을 저장하고 돌아온다. 일회용 토큰이 붙어 오면 주소에서 바로 지우고, 세션이 없을 때만 쓴다.
+  async function consumeReturn() {
+    const p = new URLSearchParams(String(location.hash || '').slice(1));
+    const token = p.get('ekodi_token');
+    if (!token) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    clearSignedOut();
+    if (centralStored()) return;
     try {
-      const proof = await post(IDENTITY + '/google/exchange', { credential: response.credential, nonce: challenge.nonce });
-      const verified = await post(SUPABASE_URL + '/auth/v1/verify', { token_hash: proof.tokenHash, type: 'email' });
-      session = normalize(verified);
-      if (!session.accessToken) throw new Error('session_not_created');
-      saveCentralSession(session, verified);
-      setStatus('');
-      await onSignedIn(true);
-    } catch (e) {
-      const text = e.code === 'challenge_expired_or_used' || e.message === 'challenge_expired_or_used' ? '인증 시간이 지났습니다. 다시 눌러 주세요.'
-        : e.code === 'identity_conflict' || e.message === 'identity_conflict' ? '이 구글 계정은 다른 EKODI 사용자에 연결되어 있습니다. 관리자에게 문의해 주세요.'
-        : '구글 로그인에 실패했습니다. 다시 시도해 주세요.';
-      setStatus(text, true);
-      prepareGoogle();
-    }
+      const verified = await post(SUPABASE_URL + '/auth/v1/verify', { token_hash: token, type: p.get('ekodi_type') || 'email' });
+      if (verified.access_token) saveCentralSession(normalize(verified), verified);
+    } catch { setStatus('로그인을 확인하지 못했습니다. 다시 로그인해 주세요.', true); }
   }
   function showSignedOut() {
     if($('qtinShellAccount'))$('qtinShellAccount').textContent='로그인 · 신청';
     $('signedOut').hidden = false; $('signedIn').hidden = true; $('buyerForm').hidden = !guestMode; $('myOrders').hidden = true;
     refresh();
-    prepareGoogle();
   }
   function fill(id, value) { const el = $(id); if (el && !el.value && value) el.value = value; }
   function chooseOrg(next) {
@@ -1206,10 +1215,10 @@ function orderClient() {
       $('introText').textContent = e.message || '책 소개를 불러오지 못했습니다.';
     }
   }));
-  $('loginCta').addEventListener('click', () => { $('account').scrollIntoView({ behavior: 'smooth', block: 'center' }); setStatus('아래 구글 버튼으로 로그인해 주세요.'); });
+  $('loginCta').addEventListener('click', startLogin);
+  $('ekodiLogin').addEventListener('click', startLogin);
   $('logout').addEventListener('click', () => {
     forget(); session = null;
-    window.google?.accounts?.id?.disableAutoSelect?.();
     location.replace(org === 'mission' ? '/ekodimission/' : '/ekodichurch/');
   });
   // ---- Toss 결제위젯 (결제위젯 연동 키 gck/gsk). 결제 UI(=정산 MID)는 서버가 주는 variantKey(기본 'qtin')를 따른다. ----
@@ -1247,7 +1256,7 @@ function orderClient() {
 
   async function pay(method) {
     $('msg').textContent = '';
-    if (!session && !guestMode) { $('account').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('msg').textContent = '회원은 구글 로그인 후, 비회원은 「비회원으로 신청하기」를 눌러 결제하실 수 있습니다.'; return; }
+    if (!session && !guestMode) { $('account').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('msg').textContent = '회원은 로그인 후, 비회원은 「비회원으로 신청하기」를 눌러 결제하실 수 있습니다.'; return; }
     if (!session && ($('name').value.trim().length < 2 || !/[0-9]{2,3}-?[0-9]{3,4}-?[0-9]{4}/.test($('phone').value))) { $('msg').textContent = '비회원 신청은 이름과 휴대전화 번호가 꼭 필요합니다.'; return; }
     if (!org) { $('msg').textContent = '소속(에코디교회·에코디선교회·기타)을 선택해 주세요.'; $('buyerForm').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (org === 'other' && $('department').value.trim().length < 2) { $('msg').textContent = '기타 소속을 선택하셨다면 소속 교회·단체 이름을 입력해 주세요.'; $('department').focus(); return; }
@@ -1295,8 +1304,14 @@ function orderClient() {
   if ($('payTransfer')) $('payTransfer').addEventListener('click', () => pay('TRANSFER'));
   refresh();
   (async () => {
+    await consumeReturn();
+    const draft = takeDraft();
+    // 여기서 로그아웃했던 분은 실제로 새로 로그인하고 돌아왔을 때만 다시 로그인된 것으로 본다(취소하고 돌아오면 그대로 로그아웃).
+    if (draft && sessionMark() && sessionMark() !== draft.prior) clearSignedOut();
     session = await validSession();
-    if (session) await onSignedIn(false); else showSignedOut();
+    // 손님이 적던 내용을 먼저 되살려, 저장된 지난 신청 정보가 덮어쓰지 않게 한다.
+    if (draft) restoreDraft(draft);
+    if (session) { await onSignedIn(false); if (draft) window.__qtinGo?.(draft.step); } else showSignedOut();
   })();
 }
 
@@ -1330,7 +1345,7 @@ function bearer(request) {
   const value = String(request.headers.get('authorization') || '');
   return value.toLowerCase().startsWith('bearer ') ? value.slice(7).trim() : '';
 }
-/** Any Google-verified central EKODI account (buyer). Rights are not implied. */
+/** Any verified central EKODI account (buyer), whichever login method was used. Rights are not implied. */
 async function buyerIdentity(request) {
   const token = bearer(request);
   if (!token || token.length > 8192) return { error: 'login_required', status: 401 };
@@ -1849,7 +1864,7 @@ export async function handleRequest(request, env, now = new Date()) {
   if (path === `${API}/me` && (method === 'GET' || method === 'HEAD')) {
     if (isStaging(env)) return json({ error: 'staging_auth_required', dataMode: 'isolated-staging' }, 401, env, method);
     const buyer = await buyerIdentity(request);
-    if (buyer.error) return json({ error: '구글 로그인이 필요합니다.', code: 'login_required' }, 401, env, method);
+    if (buyer.error) return json({ error: '로그인이 필요합니다.', code: 'login_required' }, 401, env, method);
     return json(await buyerOverview(env, buyer.data), 200, env, method);
   }
   if (path === `${API}/orders` && method === 'POST') {
@@ -1875,7 +1890,7 @@ export async function handleRequest(request, env, now = new Date()) {
 
   if (path === ADMIN_PATH) {
     const scriptNonce = nonce();
-    return html(isStaging(env) ? shell('큐티인 신청 관리 · Staging', '<header class="top"><div class="wrap"><div class="eyebrow">ISOLATED STAGING</div><h1>큐티인 신청 관리</h1><p class="lead">스테이징에서는 관리자 API가 401로 닫혀 있으며 운영 데이터에 접근하지 않습니다.</p></div></header>') : renderAdminPage(scriptNonce), { method, scriptNonce, env });
+    return html(isStaging(env) ? shell('큐티인 신청 관리 · Staging', '<header class="top"><div class="wrap"><div class="eyebrow">ISOLATED STAGING</div><h1>큐티인 신청 관리</h1><p class="lead">스테이징에서는 관리자 API가 401로 닫혀 있으며 운영 데이터에 접근하지 않습니다.</p></div></header>') : renderAdminPage(scriptNonce), { googleIdentity: true, method, scriptNonce, env });
   }
   if (path === `${BASE}/payment/success`) {
     if (isStaging(env)) return html(simplePage('스테이징', '스테이징에서는 결제가 처리되지 않습니다.'), { status: 403, method, env });
