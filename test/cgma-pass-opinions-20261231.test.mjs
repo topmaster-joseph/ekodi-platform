@@ -53,3 +53,9 @@ test('의견 화면: 검색 제외, 투표가 아님과 이해관계를 밝힘',
   const app = await (await routePass(new Request('https://ekodi.kr/cgma/my/pass/app.js'), {})).text(); assert.doesNotThrow(() => new Function(app));
   assert.doesNotMatch(await get('/cgpass'), /cgpass\/opinion/);
 });
+test('번호 적립 질문: 답이 필요하고, 질문을 더하기 전 의견은 그 질문의 비율에서 뺀다', async () => {
+  const q = OPINION_QUESTIONS.find((x) => x.id === 'number');
+  assert.ok(q && q.options.includes('지금 방식이면 된다'));
+  const src = (await import('node:fs')).readFileSync(new URL('../cgma-pass.js', import.meta.url), 'utf8');
+  assert.match(src, /base=list\.filter\(x=>x\.answers\[q\.id\]!==undefined\)/);
+});
