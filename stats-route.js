@@ -176,7 +176,7 @@ export async function sourceFetch(name,url,ttl,{parse,cacheId,fetchImpl,ctx,now,
     if(!own){st.failures++;if(st.failures>=SOURCE_POLICY.breakerThreshold)st.openUntil=t+SOURCE_POLICY.breakerOpenMs}
     st.lastFailureAt=new Date(t).toISOString();st.lastError=msg;
     if(stale)return {data:stale,cache:'stale',stale:true,staleReason:'upstream_failed'};
-    throw Object.assign(new Error(own?msg:'upstream_unavailable'),{status:502});
+    throw Object.assign(new Error(own?msg:'upstream_unavailable'),{status:502,detail:msg}); // detail: 원인 진단용(키 미포함)
   }
 }
 export const ecosConnected=env=>Boolean(env&&typeof env.ECOS_API_KEY==='string'&&env.ECOS_API_KEY.trim());
@@ -260,19 +260,19 @@ export async function loadAptTrades(env,{months=6,fetchImpl=globalThis.fetch,ctx
 export async function loadResidentPopulation(env,{fetchImpl=globalThis.fetch,ctx,now=()=>Date.now()}={}){
   if(!datagokrConnected(env))throw Object.assign(new Error('datagokr_not_connected'),{status:503});
   const key=env.DATA_GO_KR_SERVICE_KEY.trim(),opt={fetchImpl,ctx,now,text:true,cacheId:realdataCacheId,parse:parseStdgPopText};
-  let last=null;const codes=await muanCodes(env,{fetchImpl,ctx,now});
+  let last=null;const tried=[];const codes=await muanCodes(env,{fetchImpl,ctx,now});
   for(const back of [1,2,3])for(const code of codes){ // 매월 말일 집계 → 지난달부터, 새 코드 먼저
     const ym=kstYm(now(),back);
     try{const r=await sourceFetch('mois',stdgPopUrl(key,{stdgCd:code+'00000',ym,lv:3}),12*3600,opt);const rows=r.data;
       const focus=sumArea(rows,MUAN.focus);
-      if(!rows.length){last=new Error('no_rows_'+ym);continue}
+      if(!rows.length){last=new Error('no_rows_'+ym);tried.push(code+'@'+ym+':no_rows');continue}
       const total=rows.every(x=>x.pop!=null)?rows.reduce((a,x)=>a+x.pop,0):null;
       return {source:'mois-jumin',publisher:'행정안전부 법정동별 주민등록 인구 및 세대현황 (공공데이터포털)',sourceUrl:'https://www.data.go.kr/data/15108071/openapi.do',
         retrievedAt:new Date(now()).toISOString(),ym,region:MUAN.ko,stdgCd:code+'00000',stale:r.stale,focus,
         areas:rows.map(x=>({name:x.name,pop:x.pop,hh:x.hh,male:x.male,female:x.female})).sort((a,b)=>(b.pop||0)-(a.pop||0)).slice(0,20),total};
-    }catch(e){last=e;if(!/no_rows|datagokr_error_(03|NODATA)/i.test(String(e?.message)))throw Object.assign(new Error(String(e?.message||'mois_failed').slice(0,60)),{status:e?.status||502})}
+    }catch(e){last=e;tried.push(code+'@'+ym+':'+String(e?.detail||e?.message||'failed').replace(/[^0-9A-Za-z_@:.-]/g,'').slice(0,50))} // 후보 코드·달마다 끝까지 시도
   }
-  throw Object.assign(new Error(String(last?.message||'mois_failed').slice(0,60)),{status:last?.status||502});
+  throw Object.assign(new Error(String(last?.message||'mois_failed').slice(0,60)),{status:last?.status||502,tried});
 }
 // ---------- 오늘의 지표 brief (EKODI-STATS-001, 2026-12-25) ----------
 // 모든 에코디 사이트가 공통으로 쓰는 가벼운 요약. 각 항목은 이미 검증된 원출처 어댑터의 캐시를 재사용하고,
@@ -440,7 +440,7 @@ export async function routeStats(request,env,ctx,{fetchImpl=globalThis.fetch}={}
   }
   if(path===PREFIX+'/api/mois/population'){
     try{return json({ok:true,...await loadResidentPopulation(env,{fetchImpl,ctx})},200,{'cache-control':'public, max-age=3600','access-control-allow-origin':'*'})}
-    catch(error){return json({ok:false,error:String(error?.message||'mois_failed').slice(0,60),source:'mois'},error.status||502,{'retry-after':'60'})}
+    catch(error){return json({ok:false,error:String(error?.message||'mois_failed').slice(0,60),source:'mois',...(Array.isArray(error.tried)?{tried:error.tried.slice(0,9)}:{})},error.status||502,{'retry-after':'60'})}
   }
   if(path===PREFIX+'/api/weather/daily'){
     try{return json({ok:true,...await loadWeather(env,{fetchImpl,ctx})},200,{'cache-control':'public, max-age=1800'})}
