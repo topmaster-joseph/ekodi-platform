@@ -31,7 +31,7 @@ test('free members see only the guide; paid-only menus stay hidden until paid',a
   for(const t of ['동행 찾기','메시지','내 프로필'])assert.match(html,new RegExp('data-paid-nav hidden>'+t+'</a>'));
   assert.match(app,/link\.hidden=link\.hasAttribute\('data-paid-nav'\)&&paidOnlyHidden/);
   assert.match(app,/if\(state\.paidModel&&!state\.paid\)\{showGuide\(h\);return\}/,'free members get no profile form');
-  assert.match(app,/무료회원: 서비스 안내만 볼 수 있습니다/);
+  assert.match(app,/무료회원: 서비스 안내를 보고, 참여 동의 후 참가비 없는 행사·모임에 신청할 수 있습니다/);
   // 2026-10-31: 가입비·적립금 없음, 구독권 구매로 유료회원, 수락 후 청구서.
   assert.match(app,/가입비 없이 기간제 구독권\(1일·10일·20일·1달\)을 구매하면/);
   assert.match(app,/api\('\/bank\/orders',\{method:'POST',body:\{plan_code:plan\.code\}\}\)/);

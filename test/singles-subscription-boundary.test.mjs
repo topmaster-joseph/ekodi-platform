@@ -63,5 +63,6 @@ test('UI paywall applies to event registration and message send/reply while read
  assert.match(ui,/if\(!state\.subscription\.active\)/);
  assert.match(ui,/호감 수락/);
  assert.match(ui,/정중히 거절/);
- assert.match(ui,/로그인 후 무료로 볼 수 있습니다/);
+ assert.match(ui,/참가비가 없는 행사·모임은 구독 없이 참여 동의만으로 신청할 수 있습니다/);
+ assert.match(ui,/e\.fee_krw!==0&&state\.paidModel&&!state\.paid/);
 });
