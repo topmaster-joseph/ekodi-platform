@@ -204,6 +204,10 @@ function mount(host,data,options={}){
       const doc=frame.contentDocument;if(!doc||!doc.body)return;
       // 프레임 문서의 CSP를 지키도록 새 스타일 태그 대신 요소의 style 속성(CSSOM)으로 숨긴다.
       for(const n of doc.querySelectorAll('[data-ekodi-admin-view-tabs],.admin-view-tabs,header[data-ekodi-user-header-root],.ekodi-user-ui-fallback-header'))n.style.setProperty('display','none','important');
+      // SITE-CHROME-UNIFY-001: 자체 관리 화면이 가진 사이트 헤더·푸터는 바깥 마이페이지의 것과 겹치므로 프레임 안에서는 숨긴다.
+      for(const n of doc.querySelectorAll('.ekodi-user-ui-footer,[data-ekodi-user-footer-root],body>header,body>footer,.ekc-header,.ekc-footer,.mhub-head,.mhub-foot'))n.style.setProperty('display','none','important');
+      // 로그인 화면은 프레임 안에서 열리지 않으므로 바깥 창에서 연다.
+      for(const a of doc.querySelectorAll('a[href]')){try{const u=new URL(a.getAttribute('href'),frame.contentWindow.location.href);if(u.origin===location.origin&&u.pathname.startsWith('/auth/'))a.target='_top';}catch{}}
       // 보기 탭을 숨겨도 「업무」 내용이 보이도록 지표 칸만 숨기고 업무 칸을 연다.
       const work=doc.getElementById('mainPanel'),metrics=doc.getElementById('summaryCards');
       if(work&&metrics&&doc.querySelector('[data-ekodi-admin-view-tabs]')){work.hidden=false;}

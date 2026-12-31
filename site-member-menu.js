@@ -419,7 +419,7 @@ export function siteAdminHubMenuForSite(subject, { role = '', platformAdmin = fa
     ? WORKSPACE_ADMIN_MY_GROUPS.map((g) => ({ id: g.id, label: g.label, items: g.items
       .filter((i) => !taken.has(i.key) && capable(roleForMenu, i.capability))
       .map((i) => ({ key: i.key, label: i.label, href: `${base}/${i.key}?embed=my`, top: false })) })).filter((g) => g.items.length)
-    : [...(commonGroup && !commonSiteAdmin(key).own ? [] : [{ id: 'site-admin', label: '사이트관리', items: [{ key: 'home', label: '관리자 화면', href: base, top: false }] }]),
+    : [...(commonGroup && (!commonSiteAdmin(key).own || key === 'gongbang') ? [] : [{ id: 'site-admin', label: '사이트관리', items: [{ key: 'home', label: '관리자 화면', href: base, top: false }] }]),
       ...(commonGroup ? [commonGroup] : [])];
   const participation = OWN_MY_PAGES[siteMemberSubject(subject)] ? null : siteParticipation(subject);
   const checkin = participation && (platformAdmin || capable(roleForMenu, 'attendance') || capable(roleForMenu, 'memberRoster'))

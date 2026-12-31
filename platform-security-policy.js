@@ -180,6 +180,28 @@ export function isFirstPartySiteMyFrame(url,request,headers){
     && String(request.headers.get('sec-fetch-site')||'').toLowerCase()==='same-origin'
     && /^text\/html(?:;|$)/i.test(String(headers.get('Content-Type')||''));
 }
+// SITE-CHROME-UNIFY-001 (2026-12-31): 마이페이지 「사이트관리」 탭은 그 사이트 관리 화면을 같은 출처 프레임으로 연다.
+// 보안 설정이 프레임을 모두 막아 둔 사이트(동행·인쇄·뮤직 등)에서 그 화면이 열리지 않던 문제를 여기서 한 번에 바로잡는다.
+/** 마이페이지 문서인가(/{사이트}/my, /{사이트}/mypage, ?view=my). */
+export function isSiteMyPageDocument(url) {
+  if (url.hostname !== 'ekodi.kr') return false;
+  return /^\/(?!(?:admin|auth|api|workspace-api|shell|my|checkin)(?:\/|$))[a-z0-9][a-z0-9-]{0,60}(?:\/trade)?\/(?:my|mypage)\/?$/i.test(url.pathname)
+    || (url.searchParams.get('view') === 'my' && /^\/(?!(?:admin|auth|api|workspace-api|shell|my|checkin)(?:\/|$))[a-z0-9][a-z0-9-]{0,60}(?:\/trade)?\/?$/i.test(url.pathname));
+}
+/** 마이페이지가 자기 사이트 관리 화면(같은 출처)을 프레임으로 열 수 있게 frame-src 에 'self' 만 더한다. 다른 출처는 넓히지 않는다. */
+export function allowOwnFramesInCsp(csp = '') {
+  const value = String(csp || '').trim();
+  if (!value) return value;
+  const find = (name) => new RegExp(`(?:^|;)\\s*${name}(?:\\s+([^;]*))?(?=;|$)`, 'i').exec(value);
+  const frame = find('frame-src') || find('child-src');
+  if (frame) {
+    if (/'self'/.test(frame[1] || '')) return value;
+    if (!find('frame-src')) return `${value.replace(/;\s*$/, '')}; frame-src 'self' ${(frame[1] || '').replace(/'none'/g, '').trim()}`.trim();
+    return value.replace(/((?:^|;)\s*frame-src)(?:\s+([^;]*))?(?=;|$)/i, (_, head, list = '') => `${head} 'self' ${list.replace(/'none'/g, '').trim()}`.trimEnd());
+  }
+  const fallback = find('default-src');
+  return !fallback || /'self'/.test(fallback[1] || '') ? value : `${value.replace(/;\s*$/, '')}; frame-src 'self'`;
+}
 export function sameOriginFrameCsp(csp=''){
   const value=String(csp||'').trim();
   if(!value)return "frame-ancestors 'self'";
@@ -237,6 +259,8 @@ export function applyPlatformSecurityHeaders(response,request){
   else if(firstPartyChurchLiveViewer)headers.set('X-Frame-Options','SAMEORIGIN');
   else if(firstPartyAdminEmbed)headers.delete('X-Frame-Options');
   else if(!headers.has('X-Frame-Options'))headers.set('X-Frame-Options','DENY');
+  if(isSiteMyPageDocument(url)&&headers.has('Content-Security-Policy')&&/^text\/html(?:;|$)/i.test(String(headers.get('Content-Type')||'')))
+    headers.set('Content-Security-Policy',allowOwnFramesInCsp(headers.get('Content-Security-Policy')));
   // EKODI-SECURITY-HEADERS-002: device APIs no EKODI page uses are switched off for every
   // page and every embedded frame (Topics ad tracking, Bluetooth, USB-serial, HID, MIDI,
   // magnetometer). Accelerometer/gyroscope stay untouched for YouTube 360 embeds.

@@ -26,7 +26,8 @@ export function fleetSite(config, id) {
 // what the admin screens showed. Returns null when the site has no screen in that scope.
 export function fleetTask(id, site, device, taskId, scope) {
   const actions = [];
-  const adminPath = screen => `/${id}/admin/${screen}`;
+  // ?direct=1: 마이페이지 탭으로 옮기지 않고 관리 화면 본체를 확인한다(SITE-CHROME-UNIFY-001).
+  const adminPath = screen => `/${id}/admin/${screen}?direct=1`;
   const paths = scope === 'admin' ? site.admin.map(adminPath) : site.public;
   if (!paths.length) return null;
   paths.forEach((path, index) => {

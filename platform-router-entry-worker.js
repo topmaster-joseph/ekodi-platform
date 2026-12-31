@@ -67,6 +67,7 @@ import { isEkodiBizRefundPolicyPath, ekodiBizRefundPolicyResponse } from './ekod
 import { ekodiBizHomepageRoute } from './ekodibiz-homepage-service-page.js';
 import { isPublicWorkspacePath } from './workspace-route-policy.js';
 import { isCommonSiteAdminPath } from './common-site-admin.js';
+import { siteAdminChromeHandoff } from './site-admin-chrome-handoff.js';
 import { routeGuroApex } from './guro-petition-apex-gateway.js';
 import { workspaceRouteFromPublicPath } from './workspace-route-policy.js';
 import { isInsurancePublicPath, routeInsurancePublic } from './insurance-public-route.js';
@@ -983,6 +984,9 @@ const ekodiSharedSiteEntry=withChapelLive({
     const trafficGuard=trafficRequestGuard(request,traffic);
     if(trafficGuard)return applyPlatformSecurityHeaders(trafficGuard,request);
     if(['GET','HEAD'].includes(request.method)){const verificationFile=searchVerificationFileResponse(new URL(request.url).pathname,{head:request.method==='HEAD'});if(verificationFile)return applyPlatformSecurityHeaders(verificationFile,request);}
+    // SITE-CHROME-UNIFY-001 (2026-12-31): 관리 주소를 브라우저로 직접 열면 그 사이트 헤더·푸터가 있는 마이페이지 「사이트관리」 탭으로 옮긴다.
+    const chromeHandoff=siteAdminChromeHandoff(request);
+    if(chromeHandoff)return applyPlatformSecurityHeaders(chromeHandoff,request);
     // EKODI-CONTENT-PROTECTION-001 / EKODI-MEDIA-SHIELD-001: guard assets, source-map refusal and the
     // self-hosted DRM API are answered before any tenant routing so no route can bypass them.
     const protectionAsset=contentProtectionAssetResponse(request)||mediaShieldPlayerResponse(request);

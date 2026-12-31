@@ -1,3 +1,4 @@
+import { allowOwnFramesInCsp, isFirstPartySiteAdminFrame, isSiteMyPageDocument, sameOriginFrameCsp } from './platform-security-policy.js';
 import { serviceSiteAdminResponse } from './service-site-admin.js';
 import { injectEkodiShell } from './ekodi-shell-injector.js';
 import { ensureSiteDiscoveryHead } from './site-discovery-head.js';
@@ -277,9 +278,25 @@ const searchExposureEntry= {
   }
 };
 
+// SITE-CHROME-UNIFY-001 (2026-12-31): 관리 화면을 브라우저로 직접 열면 페이 헤더·푸터가 있는 마이페이지 「사이트관리」 탭에서 연다.
+// 이 주소는 공용 입구(platform router)를 거치지 않으므로 같은 규칙을 여기서 적용한다. 결제 기능·권한은 바꾸지 않는다.
+export function ekodipayChrome(request,response){
+  const url=new URL(request.url);
+  const admin=isFirstPartySiteAdminFrame(url,request,response.headers),mine=isSiteMyPageDocument(url);
+  if(!admin&&!mine)return response;
+  const next=new Response(response.body,response),csp=next.headers.get('content-security-policy')||'';
+  if(admin){next.headers.set('content-security-policy',sameOriginFrameCsp(csp));next.headers.set('x-frame-options','SAMEORIGIN');next.headers.append('vary','Sec-Fetch-Dest');}
+  else if(csp)next.headers.set('content-security-policy',allowOwnFramesInCsp(csp));
+  return next;
+}
+export function ekodipayAdminHandoff(request){
+  const url=new URL(request.url);
+  if(!['GET','HEAD'].includes(request.method)||url.hostname!=='ekodi.kr'||url.search||!/^\/ekodipay\/admin\/?$/.test(url.pathname)||request.headers.get('sec-fetch-dest')!=='document')return null;
+  return new Response(null,{status:302,headers:{location:'/ekodipay/?view=my&tab=site&admin=home','cache-control':'no-store',vary:'Sec-Fetch-Dest','x-robots-tag':'noindex, nofollow'}});
+}
 // SEARCH-EXPOSURE-ALL-001: this Worker owns its ekodi.kr route directly, so it
 // applies the shared add-only search head itself (router is bypassed).
-const ekodiWorkerEntry={...searchExposureEntry,async fetch(request,env,ctx){const response=await searchExposureEntry.fetch(request,env,ctx);try{return await ensureSiteDiscoveryHead(request,response,{id:'pay',name:'EKODI Pay'})}catch{return response}}};
+const ekodiWorkerEntry={...searchExposureEntry,async fetch(request,env,ctx){const handoff=ekodipayAdminHandoff(request);if(handoff)return handoff;const response=ekodipayChrome(request,await searchExposureEntry.fetch(request,env,ctx));try{return await ensureSiteDiscoveryHead(request,response,{id:'pay',name:'EKODI Pay'})}catch{return response}}};
 // FOOTER-TRAFFIC-GUARANTEE: public HTML from this route always carries footer visit stats.
 // EKODI-EDGE-TRAFFIC-SHIELD-001: this apex route bypasses the Shared Site guard, so it carries its own.
 export default withEdgeTrafficShield(withFooterTraffic(ekodiWorkerEntry),{service:'ekodipay'});
