@@ -187,3 +187,20 @@ test('embedded ledger pages open as body only: the shared shell is not layered i
   assert.ok(!isEmbeddedLedgerPage(page({ 'x-ekodi-route': 'ledger-roster', 'x-frame-options': 'DENY' })));
   assert.ok(!isEmbeddedLedgerPage(page({ 'x-ekodi-route': 'other', 'x-frame-options': 'SAMEORIGIN' })));
 });
+
+test('총회 제출본: 그해 줄에 보관하고, 직접 입력값은 바꾸지 않으며, 다음 해에 지난해 값으로 나온다', async () => {
+  const book = fakeBook([['이름', '구분', '상태', '등록일', '연락처', '생년월일', '주소', '직분·역할', '비고'], ['김하나', '교인', '재적', '', '', '', '', '', '']]);
+  const submission = { year: 2025, submittedOn: '2026-01-02', values: { 지역구분: '농어촌', '재정.십일조 헌금': '2000', '재정.교육비': '500', '연령.40대.전체.남': '3', 이상한칸: '1' }, columns: { 교회명: '시험교회', '수입 결산액': '2000', '지출 결산액': '500' } };
+  const manual = await api(book, 'PUT', '/statistics?year=2025', { values: { 교회명: '직접 쓴 이름' }, expect: null });
+  assert.equal((await api(book, 'PUT', '/statistics?year=2025', { submission, expect: null })).status, 409);
+  assert.equal((await api(book, 'PUT', '/statistics?year=2024', { submission, expect: null })).status, 422);
+  const saved = await api(book, 'PUT', '/statistics?year=2025', { submission, expect: manual.input });
+  assert.deepEqual([saved.input.교회명, saved.input['수입 결산액'], saved.input.경상수입, saved.input.교육비], ['직접 쓴 이름', '2000', '2000', '500']);
+  assert.deepEqual(saved.submission, { 기준일: '2025-12-31', 제출일: '2026-01-02', 값: { 지역구분: '농어촌', '재정.십일조 헌금': '2000', '재정.교육비': '500', '연령.40대.전체.남': '3' } });
+  assert.equal(saved.detail['연령.40대.전체.남'], undefined);
+  const next = await api(book, 'GET', '/statistics?year=2026');
+  assert.deepEqual([next.submission, next.previousSubmission.값['연령.40대.전체.남'], next.previousDetail.지역구분], [null, '3', '농어촌']);
+  const edited = await api(book, 'PUT', '/statistics?year=2025', { values: { 교회명: '시험교회', 세부입력: '조작' }, detail: { '재정.예배비': '700' }, expect: saved.input });
+  assert.deepEqual([edited.detail, edited.submission.값.지역구분, edited.input.경상지출], [{ '재정.예배비': '700' }, '농어촌', '700']);
+  assert.equal((await api(book, 'PUT', '/statistics?year=2025', { values: {}, detail: { '재정.예배비': '많음' }, expect: edited.input })).status, 422);
+});

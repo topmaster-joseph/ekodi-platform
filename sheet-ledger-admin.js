@@ -8,7 +8,8 @@ import {
   CARE_COLUMNS, CARE_INPUT_COLUMNS, CARE_STATUSES, CARE_TYPES, CHURCH_OFFICES, FAITH_LEVELS, ROSTER_BASE_COLUMNS, ROSTER_ID_COLUMN, ROSTER_STAT_COLUMNS,
   canManageCare, composeCareRecord, defaultStatYear, kstStamp, newMemberId, normalizePhone,
 } from './church-roster-care.js';
-import { REPORT_COLUMNS, REPORT_FIELDS, REPORT_GUIDES, REPORT_INPUTS, REPORT_MONEY, VERIFIED_FORM, churchReport, ledgerTotals } from './church-statistics-report.js';
+import { FINANCE_COLUMNS, cleanFormValues, financeSum, hasFinance } from './church-statistics-form.js';
+import { REPORT_COLUMNS, REPORT_JSON_COLUMNS, REPORT_FIELDS, REPORT_GUIDES, REPORT_INPUTS, REPORT_MONEY, VERIFIED_FORM, churchReport, ledgerTotals } from './church-statistics-report.js';
 import { addEvidence, assertEvidenceRoom, checkEvidenceImage, evidenceImageResponse, listEvidence, removeEvidence } from './ledger-evidence.js';
 export const SHEET_LEDGER_PATH = '/sheet-ledger';
 // 증빙번호: 내역과 증빙 이미지를 잇는 번호. 첫 이미지를 올릴 때 원장 행에 적히므로 행이 옮겨지거나 내용이 바뀌어도 증빙이 따라간다.
@@ -36,7 +37,7 @@ const CARE_LEDGER = Object.freeze({ title: '에코디교회 돌봄이력', org: 
   columns: CARE_COLUMNS, autoColumns: CARE_COLUMNS, required: ['유형'], numeric: [], dates: ['일자', '예정일'], strict: ['유형', '상태'], long: ['내용', '다음 행동'], choices: { 유형: CARE_TYPES, 상태: CARE_STATUSES } });
 // 교세통계 직접 입력값: 연도별 한 줄.
 const REPORT_LEDGER = Object.freeze({ title: '에코디교회 교세통계', org: '에코디교회', sheetId: SHEET_LEDGERS['roster/ekodichurch'].sheetId, tabTitle: '교세통계',
-  columns: REPORT_COLUMNS, autoColumns: REPORT_COLUMNS, required: ['연도'], numeric: REPORT_MONEY, dates: [], phones: ['교회전화'], long: REPORT_FIELDS.notes });
+  columns: REPORT_COLUMNS, autoColumns: REPORT_COLUMNS, required: ['연도'], numeric: REPORT_MONEY, dates: [], phones: ['교회전화'], long: REPORT_FIELDS.notes, serverOnly: REPORT_JSON_COLUMNS });
 export const SHEET_LEDGER_ADMIN_ROLES = new Set(['platform_admin', 'tenant_admin', 'workspace_admin', 'owner', 'admin', 'manager', 'client_admin']);
 const ROUTE = /^\/sheet-ledger\/(giving|roster)\/(ekodichurch|ekodimission)(?:\/rows(?:\/(\d{1,5}))?|\/(care)(?:\/(C\d{6}-[0-9a-f]{6}))?|\/(statistics))?\/?$/;
 const EVIDENCE_ROUTE = /^\/sheet-ledger\/(giving\/(?:ekodichurch|ekodimission))\/(?:rows\/(\d{1,5})\/evidence|evidence\/([0-9a-f-]{36}))\/?$/;
@@ -82,6 +83,8 @@ export function validateLedgerRow(ledger, input = {}, { maskName = false } = {})
   const out = {};
   for (const col of ledger.columns) {
     let v = cellText(input[col]);
+    // 서버가 검사해 만든 칸(교세통계 세부값)은 화면 입력으로 받지 않는다.
+    if (ledger.serverOnly?.includes(col)) { out[col] = ''; continue; }
     if (v.length > (col === '주소' || col === '비고' || ledger.long?.includes(col) ? 300 : 120)) return { error: `${col} 항목이 너무 깁니다.` };
     if (FORBIDDEN.some((re, i) => !(i && ledger.phones?.includes(col)) && re.test(v.replace(MOBILE, '')))) return { error: `${col}에 주민등록번호·계좌번호 형태는 넣을 수 없습니다.` };
     if (ledger.numeric.includes(col) && v) {
@@ -240,18 +243,47 @@ async function ledgerView(access, key, ledger, session, fetcher, evidenceStore) 
   return view;
 }
 
-// 교세통계 메뉴: 명부 자동 집계 + 연도별 직접 입력값 + 수입지출 원장 참고 합계
+// 교세통계 메뉴: 명부 자동 집계 + 연도별 직접 입력값 + 총회 제출본 + 수입지출 원장 참고 합계
+const parsedCell = text => { try { const v = JSON.parse(text || 'null'); return v && typeof v === 'object' ? v : null; } catch { return null; } };
+function reportEntry(row) {
+  if (!row) return { input: null, detail: {}, submission: null };
+  const { 세부입력, 총회제출본, ...input } = row.values;
+  const detail = parsedCell(세부입력) || {};
+  // 세부 칸이 생기기 전에 저장한 결산 항목은 그대로 이어서 보여 준다.
+  if (!hasFinance(detail)) for (const [key, col] of Object.entries(FINANCE_COLUMNS)) if (input[col]) detail[key] = input[col];
+  return { input, detail, submission: parsedCell(총회제출본) };
+}
 async function statisticsView(access, ledger, year, fetcher) {
   const [roster, saved, giving] = await Promise.all([readLedger(access, ledger, fetcher), readLedger(access, REPORT_LEDGER, fetcher),
     readLedger(access, SHEET_LEDGERS['giving/ekodichurch'], fetcher).catch(() => null)]);
+  const of = y => reportEntry(saved.rows.find(r => r.values.연도 === String(y))), now = of(year), before = of(year - 1);
   return { report: churchReport(roster.rows.map(r => r.values), year), fields: REPORT_FIELDS, money: REPORT_MONEY, verifiedForm: VERIFIED_FORM, guide: REPORT_GUIDES[year] || null,
-    input: saved.rows.find(r => r.values.연도 === String(year))?.values || null, previous: saved.rows.find(r => r.values.연도 === String(year - 1))?.values || null,
+    input: now.input, detail: now.detail, submission: now.submission, previous: before.input, previousDetail: before.detail, previousSubmission: before.submission,
     ledgerTotals: giving ? ledgerTotals(giving.rows.map(r => r.values), year) : null, syncedAt: new Date().toISOString() };
 }
+const forbiddenText = (value, phone) => FORBIDDEN.some((re, i) => !(i && phone) && re.test(value.replace(MOBILE, '')));
+const formValues = (input, counts) => { const out = cleanFormValues(input, { counts, forbidden: forbiddenText }); if (out.error) throw fail(422, 'VALIDATION_FAILED', out.error); return out.values; };
 async function saveStatistics(access, year, body, session, fetcher) {
-  const values = checked(REPORT_LEDGER, { ...Object.fromEntries(REPORT_INPUTS.map(c => [c, body.values?.[c] ?? ''])), 연도: String(year) });
-  Object.assign(values, { 수정자: session.email, 최종수정: kstStamp() });
   const current = (await readLedger(access, REPORT_LEDGER, fetcher)).rows.find(r => r.values.연도 === String(year));
+  const saved = reportEntry(current);
+  const submitting = body.submission && typeof body.submission === 'object';
+  let input = body.values || {}, detail = body.detail ? formValues(body.detail, false) : saved.detail, submission = saved.submission;
+  if (submitting) {
+    // 총회에 낸 집계표를 그대로 보관한다. 직접 입력한 값이 이미 있으면 바꾸지 않고 빈 항목만 채운다.
+    if (Number(body.submission.year) !== year) throw fail(422, 'VALIDATION_FAILED', '집계표의 기준연도가 고른 연도와 다릅니다.');
+    const official = formValues(body.submission.values, true);
+    const date = /^20\d{2}-\d{2}-\d{2}$/.test(body.submission.submittedOn || '') ? body.submission.submittedOn : '';
+    submission = { 기준일: `${year}-12-31`, 제출일: date, 값: official };
+    const columns = body.submission.columns || {};
+    input = Object.fromEntries(REPORT_INPUTS.map(c => [c, saved.input?.[c] || columns[c] || '']));
+    detail = { ...formValues(body.submission.values, false), ...saved.detail };
+  }
+  const values = checked(REPORT_LEDGER, { ...Object.fromEntries(REPORT_INPUTS.map(c => [c, input[c] ?? ''])), 연도: String(year) });
+  if (hasFinance(detail)) {
+    for (const [key, col] of Object.entries(FINANCE_COLUMNS)) values[col] = detail[key] || '';
+    Object.assign(values, { 경상수입: String(financeSum(detail, '경상수입')), 경상지출: String(financeSum(detail, '경상지출')), 선교비: String(Number(detail['재정.국내선교비'] || 0) + Number(detail['재정.국외선교비'] || 0)) });
+  }
+  Object.assign(values, { 수정자: session.email, 최종수정: kstStamp(), 세부입력: Object.keys(detail).length ? JSON.stringify(detail) : '', 총회제출본: submission ? JSON.stringify(submission) : '' });
   // 다른 사람이 그사이 저장했으면 덮어쓰지 않는다.
   if (cellText(current?.values.최종수정) !== cellText(body.expect?.최종수정) || Boolean(current) !== Boolean(body.expect)) throw fail(409, 'SHEET_LEDGER_CONFLICT', '교세통계 입력값이 그사이 바뀌었습니다. 새로 불러온 뒤 다시 저장해 주세요.');
   if (current) return updateLedgerRow(access, REPORT_LEDGER, current.row, values, current.values, fetcher);
