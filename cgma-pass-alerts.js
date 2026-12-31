@@ -38,7 +38,7 @@ export async function alertAction({ sql, one, check }, uid, b, now, env) {
   return { ok: true };
 }
 /** 거래가 바뀐 뒤 부른다. 실패는 삼킨다. */
-export const NOTIFY_AFTER = new Set(['reserve', 'stamp', 'report', 'complete', 'cancel', 'refund', 'refund_ask', 'refund_decline', 'partial']);
+export const NOTIFY_AFTER = new Set(['reserve', 'stamp', 'practice_order', 'report', 'complete', 'cancel', 'refund', 'refund_ask', 'refund_decline', 'partial']);
 export function notifyOrder(env, id) {
   if (!env?.CONTROL_API?.fetch || !id) return Promise.resolve();
   return relay(env, '/notify', { id }).then(() => {}).catch(() => {});
