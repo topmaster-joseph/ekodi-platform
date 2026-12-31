@@ -655,16 +655,19 @@ test('serialised browser scripts survive wrangler esbuild keepNames (__name) wit
 
 
 // ---------- EKODI-QTIN-GOOGLE-CHECKOUT-004: anyone browses, Google sign-in to order ----------
-test('anyone can browse, but an order without a Google-verified account is refused and nothing is stored', async () => {
+test('anyone can browse, but an order without a verified EKODI account is refused and nothing is stored', async () => {
   const env = await openEnvWithProducts();
   const page = await handleRequest(new Request('https://ekodi.kr/qtin/church'), env, OPEN_NOW);
   const html = await page.text();
   assert.equal(page.status, 200);
-  assert.ok(html.includes('id="googleButton"') && html.includes('구글 로그인하고 신청'));
-  assert.ok(html.includes('https://accounts.google.com/gsi/client'));
+  // EKODI-QTIN-COMMON-LOGIN-001: 신청 화면은 공통 로그인만 쓰고 특정 회사 로그인 장치를 싣지 않는다(헌법 3A-1).
+  assert.ok(html.includes('id="ekodiLogin"') && html.includes('로그인하고 신청'));
+  assert.doesNotMatch(html, /accounts\.google\.com|구글 로그인/);
   const csp = page.headers.get('content-security-policy');
-  assert.match(csp, /script-src[^;]*https:\/\/accounts\.google\.com\/gsi\/client/);
-  assert.match(csp, /frame-src[^;]*https:\/\/accounts\.google\.com\/gsi\//);
+  assert.doesNotMatch(csp, /google/); assert.match(csp, /script-src[^;]*https:\/\/js\.tosspayments\.com/);
+  const adminCsp = (await handleRequest(new Request('https://ekodi.kr/qtin/admin'), env, OPEN_NOW)).headers.get('content-security-policy');
+  assert.match(adminCsp, /script-src[^;]*https:\/\/accounts\.google\.com\/gsi\/client/);
+  assert.match(adminCsp, /frame-src[^;]*https:\/\/accounts\.google\.com\/gsi\//);
   const body = { campaignId: '2026-12', org: 'church', name: '홍길동', phone: '01012345678', privacyConsent: true, items: [{ productId: '2026-12:1719304225', quantity: 1 }] };
   for (const token of [null, 'forged-token']) {
     const res = await handleRequest(post('/qtin/api/orders', body, token), env, OPEN_NOW);
@@ -698,31 +701,71 @@ test('a signed-in buyer is linked to the order, contact email defaults to Google
   assert.equal(again.orders.length, 2);
 });
 
-test('the order page script runs signed out: it prepares in-page Google sign-in and keeps payment behind login', async () => {
-  const { renderOrderPage: render, CLIENT_NAME_PRELUDE } = await import('../qtin-order-worker.js');
-  const html = render({ campaign: { id: '2026-12', year: 2026, month: 12, state: 'open', opensAt: '', closesAt: '' }, products: [], payment: { ready: true } }, { org: 'church', scriptNonce: 'n' });
+// 신청 화면 스크립트를 가짜 브라우저에서 돌린다. 탭 저장소를 넘기면 로그인하러 다녀온 상황을 만들 수 있다.
+async function orderPageBrowser({ local = {}, session = {}, hash = '', values = {}, campaignId = '2026-12' } = {}) {
+  const { renderOrderPage: render } = await import('../qtin-order-worker.js');
+  const html = render({ campaign: { id: campaignId, year: 2026, month: 12, state: 'open', opensAt: '', closesAt: '' }, products: [], payment: { ready: true } }, { org: 'church', scriptNonce: 'n' });
   const scripts = [...html.matchAll(/<script nonce="n">([\s\S]*?)<\/script>/g)].map(m => m[1]);
-  const elements = new Map();
-  const el = id => { if (!elements.has(id)) elements.set(id, { id, hidden: false, disabled: false, value: '', textContent: '', innerHTML: '', style: {}, children: [], addEventListener() {}, replaceChildren() {}, scrollIntoView() {}, setAttribute() {} }); return elements.get(id); };
-  const requests = [];
-  const store = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; };
+  const elements = new Map(), requests = [], assigned = [], replaced = [];
+  const el = id => { if (!elements.has(id)) { const on = {}; elements.set(id, { id, on, hidden: false, disabled: false, checked: false, value: values[id] || '', textContent: '', innerHTML: '', style: {}, addEventListener(type, fn) { on[type] = fn; }, replaceChildren() {}, scrollIntoView() {}, setAttribute() {} }); } return elements.get(id); };
+  const input = { value: values.book || '0', addEventListener() {} };
+  const book = { dataset: { id: 'b1', price: '5000', audience: 'adult' }, hidden: false, querySelector: q => q === 'input' ? input : null, querySelectorAll: () => [] };
+  const store = seed => { const m = new Map(Object.entries(seed)); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), dump: () => Object.fromEntries(m) }; };
   const context = vm.createContext({
-    document: { getElementById: el, querySelectorAll: () => [] },
-    localStorage: store(), sessionStorage: store(), AbortController, setTimeout, clearTimeout,
-    fetch: async (url, options) => { requests.push(String(url)); return new Response(JSON.stringify({ clientId: 'cid', nonce: 'nonce' }), { status: 201 }); },
+    document: { getElementById: el, querySelectorAll: q => q === '.book' ? [book] : [], body: { dataset: {} } },
+    location: { origin: 'https://ekodi.kr', pathname: '/qtin/church', search: '', hash, assign: u => assigned.push(u), replace: u => assigned.push(u) },
+    history: { replaceState: (a, b, u) => replaced.push(u) },
+    localStorage: store(local), sessionStorage: store(session), AbortController, setTimeout, clearTimeout, URL, URLSearchParams,
+    fetch: async url => { requests.push(String(url)); return Response.json(String(url).endsWith('/auth/v1/verify') ? { access_token: 'from-token', refresh_token: 'r', expires_in: 3600 } : { account: { email: 'buyer@example.com' }, profile: { name: '지난이름', phone: '' }, orders: [] }); },
   });
   context.window = context;
-  context.window.google = { accounts: { id: { initialize(o) { context.initialized = o; }, renderButton() { context.rendered = true; } } } };
   for (const js of scripts) new vm.Script(js).runInContext(context, { timeout: 1000 });
-  assert.ok(scripts.some(js => js.startsWith(CLIENT_NAME_PRELUDE)));
-  await new Promise(resolve => setTimeout(resolve, 50));
-  assert.ok(requests.some(u => u.endsWith('/functions/v1/identity-api/challenge')), 'must request a Google sign-in challenge');
-  assert.equal(context.initialized?.client_id, 'cid');
-  assert.equal(context.initialized?.nonce, 'nonce');
-  assert.equal(context.rendered, true);
-  assert.equal(el('loginCta').hidden, false, 'signed-out visitors see the sign-in call to action');
-  assert.equal(el('payCard').hidden, true, 'payment buttons stay hidden until sign-in');
-  assert.equal(el('buyerForm').hidden, true);
+  await new Promise(resolve => setTimeout(resolve, 30));
+  return { el, input, requests, assigned, replaced, local: context.localStorage, session: context.sessionStorage };
+}
+const CENTRAL = 'sb-renzehysxirjilvdxacv-auth-token';
+const centralSession = token => JSON.stringify({ access_token: token, refresh_token: 'r', expires_at: Math.floor(Date.now() / 1000) + 3600 });
+
+test('signed out: nothing is requested from a login provider, payment stays behind login, and login goes to the common page', async () => {
+  const p = await orderPageBrowser({ values: { book: '2', name: '홍길동', phone: '010-1234-5678', consent: '' } });
+  assert.deepEqual(p.requests, [], 'no provider challenge before the visitor chooses to log in');
+  assert.equal(p.el('loginCta').hidden, false); assert.equal(p.el('payCard').hidden, true); assert.equal(p.el('buyerForm').hidden, true);
+  p.el('ekodiLogin').on.click();
+  const u = new URL(p.assigned[0]);
+  assert.equal(u.origin + u.pathname, 'https://ekodi.kr/auth/'); assert.equal(u.searchParams.get('site'), 'qtin');
+  assert.equal(u.searchParams.get('return_to'), 'https://ekodi.kr/qtin/church'); assert.equal(u.searchParams.get('select_account'), null);
+  assert.doesNotMatch(p.assigned[0], /홍길동|1234/, 'personal details never travel in the address');
+});
+test('after login the chosen books and typed details come back once, ahead of remembered details, and consent is asked again', async () => {
+  const before = await orderPageBrowser({ values: { book: '3', name: '새이름', phone: '010-9999-8888', memo: '문 앞' } });
+  before.el('consent').checked = true; before.el('ekodiLogin').on.click();
+  const after = await orderPageBrowser({ session: before.session.dump(), local: { [CENTRAL]: centralSession('new-login') } });
+  assert.equal(after.input.value, 3); assert.equal(after.el('name').value, '새이름'); assert.equal(after.el('phone').value, '010-9999-8888'); assert.equal(after.el('memo').value, '문 앞');
+  assert.equal(after.el('consent').checked, false); assert.equal(after.el('payCard').hidden, false);
+  assert.equal(after.session.getItem('ekodi-qtin-login-draft'), null, 'the draft is used once');
+});
+test('an old draft, or one from another month, is thrown away', async () => {
+  const draft = o => JSON.stringify({ at: Date.now(), campaignId: '2026-12', path: '/qtin/church', items: [['b1', 4]], fields: [['name', '옛이름']], ...o });
+  for (const d of [draft({ at: Date.now() - 31 * 60000 }), draft({ campaignId: '2026-11' }), draft({ path: '/qtin/mission' }), '{broken']) {
+    const p = await orderPageBrowser({ session: { 'ekodi-qtin-login-draft': d } });
+    assert.equal(p.input.value, '0'); assert.equal(p.el('name').value, ''); assert.equal(p.session.getItem('ekodi-qtin-login-draft'), null);
+  }
+});
+test('after logging out here, login offers another account; cancelling stays signed out and a real login signs in', async () => {
+  const out = { [CENTRAL]: centralSession('old-session-token'), 'ekodi-qtin-signed-out': '1' };
+  const p = await orderPageBrowser({ local: out }); p.el('loginCta').on.click();
+  const u = new URL(p.assigned[0]); assert.equal(u.searchParams.get('site'), 'portal'); assert.equal(u.searchParams.get('select_account'), '1');
+  const cancelled = await orderPageBrowser({ local: p.local.dump(), session: p.session.dump() });
+  assert.equal(cancelled.el('signedIn').hidden, true); assert.deepEqual(cancelled.requests, []);
+  const again = await orderPageBrowser({ local: { ...p.local.dump(), [CENTRAL]: centralSession('brand-new-token') }, session: p.session.dump() });
+  assert.equal(again.el('signedIn').hidden, false); assert.equal(again.el('accountEmail').textContent, 'buyer@example.com');
+});
+test('a one-use token is removed from the address and used only when no shared session exists', async () => {
+  const hash = '#ekodi_token=one-use&ekodi_type=email';
+  const shared = await orderPageBrowser({ hash, local: { [CENTRAL]: centralSession('shared') } });
+  assert.deepEqual(shared.replaced, ['/qtin/church']); assert.ok(!shared.requests.some(u => u.endsWith('/verify')));
+  const alone = await orderPageBrowser({ hash });
+  assert.ok(alone.requests.some(u => u.endsWith('/verify'))); assert.equal(alone.el('signedIn').hidden, false);
 });
 
 // ---------- EKODI-QTIN-AFFILIATION-INTRO-005 ----------
@@ -957,7 +1000,7 @@ test('QTIN logout blocks shared-session re-entry and returns to the originating 
     const html = render({ campaign, products: [], payment: { ready: true } }, { org, scriptNonce: 'test-nonce' });
     assert.match(html, /localStorage\.setItem\(SIGNED_OUT_KEY, '1'\)/);
     assert.match(html, /if \(read\(localStorage, SIGNED_OUT_KEY\) \|\| read\(sessionStorage, SIGNED_OUT_KEY\)\) return null/);
-    assert.match(html, /disableAutoSelect/);
+    assert.doesNotMatch(html, /accounts\.google\.com|prompt\(\)/, 'no provider may sign the visitor back in automatically');
     assert.match(html, /location\.replace\(org === 'mission' \? '\/ekodimission\/' : '\/ekodichurch\/'\)/);
     assert.ok(html.includes('id="logout">로그아웃'));
     assert.equal(org === 'mission' ? target : target, target);

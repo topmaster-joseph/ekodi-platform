@@ -16,7 +16,7 @@ function section(s,start,end){const a=s.indexOf(start),b=s.indexOf(end,a);assert
 function qtinFixture({main=null,oldBuyer=null,oldAdmin=null,signedOut=false}={}){
  const localStorage=storage({...main?{[KEY]:main}:{},...oldBuyer?{'ekodi-qtin-buyer-session':JSON.stringify(oldBuyer)}:{},...signedOut?{'ekodi-qtin-signed-out':'1'}:{}});
  const sessionStorage=storage(oldAdmin?{'ekodi-qtin-admin-session':JSON.stringify(oldAdmin)}:{});
- const impl=section(qtin,'  function read(store, key) {','  // ---- Google sign-in');
+ const impl=section(qtin,'  function read(store, key) {','  // ---- 공통 로그인');
  const declarations="const BUYER_KEY='ekodi-qtin-buyer-session',CENTRAL_KEY='sb-renzehysxirjilvdxacv-auth-token',SIGNED_OUT_KEY='ekodi-qtin-signed-out';let session=null;";
  const result=runInNewContext('(function(){'+declarations+impl+'return {stored,validSession,saveCentralSession,forget};})()',{
    localStorage,sessionStorage,Date,Math,JSON,AbortController,setTimeout,clearTimeout,
