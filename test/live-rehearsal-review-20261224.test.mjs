@@ -10,7 +10,7 @@ test('private test recording opens in a large centered viewer', () => {
   const css = read('tenant-live.css');
   assert.match(css, /\.rehearsal-review\{position:fixed;inset:0/);
   assert.match(css, /max-height:calc\(100dvh - 150px\)/);
-  assert.match(read('tenant-live-page.js'), /20261231-program2/);
+  assert.match(read('tenant-live-page.js'), /20261231-youtube/);
 });
 test('studio uses the church site session and can open the 송출 tab directly', () => {
   const js = read('tenant-live.js');

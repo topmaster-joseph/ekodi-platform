@@ -27,10 +27,13 @@ test('EKODI central social connector exposes login-only YouTube OAuth and vault 
   assert.match(growth,/identity\.platformAdmin && identity\.adminRole === 'super_admin'/);
   assert.match(growth,/YOUTUBE_TARGET_ACCOUNT_MISMATCH/);
   assert.match(growth,/authorizedEmail,targetAccount/);
-  assert.match(growth,/scopes:\['youtube\.upload','youtube\.readonly'\]/);
+  // YOUTUBE-LIVE-AUTO-001: 구글이 실제로 허용한 범위를 기록하고, 넓은 권한은 라이브 자동 설정을 켤 때만 요청한다.
+  assert.match(growth,/scopes:grantedYoutubeScopes\(tokenData\.scope\)/);
   assert.doesNotMatch(growth,/scopes:\['youtube\.upload','youtube\.readonly','youtube'\]/);
   const broker = await read('google-drive-storage-control.js');
   assert.doesNotMatch(broker,/auth\/youtube'[,\]]/);
+  assert.match(broker,/const YOUTUBE_SCOPES = \['openid','email','https:\/\/www\.googleapis\.com\/auth\/youtube\.upload','https:\/\/www\.googleapis\.com\/auth\/youtube\.readonly'\];/);
+  assert.match(broker,/\.\.\.\(live===true\?\[YOUTUBE_LIVE_SCOPE\]:\[\]\)/);
   assert.match(growth,/token_ciphertext/);
   assert.match(growth,/upload\/youtube\/v3\/videos\?uploadType=resumable/);
   assert.match(publisher,/\['facebook','instagram','threads','youtube'\]/);

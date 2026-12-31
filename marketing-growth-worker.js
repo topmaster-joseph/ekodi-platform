@@ -2,6 +2,7 @@ import { META_PICK_PATH, META_PICK_PROVIDER, pagePickerResponse } from './meta-p
 import { runScheduledMetricsCollection } from './marketing-metrics-collector.js';
 import { mallPromotionBoard } from './mall-promotion-board.js';
 import { WorkerEntrypoint } from 'cloudflare:workers';
+import { grantedYoutubeScopes, hasLiveScope, startYoutubeLive, stopYoutubeLive } from './youtube-live-control.js';
 import { runMallAutonomousProfitLoop } from './mall-autonomous-profit-loop.js';
 import { unexpectedYoutubeChannel } from './channel-expected-accounts.js';
 import { ownedTenantAutopostSubject, runOwnedTenantAutopostCycle } from './owned-tenant-autopost-loop.js';
@@ -340,7 +341,7 @@ async function startYouTube(request, env, identity, subject) {
   const brandAccountMode=body.youtubeBrandAccountMode===true;
   if(brandAccountMode&&(!registry?.id||subject.type!=='tenant'||subject.key!=='ekodimall')) return json(request,env,{error:'YOUTUBE_BRAND_ACCOUNT_SCOPE_FORBIDDEN'},403);
   const state = await createOAuthState(env,YOUTUBE_PROVIDER,'publish',identity,subject,body.returnUrl,registry?.id||'');
-  const broker=await env.GOOGLE_OAUTH_BROKER.startYouTubeOAuth({state,accountHint:brandAccountMode?'':accountHint});
+  const broker=await env.GOOGLE_OAUTH_BROKER.startYouTubeOAuth({state,accountHint:brandAccountMode?'':accountHint,live:body.live===true});
   return json(request,env,{authorizationUrl:String(broker.authorizationUrl||''),provider:'youtube',mode:'publish',targetAccount:accountHint,channelSelection:brandAccountMode?'brand_account':'google_email'});
 }
 async function fetchJson(url, init = {}) {
@@ -621,7 +622,7 @@ async function youtubeCallback(request, env) {
     for (const channel of selectedChannels) {
       const display = clean(channel.snippet?.title || 'YouTube',120);
       const token = safeJson({accessToken,refreshToken,expiresAt});
-      const row = await upsertConnection(env,subject,{provider:'youtube',resourceType:'channel',externalId:String(channel.id),displayName:display,token,expiresAt,scopes:['youtube.upload','youtube.readonly'],metadata:{source:'google_oauth',authorizedEmail,targetAccount,channelSelection:brandAccountMode?'brand_account':'google_email',registryConnectionId:state.registry_connection_id||''}});
+      const row = await upsertConnection(env,subject,{provider:'youtube',resourceType:'channel',externalId:String(channel.id),displayName:display,token,expiresAt,scopes:grantedYoutubeScopes(tokenData.scope),metadata:{source:'google_oauth',authorizedEmail,targetAccount,channelSelection:brandAccountMode?'brand_account':'google_email',registryConnectionId:state.registry_connection_id||''}});
       if (row?.id) { await upsertPublishChannel(env,subject,{provider:'youtube',channelType:'channel',displayName:display,externalId:String(channel.id),connectionId:Number(row.id)}); connectionIds.push(Number(row.id)); count += 1; }
     }
     await markRegistryActive(env,state,{connectionIds,actualIdentity:brandAccountMode?String(selectedChannels[0].id):authorizedEmail});
@@ -1075,6 +1076,33 @@ export class MarketingGrowthPublisher extends WorkerEntrypoint {
     if (!input.expectedChannelId) return { ok:false, status:'invalid_input' };
     return this.uploadPendingYoutube({ ...input, chunked:true });
   }
+
+  // YOUTUBE-LIVE-AUTO-001 · 방송 서버(Control API)가 방송 관리자 권한을 확인한 뒤에만 부른다. 외부 공개 주소는 없다.
+  async youtubeLiveConnection(input = {}) {
+    const keys = (Array.isArray(input.subjectKeys) ? input.subjectKeys : []).map(v => clean(v,80)).filter(Boolean).slice(0,6);
+    if (!keys.length || !(await schemaReady(this.env))) return null;
+    const result = await this.env.DB.prepare(`SELECT id,subject_type,subject_key,external_id,display_name,scopes_json FROM marketing_oauth_connections WHERE provider='youtube' AND status='active' AND subject_type='tenant' AND subject_key IN (${keys.map(() => '?').join(',')}) ORDER BY updated_at DESC LIMIT 10`).bind(...keys).all();
+    // 사이트마다 정해 둔 채널이 아니면 라이브를 만들지 않는다(교회 방송이 다른 채널로 나가지 않게).
+    const rows = (result.results || []).filter(row => !keys.some(key => unexpectedYoutubeChannel({type:'tenant',key},row.external_id)));
+    return rows.find(row => hasLiveScope(safeParse(row.scopes_json,[]))) || (rows[0] ? {...rows[0],needsLiveScope:true} : null);
+  }
+  async youtubeLiveStatus(input = {}) {
+    const row = await this.youtubeLiveConnection(input);
+    return { ok:true, connected:Boolean(row), ready:Boolean(row && !row.needsLiveScope), channel:row ? clean(row.display_name,120) : '' };
+  }
+  async youtubeLiveRun(input, run) {
+    const row = await this.youtubeLiveConnection(input);
+    if (!row || row.needsLiveScope) return { ok:false, error:'youtube_live_not_connected' };
+    try {
+      const connection = await connectionWithToken(this.env,{type:row.subject_type,key:row.subject_key},row.id);
+      return { ok:true, channel:clean(row.display_name,120), ...(await run(await youtubeAccessToken(this.env,connection))) };
+    } catch (error) {
+      console.warn('YouTube live failed:',clean(error?.reason || error?.code || error?.name,80));
+      return { ok:false, error:/^youtube_live_/.test(String(error?.code || '')) ? error.code : 'youtube_live_failed' };
+    }
+  }
+  async youtubeLiveStart(input = {}) { return this.youtubeLiveRun(input,token => startYoutubeLive({token,title:input.title,description:input.description,test:input.test === true})); }
+  async youtubeLiveStop(input = {}) { return this.youtubeLiveRun(input,token => stopYoutubeLive({token,broadcastId:input.broadcastId})); }
 
   // 하루 한 번(marketing-publishing 크론) OAuth 토큰 상태 점검: Threads 갱신, Meta 만료 임박·무효 표시.
   async runTokenHealth(input = {}) {
