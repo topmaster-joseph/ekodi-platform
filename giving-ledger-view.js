@@ -38,52 +38,55 @@ function table(head,rows,numeric=[]){
   }
   return el('div',{class:'gl-block'},el('div',{class:'accounting-table-wrap gl-table'},t),list);
 }
+// 상인회 수입·지출 총괄표와 같은 모양: 수입·지출 묶음 머리줄, 항목 · 예산액 · 집행액 · 잔액 · 집행률, 소계와 수지 차액.
+function overviewTable(o){
+  const settledOnly=o.settled&&!o.budgeted;
+  const budget=n=>n==null?(settledOnly?'—':'미정'):signed(n);
+  const remain=n=>n==null?'—':n<0?el('span',{class:'go-neg'},signed(n)):signed(n);
+  const rate=(a,b)=>b?`${Math.round(a/b*1000)/10}%`:'—';
+  const line=(name,x,cls)=>el('tr',cls?{class:cls}:{},name,td(budget(x.budget),'num'),td(signed(x.actual),'num'),td(remain(x.remain),'num'),td(rate(x.actual,x.budget),'num go-rate'));
+  const group=(kind,label,x)=>[
+    el('tr',{class:'go-group go-'+kind},el('th',{scope:'rowgroup',colspan:'5'},label)),
+    ...x.items.flatMap(i=>[line(el('th',{scope:'row'},i.name),i,i.basis?'go-has-basis':''),...(i.basis?[el('tr',{class:'go-basis'},el('td',{colspan:'5'},i.basis))]:[])]),
+    line(el('th',{scope:'row'},label+' 소계'),x,'go-sub')];
+  const b=o.balance;
+  return el('div',{class:'go-wrap'},el('table',{class:'go-table'},
+    el('thead',{},el('tr',{},el('th',{scope:'col'},'항목'),...['예산액','집행액','잔액'].map(h=>el('th',{scope:'col',class:'num'},h)),el('th',{scope:'col',class:'num go-rate'},'집행률'))),
+    el('tbody',{},...group('in','수입',o.income),...group('out','지출',o.expense)),
+    el('tfoot',{},el('tr',{},el('th',{scope:'row'},'수지 차액',el('small',{},'수입 − 지출')),td(b.budget==null?budget(null):remain(b.budget),'num'),td(remain(b.actual),'num'),td('','num'),td('','num go-rate')))));
+}
 let data=null,active='summary',serial=0;
 function render(){
   if(!data)return;
   const s=data.summary;
   const views={
     summary:()=>{
-      const cards=el('div',{class:'accounting-cards'},
-        el('article',{},el('span',{},'장부 수입'),el('strong',{},won(s.transactions.income))),
-        el('article',{},el('span',{},'장부 지출'),el('strong',{},won(s.transactions.expense))),
-        el('article',{},el('span',{},'장부 차액'),el('strong',{},signed(s.transactions.balance))));
-      const rows=[
-        {cells:[`${data.year}년 장부 거래 (${s.transactions.count}건)`,won(s.transactions.income),won(s.transactions.expense),signed(s.transactions.balance)]},
-        {cells:[`월 정기 약정 (${s.monthlyPledge.count}건${s.monthlyPledge.undecided?` · 금액 미정 ${s.monthlyPledge.undecided}건`:''})`,won(s.monthlyPledge.income),won(s.monthlyPledge.expense),signed(s.monthlyPledge.balance)]},
-        {cells:['정기 약정 연 환산(×12)',won(s.annualizedPledge.income),won(s.annualizedPledge.expense),signed(s.annualizedPledge.balance)]},
-        ...data.months.filter(m=>m.estimate).map(m=>({cells:[`${m.month} 예상 결산`,won(m.estimate.income),won(m.estimate.expense),signed(m.estimate.balance)]})),
-        ...data.years.filter(y=>y.year===data.year).map(y=>({cells:[`${y.year}년 ${y.kind}`,won(y.income),won(y.expense),signed(y.balance)]})),
-      ];
-      const acc=data.accounts.map(a=>({cells:[dirText(a.dir),a.account,`${a.count}건`,won(a.amount)]}));
-      return [el('h3',{},'총괄표'),table(['구분','수입','지출','차액'],rows,[1,2,3]),el('h3',{},'계정별 장부 합계'),table(['구분','계정','건수','금액'],acc,[2,3])];
+      const o=data.overview;
+      const notes=[];
+      if(o.settled)notes.push('집행액은 그해 결산 금액입니다.');
+      else notes.push('집행액은 실제 입금·지출로 원장에 기록된 금액만 합산합니다. 정기 약정은 세부내역에서 따로 봅니다.');
+      if(!o.budgeted)notes.push(o.settled?'이 해의 예산은 원장에 없습니다.':`${data.year}년 예산은 아직 원장에 없어 「미정」으로 표시합니다.`);
+      if(o.unverified)notes.push(`집행액에는 아직 확인이 필요한 기록 ${o.unverified}건이 들어 있습니다.`);
+      return [el('h3',{},`${data.year}년 수입·지출 총괄표`),el('p',{class:'go-period'},`${data.year}.1.1. ~ ${data.year}.12.31. · 예산 대비 집행`),overviewTable(o),el('p',{class:'accounting-note'},notes.join(' '))];
     },
     flows:()=>{
       const rows=data.transactions.map(r=>({cls:r.dir==='out'?'out':'',cells:[r.date,dirText(r.dir),r.account,r.name,won(r.amount),r.status||'']}));
-      for(const p of data.pledges.filter(p=>p.dir==='out'))rows.push({cls:'out',cells:[p.cycle||'',dirText(p.dir),p.account,p.name,won(p.amount),p.status||'']});
       const total=s.transactions;
-      rows.push({cls:'total',cells:['합계','','','',`수입 ${won(total.income)} · 지출 ${won(total.expense)}`,signed(total.balance)]});
-      const months=data.months.map(m=>({cells:[m.month,won(m.income),won(m.expense),signed(m.balance)]}));
-      return [el('h3',{},`${data.year}년 수입·지출 내역`),table(['일자·주기','구분','계정','후원자·항목','금액','상태'],rows,[4]),el('h3',{},'월별 소계'),table(['월','수입','지출','소계'],months,[1,2,3])];
+      if(rows.length)rows.push({cls:'total',cells:['합계','','','',`수입 ${won(total.income)} · 지출 ${won(total.expense)}`,signed(total.balance)]});
+      const months=[];
+      for(const m of data.months){
+        if(m.income||m.expense||!m.estimate)months.push({cells:[m.month,won(m.income),won(m.expense),signed(m.balance)]});
+        if(m.estimate)months.push({cells:[`${m.month} (예상)`,won(m.estimate.income),won(m.estimate.expense),signed(m.estimate.balance)]});
+      }
+      const pledges=data.pledges.map(p=>({cls:p.dir==='out'?'out':'',cells:[p.cycle||'',dirText(p.dir),p.account,p.name,won(p.amount),p.status||'']}));
+      const out=[el('h3',{},`${data.year}년 세부내역`),table(['일자','구분','계정','후원자·항목','금액','상태'],rows,[4])];
+      if(months.length)out.push(el('h3',{},'월별 소계'),table(['월','수입','지출','소계'],months,[1,2,3]));
+      if(pledges.length)out.push(el('h3',{},'정기 약정(예정)'),el('p',{class:'accounting-note'},`매월 약정 합계는 수입 ${won(s.monthlyPledge.income)} · 지출 ${won(s.monthlyPledge.expense)}입니다. 예정 금액이라 집행액에는 넣지 않습니다.`),table(['주기','구분','계정','후원자·항목','금액','상태'],pledges,[4]));
+      return out;
     },
     donors:()=>{
       const rows=data.donors.map(d=>({cells:[d.name,d.account,won(d.amount),d.type==='거래'?d.when:`약정 · ${d.when||''}`,d.status||'',d.note||'']}));
       return [el('h3',{},'후원내역'),table(['후원자','계정','금액','일자·주기','상태','비고'],rows,[2])];
-    },
-    pledges:()=>{
-      const rows=data.pledges.map(p=>({cls:p.dir==='out'?'out':'',cells:[dirText(p.dir),p.account,p.name,won(p.amount),p.cycle||'',p.status||'',p.note||'']}));
-      return [el('h3',{},'정기 약정(예정)'),el('p',{class:'accounting-note'},'약정은 예정 금액이며, 실제 입금·지출이 확인되면 원장에 거래로 기록됩니다.'),table(['구분','계정','후원자·항목','금액','주기','상태','비고'],rows,[3])];
-    },
-    years:()=>{
-      const out=[el('h3',{},`${data.year}년 결산·예산`)];
-      const picked=data.years.filter(y=>y.year===data.year);
-      if(!picked.length)out.push(el('p',{class:'accounting-note'},`${data.year}년 결산·예산이 원장에 없습니다. 위에서 연도를 바꿔 보세요.`));
-      for(const y of picked){
-        const rows=y.lines.map(l=>({cls:l.dir==='out'?'out':'',cells:[dirText(l.dir),l.account,won(l.amount)]}));
-        rows.push({cls:'total',cells:['합계',`수입 ${won(y.income)} · 지출 ${won(y.expense)}`,signed(y.balance)]});
-        out.push(el('h4',{},`${y.year}년 ${y.kind}`),table(['구분','항목','금액'],rows,[2]));
-      }
-      return out;
     },
   };
   panels.replaceChildren(el('div',{role:'tabpanel',class:'giving-panel'},...(views[active]||views.summary)()));
@@ -97,9 +100,9 @@ async function load(year){
     const res=await fetch('/giving-ledger/'+encodeURIComponent(workspace)+(q.toString()?'?'+q:''),{headers:{accept:'application/json'},cache:'no-store'});
     const body=await res.json();
     if(id!==serial)return;
-    if(!res.ok||body.ok!==true||body.workspace!==workspace)throw new Error(body.error||'LEDGER');
+    if(!res.ok||body.ok!==true||body.workspace!==workspace||!body.overview)throw new Error(body.error||'LEDGER');
     data=body;
-    if(yearSelect&&(!yearSelect.options.length||![...yearSelect.options].some(o=>o.value===body.year))){
+    if(yearSelect){
       const years=[...new Set([body.year,...(body.availableYears||[]),...[...yearSelect.options].map(o=>o.value)])].filter(v=>/^20\d{2}$/.test(v)).sort().reverse();
       yearSelect.replaceChildren(...years.map(v=>{const o=el('option',{value:v},v+'년');o.selected=v===body.year;return o}));
     }

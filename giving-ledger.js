@@ -86,6 +86,46 @@ export function ledgerRowsFromCsv(text) {
 const sum = (rows, dir) => rows.filter(r => r.dir === dir).reduce((t, r) => t + (r.amount || 0), 0);
 const trio = rows => { const income = sum(rows, 'in'), expense = sum(rows, 'out'); return { income, expense, balance: income - expense }; };
 
+// GIVING-OVERVIEW-001 (2027-01-01 소유자 지시: 상인회 총괄표처럼): 항목 · 예산액 · 집행액 · 잔액.
+// - 예산액은 유형 「예산」, 집행액은 유형 「거래」만 합산한다(결산이 있는 해는 「결산」이 집행액). 약정·예상은 넣지 않는다.
+// - 잔액: 수입은 집행액−예산액, 지출은 예산액−집행액(상인회 장부와 같은 부호).
+const accountTokens = name => String(name || '').split(/[·/,\s]+/).filter(Boolean);
+// 거래 계정이 예산 항목과 조금 달라도(십일조 ↔ 십일조·주일헌금) 들어갈 예산 항목이 하나뿐이면 그 항목에 합산한다.
+export function budgetItemFor(account, names) {
+  if (names.includes(account)) return account;
+  const tokens = accountTokens(account);
+  const hits = tokens.length ? names.filter(n => { const own = accountTokens(n); return tokens.every(t => own.includes(t)); }) : [];
+  return hits.length === 1 ? hits[0] : account;
+}
+export function ledgerOverview(rows, year) {
+  const y = String(year);
+  const ofYear = type => rows.filter(r => r.type === type && r.year === y);
+  const budgets = ofYear('예산'), settlements = ofYear('결산'), tx = ofYear('거래');
+  const settled = settlements.length > 0, budgeted = budgets.length > 0;
+  const actuals = settled ? settlements : tx;
+  // 예산이 아직 없는 올해·새해는 가장 최근 예산의 항목 이름만 빌려 「예산 미정」으로 보인다.
+  const latest = rows.filter(r => r.type === '예산' && r.year && r.year < y).map(r => r.year).sort().pop();
+  const template = !budgeted && !settled && latest ? rows.filter(r => r.type === '예산' && r.year === latest) : [];
+  const section = dir => {
+    const items = new Map();
+    const at = name => { if (!items.has(name)) items.set(name, { name, budget: budgeted ? 0 : null, actual: 0, count: 0, basis: '' }); return items.get(name); };
+    for (const r of template.filter(r => r.dir === dir)) at(r.account || '기타');
+    for (const r of budgets.filter(r => r.dir === dir)) {
+      const item = at(r.account || '기타'); item.budget += r.amount || 0;
+      if (r.note && !/문서$/.test(r.note)) item.basis = item.basis ? `${item.basis} / ${r.note}` : r.note;
+    }
+    const names = [...items.keys()];
+    for (const r of actuals.filter(r => r.dir === dir)) { const item = at(budgetItemFor(r.account || '기타', names)); item.actual += r.amount || 0; item.count += 1; }
+    const list = [...items.values()].map(i => ({ ...i, remain: i.budget == null ? null : dir === 'in' ? i.actual - i.budget : i.budget - i.actual }));
+    const actual = list.reduce((t, i) => t + i.actual, 0), budget = budgeted ? list.reduce((t, i) => t + i.budget, 0) : null;
+    return { items: list, budget, actual, remain: budget == null ? null : dir === 'in' ? actual - budget : budget - actual };
+  };
+  const income = section('in'), expense = section('out');
+  return { year: y, budgeted, settled, income, expense,
+    balance: { budget: budgeted ? income.budget - expense.budget : null, actual: income.actual - expense.actual },
+    unverified: actuals.filter(r => r.status === '확인필요').length };
+}
+
 export function summarizeLedger(rows, year) {
   const y = String(year);
   const tx = rows.filter(r => r.type === '거래' && r.year === y).sort((a, b) => a.date.localeCompare(b.date));
@@ -113,7 +153,7 @@ export function summarizeLedger(rows, year) {
   const pledgeTotals = trio(monthly);
   const availableYears = [...new Set(rows.filter(r => r.year && r.type !== '약정').map(r => r.year).concat([y]))].sort().reverse();
   return {
-    year: y, availableYears,
+    year: y, availableYears, overview: ledgerOverview(rows, y),
     summary: {
       transactions: { ...trio(tx), count: tx.length },
       monthlyPledge: { ...pledgeTotals, count: monthly.length, undecided: monthly.filter(r => r.amount == null).length },

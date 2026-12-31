@@ -15,6 +15,8 @@ if(Object.values(totals).some(node=>!node))return;
 const validYear=value=>/^20\d{2}$/.test(String(value||''));
 const integer=value=>typeof value==='number'&&Number.isSafeInteger(value);
 const won=value=>Number(value).toLocaleString('ko-KR')+'원';
+// 교회·선교회 회계공지에서는 후원 원장 화면이 연도 목록을 관리한다. 은행 집계가 목록을 덮어쓰지 않는다.
+const ledgerOwnsYear=year.dataset?.yearOwner==='ledger';
 let serial=0,controller=null;
 function message(value,error=false){status.textContent=value;status.dataset.error=error?'true':'false';}
 function emptyMonth(value){
@@ -34,7 +36,7 @@ function render(data){
   const total=data.total||{};
   if(!integer(total.count)||total.count<0||!integer(total.income)||!integer(total.expense)||!integer(total.balance)||total.income<0||total.expense<0||total.balance!==total.income-total.expense)throw new Error('INVALID_PUBLIC_ACCOUNTING_TOTAL');
   const available=[...new Set([data.year,...(Array.isArray(data.years)?data.years:[])].filter(validYear))].sort((a,b)=>b.localeCompare(a));
-  year.replaceChildren(...available.map(value=>{
+  if(!ledgerOwnsYear)year.replaceChildren(...available.map(value=>{
     const item=document.createElement('option');
     item.value=value;
     item.textContent=value+'년';
@@ -123,5 +125,5 @@ tabs.forEach((button,index)=>{
 year.addEventListener('change',()=>load(year.value));
 retry.addEventListener('click',()=>load(year.value));
 activateTab('summary');
-load();
+load(ledgerOwnsYear?String(new Date(Date.now()+9*3600e3).getUTCFullYear()):'');
 })();
