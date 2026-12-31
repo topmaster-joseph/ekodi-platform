@@ -152,3 +152,8 @@ test('화면과 배포 연결', async () => {
   assert.equal((await read('.github/workflows/deploy-control-api.yml')).split("'cgma-pass-alerts.js'").length, 3);
   assert.match(await read('scripts/converge-orchestrated-pr-merge.mjs'), /'cgma-pass-alerts\.js'/);
 });
+test('설치 안내는 아이폰에만: 안드로이드와 PC에는 앱 정보를 주지 않는다', async () => {
+  const page = async (ua) => (await routePass(new Request('https://ekodi.kr/cgma/my/sales', { headers: { 'user-agent': ua } }), {})).text();
+  assert.match(await page('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari'), /rel="manifest"/);
+  for (const ua of ['Mozilla/5.0 (Linux; Android 15) Chrome/140 Mobile', 'Mozilla/5.0 (Windows NT 10.0) Chrome/140', '']) assert.doesNotMatch(await page(ua), /rel="manifest"/);
+});
