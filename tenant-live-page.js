@@ -23,7 +23,7 @@ export function tenantLivePage(tenant){
   // 진행자가 넘기는 위치를 시청자가 따라가며, 방송 화면에 PPT·순서지를 겹쳐 내보낼 수 있다(같은 엔진, 자료만 사이트별).
   const guideShell=churchShell||missionShell;
   const guideOrg=churchShell?'에코디교회':'에코디선교회';
-  const assetVersion='20261230-simulcast';
+  const assetVersion='20261231-program';
   const shellHead=churchShell?'<link rel="stylesheet" href="/tenant-live-church.css">':missionShell?'<link rel="stylesheet" href="/ekodimission/assets/shell.css"><link rel="stylesheet" href="/tenant-live-church.css">':'';
   const header=churchShell?"<header class=\"church-live-site-header site-header\" id=\"top\">\n    <a class=\"church-live-brand\" href=\"/ekodichurch/\" aria-label=\"에코디교회 홈\"><span class=\"brand-mark\" aria-hidden=\"true\">E</span><span><strong>에코디교회</strong><small>EKODI CHURCH</small></span></a>\n    <button type=\"button\" id=\"churchLiveMenu\" class=\"church-live-menu\" aria-controls=\"churchLiveNav\" aria-expanded=\"false\" aria-label=\"메뉴 열기\"><span></span><span></span></button>\n    <nav id=\"churchLiveNav\" aria-label=\"에코디교회 주요 메뉴\">\n      <a href=\"/ekodichurch/#worship\">예배안내</a>\n      <a href=\"/ekodichurch/#online\" aria-current=\"page\">온라인</a>\n      <a href=\"/ekodichurch/#location\">오시는 길</a>\n      <a href=\"/qtin/church\">큐티인 신청</a>\n      <a href=\"/ekodichurch/my/\">마이페이지</a>\n    </nav>\n    <div class=\"church-live-actions\"><span id=\"liveState\">방송 확인 중</span><a href=\"/ekodichurch/#online\">교회 홈</a></div>\n  </header>"
     :missionShell
@@ -77,7 +77,7 @@ export function tenantLivePage(tenant){
     <a href="${churchShell?'/ekodichurch/mypage/':'/ekodimission/my/?tab=site&admin=saturday'}">${churchShell?'교회 마이페이지 · 예배자료 검토·공개':'선교회 모임준비실 · 순서지 검토·공개'}</a>
   </details>`:'';
   const shellScript=churchShell?'<script src="/tenant-live-church.js" defer></script>':missionShell?'<script src="/ekodimission/assets/shell.js" defer></script>':'';
-  const body=`<!doctype html><html lang="ko-KR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="${robots}"><title>${title}</title><meta name="description" content="${name} 실시간 방송"><link rel="stylesheet" href="/tenant-live.css?v=${assetVersion}-stack1-chrome3"><link rel="stylesheet" href="/live-interpretation.css?v=20261230-simulcast">${shellHead}</head>
+  const body=`<!doctype html><html lang="ko-KR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="${robots}"><title>${title}</title><meta name="description" content="${name} 실시간 방송"><link rel="stylesheet" href="/tenant-live.css?v=${assetVersion}-stack1-chrome3"><link rel="stylesheet" href="/live-interpretation.css?v=20261231-program">${shellHead}</head>
 <body data-tenant="${esc(tenant.apiTenant)}" data-room-mode="${esc(tenant.mode)}" data-live-path="${path}" data-channel-admin="${esc(realtimeChannelAdminPath(tenant))}" data-auth-site="${esc(tenant.authSite)}" data-name="${name}" data-default-title="${title}">
 ${header}
 <main class="live-shell">
@@ -88,6 +88,7 @@ ${header}
   <aside class="panel compact-panel">
     <div class="studio-title"><div><small>LIVE STUDIO</small><h2 id="roomTitle">${title}</h2></div><div class="studio-live-meta"><span id="connectionState">대기</span><span id="liveElapsed" class="live-elapsed">00:00</span></div></div>
     <div class="studio-status-strip" aria-label="장비 상태"><span id="cameraControlState">카메라 꺼짐</span><span id="micControlState">마이크 꺼짐</span><span id="screenControlState">화면공유 꺼짐</span></div>
+    ${guideShell?`<section id="programPicker" class="program-picker" aria-label="방송 종류와 화면 배치"><label>방송 종류<select id="programSelect"><option value="">일정 확인 중</option></select></label><label>화면 배치<select id="programLayoutSelect"><option value="text">말씀·순서 크게</option><option value="half">반반</option><option value="video">영상 크게</option></select></label></section>`:''}
     <section id="connectionCheck" class="connection-check" aria-labelledby="connectionCheckTitle" hidden><div class="connection-check-head"><strong id="connectionCheckTitle">연결 설정</strong><span id="connectionCheckSummary">확인 중</span><button id="connectionCheckRefresh" type="button">다시 확인</button><button id="connectionCheckToggle" type="button" aria-expanded="false" aria-controls="connectionCheckBody">자세히</button></div><div id="connectionCheckBody" class="connection-check-body" hidden></div></section>
     <div id="roomLinks" class="hidden compact-links studio-share-links"><label>참여 링크<input id="shareLink" readonly></label><div><button id="openViewerButton" type="button">시청 화면</button><button id="copyLinkButton" type="button">링크 복사</button></div></div>
     <div class="controls compact-controls"><button id="cameraButton" type="button" aria-pressed="false">카메라</button><button id="micButton" type="button" aria-pressed="false">마이크</button><button id="screenButton" type="button" aria-pressed="false">화면공유</button><button id="openManagementCameraButton" type="button">QR카메라</button></div>
@@ -119,8 +120,17 @@ ${header}
     <details class="delivery-settings compact-section"><summary>송출·저장</summary><div class="delivery-fixed"><span class="delivery-check" aria-hidden="true">✓</span><div><strong>EKODI · 자동 저장</strong></div><span class="delivery-default">기본</span></div><div class="external-head"><strong>외부 동시방송</strong><button id="refreshDestinationsButton" type="button">확인</button></div><div id="externalDestinations" class="destination-options"><small>로그인 후 확인</small></div><div class="live-simulcast" data-live-simulcast></div></details>
 
     ${churchHostGuide}
+    ${guideShell?`<details class="program-content compact-section"><summary>내용</summary>
+      <div id="programPublished" hidden><p id="programPublishedText"></p><div id="programPublishedLinks" class="program-links"></div></div>
+      <div id="programEditor"><label>방송 제목<input id="programTitle" maxlength="80" autocomplete="off"></label>
+      <label>왼쪽 화면 내용<textarea id="programText" rows="10" maxlength="6000" spellcheck="false"></textarea></label>
+      <p class="program-help">첫 줄은 큰 제목, 아랫줄은 내용입니다. <b>한 줄을 비우면 다음 화면</b>이 됩니다.</p>
+      <div class="program-actions"><button id="programSave" type="button" class="primary">저장</button><button id="programReset" type="button">기본 내용으로</button></div></div>
+      <p id="programStatus" role="status" aria-live="polite"></p>
+    </details>`:''}
     ${rehearsalPanel}
-    <div class="broadcast-actions"><button class="primary" id="goLiveButton">방송 시작</button><button class="danger hidden" id="endLiveButton" disabled>방송 종료</button></div>
+    <div id="testLivePanel" class="test-live-panel" hidden><strong>5분 시험방송</strong><p>홈페이지에는 나오지 않고 녹화도 하지 않습니다. 페이스북은 자동으로 빠집니다.</p><button id="testLiveInternal" type="button">에코디 안에서만 시험</button><button id="testLiveYoutube" type="button">유튜브까지 시험</button><p>유튜브까지 시험하려면 먼저 <a href="https://studio.youtube.com/channel/UC/livestreaming" target="_blank" rel="noopener">유튜브 라이브 관리</a>에서 공개 상태가 「일부 공개」인지 확인하세요.</p></div>
+    <div class="broadcast-actions"><button class="primary" id="goLiveButton">방송 시작</button><button id="testLiveButton" type="button">시험방송</button><button class="danger hidden" id="endLiveButton" disabled>방송 종료</button></div>
     <div id="liveShare" class="live-share hidden" role="region" aria-label="방송 시청 링크"><strong>방송 시청 링크</strong><small>이 링크를 보내면 누구나 바로 시청할 수 있습니다.</small><input id="liveShareUrl" readonly aria-label="방송 시청 링크"><div class="live-share-actions"><button id="liveShareCopy" type="button">링크 복사</button><button id="liveShareSend" type="button">공유하기</button><a id="liveShareOpen" href="#" target="_blank" rel="noopener">시청 화면 열기</a></div></div>
     <div id="hostAccessStatus" class="studio-host-status hidden" role="status" aria-live="polite"></div>
     <a id="hostAccessLogin" class="studio-host-login hidden" href="#" rel="nofollow">Google 계정 선택 · 진행자 권한 확인</a>
@@ -142,7 +152,7 @@ ${header}
 ${churchShell?"<footer class=\"church-live-site-footer site-footer church-footer\" data-ekodi-service-footer>\n  <div class=\"church-live-site-footer-inner church-footer-inner\">\n    <strong>EKODI CHURCH</strong>\n    <div class=\"church-live-site-footer-info\"><span>전남광주통합특별시 무안군 청계면 백련동1길 17-4, 1층</span><span>에코디교회 정찬균</span><span>고유번호 307-82-82097</span><a href=\"mailto:ekodichurch@gmail.com\">ekodichurch@gmail.com</a></div>\n    <nav aria-label=\"법적 고지\"><a href=\"/privacy\">개인정보처리방침</a><a href=\"/terms\">이용약관</a><a href=\"mailto:ekodibiz@gmail.com\">문의</a></nav>\n    <div class=\"church-live-site-footer-bottom\"><span>© 2026 EKODI CHURCH</span><a href=\"#top\">맨 위로 ↑</a></div>\n  </div>\n</footer>":missionShell?'':liveFooter(tenant)}
 
 <dialog id="managementCameraDialog" class="camera-pair-dialog"><form method="dialog"><button class="dialog-close" aria-label="닫기">×</button></form><p class="eyebrow">QR CAMERA</p><h2>관리카메라 추가</h2><canvas id="managementCameraQr" width="196" height="196" aria-label="관리카메라 연결 QR"></canvas><p class="pair-copy">QR을 찍고 승인합니다.</p><input id="managementCameraUrl" readonly aria-label="관리카메라 연결 주소"><div class="pair-actions"><button id="copyManagementCameraUrlButton" type="button">링크 복사</button><button id="newManagementCameraPairButton" type="button">새 QR</button></div><div id="managementCameraPairs" class="pair-list"></div></dialog>
-${shellScript}<script src="/tenant-live.js?v=${assetVersion}" defer></script><script src="/live-interpretation.js?v=20261230-simulcast" defer></script></body></html>`;
+${shellScript}<script src="/tenant-live.js?v=${assetVersion}" defer></script><script src="/live-interpretation.js?v=20261231-program" defer></script></body></html>`;
   const headers={'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'};
   // Only the requested public viewer mode can opt into same-origin framing.
   // Studio and every other tenant remain DENY via the platform edge policy.

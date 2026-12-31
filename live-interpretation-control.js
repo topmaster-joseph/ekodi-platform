@@ -11,7 +11,7 @@ import { runWorkersAi } from './ekodi-workers-ai.js';
 // Stream keys never reach viewers. Destination keys are forwarded to Cloudflare
 // Stream once and never stored by EKODI; only a masked hint is kept.
 
-import { LIVE_RELAY_INGEST_PATH } from './live-relay-policy.js';
+import { LIVE_RELAY_INGEST_PATH, cleanProgram } from './live-relay-policy.js';
 import { SIMULCAST_RELAY_CAPABILITY, SIMULCAST_RELAY_COMMANDS, SIMULCAST_RELAY_FFMPEG, SIMULCAST_RELAY_INGEST, SIMULCAST_RELAY_MAX_DESTINATIONS, SIMULCAST_RELAY_POLICY_ID, sanitizeSimulcastRelayPayload, summarizeSimulcastRelayResult } from './simulcast-relay-policy.js';
 
 export const LIVE_TRANSLATION_MODEL = '@cf/meta/m2m100-1.2b';
@@ -437,9 +437,18 @@ export async function cloudRelayRoute({request,env,url,input,json,requireHost}){
     const match=path.match(/^\/api\/realtime\/cloud-relay\/destinations\/(cloud_[a-f0-9]{16,40})$/);
     if(match&&method==='POST'){const enabled=input?.enabled!==false,result=await relay.toggleDestination(tenant,match[1],enabled);if(result.ok)await log('cloud-relay.destination.toggle',{id:match[1],enabled});return done(result)}
     if(match&&method==='DELETE'){const result=await relay.removeDestination(tenant,match[1]);if(result.ok)await log('cloud-relay.destination.delete',{id:match[1]});return done(result)}
+    // LIVE-PROGRAM-001: 방송 종류별 제목·왼쪽 화면 내용·배치(사이트 방송 관리자만 읽고 저장).
+    if(path==='/api/realtime/cloud-relay/programs'&&method==='GET')return json(request,env,{ok:true,programs:await relay.programs(tenant)});
+    if(path==='/api/realtime/cloud-relay/programs'&&method==='POST'){
+      const check=cleanProgram(input||{});if(!check.ok)return json(request,env,check,400);
+      const result=await relay.saveProgram(tenant,{activity:check.activity,...check.program});if(result.ok)await log('live-program.save',{activity:check.activity});
+      return done(result);
+    }
     if(path==='/api/realtime/cloud-relay/ticket'&&method==='POST'){
-      const result=await relay.issueTicket(tenant);if(!result.ok)return done(result);
-      await log('cloud-relay.start',{});
+      const test=input?.test===true,result=await relay.issueTicket(tenant,{test});if(!result.ok)return done(result);
+      // 중계장치가 시험 범위를 모르는 옛 판이면 페이스북까지 나갈 수 있으므로 입장권을 내주지 않는다.
+      if(test&&result.scope!=='test')return json(request,env,{ok:false,error:'cloud_relay_not_ready'},503);
+      await log('cloud-relay.start',{test});
       return json(request,env,{ok:true,ingestUrl:`wss://ekodi.kr${LIVE_RELAY_INGEST_PATH}?tenant=${encodeURIComponent(tenant)}&ticket=${result.ticket}`});
     }
     if(path==='/api/realtime/cloud-relay/stop'&&method==='POST'){await relay.stop(tenant);await log('cloud-relay.stop',{});return json(request,env,{ok:true})}

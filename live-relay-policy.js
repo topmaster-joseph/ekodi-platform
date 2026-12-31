@@ -12,6 +12,17 @@ export function tenantKey(value) {
   if (!/^[a-z][a-z0-9-]{1,40}$/.test(key)) throw new Error('invalid_tenant');
   return key;
 }
+// LIVE-PROGRAM-001 (2026-12-31 소유자 지시): 방송 종류별 왼쪽 화면 내용·제목·배치. 키가 아닌 방송 문구만 담는다.
+export const PROGRAM_ACTIVITIES = Object.freeze(['sunday', 'saturday', 'prayer', 'fellowship', 'event', 'mission', 'live']);
+export const PROGRAM_LAYOUTS = Object.freeze(['text', 'half', 'video']);
+export function cleanProgram(input = {}) {
+  const activity = String(input.activity || '');
+  if (!PROGRAM_ACTIVITIES.includes(activity)) return { ok: false, error: 'invalid_program_activity' };
+  const tidy = (value, max) => String(value ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').slice(0, max);
+  return { ok: true, activity, program: { title: tidy(input.title, 80).replace(/\n/g, ' ').trim(), text: tidy(input.text, 6000).trim(), layout: PROGRAM_LAYOUTS.includes(input.layout) ? input.layout : '' } };
+}
+// 시험방송은 유튜브로만 나간다(페이스북 등은 켜져 있어도 제외).
+export const ticketDestinations = (rows, scope) => rows.filter(d => d.enabled && (scope !== 'test' || d.platform === 'youtube'));
 // 스트림 키는 절대 돌려주지 않는다.
 export function destinationView(d) {
   return { id: d.id, platform: d.platform, label: d.label, ingestHost: d.host, keyHint: d.keyHint, enabled: d.enabled !== false, createdAt: d.createdAt || null };
