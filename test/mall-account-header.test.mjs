@@ -65,7 +65,7 @@ test('shared Mall header has verified account controls on home, catalog, weekly 
     assert.match(html,/data-mall-login/);
     assert.match(html,/data-mall-id/);
     // HEADER-NAME-MYPAGE-001: 첫 화면 빌드가 /로 시작하는 주소에 /ekodimall 을 붙이므로 절대 주소를 쓴다.
-    assert.match(html,/data-mall-id href="https:\/\/ekodi\.kr\/my\/"/);
+    assert.match(html,/data-mall-id href="https:\/\/ekodi\.kr\/ekodimall\/\?view=my"/);
     assert.match(html,/data-mall-logout/);
     assert.match(html,/\/ekodimall\/assets\/mall-account-header\.js/);
     assert.match(html,/\/ekodimall\/assets\/mall-account-header\.css/);
@@ -240,4 +240,12 @@ test('MALL-HEADER-SLOT-SAFE-001: 공통 머리글이 이름 칸을 옮겨도 멈
     assert.equal(h.nodes.login.hidden,Boolean(session));
     assert.equal(h.nodes.signed.hidden,!session);
   }
+});
+
+test('MALL-HEADER-NAME-001: 이름은 몰 마이페이지로 연결되고, 공용 정리 규칙이 지우는 /my/ 주소를 쓰지 않는다', async () => {
+  const h=mount({access_token:'t',expires_at:4102444800},{id:'x',email:'m@example.com',user_metadata:{display_name:'동네서점'}});
+  await h.idle();
+  assert.equal(h.nodes.id.href,'/ekodimall/?view=my');
+  assert.doesNotMatch(script,/ekodi\.kr\/my\//);
+  assert.match(readFileSync(new URL('../mall-shared-header.js', import.meta.url),'utf8'),/data-mall-id href="https:\/\/ekodi\.kr\/ekodimall\/\?view=my"/);
 });
