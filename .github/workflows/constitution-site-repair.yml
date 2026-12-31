@@ -3,13 +3,16 @@ name: EKODI Constitution Site Repair
 # EKODI-CONSTITUTION-AI-002 (owner approval 2026-12-31): 사이트 저장소가 호출하는 공통 수리 절차.
 #  실측 → 허용된 치환만 수리 → 그 저장소의 CI → 병합·배포 → 재점검 → 나빠지면 되돌림
 #  * 호출한 저장소 자신의 GITHUB_TOKEN만 쓴다. 다른 저장소 권한이나 새 비밀키가 없다.
+#  * 수리 가지(site-ai/constitution-<사이트>)는 사이트AI 전용이다. 매번 최신 main에서 새로 계산해 덮어쓴다.
+#  * 저장소 설정이 Actions의 PR 생성을 막으면 우회하지 않고 멈춘다. 설정을 켜거나 사람이 PR을 열면 다음 실행이 이어받는다.
+#  * deploy_workflow가 비어 있으면 배포와 되돌림을 스스로 할 수 없는 사이트이므로 CI까지만 하고 병합하지 않는다.
 #  * 로그인·결제·권한·데이터·배포 파일은 고치지 않고 플랫폼의 수리작업에 그대로 남긴다.
 on:
   workflow_call:
     inputs:
       site_id: { required: true, type: string }
       ci_workflow: { required: true, type: string }
-      deploy_workflow: { required: true, type: string }
+      deploy_workflow: { required: false, type: string, default: '' }
 
 permissions:
   contents: write
@@ -29,7 +32,7 @@ jobs:
       CI_WORKFLOW: ${{ inputs.ci_workflow }}
       DEPLOY_WORKFLOW: ${{ inputs.deploy_workflow }}
       GH_TOKEN: ${{ github.token }}
-      BRANCH: site-ai/constitution-${{ inputs.site_id }}-${{ github.run_id }}
+      BRANCH: site-ai/constitution-${{ inputs.site_id }}
       TOOL: ${{ github.workspace }}/platform/scripts/constitution-site-repair.mjs
     steps:
       - uses: actions/checkout@v7
@@ -42,15 +45,10 @@ jobs:
         id: repair
         run: |
           set -euo pipefail
-          count=0
-          open="$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq "[.[]|select(.head.ref|startswith(\"site-ai/constitution-$SITE_ID-\"))]|length")"
-          if [ "$open" != 0 ]; then echo '이전 수리 PR이 열려 있어 새로 만들지 않습니다.' >> "$GITHUB_STEP_SUMMARY"
-          else
-            node "$TOOL" scan "$SITE_ID" before.json
-            node "$TOOL" repair before.json site result.json
-            count="$(jq '.changed|length' result.json)"
-            { echo "## $SITE_ID 헌법 수리"; jq -r '"- 자동 수리: \(.changed|length)개 파일", (.changed[]|"  - `\(.)`"), "- 중앙 검토: \(.central|length)건", (.central[]|"  - `\(.file)`: \(.why)")' result.json; } | tee body.md >> "$GITHUB_STEP_SUMMARY"
-          fi
+          node "$TOOL" scan "$SITE_ID" before.json
+          node "$TOOL" repair before.json site result.json
+          count="$(jq '.changed|length' result.json)"
+          { echo "## $SITE_ID 헌법 수리"; jq -r '"- 자동 수리: \(.changed|length)개 파일", (.changed[]|"  - `\(.)`"), "- 중앙 검토: \(.central|length)건", (.central[]|"  - `\(.file)`: \(.why)")' result.json; } | tee body.md >> "$GITHUB_STEP_SUMMARY"
           echo "count=$count" >> "$GITHUB_OUTPUT"
       - name: Open repair pull request
         if: steps.repair.outputs.count != '0'
@@ -61,13 +59,21 @@ jobs:
           git config user.email '213826185+topmaster-joseph@users.noreply.github.com'
           git switch -c "$BRANCH"
           git commit -qam "사이트AI 헌법 수리: 옛 주소를 ekodi.kr 주소로 교정 ($SITE_ID)"
-          git push -q origin "$BRANCH"
-          bash ../platform/scripts/open-pr-rest.sh main "$BRANCH" "[사이트AI·$SITE_ID] 헌법 §2 옛 주소 수리" "$(cat ../body.md)"
+          git push -q --force origin "$BRANCH"
+          open="$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq "[.[]|select(.head.ref==\"$BRANCH\")]|length")"
+          if [ "$open" != 0 ]; then echo '열려 있는 수리 PR을 이어받습니다.'; exit 0; fi
+          bash ../platform/scripts/open-pr-rest.sh main "$BRANCH" "[사이트AI·$SITE_ID] 헌법 §2 옛 주소 수리" "$(cat ../body.md)" || {
+            echo "- PR을 열지 못했습니다. [Actions 설정](https://github.com/$GITHUB_REPOSITORY/settings/actions)에서 PR 생성을 허용하거나, [여기에서 PR](https://github.com/$GITHUB_REPOSITORY/compare/main...$BRANCH?expand=1)을 열면 다음 실행이 이어받습니다." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
       - name: Run this repository's CI on the repair
         if: steps.repair.outputs.count != '0'
         run: bash platform/scripts/dispatch-and-wait.sh "$CI_WORKFLOW" "$BRANCH"
+      - name: Leave for review when this site cannot deploy itself
+        if: steps.repair.outputs.count != '0' && inputs.deploy_workflow == ''
+        run: echo '- CI 통과. 이 사이트는 배포와 되돌림을 따로 하므로 병합은 중앙 검토에 맡깁니다.' >> "$GITHUB_STEP_SUMMARY"
       - name: Merge, deploy and recheck
-        if: steps.repair.outputs.count != '0'
+        if: steps.repair.outputs.count != '0' && inputs.deploy_workflow != ''
         working-directory: site
         run: |
           set -euo pipefail
@@ -94,7 +100,7 @@ jobs:
             git fetch -q --depth=50 origin main
             git switch -q -c "$BRANCH-revert" origin/main
             git revert --no-edit "$sha"
-            git push -q origin "$BRANCH-revert"
+            git push -q --force origin "$BRANCH-revert"
             bash ../platform/scripts/open-pr-rest.sh main "$BRANCH-revert" "[사이트AI·$SITE_ID] 헌법 수리 되돌림" "재점검 결과가 나빠져 자동으로 되돌립니다. 원래 수리: $sha"
             merge_pr "$BRANCH-revert" "$(git rev-parse HEAD)" > /dev/null
             wait_run "$DEPLOY_WORKFLOW" main
