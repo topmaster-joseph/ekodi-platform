@@ -1,3 +1,4 @@
+import {withSiteMyFooterStats} from '../site-my-footer-stats.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -107,9 +108,9 @@ test('live room broadcasts, stays listen-only, and upgrades bypass response-rewr
  const marker={},site=withChapelLive({fetch:async()=>'page',queue:'kept'});
  assert.equal(await site.fetch(up(),{STORAGE:{fetch:async()=>marker}}),marker);assert.equal(await site.fetch(new Request('https://ekodi.kr/'),{}),'page');assert.equal(site.queue,'kept');
  // The platform's outer HTML guarantees must hand the 101 upgrade back untouched.
- const socket={status:101,ok:false,headers:new Headers(),body:null,webSocket:{}},outer=[withFooterTraffic,withNewsletterLink,withSiteMenuClose,withLinkPreview,withSiteMemberMenu].reduce((w,f)=>f(w),site);
+ const socket={status:101,ok:false,headers:new Headers(),body:null,webSocket:{}},outer=[withSiteMyFooterStats,withFooterTraffic,withNewsletterLink,withSiteMenuClose,withLinkPreview,withSiteMemberMenu].reduce((w,f)=>f(w),site);
  assert.equal(await outer.fetch(up(),{STORAGE:{fetch:async()=>socket}}),socket);
- assert.match(readFileSync(new URL('../platform-router-entry-worker.js',import.meta.url),'utf8'),/const ekodiSharedSiteEntry=withChapelLive\(\{/);
+ assert.match(readFileSync(new URL('../platform-router-entry-worker.js',import.meta.url),'utf8'),/const ekodiSharedSiteEntry=withSiteMyFooterStats\(withChapelLive\(\{/);
  assert.match(readFileSync(new URL('../wrangler.storage.toml',import.meta.url),'utf8'),/new_sqlite_classes = \["ChapelRoom"\]/);
 });
 

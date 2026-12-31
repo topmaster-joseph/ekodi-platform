@@ -122,6 +122,7 @@ import { mediaShieldPageResponse } from './ekodi-media-shield-pages.js';
 import { applyCspReportOnly, handleCspReport, isCspReportPath } from './csp-report-policy.js';
 import { principalFromSupabaseRequest } from './ekodi-principal.js';
 import { ensureFooterTraffic, withFooterTraffic } from './footer-traffic-guarantee.js';
+import { withSiteMyFooterStats } from './site-my-footer-stats.js';
 import { ensureLinkPreview, withLinkPreview } from './link-preview-guarantee.js';
 import { withNewsletterLink } from './newsletter-link-guarantee.js';
 import { withSiteMemberMenu } from './site-member-menu-guarantee.js';
@@ -583,6 +584,12 @@ async function routePlatform(request,env,ctx){
     const host=resolvedHost(request,env);
     // Block legacy payment host family before legacy routing or shell fallback.
     if(host.startsWith('pay.')&&host.endsWith('.ekodi.kr'))return new Response('Gone',{status:410,headers:{'cache-control':'no-store','x-robots-tag':'noindex, nofollow, noarchive','x-content-type-options':'nosniff'}});
+    // SITE-CHROME-UNIFY-002 (2026-12-31): /ekodicafe 공개 화면은 이름 없는 기본 틀이었다. 실제 카페 사이트(/cafe/)로 합친다.
+    // 관리 주소(/ekodicafe/admin)는 그대로 쓰고, /cafe/admin 은 그 주소로 잇는다.
+    if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)){
+      const cafeTo=/^\/ekodicafe\/?$/i.test(url.pathname)?'/cafe/':/^\/cafe\/admin(?:\/[a-z0-9-]+)?\/?$/i.test(url.pathname)?url.pathname.replace(/^\/cafe/i,'/ekodicafe'):'';
+      if(cafeTo)return new Response(null,{status:302,headers:{location:cafeTo+url.search,'cache-control':'no-store'}});
+    }
     // SITE-COMMON-ADMIN-001 (2026-12-31): 관리 화면이 없던 에코디 사이트의 공통 관리 화면. 각 사이트 자체 관리 주소보다 먼저,
     // 등록된 메뉴 주소만 받는다(자체 관리 화면 /X/admin 은 그대로). 마이페이지 프레임(embed=my)에는 본문만.
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isCommonSiteAdminPath(url.pathname)){
@@ -973,7 +980,7 @@ async function routePlatform(request,env,ctx){
     return legacyResponse;
 }
 
-const ekodiSharedSiteEntry=withChapelLive({
+const ekodiSharedSiteEntry=withSiteMyFooterStats(withChapelLive({
   async fetch(request,env,ctx){
     const guard=await enforcePlatformRequestSecurity(request,env);
     if(guard)return applyPlatformSecurityHeaders(guard,request);
@@ -1107,7 +1114,7 @@ const ekodiSharedSiteEntry=withChapelLive({
       }
     }
   },
-});
+}));
 // FOOTER-TRAFFIC-GUARANTEE (2026-11-29 audit): many routes return before finalize
 // (/cgma/, routeCanonicalSurface, mission/church pages), so the guarantee also
 // wraps the whole Shared Site entry. It is idempotent with the finalize pass.

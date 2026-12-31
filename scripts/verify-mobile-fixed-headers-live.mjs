@@ -80,7 +80,7 @@ async function audit(){
     ['my','https://ekodi.kr/my/',false],
     ['business','https://ekodi.kr/business',false],
     ['trade','https://ekodi.kr/ekoditrade',true],
-    ['cafe','https://ekodi.kr/ekodicafe',true],
+    ['cafe','https://ekodi.kr/cafe/',true],
     ['bbqcg-registry','https://ekodi.kr/bbqcg',true],
     ['pizzamaru-registry','https://ekodi.kr/pizzamaru',true],
     ['cheonggye-registry','https://ekodi.kr/cgconnect',true],
