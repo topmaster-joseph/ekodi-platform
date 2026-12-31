@@ -296,6 +296,11 @@ const MALL_MY_ITEMS = Object.freeze([
   ws('growth', 'AI 자동영업', 'marketing'), ws('confirmations', '지급 · 수령', 'confirmations'),
   ws('design', '몰 설정', 'site')
 ]);
+// 버튼 줄에는 두지 않지만 주소로 바로 열 수 있는 몰 화면(SITE-CHROME-UNIFY-002). 주소로 열 때만 그 이름의 버튼이 나온다.
+const MALL_EXTRA_ITEMS = Object.freeze([
+  ws('services', '서비스설정', 'site'), ws('languages', '다국어 번역 · 게시', 'language'), ws('sales', '매출', 'sales'),
+  ws('marketing', '마케팅 AI', 'marketing'), ws('automation', '자동화', 'marketing'),
+]);
 const STORE_MY_ITEMS = Object.freeze([
   ws('overview', '운영 홈', 'dashboard'),
   ws('pos', 'POS 통합화면', 'orders'),
@@ -394,7 +399,8 @@ export function siteAdminHubMenuForSite(subject, { role = '', platformAdmin = fa
     // EKODI-MALL-ORDER-OPS-MANUAL-RETRY-001 (2026-12-30): 주문·발주 관리. 2026-12-30 소유자 지시로 메뉴를 유지한 채 아래에 본문만 연다(?embed=my). 최종 권한은 몰 API가 확인한다.
     if (mall && platformAdmin) items.splice(1, 0, { key: 'order-ops', label: '주문 · 발주', href: '/ekodimall/order-ops?embed=my', top: false });
     if (items.length) return Object.freeze({ version: SITE_MYPAGE_VERSION, subject: key, label, role: effectiveRole,
-      commonHref: null, groups: [{ id: mall ? 'mall' : 'store', label: mall ? '몰 관리' : '매장관리', items }, ...newsletterGroups(subject, effectiveRole, platformAdmin)] });
+      commonHref: null, groups: [{ id: mall ? 'mall' : 'store', label: mall ? '몰 관리' : '매장관리', items }, ...newsletterGroups(subject, effectiveRole, platformAdmin)],
+      ...(mall ? { extras: MALL_EXTRA_ITEMS.filter(i => capable(effectiveRole, i.capability)).map(i => ({ key: i.key, label: i.label, href: `${base}/${i.key}?embed=my`, top: false })) } : {}) });
   }
   // SITE-COMMON-ADMIN-001: 공통 관리 화면을 쓰는 에코디 서비스 사이트는 자체 관리 화면 + 실제로 동작하는 공통 메뉴.
   const commonGroup = commonSiteAdminGroup(key, base, (capability) => capable(roleForMenu, capability));

@@ -133,7 +133,7 @@ test('참여 모듈 사이트: 마이페이지 첫 화면 내 참여 기록, 사
   assert.equal(siteMyPageProjection({ subjectKey: 'hub', platformAdmin: true }).myPage.enabled, true);
   const runtime = read('site-chrome-runtime.js');
   assert.equal((runtime.match(/workspaceAdmin:true/g) || []).length, 1, '공통 사이트 관리자 화면은 활성 테넌트에서만');
-  assert.match(runtime, /adminRoot:`\$\{canonicalPath\(tenant\.slug\)\}\/admin`,myUrl,displayName:who\.name,workspaceAdmin:true/);
+  assert.match(runtime, /adminRoot:tenantAdminRoot\(tenant\.slug\),myUrl,displayName:who\.name,workspaceAdmin:true/);
 });
 
 test('첫 화면 스크립트: 링크 대신 실제 내용, 휴대폰 한 줄 탭', () => {

@@ -187,8 +187,8 @@
       "migrationState": "promoted",
       "runtime": "tenant_customer_site",
       "action": "canonical_path_only",
-      "canonicalUrl": "https://ekodi.kr/ekodicafe",
-      "currentServiceUrl": "https://ekodi.kr/ekodicafe",
+      "canonicalUrl": "https://ekodi.kr/cafe",
+      "currentServiceUrl": "https://ekodi.kr/cafe",
       "legacyAliases": [
         "https://cafe.ekodi.kr"
       ]

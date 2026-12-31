@@ -78,7 +78,7 @@ test('admin pages may be framed only same-origin (church, mission and every site
 test('site access sends hub menu and points 사이트관리 to the My page tab', () => {
   const src = read('site-chrome-runtime.js');
   assert.match(src, /adminHub=siteAdminHubMenu\(subjectKey,\{role,platformAdmin\}\)/);
-  assert.match(src, /hubPath\|\|`\$\{canonicalPath\(tenant\.slug\)\}\/admin`/);
+  assert.match(src, /hubPath\|\|tenantAdminRoot\(tenant\.slug\)/);
 });
 
 test('hub browser script is display-only, same-origin and CSP-safe; mission My page hosts it', () => {
