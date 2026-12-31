@@ -1,6 +1,6 @@
 // EKODI-VIDEO-MEETING-001 — 실시간 영상채팅 page (/meet/<site>/). Separate from Live (/live/...).
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const MEET_ASSET_VERSION = '20261214-meet-4';
+export const MEET_ASSET_VERSION = '20261231-meet-5';
 
 export function meetPathSlug(pathname = '') {
   const match = String(pathname || '').match(/^\/meet\/([a-z0-9][a-z0-9-]{0,40})\/?$/);
