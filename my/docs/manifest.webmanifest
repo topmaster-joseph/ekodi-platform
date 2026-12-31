@@ -3,7 +3,7 @@
   "name": "에코디 오피스",
   "short_name": "에코디 오피스",
   "lang": "ko",
-  "start_url": "/my/docs/",
+  "start_url": "/my/docs/?mode=local",
   "scope": "/my/docs/",
   "display": "standalone",
   "background_color": "#ffffff",
@@ -22,7 +22,7 @@
   ],
   "file_handlers": [
     {
-      "action": "/my/docs/",
+      "action": "/my/docs/?mode=local",
       "accept": {
         "application/hwp+zip": [
           ".hwpx"
