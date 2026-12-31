@@ -183,3 +183,17 @@ test('the already published supporter letter loses only its accounting line',asy
   await syncMissionOfficialNotices({DB:database(f.sql)},instance,at);
   assert.equal(f.sql.prepare("SELECT body FROM ekodi_board_posts WHERE author_person_id LIKE 'system:church-official-letter:%'").get().body,letter.body);
 });
+
+test('both 2027 new-year messages publish in one isolate, each on its own board and link',async()=>{
+  const f=fixture();
+  assert.equal(new Set(MISSION_OFFICIAL_NOTICES.map(item=>item.key)).size,MISSION_OFFICIAL_NOTICES.length,'keys are remembered per database, so they must be unique across sites');
+  const open=async(site,path)=>{
+    const r=await handleSiteBoardRequest(new Request('https://ekodi.kr/'+site+'/board'+path),{...f.env,CHURCH_BULLETIN_AUTO:'off'});
+    return{status:r.status,text:await r.text()};
+  };
+  const church=await open('ekodichurch','/share/new-year-2027-church'),mission=await open('ekodimission','/share/new-year-2027-mission');
+  assert.equal(church.status,200);assert.match(church.text,/작심삼일이면/);assert.match(church.text,/에코디교회 정찬균 목사 드림/);
+  assert.equal(mission.status,200);assert.match(mission.text,/여권보다 먼저/);assert.match(mission.text,/에코디선교회 정찬균 목사 드림/);
+  assert.equal((await open('ekodimission','/share/new-year-2027-church')).status,404);
+  assert.equal((await open('ekodichurch','/share/new-year-2027-mission')).status,404);
+});
