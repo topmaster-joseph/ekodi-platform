@@ -6,7 +6,7 @@ test('home hero copy stacks above the photo overlay so text and CTAs stay legibl
   const css=await readFile(new URL('../sites/ekodi-singles/public/styles.css',import.meta.url),'utf8');
   // .romantic-photo:before is z-index:1 and follows the copy in DOM order; equal z-index paints the overlay on top.
   assert.match(css,/\.romantic-photo:before\{[^}]*z-index:1/);
-  const rule=css.match(/\.romantic-home \.romantic-copy\{[^}]*max-width:min\(610px,60%\)[^}]*\}/);
+  const rule=css.match(/\.romantic-home \.romantic-copy\{[^}]*z-index:\d+[^}]*\}/);
   assert.ok(rule,'home hero copy rule missing');
   const z=Number(rule[0].match(/z-index:(\d+)/)?.[1]||0);
   assert.ok(z>1,'home hero copy must sit above the overlay (z-index > 1)');

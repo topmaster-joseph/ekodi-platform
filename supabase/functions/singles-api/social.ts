@@ -19,6 +19,10 @@ export function rsvpRequiresAdultVerification(ev:{fee_krw?:number|null,min_age?:
  const fee=Number(ev?.fee_krw||0),age=ev?.min_age==null?19:Number(ev.min_age);
  return fee>0&&age>=19;
 }
+// 2027-01-01 소유자 결정: 참가비 0원 행사·모임은 구독 없이 참여 동의만으로 신청한다. 금액을 확인할 수 없으면 무료로 보지 않는다.
+export function rsvpRequiresSubscription(ev:{fee_krw?:number|null}){
+ return ev?.fee_krw!==0;
+}
 // 유료회원 모델(2026-10-28): SINGLES_REQUEST_BILLING_ENABLED=true이면 가입비를 낸 유료회원만 회원 기능을 쓴다.
 const paidModel=()=>requestBilling();
 export const SUBSCRIPTION_CODES=['sub_1d','sub_10d','sub_20d','sub_30d'];
@@ -287,7 +291,7 @@ export async function handleSinglesSocial(req:Request,p:string,admin:Admin,userI
   if(!target)return reply(req,{error:'event_not_available'},409);
   if(!active(m))return reply(req,{error:'membership_consent_required'},403);
   if(rsvpRequiresAdultVerification(target)&&!verified(m))return reply(req,{error:'adult_verification_required'},403);
-  if(!await subscribed(admin,userId))return reply(req,{error:paidModel()?'paid_membership_required':'community_subscription_required'},402);
+  if(rsvpRequiresSubscription(target)&&!await subscribed(admin,userId))return reply(req,{error:paidModel()?'paid_membership_required':'community_subscription_required'},402);
   const {data,error}=await admin.rpc('singles_event_rsvp',{p_user:userId,p_event:rsvpId});
   if(error){const msg=String(error.message||'');
    if(msg.includes('event_full'))return reply(req,{error:'event_full'},409);
