@@ -724,6 +724,8 @@ const searchConsoleReaderTouched=changedFiles.some(file=>[
   '.github/workflows/provision-search-console-reader.yml',
   'scripts/search-console-reader-readiness.mjs',
 ].includes(file));
+// CAFE-RELEASE-LANE-001 (2026-12-31): 카페 사이트는 이 목록에 없어 2026-09-13 이후 병합돼도 배포되지 않았다.
+const cafeSiteTouched=changedFiles.some(file=>file.startsWith('sites/ekodi-cafe/')||file==='.github/workflows/deploy-ekodi-cafe.yml');
 const labHomepageTouched=changedFiles.some(file=>
   file.startsWith('sites/ekodi-lab/')||
   file==='deploy/manifests/ekodilab.pages.json'||
@@ -996,7 +998,7 @@ let bundleLanes;
 try{bundleLanes=lanesForChangedFiles(fileURLToPath(new URL('..',import.meta.url)),changedFiles)}catch(error){fail('worker bundle lane resolution failed: '+String(error?.message||error).slice(0,300))}
 const handDispatchedLanes=new Set([
   [cgmaApexTouched,'deploy-cgma-apex-edge.yml'],[spaceTouched,'deploy-space.yml'],[qtinOrderTouched,'deploy-qtin-order.yml'],[presenceTouched,'deploy-presence.yml'],
-  [mallSiteTouched,'deploy-ekodi-mall.yml'],[booksTouched,'deploy-books.yml'],[publishingSiteTouched,'deploy-publishing.yml'],[labHomepageTouched,'deploy-ekodi-lab-homepage.yml'],[controlApiTouched,'deploy-control-api.yml'],
+  [mallSiteTouched,'deploy-ekodi-mall.yml'],[booksTouched,'deploy-books.yml'],[publishingSiteTouched,'deploy-publishing.yml'],[labHomepageTouched,'deploy-ekodi-lab-homepage.yml'],[cafeSiteTouched,'deploy-ekodi-cafe.yml'],[controlApiTouched,'deploy-control-api.yml'],
   [marketingPublishingTouched,'deploy-marketing-publishing.yml'],[marketingGrowthTouched,'deploy-marketing-growth.yml'],[marketingPagesTouched,'deploy-marketing-pages.yml'],[myTouched,'deploy-my.yml'],
   [accessApiTouched,'deploy-access-api.yml'],[identityApiTouched,'deploy-identity-api.yml'],[profileApiTouched,'deploy-profile-api.yml'],[singlesApiTouched,'deploy-singles-api.yml'],[independentBoardTouched,'deploy-independent-board.yml'],[aiControlTouched,'deploy-ai-control.yml'],
   [shellRuntimeTouched,'deploy-ekodi-shell.yml'],[churchApiTouched,'deploy-church-pastor-api.yml'],[churchPagesTouched,'deploy-ekodi-church-homepage.yml'],
@@ -1387,6 +1389,14 @@ async function dispatchPostMergeDeploys(){
     });
     if(!dispatch.r.ok)fail('Mall Pages deploy dispatch failed '+dispatch.r.status+' '+JSON.stringify(dispatch.data).slice(0,500));
     console.log(JSON.stringify({ok:true,action:'deploy-dispatched',workflow:'deploy-ekodi-mall.yml',pr:pr.number,taskId,branch,authority:'ekodi-orchestrator'}));
+  }
+  if(cafeSiteTouched){
+    const dispatch=await api('/actions/workflows/deploy-ekodi-cafe.yml/dispatches',{
+      method:'POST',
+      body:JSON.stringify({ref:'main',inputs:{release_branch_ref:branch,release_task_id:taskId}})
+    });
+    if(!dispatch.r.ok)fail('EKODI Cafe deploy dispatch failed '+dispatch.r.status+' '+JSON.stringify(dispatch.data).slice(0,500));
+    console.log(JSON.stringify({ok:true,action:'deploy-dispatched',workflow:'deploy-ekodi-cafe.yml',pr:pr.number,taskId,branch,authority:'ekodi-orchestrator'}));
   }
   if(labHomepageTouched){
     const dispatch=await api('/actions/workflows/deploy-ekodi-lab-homepage.yml/dispatches',{

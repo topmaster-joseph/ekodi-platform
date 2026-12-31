@@ -29,6 +29,8 @@ body{
 }
 .brand{color:#fff;letter-spacing:.11em}.brand b{color:#91a7ff}
 .nav-link{color:#98a6bd;border-radius:6px}.nav-link.active,.nav-link:hover{background:#1d2a43;color:#fff}
+/* 공통 로그인 표시가 붙으면 화면 자체 로그인 버튼은 겹치므로 숨긴다(SITE-CHROME-UNIFY-002). */
+.topbar:has([data-ekodi-unified-auth]) #loginBtn{display:none}
 .login{background:#fff;color:#223fba;border-color:#fff;border-radius:6px}
 main{width:min(1220px,calc(100% - 30px))}
 .hero{padding:54px 0 34px;gap:44px;align-items:stretch}
