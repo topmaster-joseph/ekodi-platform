@@ -26,8 +26,11 @@ test('digital page is built with closed purchase buttons and a fail-closed clien
   const builder = readFileSync(path.join(root, 'scripts/build.mjs'), 'utf8');
   const client = readFileSync(path.join(root, 'assets/digital-goods.js'), 'utf8');
   assert.match(builder, /digital\/index\.html/);
-  assert.match(builder, /disabled aria-disabled="true">결제 준비 중</);
+  assert.match(builder, /data-ebook-cart-link/);
   assert.match(client, /d\.ready === true && d\.profile === 'digital'/);
+  const buy = readFileSync(path.join(root, 'assets/digital-buy.js'), 'utf8');
+  assert.match(buy, /\^test_ck_/); assert.doesNotMatch(buy, /live_ck_/); assert.match(buy, /TossPayments\.ANONYMOUS/);
+  for (const page of ['digital/cart/index.html', 'digital/order/index.html', 'digital/pay/success/index.html']) assert.ok(builder.includes(page), page);
   for (const word of ['이용 기간', '취소·환불', '판매자', '부가세 포함']) assert.ok(builder.includes(word), word);
 });
 
