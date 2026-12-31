@@ -4,6 +4,8 @@
   const key = 'sb-renzehysxirjilvdxacv-auth-token';
   const authOrigin = 'https://renzehysxirjilvdxacv.supabase.co';
   const publishable = 'sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
+  // 통합 계정 주소(/my/) 링크는 공용 스크립트가 개별 사이트 머리글에서 정리하므로 몰 마이페이지로 연결한다.
+  const MY_PAGE = '/ekodimall/?view=my';
   const hosts = [...document.querySelectorAll('[data-mall-account]')];
   // Older product/store/seller/checkout templates predate renderMallHeader.
   // Mount exactly the same account control without creating another header.
@@ -25,7 +27,7 @@
       // HEADER-NAME-MYPAGE-001 (소유자 2026-12-23): 이름을 누르면 마이페이지로 간다.
       const account = document.createElement('a');
       account.className = 'mall-account-id';
-      account.href = 'https://ekodi.kr/my/';
+      account.href = MY_PAGE;
       account.setAttribute('data-mall-id', '');
       const logout = document.createElement('button');
       logout.type = 'button';
@@ -113,8 +115,17 @@
     displayedAccount = id;
     displayedAccountEmail = String(user?.email || '').trim();
     for (const host of hosts) {
-      const login = host.querySelector('[data-mall-login]'), signed = host.querySelector('[data-mall-signed]'), slot = host.querySelector('[data-mall-id]');
+      const login = host.querySelector('[data-mall-login]'), signed = host.querySelector('[data-mall-signed]');
+      let slot = host.querySelector('[data-mall-id]');
+      // 이름 칸이 이미 정리됐으면 다시 만든다: 이름이 없으면 마이페이지로 갈 길이 없다.
+      if (!slot && signed?.prepend) {
+        slot = document.createElement('a');
+        slot.className = 'mall-account-id';
+        slot.setAttribute('data-mall-id', '');
+        signed.prepend(slot);
+      }
       if (slot) {
+        slot.href = MY_PAGE;
         slot.textContent = id;
         slot.title = id + ' · 마이페이지';
         slot.setAttribute?.('aria-label', id + ' · 마이페이지');
