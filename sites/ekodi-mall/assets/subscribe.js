@@ -11,6 +11,8 @@
   const mode = document.body.dataset.subscribeMode;
   const base = /^\/ekodimall(?:\/|$)/.test(location.pathname) ? '/ekodimall' : '';
   const KEY = 'ekodi-mall-subscribe-cart';
+  const PENDING = 'ekodi-mall-subscribe-pending';
+  const API = `${base}/api/api/subscriptions`;
   let plans = {};
   try { plans = JSON.parse($('sbPlans')?.textContent || '{}'); } catch {}
   // 정적 자산 경로는 공용 게이트웨이(/ekodimall) 아래에 있다 — JS에서 넣는 주소는 직접 접두어를 붙인다.
@@ -29,6 +31,7 @@
   for (const li of document.querySelectorAll('.sb-steps li')) {
     const order = ['cart', 'login', 'order', 'card'];
     const current = mode === 'cart' ? 'cart' : mode === 'order' ? 'order' : 'card';
+    if (mode === 'manage') { document.querySelector('.sb-steps')?.setAttribute('hidden', ''); break; }
     if (order.indexOf(li.dataset.step) <= order.indexOf(current)) li.classList.add('on');
   }
 
@@ -88,6 +91,8 @@
       pay.disabled = true;
       try {
         const customerKey = `ekodi-sub-${crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)}`;
+        // 카드 등록 후 돌아오면 서버가 같은 상품·주기·동의로 첫 결제를 진행한다(가격은 서버 정본으로 다시 계산).
+        try { sessionStorage.setItem(PENDING, JSON.stringify({ customerKey, plan: item.plan, contract: item.contract, buyer: { name, email, phone }, agreeBilling: true, agreeRefund: true })); } catch {}
         const payment = window.TossPayments(testKey).payment({ customerKey });
         await payment.requestBillingAuth({
           method: 'CARD',
@@ -101,8 +106,57 @@
   }
 
   if (mode === 'success') {
+    const q = new URLSearchParams(location.search);
+    const authKey = q.get('authKey'), customerKey = q.get('customerKey');
     history.replaceState(null, '', location.pathname);
-    store.clear();
+    let pending = null; try { pending = JSON.parse(sessionStorage.getItem(PENDING) || 'null'); } catch {}
+    const set = (title, text) => { $('sbResultTitle').textContent = title; $('sbResultText').textContent = text; };
+    if (!authKey || !customerKey || !pending || pending.customerKey !== customerKey) {
+      set('카드 등록 정보를 확인할 수 없습니다', '청구된 금액은 없습니다. 주문서에서 다시 진행해 주세요.'); return;
+    }
+    set('첫 결제를 진행하고 있습니다', '잠시만 기다려 주세요. 창을 닫지 마세요.');
+    fetch(`${API}/confirm`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...pending, authKey }) })
+      .then(r => r.json().then(d => ({ ok: r.ok, d })))
+      .then(({ ok, d }) => {
+        try { sessionStorage.removeItem(PENDING); } catch {}
+        if (!ok) { set('결제가 완료되지 않았습니다', `${d.error || '다시 시도해 주세요.'} 청구된 금액은 없습니다.`); return; }
+        store.clear();
+        const next = d.nextChargeAt ? new Date(d.nextChargeAt).toLocaleDateString('ko-KR') : '';
+        set(d.duplicate ? '이미 신청된 구독입니다' : '구독 신청이 완료되었습니다',
+          `${d.plan || ''} · ${d.contract === 'annual' ? '연납' : '월납'} ${won(d.amount)} 결제 완료${d.mode === 'test' ? '(테스트 결제 — 실제 청구 없음)' : ''}. 다음 자동결제일 ${next}.`);
+        if (d.manageToken) {
+          const a = $('sbManage'); a.href = `${base}/subscribe/manage/?token=${encodeURIComponent(d.manageToken)}`; a.hidden = false;
+          $('sbManageNote').hidden = false;
+        }
+      })
+      .catch(() => set('결제 결과를 확인하지 못했습니다', '잠시 후 다시 확인해 주세요. 문의: 010-3501-8542 · ekodibiz@gmail.com'));
     return;
+  }
+
+  if (mode === 'manage') {
+    const token = new URLSearchParams(location.search).get('token') || '';
+    const box = $('sbManageBox');
+    const render = d => {
+      const status = { active: '이용 중', past_due: '결제 재시도 중', suspended: '일시정지(결제 실패)', canceled: '해지됨', pending: '처리 중' }[d.status] || d.status;
+      $('sbMPlan').textContent = `${d.plan} · ${d.contract === 'annual' ? '연납' : '월납'} ${won(d.amount)}${d.mode === 'test' ? ' (테스트)' : ''}`;
+      $('sbMStatus').textContent = status;
+      $('sbMCard').textContent = d.card || '-';
+      $('sbMNext').textContent = d.nextChargeAt ? new Date(d.nextChargeAt).toLocaleDateString('ko-KR') : '-';
+      const rq = d.refundQuote;
+      $('sbMRefund').textContent = rq ? `지금 해지하면 ${won(rq.refund)} 환불 예정 (남은 ${rq.remainingDays}일 ÷ 전체 ${rq.totalDays}일)` : '-';
+      $('sbCancel').hidden = !(d.status === 'active' || d.status === 'past_due');
+      box.hidden = false;
+    };
+    const load = () => fetch(`${API}/manage?token=${encodeURIComponent(token)}`).then(r => r.json().then(d => ({ ok: r.ok, d }))).then(({ ok, d }) => {
+      if (!ok) { $('sbMMsg').textContent = d.error || '구독을 찾을 수 없습니다.'; return; } render(d);
+    }).catch(() => { $('sbMMsg').textContent = '구독 정보를 불러오지 못했습니다.'; });
+    $('sbCancel')?.addEventListener('click', async () => {
+      if (!confirm('구독을 해지할까요? 다음 자동결제가 멈추고, 남은 기간은 날짜로 계산해 환불합니다.')) return;
+      const r = await fetch(`${API}/cancel`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, reason: 'customer_request' }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { $('sbMMsg').textContent = d.error || '해지하지 못했습니다.'; return; }
+      render(d); $('sbMMsg').textContent = `해지되었습니다. 환불 예정액 ${won(d.refundQuote?.refund)}은 확인 후 결제 취소로 처리합니다(3~7영업일).`;
+    });
+    load();
   }
 })();

@@ -299,6 +299,11 @@ jobs:
             openssl rand -hex 32 | npx --yes wrangler@${WRANGLER_VERSION} secret put AMAZON_CREDENTIAL_KEY --config api/wrangler.staging.runtime.toml >/dev/null
             echo 'Generated the persistent Amazon staging credential encryption key directly in Cloudflare without exposing its value.' >> "$GITHUB_STEP_SUMMARY"
           fi
+          # MALL-SUBSCRIPTION-BILLING-SERVER-001: 정기결제 보관 키(빌링키 암호화)를 Cloudflare 안에서만 생성·보관한다.
+          if ! grep -Fq 'SUBSCRIPTION_VAULT_KEY' /tmp/mall-stage-secret-list.txt; then
+            openssl rand -hex 32 | npx --yes wrangler@${WRANGLER_VERSION} secret put SUBSCRIPTION_VAULT_KEY --config api/wrangler.staging.runtime.toml >/dev/null
+            echo 'Generated staging SUBSCRIPTION_VAULT_KEY in Cloudflare (value not printed).' >> "$GITHUB_STEP_SUMMARY"
+          fi
           rm -f /tmp/mall-stage-secret-list.txt
 
       - name: Ensure narrow staging Access bypasses
@@ -528,6 +533,8 @@ jobs:
 
       - name: Ensure persistent production Amazon credential key
         shell: bash
+        env:
+          TOSS_BILLING_SECRET_KEY: ${{ secrets.TOSS_BILLING_SECRET_KEY }}
         run: |
           set -euo pipefail
           npx --yes wrangler@${WRANGLER_VERSION} secret list --name ekodi-mall-api > /tmp/mall-prod-secret-list.txt
@@ -536,6 +543,21 @@ jobs:
           else
             openssl rand -hex 32 | npx --yes wrangler@${WRANGLER_VERSION} secret put AMAZON_CREDENTIAL_KEY --name ekodi-mall-api >/dev/null
             echo 'Generated the persistent Amazon production credential encryption key directly in Cloudflare without exposing its value.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          # MALL-SUBSCRIPTION-BILLING-SERVER-001: 정기결제 보관 키 생성(없을 때만) + 토스 빌링 테스트 시크릿 동기화.
+          if ! grep -Fq 'SUBSCRIPTION_VAULT_KEY' /tmp/mall-prod-secret-list.txt; then
+            openssl rand -hex 32 | npx --yes wrangler@${WRANGLER_VERSION} secret put SUBSCRIPTION_VAULT_KEY --name ekodi-mall-api >/dev/null
+            echo 'Generated production SUBSCRIPTION_VAULT_KEY in Cloudflare (value not printed).' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          # GitHub secret TOSS_BILLING_SECRET_KEY 가 test_sk_ 일 때만 올린다(라이브 키는 별도 승인 전까지 거부).
+          if [ -n "${TOSS_BILLING_SECRET_KEY:-}" ]; then
+            case "$TOSS_BILLING_SECRET_KEY" in
+              test_sk_*) printf '%s' "$TOSS_BILLING_SECRET_KEY" | npx --yes wrangler@${WRANGLER_VERSION} secret put TOSS_BILLING_SECRET_KEY --name ekodi-mall-api >/dev/null
+                         echo '::notice title=Subscription billing::TOSS_BILLING_SECRET_KEY (test) synced to ekodi-mall-api' ;;
+              *) echo '::warning title=Subscription billing::TOSS_BILLING_SECRET_KEY is not a test_sk_ key; not synced (live requires separate approval)' ;;
+            esac
+          else
+            echo '::notice title=Subscription billing::GitHub secret TOSS_BILLING_SECRET_KEY not set; subscription billing stays off'
           fi
           # EKODI-MALL-DOMEGGOOK-IMPORT-001: report (never print) whether the Domeggook key secret exists.
           if grep -Fq 'DOMEMAE_API_KEY' /tmp/mall-prod-secret-list.txt; then
