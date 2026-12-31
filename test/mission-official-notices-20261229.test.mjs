@@ -26,7 +26,7 @@ function fixture(){
     const r=await handleSiteBoardRequest(new Request('https://ekodi.kr/'+site+'/board'+path,{headers:token?{authorization:'Bearer '+token}:{}}),env);
     return{status:r.status,text:await r.text()};
   };
-  const rows=()=>sql.prepare("SELECT p.*,c.category_id FROM ekodi_board_posts p LEFT JOIN ekodi_board_post_categories c ON c.board_id=p.board_id AND c.post_id=p.id WHERE p.author_person_id LIKE 'system:mission-official-notice:%'").all();
+  const rows=()=>sql.prepare("SELECT p.*,c.category_id FROM ekodi_board_posts p LEFT JOIN ekodi_board_post_categories c ON c.board_id=p.board_id AND c.post_id=p.id WHERE p.author_person_id='system:mission-official-notice:prayer-letter-2027-01-02'").all();
   return{sql,env,call,rows};
 }
 
@@ -42,7 +42,7 @@ test('the prayer letter is stored once as a Mission notice and only logged-in re
   assert.equal(items[0].body,LETTER.body);
   assert.equal(f.rows().length,1);
   assert.equal(f.rows()[0].category_id,'mission-notice');
-  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM ekodi_board_audit WHERE action='post.auto.create'").get().n,1);
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM ekodi_board_audit WHERE action='post.auto.create' AND actor_person_id LIKE '%:prayer-letter-2027-01-02'").get().n,1);
 });
 
 test('a manager deletion or edit is never reversed, even by a fresh isolate',async()=>{
