@@ -35,5 +35,5 @@ test('재점검 판정',()=>{
 });
 test('공통 절차는 새 비밀키 없이, CI 뒤에만 병합한다',()=>{
   const w=fs.readFileSync(new URL('../.github/workflows/constitution-site-repair.yml',import.meta.url),'utf8');
-  assert.doesNotMatch(w,/secrets\./);assert.ok(w.indexOf('"$CI_WORKFLOW" "$BRANCH"')<w.indexOf('gh pr merge'));assert.match(w,/git revert/);
+  assert.doesNotMatch(w,/secrets\./);assert.ok(w.indexOf('"$CI_WORKFLOW" "$BRANCH"')<w.indexOf('merge_pr "$BRANCH"'));assert.match(w,/git revert/);
 });

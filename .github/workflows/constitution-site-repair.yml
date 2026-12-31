@@ -43,7 +43,7 @@ jobs:
         run: |
           set -euo pipefail
           count=0
-          open="$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json headRefName --jq "[.[]|select(.headRefName|startswith(\"site-ai/constitution-$SITE_ID-\"))]|length")"
+          open="$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq "[.[]|select(.head.ref|startswith(\"site-ai/constitution-$SITE_ID-\"))]|length")"
           if [ "$open" != 0 ]; then echo '이전 수리 PR이 열려 있어 새로 만들지 않습니다.' >> "$GITHUB_STEP_SUMMARY"
           else
             node "$TOOL" scan "$SITE_ID" before.json
@@ -62,7 +62,7 @@ jobs:
           git switch -c "$BRANCH"
           git commit -qam "사이트AI 헌법 수리: 옛 주소를 ekodi.kr 주소로 교정 ($SITE_ID)"
           git push -q origin "$BRANCH"
-          gh pr create --base main --head "$BRANCH" --title "[사이트AI·$SITE_ID] 헌법 §2 옛 주소 수리" --body-file ../body.md
+          bash ../platform/scripts/open-pr-rest.sh main "$BRANCH" "[사이트AI·$SITE_ID] 헌법 §2 옛 주소 수리" "$(cat ../body.md)"
       - name: Run this repository's CI on the repair
         if: steps.repair.outputs.count != '0'
         run: bash platform/scripts/dispatch-and-wait.sh "$CI_WORKFLOW" "$BRANCH"
@@ -81,18 +81,22 @@ jobs:
               sleep 25
             done
           }
-          gh pr merge "$BRANCH" --squash --match-head-commit "$(git rev-parse HEAD)"
+          merge_pr() { # <branch> <sha> → 병합 커밋 SHA
+            local number
+            number="$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq "[.[]|select(.head.ref==\"$1\")][0].number")"
+            gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$number/merge" -f merge_method=squash -f sha="$2" --jq .sha
+          }
+          sha="$(merge_pr "$BRANCH" "$(git rev-parse HEAD)")"
           deployed=yes; wait_run "$DEPLOY_WORKFLOW" main || deployed=no
           recheck
           echo "- 재점검: $verdict (배포 $deployed)" >> "$GITHUB_STEP_SUMMARY"
           if [ "$verdict" = rollback ] || { [ "$deployed" = no ] && [ "$verdict" != keep ]; }; then
-            sha="$(gh pr view "$BRANCH" --json mergeCommit --jq .mergeCommit.oid)"
             git fetch -q --depth=50 origin main
             git switch -q -c "$BRANCH-revert" origin/main
             git revert --no-edit "$sha"
             git push -q origin "$BRANCH-revert"
-            gh pr create --base main --head "$BRANCH-revert" --title "[사이트AI·$SITE_ID] 헌법 수리 되돌림" --body "재점검 결과가 나빠져 자동으로 되돌립니다. 원래 수리: $sha"
-            gh pr merge "$BRANCH-revert" --squash
+            bash ../platform/scripts/open-pr-rest.sh main "$BRANCH-revert" "[사이트AI·$SITE_ID] 헌법 수리 되돌림" "재점검 결과가 나빠져 자동으로 되돌립니다. 원래 수리: $sha"
+            merge_pr "$BRANCH-revert" "$(git rev-parse HEAD)" > /dev/null
             wait_run "$DEPLOY_WORKFLOW" main
             echo '- 되돌림 완료. 중앙 검토가 필요합니다.' >> "$GITHUB_STEP_SUMMARY"
             exit 1
