@@ -9,7 +9,7 @@ import { analyze, ENGINE_VERSION, LIMITS } from './stats-foundry/analysis-engine
 import { ASOS_STATIONS, storeBoundaryUrl, storeListUrl, asosUrl, datagokrCacheId, parseStoreText, parseAsosText, normalizeAsos, summarizeStores, listStores } from './stats-foundry/datagokr.mjs';
 import { SGIS_PROVINCE_NAMES, sgisAuthUrl, sgisStatsUrl, sgisCacheId, parseSgisAuth, parseSgisStats, normalizeSgisRows, findByName } from './stats-foundry/sgis.mjs';
 import { ECOS_SERIES, ecosUrl, ecosCacheId, parseEcos, normalizeEcos, ym as ecosYm } from './stats-foundry/ecos.mjs';
-import { MUAN, aptTradeUrl, stdgPopUrl, realdataCacheId, parseAptTradeText, summarizeAptTrades, parseStdgPopText, sumArea } from './stats-foundry/realdata.mjs';
+import { MUAN, aptTradeUrl, stdgPopUrl, realdataCacheId, parseAptTradeText, summarizeAptTrades, parseStdgPopText, parseStdgPopPage, sumArea } from './stats-foundry/realdata.mjs';
 import { SITE_TOPICS, resolveSiteTopic, kosisSearchUrl, kosisSearchCacheId, parseKosisSearch } from './stats-foundry/site-topics.mjs';
 import { KOSIS_POPULATION, DEFAULT_KOSIS_REGIONS, kosisUrl, kosisCacheId, parseKosisRows, regionIndex, resolveRegions, normalizeKosisSeries, predecessorNames, shiftMonth, stitchSeries } from './stats-foundry/kosis.mjs';
 
@@ -70,7 +70,7 @@ export async function loadSeries(query,{fetchImpl=globalThis.fetch,ctx,now=()=>D
     throw Object.assign(new Error('upstream_unavailable'),{status:502,cause:error});
   }
 }
-const LIVE_KEYS=Object.freeze({kosis:['KOSIS_API_KEY'],ecos:['ECOS_API_KEY'],sgis:['SGIS_CONSUMER_KEY','SGIS_CONSUMER_SECRET'],'public-data':['DATA_GO_KR_SERVICE_KEY'],'kma-data':['DATA_GO_KR_SERVICE_KEY']});
+const LIVE_KEYS=Object.freeze({kosis:['KOSIS_API_KEY'],ecos:['ECOS_API_KEY'],sgis:['SGIS_CONSUMER_KEY','SGIS_CONSUMER_SECRET'],'public-data':['DATA_GO_KR_SERVICE_KEY'],'kma-data':['DATA_GO_KR_SERVICE_KEY'],'molit-rtms':['DATA_GO_KR_SERVICE_KEY'],'mois-population':['DATA_GO_KR_SERVICE_KEY']}); // 실거래가·주민등록: 2026-12-31 활용신청 승인 후 운영 응답 확인
 function liveSources(env){const has=k=>Boolean(env&&typeof env[k]==='string'&&env[k].trim());return sources.map(s=>LIVE_KEYS[s.id]&&LIVE_KEYS[s.id].every(has)?{...s,mode:'live_adapter'}:s)}
 // 연결 상태는 정적 목록이 아니라 실제 인증키 유무로 판단한다(2026-12-11: KOSIS 연결 후에도 '인증키 필요'로 표시되던 문제).
 export function statsHealth(now=Date.now(),env={}){
@@ -259,16 +259,22 @@ export async function loadAptTrades(env,{months=6,fetchImpl=globalThis.fetch,ctx
 }
 export async function loadResidentPopulation(env,{fetchImpl=globalThis.fetch,ctx,now=()=>Date.now()}={}){
   if(!datagokrConnected(env))throw Object.assign(new Error('datagokr_not_connected'),{status:503});
-  const key=env.DATA_GO_KR_SERVICE_KEY.trim(),opt={fetchImpl,ctx,now,text:true,cacheId:realdataCacheId,parse:parseStdgPopText};
+  const key=env.DATA_GO_KR_SERVICE_KEY.trim(),opt={fetchImpl,ctx,now,text:true,cacheId:u=>realdataCacheId(u)+'&shape=page2',parse:parseStdgPopPage};
   let last=null;const tried=[];const codes=await muanCodes(env,{fetchImpl,ctx,now});
   for(const back of [1,2,3])for(const code of codes){ // 매월 말일 집계 → 지난달부터, 새 코드 먼저
     const ym=kstYm(now(),back);
-    try{const r=await sourceFetch('mois',stdgPopUrl(key,{stdgCd:code+'00000',ym,lv:3}),12*3600,opt);const rows=r.data;
+    try{const first=await sourceFetch('mois',stdgPopUrl(key,{stdgCd:code+'00000',ym,lv:3,pageNo:1}),12*3600,opt);
+      let rest=[];
+      if(first.data.totalCount){const pages=Math.min(15,Math.ceil(first.data.totalCount/100));
+        rest=await Promise.all(Array.from({length:Math.max(0,pages-1)},(_,i)=>sourceFetch('mois',stdgPopUrl(key,{stdgCd:code+'00000',ym,lv:3,pageNo:i+2}),12*3600,opt)));}
+      else for(let p=2,prev=first;p<=15&&prev.data.rows.length>=100;p++){prev=await sourceFetch('mois',stdgPopUrl(key,{stdgCd:code+'00000',ym,lv:3,pageNo:p}),12*3600,opt);rest.push(prev)} // totalCount를 못 읽으면 100줄 미만 페이지까지
+      const r={stale:first.stale||rest.some(x=>x.stale)},rows=[first,...rest].flatMap(x=>x.data.rows);
+      if(first.data.totalCount&&rows.length<Math.min(first.data.totalCount,1500))throw Object.assign(new Error('mois_incomplete_'+rows.length+'_of_'+first.data.totalCount),{status:502});
       const focus=sumArea(rows,MUAN.focus);
       if(!rows.length){last=new Error('no_rows_'+ym);tried.push(code+'@'+ym+':no_rows');continue}
       const total=rows.every(x=>x.pop!=null)?rows.reduce((a,x)=>a+x.pop,0):null;
       return {source:'mois-jumin',publisher:'행정안전부 법정동별 주민등록 인구 및 세대현황 (공공데이터포털)',sourceUrl:'https://www.data.go.kr/data/15108071/openapi.do',
-        retrievedAt:new Date(now()).toISOString(),ym,region:MUAN.ko,stdgCd:code+'00000',stale:r.stale,focus,
+        retrievedAt:new Date(now()).toISOString(),ym,region:MUAN.ko,stdgCd:code+'00000',rowCount:rows.length,totalCount:first.data.totalCount,stale:r.stale,focus,
         areas:rows.map(x=>({name:x.name,pop:x.pop,hh:x.hh,male:x.male,female:x.female})).sort((a,b)=>(b.pop||0)-(a.pop||0)).slice(0,20),total};
     }catch(e){last=e;tried.push(code+'@'+ym+':'+String(e?.detail||e?.message||'failed').replace(/[^0-9A-Za-z_@:.-]/g,'').slice(0,50))} // 후보 코드·달마다 끝까지 시도
   }

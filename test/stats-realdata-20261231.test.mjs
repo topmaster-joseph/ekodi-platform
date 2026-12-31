@@ -136,3 +136,21 @@ test('통합특별시 출범 뒤 바뀐 무안군 코드를 이름으로 찾아 
   assert.equal(pop.stdgCd, '5384000000');
   assert.equal(pop.focus.pop, 8050);
 });
+
+test('주민등록은 100줄 상한을 넘어 모든 페이지를 합친다 (totalCount 있을 때·없을 때)', async () => {
+  const { resetUpstreamStateForTest } = await import('../stats-route.js');
+  for (const withTotal of [true, false]) {
+    resetUpstreamStateForTest();
+    const all = Array.from({ length: 250 }, (_, i) => ({ stdgNm: i < 20 ? '청계면' : '삼향읍', liNm: '리' + i, totNmprCnt: '10', hhCnt: '5' }));
+    const fetchImpl = async u => {
+      const url = new URL(String(u));
+      if (!url.pathname.includes('stdgPpltnHhStus')) return new Response('{}', { status: 404 });
+      const p = Number(url.searchParams.get('pageNo')), items = all.slice((p - 1) * 100, p * 100);
+      return new Response(JSON.stringify({ Response: { head: { resultCode: '0', ...(withTotal ? { totalCount: 250 } : {}) }, items: { item: items } } }));
+    };
+    const pop = await loadResidentPopulation({ DATA_GO_KR_SERVICE_KEY: KEY }, { fetchImpl, now: () => Date.parse('2026-12-31T00:00:00Z') });
+    assert.equal(pop.rowCount, 250, String(withTotal));
+    assert.equal(pop.total, 2500);
+    assert.equal(pop.focus.pop, 200);
+  }
+});

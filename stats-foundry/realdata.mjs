@@ -24,11 +24,11 @@ export function aptTradeUrl(key,{lawd=MUAN.lawd,ym,numOfRows=1000}={}){
   for(const [k,v] of Object.entries({serviceKey:key,LAWD_CD:String(lawd),DEAL_YMD:ym6(ym),pageNo:'1',numOfRows:String(Math.min(1000,Math.max(10,numOfRows)))}))u.searchParams.set(k,v);
   return u.toString();
 }
-export function stdgPopUrl(key,{stdgCd=MUAN.stdgCd,ym,lv=3,numOfRows=100}={}){
+export function stdgPopUrl(key,{stdgCd=MUAN.stdgCd,ym,lv=3,numOfRows=100,pageNo=1}={}){
   checkKey(key);if(!/^\d{10}$/.test(String(stdgCd)))throw new TypeError('invalid_stdg');
   if(![1,2,3,4,5,6,7].includes(Number(lv)))throw new TypeError('invalid_lv');
   const u=new URL(STDG_POP_URL),m=ym6(ym);
-  for(const [k,v] of Object.entries({serviceKey:key,stdgCd:String(stdgCd),srchFrYm:m,srchToYm:m,lv:String(lv),regSeCd:'1',type:'JSON',pageNo:'1',numOfRows:String(Math.min(100,Math.max(10,numOfRows)))}))u.searchParams.set(k,v);
+  for(const [k,v] of Object.entries({serviceKey:key,stdgCd:String(stdgCd),srchFrYm:m,srchToYm:m,lv:String(lv),regSeCd:'1',type:'JSON',pageNo:String(Math.max(1,Math.min(50,Number(pageNo)||1))),numOfRows:String(Math.min(100,Math.max(10,numOfRows)))}))u.searchParams.set(k,v);
   return u.toString();
 }
 export function realdataCacheId(url){const u=new URL(url);u.searchParams.delete('serviceKey');u.searchParams.delete('ServiceKey');return u.toString()}
@@ -85,6 +85,13 @@ function popRows(j){
   const b=j?.Response?.items||j?.response?.body?.items||j?.body?.items||j?.items||j?.Response?.body?.items;
   const list=Array.isArray(b)?b:Array.isArray(b?.item)?b.item:b?.item?[b.item]:[];
   return list;
+}
+// 2026-12-31 운영: 한 페이지 100줄 상한 때문에 무안군 합계가 KOSIS보다 2,290명 적었다 → totalCount로 모든 페이지를 받는다.
+export function parseStdgPopPage(text){
+  const rows=parseStdgPopText(text);let j={};try{j=JSON.parse(String(text||'').trim())}catch{}
+  const h=j?.Response?.head||j?.response?.body||j?.body||j?.Response||{};
+  const total=num(h.totalCount??j?.Response?.totalCount??j?.response?.body?.totalCount??j?.totalCount);
+  return {rows,totalCount:total};
 }
 export function parseStdgPopText(text){
   const t=String(text||'').trim();
