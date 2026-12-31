@@ -6,15 +6,17 @@ export const EVIDENCE_MAX_FILES = 10;
 // 가장자리 보안의 본문 한도(2MB) 안에 들도록 화면이 줄여서 보낸다.
 export const EVIDENCE_MAX_BYTES = 1_900_000;
 const EXTENSIONS = Object.freeze({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' });
+// 같은 데이터베이스에서 목록을 함께 읽는 모듈도 쓴다.
+export const EVIDENCE_SCHEMA = Object.freeze([
+  `CREATE TABLE IF NOT EXISTS ledger_evidence (id TEXT PRIMARY KEY, scope TEXT NOT NULL, entry_id TEXT NOT NULL, r2_key TEXT NOT NULL, content_type TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0, uploaded_by TEXT NOT NULL, uploaded_at TEXT NOT NULL, deleted_by TEXT, deleted_at TEXT)`,
+  `CREATE INDEX IF NOT EXISTS ledger_evidence_entry ON ledger_evidence(scope, entry_id, uploaded_at)`,
+]);
 const readySchemas = new WeakSet();
 const fail = (status, code, message) => Object.assign(new Error(message), { status, code });
 
 async function ensureSchema(db) {
   if (readySchemas.has(db)) return;
-  await db.batch([
-    db.prepare(`CREATE TABLE IF NOT EXISTS ledger_evidence (id TEXT PRIMARY KEY, scope TEXT NOT NULL, entry_id TEXT NOT NULL, r2_key TEXT NOT NULL, content_type TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0, uploaded_by TEXT NOT NULL, uploaded_at TEXT NOT NULL, deleted_by TEXT, deleted_at TEXT)`),
-    db.prepare(`CREATE INDEX IF NOT EXISTS ledger_evidence_entry ON ledger_evidence(scope, entry_id, uploaded_at)`),
-  ]);
+  await db.batch(EVIDENCE_SCHEMA.map(q => db.prepare(q)));
   readySchemas.add(db);
 }
 const requireStore = store => {
