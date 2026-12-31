@@ -14,6 +14,7 @@ import { BROKER_ADAPTERS, INVEST_PERMISSION, evaluateBrokerReadiness } from './i
 import { verifiedOwnerAal2 } from './invest-owner-mfa.js';
 import { buildBrokerReadOnlyView, kisReadOnlyConfig } from './invest-broker-readonly-adapter.js';
 import { buildTossBrokerView } from './invest-toss-broker-view.js';
+import { handleOwnerStage1 } from './invest-live-stage1.js';
 import { buildStrategyLab } from './invest-strategy-lab.js';
 import { screenShortTermValue } from './invest-short-term-value-engine.js';
 import { fetchInvestOpenDart } from './invest-opendart-readonly.js';
@@ -740,6 +741,9 @@ export async function handleInvestAutopilotApi(request,env){
  // Live control is pinned to the named highest administrator, regardless of env override.
  if(path.startsWith('/v1/invest/autopilot/live/')&&String(ctx.identity.email||'').trim().toLowerCase()!==INVEST_DEFAULT_OWNER)
   return json(request,env,{error:'LIVE_OWNER_ONLY'},403);
+ // INVEST-LIVE-STAGE1-001: owner-approved small live orders (separate capped path; /live/orders stays 423).
+ if(path==='/v1/invest/autopilot/live/stage1'||path.startsWith('/v1/invest/autopilot/live/stage1/'))
+  return handleOwnerStage1(request,env,ctx,{path,json,body,aal2:verifiedOwnerAal2(request,ctx.identity.id)});
  if(path==='/v1/invest/autopilot/broker/selection')return ownerBrokerSelection(request,env,ctx);
  if(path==='/v1/invest/autopilot/stage2/preset')return ownerStage2PaperPreset(request,env,ctx);
  if(path==='/v1/invest/autopilot/live/readiness'&&request.method==='GET')return ownerLiveReadiness(request,env,ctx);

@@ -153,3 +153,22 @@ export async function readTossSnapshotSummary(env) {
     return row ? { receivedAt: row.received_at, collectedAt: row.collected_at, status: row.status, code: row.error_code || null, accounts: row.accounts, positions: row.positions } : null;
   } catch { return null; }
 }
+
+// ---- Live stage 1 relay endpoints (INVEST-LIVE-STAGE1-001) ------------------------------------
+import { relayClaim, relayReport, stage1Enabled } from './invest-live-stage1.js';
+export const TOSS_ORDERS_CLAIM_PATH = '/api/control/invest/toss-orders/claim';
+export const TOSS_ORDERS_REPORT_PATH = '/api/control/invest/toss-orders/report';
+export async function handleTossOrders(request, env, { now = Date.now(), notify = defaultNotify } = {}) {
+  const path = new URL(request.url).pathname.replace(/\/+$/, '');
+  if (path !== TOSS_ORDERS_CLAIM_PATH && path !== TOSS_ORDERS_REPORT_PATH) return null;
+  if (request.method !== 'POST') return json(405, { ok: false, code: 'METHOD_NOT_ALLOWED' });
+  const v = await verifySignedPost(request, env, now, path);
+  if (v.response) return v.response;
+  let body; try { body = JSON.parse(v.text); } catch { return json(400, { ok: false, code: 'BODY_INVALID' }); }
+  const relayId = String(body?.relayId || '');
+  if (!RELAY_ID_RE.test(relayId)) return json(400, { ok: false, code: 'RELAY_ID_INVALID' });
+  if (path === TOSS_ORDERS_CLAIM_PATH) return json(200, { ok: true, ...(await relayClaim(env.DB, relayId, { now, enabled: stage1Enabled(env) })) });
+  const r = await relayReport(env.DB, relayId, body, { now });
+  if (r.notice) await notify(env, r.notice).catch(() => null);
+  return json(r.ok ? 200 : 400, { ok: r.ok, status: r.status, code: r.code });
+}

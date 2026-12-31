@@ -87,12 +87,18 @@ if (-not ($cid -and $csec -and $shared)) {
 $lawOc = $existing['LAW_GO_KR_OC']
 $ocIn = (Read-Host ("법제처 Open API 인증키(OC)를 입력하고 Enter" + $(if ($lawOc) { " (그대로 두려면 그냥 Enter)" } else { " (없으면 그냥 Enter)" }))).Trim()
 if ($ocIn) { if ($ocIn -match '^[A-Za-z0-9._-]{2,60}$') { $lawOc = $ocIn } else { Write-Host 'OC 형식이 올바르지 않아 저장하지 않았습니다.' -ForegroundColor Yellow } }
+# 실투자 1단계(INVEST-LIVE-STAGE1-001): 이 PC가 '목사님이 OTP로 승인한 소액 주문'을 토스로 보낼지 여부
+$orderOn = $existing['TOSS_ORDER_ENABLED']
+$ans = Read-Host "이 PC에서 승인된 소액 실주문(1회 최대 10만원)을 토스로 보내도록 허용할까요? (y/N) [현재: $(if ($orderOn -eq 'true') {'허용'} else {'꺼짐'})]"
+if ($ans -match '^[yY]') { $orderOn = 'true' } elseif ($ans -match '^[nN]') { $orderOn = 'false' } elseif (-not $orderOn) { $orderOn = 'false' }
 @(
   "TOSS_CLIENT_ID=$cid",
   "TOSS_CLIENT_SECRET=$csec",
   "TOSS_RELAY_SHARED_SECRET=$shared",
   "TOSS_RELAY_ID=$($env:COMPUTERNAME -replace '[^A-Za-z0-9_-]','-')",
   'TOSS_PUSH_INTERVAL_MIN=30',
+  "TOSS_ORDER_ENABLED=$orderOn",
+  'TOSS_ORDER_MAX_KRW=100000',
   "LAW_GO_KR_OC=$lawOc"
 ) | Set-Content -Path $EnvFile -Encoding ascii
 icacls $EnvFile /inheritance:r /grant:r '*S-1-5-32-544:(R,W)' '*S-1-5-18:(R)' | Out-Null
@@ -144,4 +150,5 @@ if ($lawOc) {
   Write-Host "4) 법제처 Open API 마이페이지(https://open.law.go.kr/LSO/openApi/cuAskList.do) > 수정 > 서버장비의 IP주소 에 이 PC의 공인 IP 추가:  $ip"
   Write-Host '   확인: https://ekodi.kr/api/control/policy/law-facts'
 }
+Write-Host "실주문 허용: $(if ($orderOn -eq 'true') {'예 (1회 최대 10만원, OTP 승인 건만)'} else {'아니오 (조회만)'})"
 Write-Host '끄기: 작업 스케줄러에서 "EKODI Toss Readonly Relay" 사용 안 함, 또는 토스 PC웹에서 키 폐기'

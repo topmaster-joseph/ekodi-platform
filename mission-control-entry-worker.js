@@ -16,7 +16,7 @@ import { handleMessengerOperatorPage } from './messenger-operator-page.js';
 import { drainMessengerOutbox } from './messenger-outbox.js';
 import { runInvestAutopilotSchedule, handleOfficialDataHealth } from './invest-autopilot-runtime.js';
 import { handleTossRelayHealth } from './invest-toss-readonly-client.js';
-import { handleTossSnapshotPush, handleTossLease } from './invest-toss-snapshot.js';
+import { handleTossSnapshotPush, handleTossLease, handleTossOrders } from './invest-toss-snapshot.js';
 import { handlePolicyLawFacts, LAW_FACTS_PATH } from './policy-law-facts.js';
 import { handleDeviceControl } from './device-control.js';
 import { handleDeviceWakeControl, runWakeOrchestration } from './device-wake-control.js';
@@ -366,6 +366,10 @@ export default {
     if (path === LAW_FACTS_PATH) {
       try { const response = await handlePolicyLawFacts(request, env); if (response) return applyApiSecurityHeaders(response); }
       catch (error) { console.error('Policy law facts error', error); return errorResponse('법령 정보를 처리할 수 없습니다.', 'POLICY_LAW_FACTS_ERROR'); }
+    }
+    if (path === '/api/control/invest/toss-orders/claim' || path === '/api/control/invest/toss-orders/report') {
+      try { const response = await handleTossOrders(request, env); if (response) return applyApiSecurityHeaders(response); }
+      catch (error) { console.error('Invest toss orders error', error); return errorResponse('토스 실주문 중계를 처리할 수 없습니다.', 'INVEST_TOSS_ORDERS_ERROR'); }
     }
     if (path === '/api/control/invest/toss-lease') {
       try { const response = await handleTossLease(request, env); if (response) return applyApiSecurityHeaders(response); }
