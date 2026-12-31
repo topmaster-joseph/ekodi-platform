@@ -49,3 +49,15 @@ test('이전 정상본의 상단 영역 항목(newsId 없음)은 다음 갱신�
  const b=await loadCabinetList({fetcher,force:true});
  assert.ok(!b.items.some(x=>x.detail===false&&x.round===55),JSON.stringify(b.items));
 });
+
+test('상단 영역의 긴 요약 끝에 붙은 날짜도 읽되, 다음 회차의 날짜를 가져오지 않는다',async()=>{
+ const {parseCabinetList}=await import('../cabinet-council-route.js');
+ const long='대통령 주재로 국무회의를 개최하였습니다. '.repeat(20);
+ // 실제 정책브리핑 상단처럼 링크 하나가 제목·긴 요약·날짜를 모두 감싸 링크 단계에서는 걸러지는 경우
+ const html='<div class="featured"><a href="https://www.korea.kr/briefing/pageParam"><strong>제56회 국무회의 브리핑</strong><p>'+long+'</p><span>2026.12.29</span></a>'
+  +'<a href="https://www.korea.kr/briefing/pageParam"><strong>제57회 국무회의 브리핑</strong><p>'+long+'</p></a></div>';
+ const items=parseCabinetList(html);
+ const r56=items.find(x=>x.round===56);
+ assert.equal(r56?.date,'2026-12-29');
+ assert.ok(!items.some(x=>x.round===57&&x.date==='2026-12-29'));
+});

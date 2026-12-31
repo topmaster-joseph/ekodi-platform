@@ -104,7 +104,10 @@ export function parseCabinetList(html){
     if(/수어|영상/.test(before))continue;
     const key=`${Number(t[1])}${t[2]?'t':''}`;
     if(known.has(key))continue;
-    const near=flat.slice(t.index,t.index+t[0].length+160);
+    // 상단 영역은 제목 뒤에 긴 요약이 오고 날짜가 끝에 붙으므로, 다음 회차 언급 전까지(최대 1,500자)에서 찾는다.
+    const after=flat.slice(t.index+t[0].length,t.index+t[0].length+1500);
+    const nextRound=after.search(/제\s*\d{1,3}\s*회\s*(?:임시\s*)?국무회의/);
+    const near=t[0]+(nextRound>=0?after.slice(0,nextRound):after);
     const d=/(20\d{2})[.\-](\d{2})[.\-](\d{2})/.exec(near);
     if(!d)continue;
     known.add(key);
