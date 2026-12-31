@@ -77,9 +77,11 @@ test('Church official news is stored in the existing tenant-scoped board, catego
     assert.equal(list.status,200);
     assert.equal(list.data.boardId,'site:ekodichurch:main');
     // The live request runs at the real clock, so the 2026-12-20 notice is due as well.
-    assert.equal(list.data.items.length,12);
-    assert.equal(list.data.items[0].title,'12월 20일 교회소식');
-    assert.deepEqual(list.data.items.slice(1,3).map(x=>x.title),['11월 15일 교회소식','11월 8일 교회소식']);
+    // Reviewed letters (mission-official-notices.js) share the notice category with the weekly news.
+    const weekly=list.data.items.filter(x=>/교회소식$/.test(x.title));
+    assert.equal(weekly.length,12);
+    assert.equal(weekly[0].title,'12월 20일 교회소식');
+    assert.deepEqual(weekly.slice(1,3).map(x=>x.title),['11월 15일 교회소식','11월 8일 교회소식']);
     const crossTenant=await f.call('/api/posts?category=mission-notice');
     assert.equal(crossTenant.status,200);
     assert.equal(crossTenant.data.categoryId,null);

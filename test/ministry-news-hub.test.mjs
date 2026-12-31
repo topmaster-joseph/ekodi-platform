@@ -482,7 +482,8 @@ test('admin: one draft per period to 본부, idempotent; photos upload to R2 and
   assert.equal(served.headers.get('content-type'), 'image/jpeg');
   assert.equal((await call(`${PHOTO_PATH}/../secret.jpg`)).status, 404);
 
-  const today = new Date().toISOString().slice(0, 10);
+  // The report period is a KST period, so the item date must be the KST day too (UTC differs until 09:00 KST).
+  const today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
   await call('/api/sosik/admin/items', { method: 'POST', as: 'op', body: JSON.stringify({ org: 'mission', kind: 'activity', title: '외국인 이웃 방문', eventDate: today, visibility: 'report', photos: [up.data.url] }) });
   assert.equal((await call('/api/sosik/admin/kfm-draft', { method: 'POST', as: 'mission', body: '{}' })).status, 403, 'church name report needs church rights');
   const first = await call('/api/sosik/admin/kfm-draft', { method: 'POST', as: 'op', body: '{}' });
