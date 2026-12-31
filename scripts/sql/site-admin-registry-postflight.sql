@@ -15,6 +15,9 @@ select jsonb_build_object(
     select 1 from public.tenants t cross join unnest(array['topmaster.joseph@gmail.com','joseph@ekodi.kr']::text[]) e
      where not exists (select 1 from public.site_access_registry r where r.tenant_id=t.id and lower(r.email)=e
                         and r.role::text='tenant_admin' and r.status in ('active','pre_registered'))),
+  -- SITE-COMMON-ADMIN-001: every site with the common admin screen has its roster tenant.
+  'common_admin_site_rosters', (select count(*) from public.tenants where status='active' and settings->>'operating_model'='customer-site'
+     and slug in ('learn','photos','bible','admission','policy','village','messenger','video','music'))=9,
   'default_admin_trigger', exists (select 1 from pg_trigger where tgname='tenants_default_site_admins' and tgrelid='public.tenants'::regclass),
   'default_admin_helpers_not_public', not has_function_privilege('authenticated','public.ekodi_default_site_admin_emails()','execute')
      and not has_function_privilege('authenticated','public.ekodi_register_default_site_admins()','execute'),

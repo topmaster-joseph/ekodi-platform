@@ -29,12 +29,13 @@ test('dedicated region/lab public owners remain unchanged while only settings pa
   assert.equal(workspaceRouteFromPublicPath('/cgconnect')?.slug,'cheonggye');
   assert.equal(workspaceRouteFromPublicPath('/ekodilab'),null);
   assert.equal(isWorkspaceAdminPathShape('/cgconnect/admin/services'),true);
-  assert.equal(isWorkspaceAdminPathShape('/ekodilab/admin/services'),false);
+  // SITE-COMMON-ADMIN-001 (2026-12-31 소유자 지시): 에코디연구소 관리 화면 전체가 공통 관리 화면을 쓴다. 공개 화면은 그대로.
+  assert.equal(isWorkspaceAdminPathShape('/ekodilab/admin/services'),true);
+  assert.equal(isWorkspaceAdminPathShape('/ekodilab'),false);
   assert.equal(isWorkspaceAdminPathShape('/admin/services'),false);
   assert.match(router,/SITE-AI-TOOLS-ADMIN-ROUTE-001/);
-  for(const slug of ['cgconnect','ekodilab']){
-    assert.ok(router.includes("url.pathname==='/"+slug+"/admin/services'"));
-  }
+  assert.ok(router.includes("url.pathname==='/cgconnect/admin/services'"));
+  assert.ok(router.indexOf('isCommonSiteAdminPath(url.pathname)')<router.indexOf('const canonical=await routeCanonicalSurface'));
   assert.ok(router.indexOf('SITE-AI-TOOLS-ADMIN-ROUTE-001')<router.indexOf('const canonical=await routeCanonicalSurface'));
   assert.match(router,/return injectEkodiShell\(workspaceAdminPage\(url\.pathname\),'space','admin'\)/);
 });

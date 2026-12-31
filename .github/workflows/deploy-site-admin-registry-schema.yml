@@ -5,6 +5,7 @@ on:
       - 'supabase/migrations/20261212233000_site_admin_registry_service_sites.sql'
       - 'supabase/migrations/20261225030000_default_super_admins_every_site.sql'
       - 'supabase/migrations/20261231080000_site_ai_auditor_role.sql'
+      - 'supabase/migrations/20261231140000_common_site_admin_tenants.sql'
       - 'scripts/sql/site-admin-registry-postflight.sql'
       - 'scripts/deploy-site-admin-registry-schema.sh'
       - '.github/workflows/deploy-site-admin-registry-schema.yml'
@@ -50,6 +51,9 @@ jobs:
           # SITE-AI-FLEET-INSPECTION-001 (owner approval 2026-12-31): read-only site AI role, no data change.
           test "$(git hash-object supabase/migrations/20261231080000_site_ai_auditor_role.sql)" = '9c0fcb15cd27cf3d70b572834bd0777e232d6dd7'
           ! grep -v '^[[:space:]]*--' supabase/migrations/20261231080000_site_ai_auditor_role.sql | grep -Eiq '(drop[[:space:]]|truncate|delete[[:space:]]+from|insert[[:space:]]+into|grant[[:space:]])'
+          # SITE-COMMON-ADMIN-001 (owner request 2026-12-31): roster tenants for EKODI sites without one.
+          test "$(git hash-object supabase/migrations/20261231140000_common_site_admin_tenants.sql)" = '4c29f7115213d20d1dcb3ec8616e3fc61620593c'
+          ! grep -v '^[[:space:]]*--' supabase/migrations/20261231140000_common_site_admin_tenants.sql | grep -Eiq '(drop[[:space:]]|truncate|delete[[:space:]]+from|update[[:space:]]|grant[[:space:]]|revoke[[:space:]])'
           bash -n scripts/deploy-site-admin-registry-schema.sh
           node --test test/site-admin-registry-schema-20261213.test.mjs
   production:

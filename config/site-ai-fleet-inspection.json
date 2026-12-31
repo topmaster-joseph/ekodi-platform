@@ -1,13 +1,28 @@
 {
   "policy": "SITE-AI-FLEET-INSPECTION-001",
-  "approved": "2026-12-31 소유자: 상인회는 보류, 에코디로 시작하는 사이트 먼저",
+  "approved": "2026-12-31 소유자: 상인회는 보류, 에코디로 시작하는 사이트 먼저 · 공통 관리 화면이 없던 사이트는 만들어서 추가",
   "note": "admin 화면은 읽기 전용 site_ai_auditor 역할로만 연다. public 화면은 로그인 없이 연다. 에코디교회는 ekodi-site-ai-self-inspection.yml이 맡는다.",
   "sites": {
     "ekodimission": { "name": "에코디선교회", "tenant": "ekodimission", "admin": ["overview", "finance", "records"], "public": ["/ekodimission", "/ekodimission/live"] },
     "ekodibiz": { "name": "에코디비즈", "tenant": "ekodi-biz", "admin": ["overview", "finance", "records"], "public": ["/ekodibiz"] },
     "ekodicafe": { "name": "에코디 카페", "tenant": "ekodi-cafe", "admin": ["overview", "records"], "public": ["/ekodicafe"] },
     "ekoditrade": { "name": "EKODI Global Trading", "tenant": "ekoditrade", "admin": ["overview", "records"], "public": ["/ekoditrade"] },
-    "ekodilab": { "name": "에코디연구소", "tenant": "", "admin": [], "public": ["/ekodilab/"] },
-    "gongbang": { "name": "에코디공방", "tenant": "", "admin": [], "public": ["/gongbang/", "/gongbang/order"] }
+    "ekodilab": { "name": "에코디연구소", "tenant": "ekodi-lab", "admin": ["overview", "finance", "records"], "public": ["/ekodilab/"] },
+    "gongbang": { "name": "에코디공방", "tenant": "gongbang", "admin": ["overview"], "public": ["/gongbang/", "/gongbang/order"] },
+    "singles": { "name": "에코디 동행", "tenant": "singles", "admin": ["overview"], "public": ["/singles/"] },
+    "invest": { "name": "에코디투자", "tenant": "invest", "admin": ["overview"], "public": ["/invest/"] },
+    "learn": { "name": "에코디학습", "tenant": "learn", "admin": ["overview"], "public": ["/learn/"] },
+    "edu": { "name": "에코디교육", "tenant": "edu", "admin": ["overview"], "public": ["/edu/"] },
+    "books": { "name": "에코디서점", "tenant": "books", "admin": ["overview"], "public": ["/books/"] },
+    "publishing": { "name": "에코디출판", "tenant": "publishing", "admin": ["overview"], "public": ["/publishing/"] },
+    "print": { "name": "에코디인쇄", "tenant": "print", "admin": ["overview"], "public": ["/print/"] },
+    "photos": { "name": "에코디사진", "tenant": "photos", "admin": ["overview"], "public": ["/photos/"] },
+    "bible": { "name": "에코디성경읽기", "tenant": "bible", "admin": ["overview"], "public": ["/bible/"] },
+    "admission": { "name": "에코디입시", "tenant": "admission", "admin": ["overview"], "public": ["/admission/"] },
+    "policy": { "name": "에코디정책", "tenant": "policy", "admin": ["overview"], "public": ["/policy/"] },
+    "village": { "name": "에코디 마을공동체", "tenant": "village", "admin": ["overview"], "public": ["/village/"] },
+    "messenger": { "name": "에코디메신저", "tenant": "messenger", "admin": ["overview"], "public": ["/messenger/"] },
+    "video": { "name": "에코디 영상서재", "tenant": "video", "admin": ["overview"], "public": ["/video/"] },
+    "music": { "name": "에코디뮤직", "tenant": "music", "admin": ["overview"], "public": ["/music/"] }
   }
 }

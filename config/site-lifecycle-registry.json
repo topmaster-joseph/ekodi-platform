@@ -215,6 +215,18 @@
       "lifecycleState": "preparing",
       "runtime": "customer_tenants+shared-site",
       "action": "register_and_link"
+    },
+    {
+      "id": "ekodimission",
+      "name": "에코디선교회",
+      "ownerKind": "church",
+      "class": "workspace_user_site",
+      "canonicalUrl": "https://ekodi.kr/ekodimission",
+      "currentServiceUrl": "https://ekodi.kr/ekodimission",
+      "migrationState": "retain_existing",
+      "runtime": "tenant_customer_site",
+      "action": "connect_core_preserve_public_surface",
+      "siteAiNote": "정기 자율개선 순번에 추가 (owner instruction 2026-12-31). 헌금·회계·권한·개인정보는 사이트 AI 범위 밖."
     }
   ],
   "servicePolicy": {

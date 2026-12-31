@@ -16,7 +16,7 @@ on:
         required: true
         type: choice
         default: all
-        options: [all, ekodimission, ekodibiz, ekodicafe, ekoditrade, ekodilab, gongbang]
+        options: [all, ekodimission, ekodibiz, ekodicafe, ekoditrade, ekodilab, gongbang, singles, invest, learn, edu, books, publishing, print, photos, bible, admission, policy, village, messenger, video, music]
 
 permissions:
   contents: read
@@ -34,7 +34,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        site: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.site != 'all' && format('["{0}"]', inputs.site) || '["ekodimission","ekodibiz","ekodicafe","ekoditrade","ekodilab","gongbang"]') }}
+        site: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.site != 'all' && format('["{0}"]', inputs.site) || '["ekodimission","ekodibiz","ekodicafe","ekoditrade","ekodilab","gongbang","singles","invest","learn","edu","books","publishing","print","photos","bible","admission","policy","village","messenger","video","music"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: production
