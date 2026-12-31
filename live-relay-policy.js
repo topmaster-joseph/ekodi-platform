@@ -13,7 +13,9 @@ export function tenantKey(value) {
   return key;
 }
 // LIVE-PROGRAM-001 (2026-12-31 소유자 지시): 방송 종류별 왼쪽 화면 내용·제목·배치. 키가 아닌 방송 문구만 담는다.
-export const PROGRAM_ACTIVITIES = Object.freeze(['sunday', 'saturday', 'prayer', 'fellowship', 'event', 'mission', 'live']);
+export const PROGRAM_ACTIVITIES = Object.freeze(['sunday', 'saturday', 'prayer', 'fellowship', 'event', 'mission', 'live',
+  // LIVE-PROGRAM-BIZ-001 (2026-12-31 소유자 지시): 에코디비즈 방송 종류.
+  'showcase', 'homepage', 'ai-agency', 'seminar', 'consult']);
 export const PROGRAM_LAYOUTS = Object.freeze(['text', 'half', 'video']);
 export function cleanProgram(input = {}) {
   const activity = String(input.activity || '');

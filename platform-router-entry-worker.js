@@ -342,6 +342,8 @@ async function routeEkodiBizAsset(request,env){
 }
 async function routeEkodiBizPublic(request,env){
   if(!env?.EKODIBIZ?.fetch)return workspaceServiceUnavailable();const upstream=await env.EKODIBIZ.fetch(workspaceUpstreamRequest(request,'/'));const routed=new Response(upstream.body,upstream);routed.headers.set('x-ekodi-workspace-gateway','ekodibiz-service-binding');
+  // LIVE-PROGRAM-BIZ-001: 마이페이지 「사이트관리 › 방송설정」이 같은 주소의 방송 준비실을 틀로 연다. 이 화면이 막고 있으면 틀 안의 카메라·마이크도 켜지지 않는다.
+  if(new URL(request.url).searchParams.get('view')==='my')routed.headers.set('permissions-policy','camera=(self), microphone=(self), display-capture=(self), geolocation=()');
   const rewrite=(element,name)=>{const v=element.getAttribute(name)||'';for(const asset of EKODIBIZ_ASSETS){const rootPath=`/${asset}`;if(v===rootPath||v.startsWith(`${rootPath}?`)){element.setAttribute(name,EKODIBIZ_ASSET_PREFIX+asset+v.slice(rootPath.length));break}}};const rewritten=new HTMLRewriter().on('link[href]',{element:e=>rewrite(e,'href')}).on('script[src]',{element:e=>rewrite(e,'src')}).transform(routed);return injectEkodiProgressiveHome(injectEkodiTenantReadability(rewritten));
 }
 async function routeEkodiBizApi(request,env){

@@ -697,7 +697,7 @@ function showLiveShare(on){const box=document.getElementById('liveShare');if(!bo
 (()=>{
   const panel=document.querySelector('#studioView .compact-panel');if(!panel||panel.dataset.tabs)return;
   const sections=[...panel.querySelectorAll(':scope>details')];if(!sections.length)return;
-  const names=[['compact-settings','화면'],['source-manager','소스'],['participant-manager','참여'],['live-chat-box','채팅'],['live-interpretation-section','통역'],['delivery-settings','송출'],['church-host-guide','예배'],['program-content','내용']];
+  const names=[['compact-settings','화면'],['source-manager','소스'],['participant-manager','참여'],['live-chat-box','채팅'],['live-interpretation-section','통역'],['delivery-settings','송출'],['church-host-guide','예배'],['program-progress','진행'],['program-content','내용']];
   const label=d=>(names.find(([cls])=>d.classList.contains(cls))||[0,d.querySelector('summary')?.textContent?.trim()||'설정'])[1];
   panel.dataset.tabs='true';panel.classList.add('studio-tabbed');
   const bar=document.createElement('div');bar.className='studio-tabs';bar.setAttribute('role','tablist');bar.setAttribute('aria-label','스튜디오 설정');
@@ -713,7 +713,8 @@ function showLiveShare(on){const box=document.getElementById('liveShare');if(!bo
   // ?studioTab=delivery: 교회 마이페이지 「채널설정」 버튼이 송출(채널) 탭을 바로 연다(2026-12-24).
   const wantTab={delivery:'송출',worship:'예배',chat:'채팅'}[new URLSearchParams(location.search).get('studioTab')||''];
   const wanted=wantTab?buttons.findIndex(b=>b.dataset.tab===wantTab):-1;
-  select(wanted>=0?wanted:saved?Math.max(0,start):(worshipTab>=0?worshipTab:0));
+  const progressTab=buttons.findIndex(b=>b.dataset.tab==='진행'),known=buttons.some(b=>b.dataset.tab===saved);
+  select(wanted>=0?wanted:progressTab>=0&&!known?progressTab:saved?Math.max(0,start):(worshipTab>=0?worshipTab:0));
   // 「송출 채널 · 스트림 키」로 들어오면 연결 설정이 길어도 그 탭이 바로 보이게 한다.
   if(wanted>=0)setTimeout(()=>{if(!document.getElementById('studioView')?.classList.contains('hidden'))buttons[wanted].scrollIntoView({block:'start'})},1200);
 })();
@@ -1068,16 +1069,43 @@ document.getElementById('liveShareSend')?.addEventListener('click',()=>{const ti
   }catch{}
 })();
 
+/* LIVE-PROGRAM-BIZ-001 (2026-12-31 소유자 지시): 에코디비즈 방송 「진행」 탭.
+ * 고른 방송의 안내 화면을 목록으로 보여 주고, 누르거나 이전·다음으로 왼쪽 화면을 넘긴다. */
+(()=>{
+  'use strict';
+  const $=id=>document.getElementById(id),list=$('programPages');if(!list)return;
+  let slides=[],index=0,activity='';
+  function render(){
+    index=Math.max(0,Math.min(slides.length-1,index));const slide=slides[index]||{title:'',lines:[]};
+    $('programCount').textContent=slides.length?`${index+1} / ${slides.length}`:'내용 없음';
+    $('programPrev').disabled=index<=0;$('programNext').disabled=index>=slides.length-1;
+    list.replaceChildren(...slides.map((row,i)=>{
+      const li=document.createElement('li'),b=document.createElement('button'),t=document.createElement('strong');b.type='button';t.textContent=row.title;b.append(t);
+      if(row.lines[0]){const small=document.createElement('small');small.textContent=row.lines.join(' · ');b.append(small)}
+      if(i===index){b.className='active';b.setAttribute('aria-current','step')}
+      b.addEventListener('click',()=>{index=i;render()});li.append(b);return li;
+    }));
+    dispatchEvent(new CustomEvent('ekodi:live:guide',{detail:{kicker:slide.kicker||'',title:slide.title,image:'',fullImage:false,lines:slide.lines.slice(0,14),steps:slides.map(row=>[row.title,'']),current:slides.length?index:-1}}));
+  }
+  addEventListener('ekodi:live:program',event=>{const d=event.detail||{};if(d.activity!==activity){activity=d.activity;index=0}slides=Array.isArray(d.slides)?d.slides:[];render()});
+  addEventListener('ekodi:live:room-ended',()=>{index=0;render()});
+  $('programPrev').addEventListener('click',()=>{index-=1;render()});
+  $('programNext').addEventListener('click',()=>{index+=1;render()});
+})();
+
 /* LIVE-PROGRAM-001 (2026-12-31 소유자 지시): 주일예배만이 아니라 예정된 기도회·모임과 수시 라이브도 고른다.
  * 교회·선교회 일정에서 지금 또는 바로 다음 방송을 자동으로 고르고, 제목·날짜·왼쪽 화면을 그 방송에 맞춘다.
  * 왼쪽 화면 문구는 「내용」 탭에서 고치며 사이트별로 저장된다(진행자 권한은 서버가 확인). */
 (()=>{
   'use strict';
   const $=id=>document.getElementById(id),picker=$('programSelect');if(!picker)return;
-  const TENANT=document.body.dataset.tenant||'',MISSION=TENANT==='ekodimission',ORG=MISSION?'에코디선교회':'에코디교회',MAIN=MISSION?'saturday':'sunday';
+  const TENANT=document.body.dataset.tenant||'',MISSION=TENANT==='ekodimission',BIZ=TENANT==='ekodi-biz',ORG=BIZ?'에코디비즈':MISSION?'에코디선교회':'에코디교회',MAIN=BIZ?'':MISSION?'saturday':'sunday';
   const params=new URLSearchParams(location.search),API='/api/realtime/cloud-relay/programs';
-  const NAMES={sunday:'주일예배',saturday:'토요모임',prayer:'기도회',fellowship:'모임·나눔',event:'행사',mission:'선교 현장',live:'실시간 라이브'};
-  const LAYOUT={sunday:'text',saturday:'text',prayer:'half',fellowship:'half',event:'half',mission:'video',live:'video'};
+  const NAMES={sunday:'주일예배',saturday:'토요모임',prayer:'기도회',fellowship:'모임·나눔',event:'행사',mission:'선교 현장',live:'실시간 라이브',showcase:'사업 소개',homepage:'홈페이지 구독 안내','ai-agency':'AI 구매·결제 위탁 안내',seminar:'교육·설명회',consult:'상담·질의응답'};
+  // 에코디비즈는 예배 일정이 없으므로 사업 방송만 고른다. 요금·기한처럼 바뀌는 값은 기본 문구에 적지 않고 공식 안내 주소를 보여 준다.
+  const BIZ_TYPES=['showcase','homepage','ai-agency','seminar','consult','event','live'],LAST='ekodi-live-last-program:'+TENANT;
+  const BIZ_SUB={showcase:'ekodi.kr/ekodibiz',homepage:'신청 ekodi.kr/homepage','ai-agency':'신청 ekodi.kr/ekodibiz',seminar:'ekodi.kr/ekodibiz',consult:'문의 ekodibiz@gmail.com',event:'ekodi.kr/ekodibiz',live:'ekodi.kr/ekodibiz'};
+  const LAYOUT={sunday:'text',saturday:'text',prayer:'half',fellowship:'half',event:'half',mission:'video',live:'video',showcase:'text',homepage:'text','ai-agency':'text',seminar:'text',consult:'half'};
   const DEFAULT_TEXT={
     prayer:'모임 시작\n잠시 후 기도회를 시작합니다\n\n말씀 읽기\n함께 말씀을 읽습니다\n\n기도 제목 나눔\n기도 제목을 채팅으로 남겨 주세요\n\n함께 기도\n한마음으로 기도합니다\n\n마침\n함께해 주셔서 감사합니다',
     fellowship:'환영과 소개\n잠시 후 모임을 시작합니다\n\n말씀 또는 주제\n\n함께 나눔\n\n서로를 위한 기도\n\n마무리\n함께해 주셔서 감사합니다',
@@ -1085,6 +1113,14 @@ document.getElementById('liveShareSend')?.addEventListener('click',()=>{const ti
     mission:'사역 안내\n\n현장 이야기\n\n함께 나눔\n\n기도와 협력\n\n마무리\n함께해 주셔서 감사합니다',
     live:'환영합니다\n잠시 후 방송을 시작합니다\n\n함께 나눔\n\n마무리\n함께해 주셔서 감사합니다'
   };
+  if(BIZ)Object.assign(DEFAULT_TEXT,{
+    showcase:'에코디비즈를 소개합니다\n가치를 발견하고, 실행 가능한 사업으로\n\n함께하는 일\n프로그램 개발 · AI와 디지털 운영\n쇼핑몰 · 마케팅 · 컨설팅\n태양광 · 무역 · 도서출판\n\n바로 이용하실 수 있습니다\n홈페이지 제작·구독\n에코디인쇄: 명함·현수막·전단지·포스터\n\n질문과 상담\n궁금한 점을 채팅으로 남겨 주세요\n\n문의 안내\nekodi.kr/ekodibiz\nekodibiz@gmail.com\n010-3501-8542',
+    homepage:'홈페이지 구독 안내\n직접 만들지 않으셔도 됩니다\n자료만 주시면 만들고, 고치고, 지켜 드립니다\n\n누구에게 맞나요\n개인 · 매장과 기업 · 기관과 학교\n교회 · 단체와 조직 · 행사\n\n이렇게 진행합니다\n1. 유형과 요금 고르기\n2. 사진·글 전달\n3. 첫 결제 확인 후 공개\n4. 매달 정해진 횟수만큼 수정\n\n운영 중인 홈페이지\nBBQ 무안청계점\n에코디교회\n국립목포대 경영동문회\n\n질문과 상담\n궁금한 점을 채팅으로 남겨 주세요\n\n요금 확인과 신청\nekodi.kr/homepage\n010-3501-8542',
+    'ai-agency':'AI 구매·결제 위탁 안내\n기관과 개인의 AI 서비스 계약과 결제를 맡아 드립니다\n\n이렇게 진행합니다\n1. 위탁신청\n2. 견적 검토\n3. 조건 동의 후 계약·결제\n4. 이용과 정산\n\n꼭 확인해 주세요\n신청은 견적 요청이며, 아직 계약이나 결제가 아닙니다\n위탁기간이 끝나도 공급사 구독 해지는 따로 확인합니다\n\n질문과 상담\n궁금한 점을 채팅으로 남겨 주세요\n\n신청 안내\nekodi.kr/ekodibiz\nekodibiz@gmail.com',
+    seminar:'환영합니다\n잠시 후 시작합니다\n\n오늘의 주제\n\n핵심 내용\n\n함께 해보기\n\n질문과 답변\n질문을 채팅으로 남겨 주세요\n\n마무리\n함께해 주셔서 감사합니다',
+    consult:'상담을 시작합니다\n궁금한 점을 채팅으로 남겨 주세요\n전화번호 같은 개인정보는 채팅에 적지 마세요\n\n질문과 답변\n\n개별 상담 안내\nekodibiz@gmail.com\n010-3501-8542',
+    event:'행사 안내\n잠시 후 시작합니다\n\n순서 안내\n\n현장 소식\n\n질문과 나눔\n질문을 채팅으로 남겨 주세요\n\n마무리\n함께해 주셔서 감사합니다'
+  });
   const CACHE='ekodi-live-schedule-v1';
   let options=[],saved={},current=null,ready=false,locked=false,touched=false;
   const say=text=>{$('programStatus').textContent=text};
@@ -1106,7 +1142,7 @@ document.getElementById('liveShareSend')?.addEventListener('click',()=>{const ti
   }
   // 지금 진행 중(시작 1시간 전~2시간 뒤)인 방송을 먼저, 없으면 바로 다음 방송.
   const pickDefault=(rows,now=Date.now())=>rows.find(row=>row.start-3600000<=now&&now<=row.start+2*3600000)||rows.find(row=>row.start>now)||null;
-  const manual=()=>['live','prayer','fellowship','event','mission',MAIN].map(activity=>({key:'type|'+activity,activity,title:activity==='live'?`${ORG} 실시간 라이브`:`${ORG} ${NAMES[activity]}`,when:activity===MAIN?'':whenText(kst(Date.now())),sub:''}));
+  const manual=()=>BIZ?BIZ_TYPES.map(activity=>({key:'type|'+activity,activity,title:`${ORG} ${NAMES[activity]}`,when:whenText(kst(Date.now())),sub:BIZ_SUB[activity]})):['live','prayer','fellowship','event','mission',MAIN].map(activity=>({key:'type|'+activity,activity,title:activity==='live'?`${ORG} 실시간 라이브`:`${ORG} ${NAMES[activity]}`,when:activity===MAIN?'':whenText(kst(Date.now())),sub:''}));
   function paintOptions(){
     const group=(label,rows,text)=>{const g=document.createElement('optgroup');g.label=label;for(const row of rows){const o=document.createElement('option');o.value=row.key;o.textContent=text(row);g.append(o)}return g};
     const plan=options.filter(row=>row.start),free=options.filter(row=>!row.start);
@@ -1137,7 +1173,13 @@ document.getElementById('liveShareSend')?.addEventListener('click',()=>{const ti
     $('programPublishedLinks').replaceChildren(...rows.map(([label,href])=>{const a=document.createElement('a');a.href=href;a.textContent=label;a.target='_blank';a.rel='noopener';return a}));
   }
   async function start(){
-    if(ready)return;ready=true;links();options=manual();
+    if(ready)return;ready=true;options=manual();
+    if(BIZ){
+      let last='';try{last=localStorage.getItem(LAST)||''}catch{}
+      const want=params.get('activity')||last,title=String(params.get('title')||'').slice(0,80);
+      current=options.find(row=>row.activity===want)||options[0];if(title)current.title=title;paintOptions();apply();void loadSaved();return;
+    }
+    links();
     const asked=NAMES[params.get('activity')]?params.get('activity'):MAIN,title=String(params.get('title')||'').slice(0,80),fixed=Boolean(title||params.get('date')||params.get('studioTab')||asked!==MAIN);
     current=options.find(row=>row.activity===asked)||options.at(-1);if(title)current.title=title;paintOptions();apply();void loadSaved();
     // 일정 응답은 몇 초 걸린다: 지난번 일정을 먼저 보여 주고 새 일정으로 바꾼다. 그 사이 직접 고른 방송은 덮어쓰지 않는다.
@@ -1153,7 +1195,7 @@ document.getElementById('liveShareSend')?.addEventListener('click',()=>{const ti
       use(data.items);$('programPicker').dataset.schedule='ready';try{localStorage.setItem(CACHE,JSON.stringify(data.items.slice(0,40)))}catch{}
     }catch{say('일정을 불러오지 못했습니다. 방송 종류를 직접 고르세요.')}
   }
-  picker.addEventListener('change',()=>{const next=options.find(row=>row.key===picker.value);if(!next||locked)return;touched=true;current=next;say('');apply()});
+  picker.addEventListener('change',()=>{const next=options.find(row=>row.key===picker.value);if(!next||locked)return;touched=true;current=next;if(BIZ)try{localStorage.setItem(LAST,next.activity)}catch{}say('');apply()});
   $('programLayoutSelect').addEventListener('change',event=>{const layout=event.target.value;saved={...saved,[current.activity]:{...(saved[current.activity]||{}),layout}};apply();void save({layout},'화면 배치를 저장했습니다.')});
   $('programSave').addEventListener('click',()=>{const text=$('programText').value.trim();void save({text:text===DEFAULT_TEXT[current.activity]?'':text,...(current.start?{}:{title:$('programTitle').value.trim()})},'저장했습니다. 왼쪽 화면에 바로 반영됩니다.')});
   $('programReset').addEventListener('click',()=>{if(confirm(`${NAMES[current.activity]}의 왼쪽 화면을 기본 내용으로 되돌릴까요?`)){$('programText').blur();void save({text:'',title:''},'기본 내용으로 되돌렸습니다.')}});
