@@ -8,7 +8,7 @@ const script = readFileSync(new URL('../sites/ekodi-mall/assets/mall-account-hea
 const css = readFileSync(new URL('../sites/ekodi-mall/assets/mall-account-header.css', import.meta.url), 'utf8');
 const centralKey = 'sb-renzehysxirjilvdxacv-auth-token';
 
-function mount(session, user = {id:'verified',email:'buyer@example.com'}, nav = null) {
+function mount(session, user = {id:'verified',email:'buyer@example.com'}, nav = null, {withoutId = false} = {}) {
   const nodes = {
     login: { hidden:false, href:'' },
     signed: { hidden:true },
@@ -19,7 +19,7 @@ function mount(session, user = {id:'verified',email:'buyer@example.com'}, nav = 
     querySelector(selector) {
       return ({
         '[data-mall-login]':nodes.login, '[data-mall-signed]':nodes.signed,
-        '[data-mall-id]':nodes.id, '[data-mall-logout]':nodes.logout,
+        '[data-mall-id]':withoutId ? null : nodes.id, '[data-mall-logout]':nodes.logout,
       })[selector];
     }
   };
@@ -231,4 +231,13 @@ test('other verified identities keep their friendly profile name, without trusti
   await guest.idle();
   assert.equal(guest.nodes.signed.hidden,true,'no authenticated verification means no signed-in label');
   assert.equal(guest.nodes.login.hidden,false);
+});
+
+test('MALL-HEADER-SLOT-SAFE-001: 공통 머리글이 이름 칸을 옮겨도 멈추지 않고, 로그인·로그아웃 표시는 맞게 바뀐다', async () => {
+  for (const session of [null, {access_token:'central-other',expires_at:4102444800}]) {
+    const h=mount(session,{id:'identity-3',email:'member@example.com',user_metadata:{display_name:'동네서점'}},undefined,{withoutId:true});
+    await h.idle();
+    assert.equal(h.nodes.login.hidden,Boolean(session));
+    assert.equal(h.nodes.signed.hidden,!session);
+  }
 });
