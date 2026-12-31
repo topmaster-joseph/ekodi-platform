@@ -80,7 +80,7 @@ export async function earn(db, orderId, now) {
   const o = (await db.prepare(`SELECT r.id,r.buyer,r.gross,o.discount,o.store,${STORE_BP('o.store')} rate,
     COALESCE((SELECT bp FROM cp_point_store_extra WHERE store=o.store),0) extra,
     COALESCE((SELECT store_amt+cgma_amt FROM cp_point_holds WHERE order_id=r.id),0) used
-    FROM cp_orders r JOIN cp_offers o ON o.id=r.offer WHERE r.id=? AND r.state='done'`).bind(orderId).all()).results?.[0];
+    FROM cp_orders r JOIN cp_offers o ON o.id=r.offer JOIN cp_stores s ON s.id=o.store WHERE r.id=? AND r.state='done' AND s.state!='practice'`).bind(orderId).all()).results?.[0];
   if (!o) return null;
   // 적립금으로 낸 부분에는 다시 적립하지 않는다(실제로 낸 돈 기준).
   const base = Math.max(0, Number(o.gross) - Number(o.discount) - Number(o.used));
@@ -238,7 +238,7 @@ export async function readPoints(all, { uid, member, manager }, now) {
         (SELECT COALESCE(-SUM(store_part+cgma_part),0) FROM cp_points WHERE store=s.id AND kind IN ('use','unuse') AND at>=${since}) month_used,
         (SELECT COALESCE(SUM(store_part),0) FROM cp_points WHERE store=s.id AND kind IN ${EARNED}) given,
         (SELECT COALESCE(-SUM(cgma_part),0) FROM cp_points WHERE store=s.id AND kind IN ('use','unuse')) cgma_used
-        FROM cp_stores s WHERE s.owner=?`, uid) : [],
+        FROM cp_stores s WHERE s.owner=? AND s.state!='practice'`, uid) : [],
     },
   };
   if (manager) {
@@ -267,14 +267,14 @@ export async function pointAction({ sql, one, check }, user, b, now) {
     check(user.member, '상인회 회원 권한이 필요합니다.', 403);
     const join = typeof b.join === 'boolean' ? b.join : Number(b.bp) > 0;
     check(typeof b.store === 'string' && /^[\w-]{8,64}$/.test(b.store));
-    await one(`INSERT INTO cp_point_store_bp(store,bp,actor,changed) SELECT id,?,?,? FROM cp_stores WHERE id=? AND owner=?
+    await one(`INSERT INTO cp_point_store_bp(store,bp,actor,changed) SELECT id,?,?,? FROM cp_stores WHERE id=? AND owner=? AND state!='practice'
       ON CONFLICT(store) DO UPDATE SET bp=excluded.bp,actor=excluded.actor,changed=excluded.changed`, join ? 1 : 0, user.uid, now, b.store, user.uid);
   } else {
     // 가게 추가 적립: 가게가 단독 부담하는 비율(0~10%, 0.5% 단위).
     check(user.member, '상인회 회원 권한이 필요합니다.', 403);
     check(bpOk(b.bp, EXTRA_MAX_BP), `추가 적립은 0.5% 단위로 ${EXTRA_MAX_BP / 100}%까지 정할 수 있습니다.`);
     check(typeof b.store === 'string' && /^[\w-]{8,64}$/.test(b.store));
-    await one(`INSERT INTO cp_point_store_extra(store,bp,actor,changed) SELECT id,?,?,? FROM cp_stores WHERE id=? AND owner=?
+    await one(`INSERT INTO cp_point_store_extra(store,bp,actor,changed) SELECT id,?,?,? FROM cp_stores WHERE id=? AND owner=? AND state!='practice'
       ON CONFLICT(store) DO UPDATE SET bp=excluded.bp,actor=excluded.actor,changed=excluded.changed`, b.bp, user.uid, now, b.store, user.uid);
   }
   return { ok: true };

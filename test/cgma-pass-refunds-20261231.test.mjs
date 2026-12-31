@@ -110,7 +110,7 @@ test('지원금: 할인이 취소되면 정산에서 빠지고, 이미 지급했
   await send(boss, 'fund_terms', { id: fund, pay_when: '매월', pay_proof: '정산서', verified: true });
   await send(boss, 'fund_start', { id: fund, verified: true }); await send(owner, 'join', { fund, store, confirm: true });
   const offer = (await send(me, 'read')).offers[0].id, ids = [];
-  for (let i = 1; i <= 4; i++) { const u = { uid: 'g' + i }, { id } = await send(u, 'reserve', { offer, gross: 30000, method: '현금' }); await send(u, 'report', { id }); await send(owner, 'complete', { id, confirm: true, net: 25000 }); ids.push(id); }
+  for (let i = 1; i <= 4; i++) { const u = { uid: 'g' + i }, { id } = await send(u, 'reserve', { offer, gross: 30000, method: '현금' }); await send(u, 'report', { id }); await send(owner, 'complete', { id, confirm: true, net: 25000 }); await send(owner, 'proof_note', { ids: [id], kind: 'receipt', paid_on: '2026-01-02', amount: 25000, last4: '1234' }); ids.push(id); }
   const used = async () => (await send(boss, 'read')).funds[0].used, owed = async () => (await send(owner, 'read')).owed[0]?.amount || 0;
   await send(owner, 'partial', { id: ids[0], cancel: 5000, refund: 5000, confirm: true });
   assert.deepEqual([await used(), await owed()], [12000, 12000], '할인이 유지되면 지원금도 그대로');

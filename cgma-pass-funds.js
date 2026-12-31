@@ -63,7 +63,7 @@ export async function readFunds(all, { uid, member, manager, email }, now) {
       : [],
     owed: member
       ? await all(
-          `SELECT fo.store,f.payer,f.title,count(*) count,sum(fo.support) amount FROM cp_orders r JOIN cp_fund_offers fo ON fo.offer=r.offer JOIN cp_funds f ON f.id=fo.fund JOIN cp_stores s ON s.id=fo.store
+          `SELECT fo.store,f.payer,f.title,count(*) count,sum(fo.support) amount,sum(CASE WHEN ${hasProof('r.id')} THEN 0 ELSE 1 END) unproven FROM cp_orders r JOIN cp_fund_offers fo ON fo.offer=r.offer JOIN cp_funds f ON f.id=fo.fund JOIN cp_stores s ON s.id=fo.store
           WHERE s.owner=? AND r.state='done' AND NOT ${lostSupport('r.id')} AND NOT EXISTS(SELECT 1 FROM cp_settlement_items i WHERE i.order_id=r.id AND i.kind='pay') GROUP BY fo.store,f.id`,
           uid,
         )
@@ -206,15 +206,16 @@ export async function fundAction({ db, sql, all, one, check, word, num }, user, 
     for (const { store } of stores) {
       const sid = crypto.randomUUID();
       const r = await db.batch([
-        // 손님의 취소 요청을 매장이 아직 확인하지 않은 거래는 다음 정산으로 미룬다.
-        sql(`INSERT OR IGNORE INTO cp_settlement_items SELECT r.id,'pay',?,fo.support FROM cp_orders r JOIN cp_fund_offers fo ON fo.offer=r.offer WHERE fo.fund=? AND fo.store=? AND r.state='done' AND r.updated<=? AND NOT ${lostSupport('r.id')} AND NOT ${openAsk('r.id')}`, sid, fund, store, until),
+        // 손님의 취소 요청을 매장이 아직 확인하지 않았거나 결제 증빙이 없는 거래는 다음 정산으로 미룬다(2026-12-31 회장 결정: 증빙 필수).
+        sql(`INSERT OR IGNORE INTO cp_settlement_items SELECT r.id,'pay',?,fo.support FROM cp_orders r JOIN cp_fund_offers fo ON fo.offer=r.offer WHERE fo.fund=? AND fo.store=? AND r.state='done' AND r.updated<=? AND NOT ${lostSupport('r.id')} AND NOT ${openAsk('r.id')} AND ${hasProof('r.id')}`, sid, fund, store, until),
         sql(`INSERT OR IGNORE INTO cp_settlement_items SELECT p.order_id,'back',?,-p.support FROM cp_settlement_items p JOIN cp_settlements t ON t.id=p.settlement JOIN cp_orders r ON r.id=p.order_id WHERE p.kind='pay' AND t.state IN ('paid','received') AND t.fund=? AND t.store=? AND (r.state='cancelled' OR ${lostSupport('r.id')})`, sid, fund, store),
         sql("INSERT INTO cp_settlements(id,fund,store,until,actor,created,changed) SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM cp_settlement_items WHERE settlement=?)", sid, fund, store, until, uid, now, now, sid),
       ]);
       count += r[2].meta.changes >= 1 ? 1 : 0;
     }
-    check(count > 0, '새로 정산할 거래가 없습니다.', 409);
-    return { ok: true, count };
+    const [left] = await all(`SELECT count(*) n FROM cp_orders r JOIN cp_fund_offers fo ON fo.offer=r.offer WHERE fo.fund=? AND r.state='done' AND r.updated<=? AND NOT ${lostSupport('r.id')} AND NOT ${hasProof('r.id')} AND NOT EXISTS(SELECT 1 FROM cp_settlement_items i WHERE i.order_id=r.id AND i.kind='pay')`, fund, until);
+    check(count > 0, left.n ? `결제 증빙이 없는 거래 ${left.n}건만 남아 있어 정산할 수 없습니다. 매장에 증빙을 요청해 주세요.` : '새로 정산할 거래가 없습니다.', 409);
+    return { ok: true, count, unproven: left.n };
   } else if (['agree', 'dispute', 'received'].includes(action)) {
     check(member && b.confirm === true, '내용을 확인해 주세요.', 403);
     const [to, a, c] = { agree: ['confirmed', 'open', 'open'], dispute: ['dispute', 'open', 'confirmed'], received: ['received', 'paid', 'paid'] }[action];
@@ -226,6 +227,8 @@ export async function fundAction({ db, sql, all, one, check, word, num }, user, 
     const [t] = await all('SELECT fund FROM cp_settlements WHERE id=?', ref());
     check(t, '정산서를 찾을 수 없습니다.', 404);
     await mustRun(t.fund);
+    const [miss] = await all(`SELECT count(*) n FROM cp_settlement_items i WHERE i.settlement=? AND i.kind='pay' AND NOT ${hasProof('i.order_id')}`, ref());
+    check(!miss.n, `결제 증빙이 없는 거래가 ${miss.n}건 있습니다. 매장이 증빙을 남긴 뒤 지급해 주세요.`, 409);
     // 본인 매장의 지급 확인은 다른 담당자가 한다. 화면에 보인 금액과 지금 금액이 다르면 거절한다.
     await one(
       `UPDATE cp_settlements AS t SET state='paid',memo=?,actor=?,changed=? WHERE id=? AND state IN ('open','confirmed') AND ${AMOUNT}=? AND store IN (SELECT id FROM cp_stores WHERE owner!=?)`,
