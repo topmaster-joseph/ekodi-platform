@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "governance/amendments/*.json",
-  "count": 84,
+  "count": 86,
   "defects": 0,
   "entries": [
     {
@@ -1095,6 +1095,32 @@
       "summary": "platform-boundaries.json declares that the community platform reads the public village registry from the Control API (EKODI-VILLAGE-SPACE-001) and that the new village_* tables are owned by the Control API.",
       "approvalBasis": "Owner reply 2026-12-23 17:04 KST in chat: '배포해', answering the question whether to attach the constitution-approved label to PR #13051 for this platform-boundaries.json change and deploy it to production.",
       "rollback": "Revert the release PR. The village_* tables are additive and unused by the previous version; the community pages fall back to their static content."
+    },
+    {
+      "file": "2026-12-31-four-pillar-preamble-v1.27.14.json",
+      "id": "PREAMBLE-FOUR-PILLARS-20261231",
+      "version": "1.27.14",
+      "date": "2026-12-31",
+      "status": "approved",
+      "changeClass": "C2",
+      "approvedBy": "topmaster-joseph",
+      "taskId": "constitution-preamble-20261231",
+      "summary": "헌법 전문 신설: 에클레시아·코이노니아·디아스포라·희년 네 기둥, 청지기 정신, 사람을 앞서지 못하는 기술과 AI를 헌법의 해석 기준으로 밝힌다.",
+      "approvalBasis": "Owner reply 2026-12-31 10:08 KST in chat: '만들어', answering the question whether to prepare the amendment PR for the preamble text shown in full in the same chat. The binding approval is the constitution-approved label the owner applies; this record has no effect unless merged under that label.",
+      "rollback": "Revert the amendment PR and restore constitution v1.27.13; no data migration included."
+    },
+    {
+      "file": "2026-12-31-tidy-conflicts-numbering-v1.27.15.json",
+      "id": "TIDY-CONFLICTS-NUMBERING-20261231",
+      "version": "1.27.15",
+      "date": "2026-12-31",
+      "status": "approved",
+      "changeClass": "C2",
+      "approvedBy": "topmaster-joseph",
+      "taskId": "constitution-tidy-20261231",
+      "summary": "서로 어긋난 네 곳(3A-0↔3A-1, 2↔10, 2↔9, 12↔9)의 문구를 맞추고, 두 번 쓰인 8B의 뒤 조항을 8B-1로, 2A를 2B 앞으로 옮긴다. 이미 있는 한정 위임 안에서 사이트AI 자동 수리의 범위를 적는다.",
+      "approvalBasis": "Draft requested by the owner 2026-12-31 22:48 KST ('네'). Owner approval 2026-12-31 23:00 KST in chat: '승인', answering whether to approve amendment v1.27.15 (#14110) and have Claude apply the constitution-approved label and release it. The label is applied by Claude on that instruction, for this PR only.",
+      "rollback": "Revert the amendment PR and restore constitution v1.27.14; no data migration included."
     }
   ]
 }

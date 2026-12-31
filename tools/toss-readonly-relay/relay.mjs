@@ -3,8 +3,8 @@
 // Runs on ONE small server whose fixed public IP is registered in Toss WTS "허용 IP".
 // - Holds the Toss client credentials; the Cloudflare Worker never sees them.
 // - Accepts only HMAC-signed GET requests from the EKODI Worker, for three fixed read paths.
-// - Has NO code path that sends POST/PUT/PATCH/DELETE to Toss except the OAuth token request.
-//   Orders are structurally impossible through this relay.
+// - Read paths are GET-only. Since INVEST-LIVE-STAGE1-001 an order executor exists but stays OFF unless
+//   TOSS_ORDER_ENABLED=true on this PC; it only runs owner-approved, capped orders from ekodi.kr.
 // Zero dependencies, Node.js 20+.
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -283,6 +283,87 @@ export async function lawStep(state, { now = Date.now(), fetchImpl = fetch, oc =
   return `law_${facts.status}_${facts.laws.length}_http${http}`;
 }
 
+// ---- Live stage 1: owner-approved small orders (INVEST-LIVE-STAGE1-001) ------------------------
+// Off unless TOSS_ORDER_ENABLED=true on THIS PC. The PC enforces its own cap (≤100,000 KRW, never higher),
+// KR 6-digit symbols, LIMIT only, integer quantity and price. It only executes orders that ekodi.kr hands
+// to the current lease holder after the owner approved them with OTP. Retries reuse clientOrderId, which
+// Toss treats as the same order for 10 minutes.
+const ORDERS_CLAIM_PATH = '/api/control/invest/toss-orders/claim';
+const ORDERS_REPORT_PATH = '/api/control/invest/toss-orders/report';
+const ORDERS_BASE = (process.env.EKODI_TOSS_PUSH_URL || 'https://ekodi.kr/api/control/invest/toss-snapshot').replace(/\/api\/control\/invest\/toss-snapshot$/, '');
+export const orderConfig = () => ({
+  enabled: String(process.env.TOSS_ORDER_ENABLED || '').trim() === 'true',
+  maxKrw: Math.min(100_000, Math.max(0, Number(process.env.TOSS_ORDER_MAX_KRW || 100_000) || 0)),
+});
+export function inOrderHours(now) {
+  const k = new Date(now + 9 * 3600e3), m = k.getUTCHours() * 60 + k.getUTCMinutes(), d = k.getUTCDay();
+  return d >= 1 && d <= 5 && m >= 9 * 60 && m < 15 * 60 + 30;
+}
+// Pure: the PC's own last check before money moves.
+export function checkOrderLocally(o, cfg = orderConfig()) {
+  if (!cfg.enabled) return 'PC_ORDERS_DISABLED';
+  if (!/^[0-9]{6}$/.test(String(o?.symbol || ''))) return 'PC_SYMBOL_NOT_KR';
+  if (o?.side !== 'BUY' && o?.side !== 'SELL') return 'PC_SIDE_INVALID';
+  if (o?.orderType !== 'LIMIT') return 'PC_LIMIT_ONLY';
+  if (!/^[1-9][0-9]{0,4}$/.test(String(o?.quantity || '')) || !/^[1-9][0-9]{0,7}$/.test(String(o?.price || ''))) return 'PC_QTY_PRICE_INVALID';
+  if (Number(o.quantity) * Number(o.price) > cfg.maxKrw) return 'PC_CAP_EXCEEDED';
+  if (!/^ekodi-[0-9a-f-]{36}$/.test(String(o?.clientOrderId || ''))) return 'PC_CLIENT_ORDER_ID_INVALID';
+  return null;
+}
+async function signedEkodiPost(path, payload, { fetchImpl = fetch, now = Date.now(), secret = relaySecret() } = {}) {
+  const bodyText = JSON.stringify(payload);
+  const ts = String(now), nonce = crypto.randomBytes(16).toString('hex');
+  const res = await fetchImpl(ORDERS_BASE + path, { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json', 'x-ekodi-timestamp': ts, 'x-ekodi-nonce': nonce, 'x-ekodi-signature': signPushBody(secret, ts, nonce, bodyText, path) }, body: bodyText, signal: AbortSignal.timeout(15_000) });
+  return { status: res.status, data: await res.json().catch(() => null) };
+}
+let accountSeqCache = null;
+async function accountSeq(fetchImpl) {
+  if (accountSeqCache) return accountSeqCache;
+  const acc = await tossGet('/api/v1/accounts', null, fetchImpl);
+  if (acc.status !== 200) return null;
+  const d = JSON.parse(acc.body);
+  const list = Array.isArray(d?.result) ? d.result : Array.isArray(d?.result?.items) ? d.result.items : [];
+  const seq = list.map(pickAccountSeq).find(x => ACCOUNT_RE.test(x));
+  return (accountSeqCache = seq || null);
+}
+// Only three order endpoints exist here: create, read one, cancel. Nothing else can be called.
+async function tossOrderCall(kind, { body = null, tossOrderId = null, seq }, fetchImpl) {
+  const path = kind === 'create' ? '/api/v1/orders' : kind === 'get' ? `/api/v1/orders/${encodeURIComponent(tossOrderId)}` : `/api/v1/orders/${encodeURIComponent(tossOrderId)}/cancel`;
+  const method = kind === 'get' ? 'GET' : 'POST';
+  const token = await getToken(fetchImpl);
+  const res = await fetchImpl(TOSS_BASE + path, { method, redirect: 'error', headers: { authorization: `Bearer ${token}`, accept: 'application/json', 'content-type': 'application/json', 'X-Tossinvest-Account': seq }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(10_000) });
+  if (res.status === 401) tokenCache = null;
+  return { status: res.status, data: await res.json().catch(() => null) };
+}
+const tossCode = d => String(d?.code || d?.error || d?.result?.code || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60) || null;
+
+export async function ordersStep({ now = Date.now(), fetchImpl = fetch } = {}) {
+  const cfg = orderConfig();
+  if (!cfg.enabled || !inOrderHours(now)) return 'orders_idle';
+  const claim = await signedEkodiPost(ORDERS_CLAIM_PATH, { relayId: relayId() }, { fetchImpl, now });
+  if (claim.status !== 200 || !claim.data?.ok) return 'claim_failed';
+  const { orders = [], cancels = [], polls = [] } = claim.data;
+  if (!orders.length && !cancels.length && !polls.length) return 'no_orders';
+  const seq = await accountSeq(fetchImpl);
+  if (!seq) return 'account_unavailable';
+  const report = p => signedEkodiPost(ORDERS_REPORT_PATH, { relayId: relayId(), ...p }, { fetchImpl, now }).catch(() => null);
+  for (const o of orders.slice(0, 3)) {
+    const bad = checkOrderLocally(o, cfg);
+    if (bad) { await report({ id: o.id, outcome: 'rejected', code: bad }); continue; }
+    const r = await tossOrderCall('create', { seq, body: { clientOrderId: o.clientOrderId, symbol: o.symbol, side: o.side, orderType: 'LIMIT', quantity: o.quantity, price: o.price } }, fetchImpl).catch(() => ({ status: 0, data: null }));
+    if (r.status === 200 && r.data?.result?.orderId) await report({ id: o.id, outcome: 'submitted', tossOrderId: String(r.data.result.orderId) });
+    else if (r.status >= 400 && r.status < 500 && r.status !== 409 && r.status !== 429 && r.status !== 401) await report({ id: o.id, outcome: 'rejected', code: tossCode(r.data) || `TOSS_HTTP_${r.status}` });
+    // 0/409/429/401/5xx: uncertain — leave it dispatched; next claim re-sends with the same clientOrderId.
+  }
+  for (const c of cancels.slice(0, 5)) await tossOrderCall('cancel', { seq, tossOrderId: c.tossOrderId }, fetchImpl).catch(() => null);
+  for (const p of polls.slice(0, 5)) {
+    const g = await tossOrderCall('get', { seq, tossOrderId: p.tossOrderId }, fetchImpl).catch(() => null);
+    const o = g?.data?.result;
+    if (g?.status === 200 && o) await report({ id: p.id, outcome: 'submitted', tossOrderId: p.tossOrderId, tossStatus: String(o.status || ''), execution: o.execution || {} });
+  }
+  return `orders ${orders.length} cancels ${cancels.length} polls ${polls.length}`;
+}
+
 async function runPushLoop() {
   if (relaySecret().length < 32) { console.error('TOSS_RELAY_SHARED_SECRET 미설정'); process.exit(2); }
   const interval = Math.min(240, Math.max(10, Number(process.env.TOSS_PUSH_INTERVAL_MIN || 30)));
@@ -303,7 +384,11 @@ async function runPushLoop() {
   const state = { leaseUntil: 0, lastPushAt: 0, lastLeaseTry: 0, blockedIp: null, blockedAt: 0 };
   const lawState = { lastLawAt: 0 };
   const lawTick = async () => { try { const r = await lawStep(lawState); if (r !== 'law_off' && r !== 'law_idle') console.log(new Date().toISOString(), relayId(), r); } catch { console.log(new Date().toISOString(), 'law step error'); } };
-  const tick = async () => { try { const r = await relayStep(state, { interval }); if (r !== 'outside_window' && r !== 'leader_idle' && r !== 'standby') console.log(new Date().toISOString(), relayId(), r); } catch { console.log(new Date().toISOString(), 'step failed'); } };
+  const tick = async () => {
+    try { const r = await relayStep(state, { interval }); if (r !== 'outside_window' && r !== 'leader_idle' && r !== 'standby') console.log(new Date().toISOString(), relayId(), r); } catch { console.log(new Date().toISOString(), 'step failed'); }
+    // Orders only from the lease holder (the server re-checks the lease on every claim).
+    if (state.leaseUntil > Date.now()) { try { const o = await ordersStep(); if (o !== 'orders_idle' && o !== 'no_orders') console.log(new Date().toISOString(), relayId(), o); } catch { console.log(new Date().toISOString(), 'orders step failed'); } }
+  };
   await tick();
   await lawTick();
   setInterval(tick, 60_000);
@@ -316,7 +401,7 @@ function startServer() {
   const server = http.createServer(async (req, res) => {
     const send = (status, obj) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(typeof obj === 'string' ? obj : JSON.stringify(obj)); };
     try {
-      if (req.method === 'GET' && req.url === '/health') return send(200, { ok: true, service: 'ekodi-toss-readonly-relay', configured: Boolean(relaySecret() && clientId() && clientSecret()), orders: 'impossible' });
+      if (req.method === 'GET' && req.url === '/health') return send(200, { ok: true, service: 'ekodi-toss-readonly-relay', configured: Boolean(relaySecret() && clientId() && clientSecret()), orders: orderConfig().enabled ? 'owner-approved-only' : 'disabled' });
       const now = Date.now();
       for (const [n, t] of seenNonces) if (now - t > MAX_SKEW_MS * 2) seenNonces.delete(n);
       while (hits.length && now - hits[0] > 60_000) hits.shift();

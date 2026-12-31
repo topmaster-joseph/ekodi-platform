@@ -11,13 +11,16 @@ const SECRET='s'.repeat(40);
 const NONCE='0123456789abcdef0123456789abcdef';
 const signed=(path,now=Date.now(),nonce=NONCE)=>({'x-ekodi-timestamp':String(now),'x-ekodi-nonce':nonce,'x-ekodi-signature':signRelayRequest(SECRET,String(now),nonce,path)});
 
-test('relay exposes only three read routes and no order path',()=>{
+test('relay read routes stay read-only; order calls are confined to the stage-1 executor',()=>{
  assert.deepEqual(Object.keys(ROUTES).sort(),['/v1/accounts','/v1/holdings','/v1/prices']);
  for(const r of Object.values(ROUTES))assert.doesNotMatch(r.toss,/order|withdraw|transfer/i);
  const src=fs.readFileSync(new URL('../tools/toss-readonly-relay/relay.mjs',import.meta.url),'utf8');
- // Only four POSTs exist: the OAuth token request to Toss, and three signed calls to ekodi.kr
- // (snapshot push, multi-PC lease, 에코디정책 law facts — POLICY-LAW-RELAY-001, 2026-12-15).
- assert.equal((src.match(/method: 'POST'/g)||[]).length,4);
+ // Literal POSTs: the OAuth token request to Toss, and four signed calls to ekodi.kr
+ // (snapshot push, multi-PC lease, 에코디정책 law facts — POLICY-LAW-RELAY-001, stage-1 order claim/report —
+ // INVEST-LIVE-STAGE1-001). Toss order calls exist only in tossOrderCall, limited to three fixed paths.
+ assert.equal((src.match(/method: 'POST'/g)||[]).length,5);
+ assert.match(src,/const path = kind === 'create' \? '\/api\/v1\/orders' : kind === 'get' \? `\/api\/v1\/orders\/\$\{encodeURIComponent\(tossOrderId\)\}` : `\/api\/v1\/orders\/\$\{encodeURIComponent\(tossOrderId\)\}\/cancel`;/);
+ assert.equal((src.match(/TOSS_BASE \+ path/g)||[]).length,1,'only tossOrderCall builds order URLs');
  // The law-facts POST goes to ekodi.kr's signed endpoint, never to Toss or law.go.kr.
  assert.match(src,/LAW_FACTS_URL = process\.env\.EKODI_LAW_FACTS_URL \|\| 'https:\/\/ekodi\.kr' \+ LAW_FACTS_PATH/);
  assert.match(src,/oauth2\/token`, \{ method: 'POST'/);

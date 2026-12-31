@@ -9,6 +9,9 @@ pattern = "workspace-api.ekodi.kr"
 custom_domain = true
 
 [vars]
+# INVEST-LIVE-STAGE1-001 (owner approval 2027-01-01): 건별 OTP 승인형 소액 실주문 경로를 켬.
+# 한도는 코드 고정(총 100만원·1회 10만원·일 30만원). 실제 전송은 PC 중계기 TOSS_ORDER_ENABLED=true일 때만.
+INVEST_LIVE_STAGE1_ENABLED = "true"
 ENVIRONMENT = "production"
 ALLOW_MUTATIONS = "true"
 ALLOWED_ORIGINS = "https://ekodi.kr"
