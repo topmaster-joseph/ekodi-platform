@@ -5,7 +5,7 @@
   "sites": {
     "ekodimission": { "name": "에코디선교회", "tenant": "ekodimission", "admin": ["overview", "finance", "records"], "public": ["/ekodimission", "/ekodimission/live"] },
     "ekodibiz": { "name": "에코디비즈", "tenant": "ekodi-biz", "admin": ["overview", "finance", "records"], "public": ["/ekodibiz"] },
-    "ekodicafe": { "name": "에코디 카페", "tenant": "ekodi-cafe", "admin": ["overview", "records"], "public": ["/ekodicafe"] },
+    "ekodicafe": { "name": "에코디 카페", "tenant": "ekodi-cafe", "admin": ["overview", "records"], "public": ["/cafe/"] },
     "ekoditrade": { "name": "EKODI Global Trading", "tenant": "ekoditrade", "admin": ["overview", "records"], "public": ["/ekoditrade"] },
     "ekodilab": { "name": "에코디연구소", "tenant": "ekodi-lab", "admin": ["overview", "finance", "records"], "public": ["/ekodilab/"] },
     "gongbang": { "name": "에코디공방", "tenant": "gongbang", "admin": ["overview"], "public": ["/gongbang/", "/gongbang/order"] },

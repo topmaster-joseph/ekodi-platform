@@ -32,6 +32,8 @@ const CANONICAL_PATHS=Object.freeze({
   'ekodi-cafe':'/cafe',
   cgma:'/cgma',
 });
+// SITE-CHROME-UNIFY-002: 카페의 공개 주소는 /cafe, 관리 화면은 /ekodicafe/admin 이다. 공개 주소에 /admin 을 붙이면 열리지 않던 문제.
+const tenantAdminRoot=slug=>canonicalSiteSubject(slug)==='ekodi-cafe'?'/ekodicafe/admin':`${canonicalPath(slug)}/admin`;
 // ADMIN-SITE-SCOPED-001 (owner 2026-12-12): every site is managed inside that site at /{site}/admin.
 // Service sites that are not workspace tenants still have their own site admin; the shared header
 // must offer 사이트관리 there too. Paths verified live on 2026-12-12 (200 site-admin pages, or the
@@ -338,7 +340,7 @@ export function siteAdminCatalog({tenants=[],minutesSites=new Set()}={}){
     const tenant=active.get(subjectKey);
     let adminRoot='',label='',myUrl='',workspaceAdmin=false,role='super_admin';
     if(!tenant&&STORE_ONLY_SITES.includes(subjectKey)){adminRoot=`/${subjectKey}/admin`;myUrl=siteMyPageUrl(subjectKey,`/${subjectKey}`);label=SERVICE_SITE_LABELS[subjectKey]||'';}
-    else if(tenant){adminRoot=`${canonicalPath(tenant.slug)}/admin`;myUrl=siteMyPageUrl(subjectKey,canonicalPath(tenant.slug));label=siteName(tenant);workspaceAdmin=true;}
+    else if(tenant){adminRoot=tenantAdminRoot(tenant.slug);myUrl=siteMyPageUrl(subjectKey,canonicalPath(tenant.slug));label=siteName(tenant);workspaceAdmin=true;}
     else if(Object.hasOwn(SERVICE_SITE_ADMIN_PATHS,raw)||Object.hasOwn(SERVICE_SITE_ADMIN_PATHS,subjectKey)){
       adminRoot=SERVICE_SITE_ADMIN_PATHS[raw]||SERVICE_SITE_ADMIN_PATHS[subjectKey];
       myUrl=siteMyPageUrl(subjectKey,adminRoot.replace(/\/admin\/?$/,''));label=SERVICE_SITE_LABELS[subjectKey]||SERVICE_SITE_LABELS[identityKey]||'';
@@ -413,10 +415,10 @@ export async function handleSiteChromeApi(request,env){
       }
       // SITE-ADMIN-HUB-001: 마이페이지 관리 탭이 있는 사이트는 「사이트관리」가 그 탭(사이트 머리글·바닥글 유지)으로 간다.
       const hubPath=siteAdminHubPath(subjectKey);
-      const adminUrl=manage?(hubPath||`${canonicalPath(tenant.slug)}/admin`):null;
+      const adminUrl=manage?(hubPath||tenantAdminRoot(tenant.slug)):null;
       const myUrl=siteMyPageUrl(subjectKey,canonicalPath(tenant.slug));
       const body={subjectKey,canManage:manage,platformAdmin,adminUrl,memberMenu,adminHub,myUrl};
-      if(myView)Object.assign(body,siteMyPageProjection({subjectKey,label:siteName(tenant),role,platformAdmin,canManage:manage,adminRoot:`${canonicalPath(tenant.slug)}/admin`,myUrl,displayName:who.name,workspaceAdmin:true}));
+      if(myView)Object.assign(body,siteMyPageProjection({subjectKey,label:siteName(tenant),role,platformAdmin,canManage:manage,adminRoot:tenantAdminRoot(tenant.slug),myUrl,displayName:who.name,workspaceAdmin:true}));
       return siteAccessWithModules(env,body,who);
     }
     // Service site without a workspace tenant: super admins and that site's own managers (site activity contexts).

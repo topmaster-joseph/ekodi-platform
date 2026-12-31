@@ -3,11 +3,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { siteAdminChromeTarget as t, siteAdminChromeHandoff, SITE_CHROME_HANDOFF_ROOTS } from '../site-admin-chrome-handoff.js';
 import { allowOwnFramesInCsp, applyPlatformSecurityHeaders, isSiteMyPageDocument } from '../platform-security-policy.js';
+import { siteAdminHubMenuForSite } from '../site-member-menu.js';
+import { isFooterTrafficPublicPath } from '../footer-traffic-guarantee.js';
+import { isSiteOwnMyPagePath } from '../site-my-footer-stats.js';
 import { withInvestChrome } from '../invest-my-workspace.js';
 import { INVEST_HEADER_HTML, INVEST_FOOTER_HTML, investIntroPage } from '../invest-access-ui.js';
 import { ekodipayAdminHandoff, ekodipayChrome } from '../ekodipay-worker.js';
 
 const req = (path, headers = {}, method = 'GET') => new Request('https://ekodi.kr' + path, { method, headers });
+const to = (r) => r.headers.get('x-ekodi-handoff-to');
 const doc = { 'sec-fetch-dest': 'document' }, frame = { 'sec-fetch-dest': 'iframe', 'sec-fetch-site': 'same-origin' };
 
 test('SITE-CHROME-UNIFY-001: 관리 세부 메뉴는 그 사이트 마이페이지 안에서 열린다', () => {
@@ -23,11 +27,11 @@ test('SITE-CHROME-UNIFY-001: 관리 세부 메뉴는 그 사이트 마이페이�
 });
 test('상인회·최고관리자·등록되지 않은 화면·자기 헤더가 있는 자체 화면은 옮기지 않는다', () => {
   for (const p of ['/cgma/admin/documents', '/admin/services', '/admin', '/singles/admin', '/publishing/admin/', '/publishing/admin/settlement', '/books/admin/royalties',
-    '/photos/admin/finance', '/photos/admin/overview/x', '/cmpmyi/admin/overview', '/village/dorim3/admin', '/mokpo-presbytery/admin/overview', '/work/admin']) assert.equal(t(p), '', p);
+    '/photos/admin/finance', '/photos/admin/overview/x', '/cmpmyi/admin/overview', '/village/dorim3/admin', '/mokpo-presbytery/admin/overview', '/work/admin/x', '/live/admin/x']) assert.equal(t(p), '', p);
 });
-test('사람이 브라우저로 연 화면만 옮기고, 질문값이 붙은 주소·점검·API 요청은 그대로 둔다', () => {
+test('사람이 브라우저로 연 화면만 옮기고, 점검·API 요청은 그대로 둔다', () => {
   const r = siteAdminChromeHandoff(req('/photos/admin/documents', doc));
-  assert.equal(r.status, 302); assert.equal(r.headers.get('location'), '/photos/?view=my&tab=site&admin=documents'); assert.equal(r.headers.get('cache-control'), 'no-store');
+  assert.equal(r.status, 200); assert.equal(to(r), '/photos/?view=my&tab=site&admin=documents'); assert.equal(r.headers.get('cache-control'), 'no-store');
   assert.equal(siteAdminChromeHandoff(req('/photos/admin/documents', frame)).headers.get('location'), '/photos/admin/documents?embed=my');
   for (const x of [req('/photos/admin/documents'), req('/photos/admin/documents?direct=1', doc), req('/photos/admin/documents?embed=my', frame), req('/photos/admin/documents', { 'sec-fetch-dest': 'empty' }),
     req('/photos/admin/documents', { 'sec-fetch-dest': 'iframe', 'sec-fetch-site': 'cross-site' }), req('/photos/admin/documents', doc, 'POST'), req('/photos/', doc)]) assert.equal(siteAdminChromeHandoff(x), null);
@@ -58,4 +62,29 @@ test('에코디페이 관리 화면도 같은 규칙을 따르고, 다른 출처
 test('프레임 안에서는 겹치는 사이트 헤더·푸터를 숨기고 로그인은 바깥 창에서 연다', () => {
   const hub = readFileSync(new URL('../shell/site-admin-hub.js', import.meta.url), 'utf8');
   assert.match(hub, /body>header,body>footer,\.ekc-header,\.ekc-footer/); assert.match(hub, /startsWith\('\/auth\/'\)\)a\.target='_top'/);
+});
+
+test('SITE-CHROME-UNIFY-002: 질문값은 aq 로 넘기고, 관리자 인증표는 주소에 남기지 않는다', async () => {
+  const r = siteAdminChromeHandoff(req('/ekodimission/admin/publishing?embed=my&channel_connection=youtube&x=%3C/script%3E', doc)), at = new URL(to(r), 'https://ekodi.kr');
+  assert.equal(at.pathname + '|' + at.searchParams.get('admin'), '/ekodimission/my/|publishing');
+  assert.equal(new URLSearchParams(at.searchParams.get('aq')).get('x'), '</script>'); assert.equal(new URLSearchParams(at.searchParams.get('aq')).has('embed'), false);
+  const html = await r.text(); assert.equal(html.split('</script>').length, 2); assert.match(r.headers.get('content-security-policy'), /default-src 'none'; script-src 'nonce-[0-9a-f]{32}'/);
+  const code = /<script nonce="[^"]+">([\s\S]*?)<\/script>/.exec(html)[1];
+  const run = (hash) => { const saved = {}, went = []; new Function('location', 'sessionStorage', 'URLSearchParams', code)({ hash, replace: (u) => went.push(u) }, { setItem: (k, v) => { saved[k] = v; } }, URLSearchParams); return { saved, to: went[0] }; };
+  const admin = run('#ekodi_admin_token=abc.def&ekodi_admin_route=x'); assert.equal(admin.saved['ekodi-auth-token'], 'abc.def'); assert.equal(admin.to, to(r));
+  const member = run('#ekodi_token=q&ekodi_type=magiclink'); assert.deepEqual(member.saved, {}); assert.equal(member.to, to(r) + '#ekodi_token=q&ekodi_type=magiclink');
+  assert.equal(run('').to, to(r));
+  for (const p of ['/photos/admin/documents?direct=1&a=1', '/live/admin?tab=x', '/invest/admin?a=1']) assert.equal(siteAdminChromeHandoff(req(p, doc)), null, p);
+});
+test('카페·워크·몰: 이름 없는 화면과 헤더 없는 관리 주소를 그 사이트 마이페이지로 잇는다', () => {
+  assert.equal(t('/ekodicafe/admin/documents'), '/cafe/?view=my&tab=site&admin=documents'); assert.equal(t('/work/admin'), '/work/?view=my&tab=site&admin=home');
+  assert.equal(t('/ekodimall/admin/sales'), '/ekodimall/?view=my&tab=site&admin=sales');
+  const hub = siteAdminHubMenuForSite('ekodimall', { platformAdmin: true, canManage: true, adminRoot: '/ekodimall/admin', workspaceAdmin: true });
+  assert.deepEqual(hub.extras.map((i) => i.key), ['services', 'languages', 'sales', 'marketing', 'automation']);
+  assert.ok(!hub.groups.some((g) => g.items.some((i) => i.key === 'sales')));
+});
+test('사이트 마이페이지 푸터는 방문 통계를 보여 주기만 하고 방문을 기록하지 않는다', async () => {
+  for (const [p, on] of [['/ekodichurch/my/', true], ['/singles/my', true], ['/my/', false], ['/admin/my', false], ['/singles/my/x', false]]) assert.equal(isSiteOwnMyPagePath(p), on, p);
+  assert.equal(isFooterTrafficPublicPath('/singles/my/'), false);
+  const source = readFileSync(new URL('../site-my-footer-stats.js', import.meta.url), 'utf8'); assert.doesNotMatch(source, /native-visit-beacon/); assert.match(source, /FOOTER_TRAFFIC_FOOTER_SRC/);
 });

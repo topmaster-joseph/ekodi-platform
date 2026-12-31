@@ -15,7 +15,8 @@ test('registered workspace sites are represented once plus existing independent 
   assert.equal(new Set(entries.map(item=>item.slug)).size,15); // +raonsiuteo (2026-12-13, #10907 revived)
   for(const item of lifecycle.existingWorkspaceSites.filter(site=>site.lifecycleState!=='retired'&&site.visibility!=='archive-only')){
     const canonical=new URL(item.canonicalUrl);
-    const segment=canonical.pathname.slice(1),slug=segment==='cgconnect'?'cheonggye':segment;
+    const publicSegment=canonical.pathname.slice(1),segment=publicSegment==='cafe'?'ekodicafe':publicSegment,slug=segment==='cgconnect'?'cheonggye':segment;
+    // SITE-CHROME-UNIFY-002: 카페 공개 주소는 /cafe, 관리 주소는 /ekodicafe/admin.
     const exact=entries.find(entry=>entry.slug===slug);
     assert.ok(exact,'site omitted: '+slug);
     assert.equal(exact.path,'/'+segment+'/admin/services');

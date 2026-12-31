@@ -66,6 +66,13 @@ function mount(host,data,options={}){
   // SITE-ADMIN-HUB-SPLIT-001 (2026-12-25 소유자 지시): 1차 메뉴를 누르면 첫 세부 메뉴의 내용까지 바로 보인다(한 번 더 누르지 않는다).
   // 세부 메뉴가 하나뿐이면 세부 탭 줄을 두지 않는다. 안내 문구·프레임 안 스크롤 막대도 두지 않는다.
   const all=groups.flatMap(g=>g.items.map(i=>({...i,group:g.id,id:g.id+':'+i.key,label:i.label||g.label})));
+  // SITE-CHROME-UNIFY-002: 버튼 줄에 없는 화면을 주소로 열면(?admin=키) 그 화면만 버튼으로 더해 연다.
+  const asked=options.wanted??new URLSearchParams(location.search).get('admin');
+  const extra=(Array.isArray(hub?.extras)?hub.extras:[]).find(i=>i.key===asked&&safeHref(i.href));
+  if(extra&&!all.some(i=>i.key===asked)){const g=groups[0];all.push({...extra,group:g.id,id:g.id+':'+extra.key});}
+  // 외부 연결 복귀·특정 행사처럼 관리 주소에 붙어 온 값(aq)은 처음 여는 화면에 한 번만 넘기고 주소에서 지운다.
+  let passed='';
+  if(options.syncUrl!==false)try{const at=new URL(location.href);passed=at.searchParams.get('aq')||'';if(passed){at.searchParams.delete('aq');history.replaceState(history.state,'',at.pathname+at.search+at.hash);}}catch{}
   // 메뉴가 하나뿐이면(예: 그 사이트 관리자 화면 하나) 탭 이름과 겹치는 버튼 줄을 숨기고 바로 아래 화면만 보인다.
   if(all.length===1&&all[0].key==='home')groupBar.hidden=true;
   let openGroup='';
@@ -222,6 +229,11 @@ function mount(host,data,options={}){
   function loading(on){clearTimeout(loadTimer);note.hidden=!on;note.textContent=on?'불러오는 중…':'';frame.style.visibility=on?'hidden':'';if(on)frame.style.height='360px';if(on)loadTimer=setTimeout(()=>loading(false),12000);}
   frame.addEventListener('load',()=>{
     if(!frame.getAttribute('src'))return;
+    // 관리자 로그인이 따로 필요한 화면은 프레임 안에서 로그인 창이 열리지 않는다. 빈칸 대신 바깥 창에서 로그인하는 길을 보인다.
+    let reachable=false;try{reachable=Boolean(frame.contentDocument?.body);}catch{}
+    if(!reachable){loading(false);frame.style.height='0';note.hidden=false;note.textContent='';
+      const a=el('a','ekodi-admin-hub__platform','관리자 로그인하고 열기');const at=new URL((current||all[0]).href,location.origin);
+      a.href='/auth/?site=admin&direct=1&return_to='+encodeURIComponent('https://ekodi.kr'+at.pathname);note.append(a);return;}
     // 프레임 안에서 다른 관리 화면으로 이동하면 위 메뉴도 따라 맞춘다.
     try{const at=new URL(frame.contentWindow.location.href);const same=i=>{const u=new URL(i.href,location.origin);return u.pathname===at.pathname&&u.searchParams.get('activity')===at.searchParams.get('activity');};if(!current||!same(current)){const hit=all.find(same);if(hit)highlight(hit,false);}}catch{}
     flattenFrame();startView();fit(true);loading(false);
@@ -230,6 +242,7 @@ function mount(host,data,options={}){
       new w.MutationObserver(refresh).observe(d.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','class','open','aria-selected','aria-expanded','aria-pressed']});
       resizeObserver?.disconnect();resizeObserver=new w.ResizeObserver(()=>fit(false));resizeObserver.observe(d.body);
       d.addEventListener('submit',e=>{if(viewOf(current).form){submitted=e.target;setTimeout(()=>{if(submitted===e.target)submitted=null;},30000);}},true);
+      w.addEventListener('click',e=>{const link=e.target?.closest?.('a[href]');if(link){try{const u=new URL(link.getAttribute('href'),w.location.href);if(u.origin===location.origin&&u.pathname.startsWith('/auth/'))link.target='_top';}catch{}}},true);
       d.addEventListener('click',()=>{grown=0;const y=Math.max(16,Math.round(headerOffset()-frame.getBoundingClientRect().top)+16);if(y!==dialogTop){dialogTop=y;paintView();}},true);
     }catch{}
     if(picked){picked=false;requestAnimationFrame(keepInView);}
@@ -246,7 +259,9 @@ function mount(host,data,options={}){
     if(options.syncUrl!==false)if(!host.closest('[hidden]'))try{const next=new URL(location.href);next.searchParams.set('tab',host.closest('[data-ekodi-site-mypage]')?'site':'admin');next.searchParams.set('admin',item.key);history.replaceState(history.state,'',next.pathname+next.search+next.hash);}catch{}
     try{options.onSelect?.(item);}catch{}
     if(load){
-      const target=new URL(item.href,location.origin),src=target.pathname+target.search;
+      const target=new URL(item.href,location.origin);
+      if(passed&&item.key===asked){for(const [k,v] of new URLSearchParams(passed))if(k!=='embed')target.searchParams.set(k,v);passed='';}
+      const src=target.pathname+target.search;
       let here='';try{here=frame.contentWindow.location.pathname;}catch{}
       // 같은 화면의 다른 세부 메뉴는 다시 불러오지 않고 보기만 바꾼다(입력하던 내용도 남는다).
       if(frame.getAttribute('src')===src&&here===target.pathname){if(note.hidden){startView();fit(true);}}
