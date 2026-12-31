@@ -15,6 +15,6 @@ test('EKODI-DESIGN-TAB-PHOTO-001 is the recorded design principle and is applied
     const html = await publicAccountingNoticePage(`/${key}/accounting`).text();
     assert.match(html, /class="giving-hero"><img src="\/[^"]+\.(webp|jpg)"/);
     assert.match(html, /role="tablist"[^>]*aria-label="원장 보기"/);
-    for (const tab of ['총괄표', '수입·지출 내역', '후원내역']) assert.ok(html.includes(`>${tab}</button>`), `${key} tab ${tab}`);
+    for (const tab of ['총괄표', '세부내역', '후원내역']) assert.ok(html.includes(`>${tab}</button>`), `${key} tab ${tab}`);
   }
 });

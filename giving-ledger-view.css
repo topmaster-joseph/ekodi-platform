@@ -137,3 +137,28 @@ body[data-accounting-chrome="site"] main.giving-shell{width:calc(100% - 12px);ma
 .giving-panel h3{margin:6px 0 4px}
 }
 @media (prefers-reduced-motion:reduce){.giving-ledger .giving-tabs button{transition:none}}
+
+/* 2027-01-01 GIVING-OVERVIEW-001: 상인회 총괄표와 같은 모양(수입·지출 묶음, 항목·예산액·집행액·잔액) */
+.go-period{margin:0 0 6px;font-size:.82rem;color:#5b6a61}
+.go-wrap{border:1px solid #dbe4de;border-radius:12px;overflow:hidden;background:#fff}
+.go-table{width:100%;border-collapse:collapse;font-size:.92rem;line-height:1.3}
+.go-table th,.go-table td{padding:7px 10px;border-bottom:1px solid #edf1ee;text-align:left;vertical-align:top;font-weight:400}
+.go-table thead th{background:#f4f7f5;color:#4e5e55;font-weight:700}
+.go-table .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.go-table small{display:block;font-size:.76rem;font-weight:400;color:#5b6a61;word-break:keep-all;overflow-wrap:anywhere}
+.go-table tr.go-has-basis th,.go-table tr.go-has-basis td{border-bottom:0;padding-bottom:0}
+.go-table tr.go-basis td{padding-top:0;font-size:.8em;color:#5b6a61;word-break:keep-all;overflow-wrap:anywhere}
+.go-table tr.go-group th{padding:6px 10px;font-weight:800;background:#eaf4ef;color:#174e3b}
+.go-table tr.go-out th{background:#fbeeee;color:#9b2c2c}
+.go-table tr.go-sub th,.go-table tr.go-sub td{font-weight:800;background:#f3f8f5}
+.go-table tfoot th,.go-table tfoot td{font-weight:800;background:#fffbea;border-bottom:0}
+.go-table .go-neg{color:#b3261e;font-weight:700}
+@media (max-width:600px){
+.go-table{font-size:clamp(.7rem,3.2vw,.84rem);letter-spacing:-.02em}
+.go-table th,.go-table td{padding:6px 4px}
+.go-table tr.go-has-basis th,.go-table tr.go-has-basis td{padding-bottom:0}
+.go-table tr.go-basis td{padding:0 8px 6px;font-size:.92em}
+.go-table th:first-child{padding-left:8px;word-break:keep-all;overflow-wrap:anywhere}
+.go-table tr.go-group th{padding:5px 8px}
+.go-table .go-rate{display:none}
+}
