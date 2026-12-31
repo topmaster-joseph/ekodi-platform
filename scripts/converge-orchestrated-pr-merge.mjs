@@ -654,6 +654,7 @@ const missionTripSchemaTouched=changedFiles.some(file=>
   file==='supabase/migrations/20261230110000_mission_trip_fukuoka_ferry_subsidy10.sql'||
   file==='supabase/migrations/20261230120000_mission_trip_fukuoka_dates_0117.sql'||
   file==='supabase/migrations/20270101030000_mission_trip_fukuoka_saver.sql'||
+  file==='supabase/migrations/20270101050000_mission_trip_fukuoka_seven.sql'||
   // The lane's own PostgreSQL proofs: a fix to them must re-run the guarded lane (#12047).
   file==='test/mission-trip-module.test.mjs'||
   file==='test/ekodi-travel-hub.test.mjs'||
