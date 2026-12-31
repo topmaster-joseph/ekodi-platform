@@ -15,6 +15,7 @@ on:
     paths:
       - 'api-worker.js'
       - 'store-orders-api.js'
+      - 'cgma-pass-alerts.js'
       - 'journal-editor-inbox.js'
       - 'journal-editor-inbox-control.js'
       - 'site-publication-runtime.js'
@@ -309,6 +310,7 @@ on:
     paths:
       - 'api-worker.js'
       - 'store-orders-api.js'
+      - 'cgma-pass-alerts.js'
       - 'journal-editor-inbox.js'
       - 'journal-editor-inbox-control.js'
       - 'site-publication-runtime.js'

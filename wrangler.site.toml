@@ -194,6 +194,11 @@ bucket_name = "ekodi-storage"
 binding = "TREND_SNAPSHOTS"
 bucket_name = "ekodi-storage"
 
+# 청계패스 결제 증빙 사진(ledger-evidence/cgpass/ prefix, private; 매장 본인과 지원금 담당자에게만 API로 보인다).
+[[r2_buckets]]
+binding = "CGPASS_PROOF_FILES"
+bucket_name = "ekodi-storage"
+
 [[ratelimits]]
 name = "MAIL_CONTACT_RATE_LIMITER"
 namespace_id = "3901"

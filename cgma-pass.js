@@ -5,6 +5,8 @@ import { fundTables, FUND_JOIN, FUND_OPEN, FUND_PERSON, FUND_ELIGIBLE, domainKey
 import { sponsorTables, isSponsorAction, sponsorAction, readSponsors, linkSponsor } from './cgma-pass-sponsors.js';
 import { pointTables, isPointAction, pointAction, readPoints, earn, reverse, checkUse, hold, confirmUse, undoUse, stampOffer, STAMP_EXCLUDE, adjustPartial } from './cgma-pass-points.js';
 import { refundTables, REFUND_JOIN, REFUND_COLUMNS, isRefundAction, refundAction, closeAsk, partialPlan } from './cgma-pass-refunds.js';
+import { proofTables, PROOF_COLUMNS, PROOF_JOIN, PROOF_BODY, isProofAction, proofAction } from './cgma-pass-proofs.js';
+import { alertTables, isAlertAction, alertAction, NOTIFY_AFTER, notifyOrder } from './cgma-pass-alerts.js';
 import { rewardTables, isRewardAction, rewardAction, readRewards } from './news-rewards.js';
 import { ownStoreRows } from './cgma-my-store-api.js';
 import { cheonggyeHeader, cheonggyeHero, cheonggyeStyle, photo } from './cheonggye-chrome.js';
@@ -18,7 +20,7 @@ function canonicalPath(path) {
 }
 export function isPass(path) {
   path=canonicalPath(path);
-  return /^\/cgma\/(?:pass(?:\/(?:my|help|sponsor|api|app\.js)?)?|travel\/?|join\/?|my\/sales\/?)$/.test(path);
+  return /^\/cgma\/(?:pass(?:\/(?:my|help|sponsor|api|app\.js|app\.webmanifest)?)?|travel\/?|join\/?|my\/sales\/?)$/.test(path);
 }
 const tables = [
   "CREATE TABLE IF NOT EXISTS cp_stores(id TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'pending', reviewer TEXT, changed INTEGER, UNIQUE(owner,name))",
@@ -37,6 +39,8 @@ const tables = [
   ...sponsorTables,
   ...rewardTables,
   ...refundTables,
+  ...proofTables,
+  ...alertTables,
 ];
 const initialized = new WeakSet();
 export async function setup(db) {
@@ -73,7 +77,7 @@ export async function browse(db, now = Date.now()) {
     stamp: Boolean((await rows('SELECT enabled FROM cp_point_rules WHERE id=?', 'cheonggye'))[0]?.enabled),
   };
 }
-export async function transact(db, user, b, now = Date.now()) {
+export async function transact(db, user, b, now = Date.now(), env = null) {
   const { uid, member, manager } = user;
   const sql = (q, ...a) => db.prepare(q).bind(...a);
   const all = async (q, ...a) => (await sql(q, ...a).all()).results;
@@ -96,11 +100,13 @@ export async function transact(db, user, b, now = Date.now()) {
     now,
     now - HOLD_MS,
   ).run();
-  const list =
-    'SELECT r.id,r.gross,r.method,r.state,r.created,r.updated,o.discount,o.title,s.name,s.id store,s.state shop_state,f.payer,fo.support,(SELECT approval FROM cp_order_proofs WHERE order_id=r.id) approval,COALESCE((SELECT store_amt+cgma_amt FROM cp_point_holds WHERE order_id=r.id),0) points,COALESCE((SELECT cgma_amt FROM cp_point_holds WHERE order_id=r.id),0) points_cgma,' + REFUND_COLUMNS + ' FROM cp_orders r JOIN cp_offers o ON r.offer=o.id JOIN cp_stores s ON s.id=o.store ' + FUND_JOIN + REFUND_JOIN;
+  const listOf = (columns = '', join = '') =>
+    'SELECT r.id,r.gross,r.method,r.state,r.created,r.updated,o.discount,o.title,s.name,s.id store,s.state shop_state,f.payer,fo.support,(SELECT approval FROM cp_order_proofs WHERE order_id=r.id) approval,COALESCE((SELECT store_amt+cgma_amt FROM cp_point_holds WHERE order_id=r.id),0) points,COALESCE((SELECT cgma_amt FROM cp_point_holds WHERE order_id=r.id),0) points_cgma,' + REFUND_COLUMNS + columns + ' FROM cp_orders r JOIN cp_offers o ON r.offer=o.id JOIN cp_stores s ON s.id=o.store ' + FUND_JOIN + REFUND_JOIN + join;
   if (isPointAction(action)) return pointAction({ sql, one, check }, user, b, now);
   if (isRewardAction(action)) return rewardAction({ db, sql, all, one, check, word }, user, b, now);
   if (isSponsorAction(action)) return sponsorAction({ sql, all, one, check, word, num }, user, b, now, id);
+  if (isAlertAction(action)) return alertAction({ sql, one, check }, uid, b, now, env);
+  if (isProofAction(action)) return proofAction({ db, sql, all, one, check, word, num }, user, b, now, id, env?.CGPASS_PROOF_FILES);
   if (isRefundAction(action)) return refundAction({ db, sql, all, one, check, word, num, cleanup: refundCleanup, adjust: adjustPartial }, user, b, now);
   if (isFundAction(action)) {
     const r = await fundAction({ db, sql, all, one, check, word, num }, user, b, now, id);
@@ -145,13 +151,13 @@ export async function transact(db, user, b, now = Date.now()) {
         ? await all('SELECT s.id,s.name,s.state,s.owner,i.source,i.address FROM cp_stores s LEFT JOIN cp_store_info i ON i.store=s.id ORDER BY s.changed DESC')
         : [],
       purchases: await all(
-        list +
+        listOf() +
           "WHERE buyer=? ORDER BY (r.state IN ('held','reported','problem')) DESC,updated DESC LIMIT 100",
         uid,
       ),
       sales: member
         ? await all(
-            list +
+            listOf(PROOF_COLUMNS, PROOF_JOIN) +
               "WHERE s.owner=? ORDER BY (k.ask='open') DESC,(r.state IN ('held','reported','problem')) DESC,updated DESC LIMIT 200",
             uid,
           )
@@ -384,7 +390,7 @@ async function identity(req, env) {
     manager: ['tenant_admin', 'workspace_admin', 'owner', 'platform_admin'].includes(role),
   };
 }
-export async function routePass(req, env) {
+export async function routePass(req, env, ctx) {
   const url = new URL(req.url),
     path = canonicalPath(url.pathname);
   const headers = {
@@ -412,19 +418,25 @@ export async function routePass(req, env) {
         403,
       );
       const raw = await req.text();
-      check(raw.length < 2048);
+      check(raw.length < PROOF_BODY, '사진이 너무 큽니다.');
       let body = {};
       try {
         body = JSON.parse(raw) || {};
       } catch {
         body = {};
       }
+      check(raw.length < (body.action === 'proof_photo' ? PROOF_BODY : 4096));
       const user = await identity(req, env);
       if (['directory', 'apply'].includes(body.action)) check(user.member, '상인회 회원 권한이 필요합니다.', 403);
       if (body.action === 'directory') return reply(await directory(req, env));
       if (body.action === 'apply') body = await prepareApply(req, env, body);
       await setup(env.DB);
-      return reply(await transact(env.DB, user, body));
+      const result = await transact(env.DB, user, body, Date.now(), env);
+      if (NOTIFY_AFTER.has(body.action)) {
+        const order = ['reserve', 'stamp'].includes(body.action) ? result.id : body.id, work = notifyOrder(env, order);
+        if (ctx?.waitUntil) ctx.waitUntil(work); else await work;
+      }
+      return reply(result);
     } catch (e) {
       return reply(
         { error: e.passStatus ? e.message : '연결 상태를 확인한 후 거래내역을 조회하세요.' },
@@ -435,6 +447,8 @@ export async function routePass(req, env) {
   if (!['GET', 'HEAD'].includes(req.method)) return reply({}, 405);
   if (/^\/cgma\/join\/?$/.test(path))
     return new Response(null,{status:302,headers:{...headers,location:'https://cgma.or.kr/member/?apply=1'}});
+  // 아이폰은 「홈 화면에 추가」한 앱에서만 알림을 받을 수 있다. start_url 을 비워 추가한 화면(손님·매장)에서 열린다.
+  if (path === passRoot + '/app.webmanifest') return Response.json({ name: '청계패스', short_name: '청계패스', scope: '/cgma/my/', display: 'standalone', background_color: '#f6f2ea', theme_color: '#143d2e', icons: [{ src: MAIN + '/notifications/icon.svg', sizes: 'any', type: 'image/svg+xml' }] }, { headers: { ...headers, 'content-type': 'application/manifest+json; charset=utf-8' } });
   const js = path === passRoot + '/app.js';
   headers['content-type'] = (js ? 'text/javascript' : 'text/html') + '; charset=utf-8';
   return new Response(req.method === 'HEAD' ? null : js ? clientScript : html, { headers });
@@ -453,7 +467,7 @@ const heroes = [
 ].join('');
 const guide = `<template id="guide"><section class="pics"><article>${photo('shelf', { origin: MAIN })}<h3>손님</h3><p>쿠폰을 고르고 직원에게 화면을 보여 준 뒤 매장에서 결제합니다.</p><a href="/cgma/my/pass/help">쓰는 방법 보기</a></article><article>${photo('maker', { origin: MAIN })}<h3>상인</h3><p>상인회 회원 매장이면 쿠폰을 내고 계산대 QR로 받을 수 있습니다.</p><a href="/cgma/my/sales">내 매장 연결</a></article><article>${photo('plan', { origin: MAIN })}<h3>기관·기업·단체</h3><p>할인 비용을 보태고, 실제로 쓰인 만큼만 매장에 지급합니다.</p><a href="${MAIN}/cgpass/sponsor">제안서 보기</a></article></section></template><template id="emptyPhoto">${photo('street', { origin: MAIN })}</template>`;
 const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
-<title>청계패스 · 청계면상인회</title>${cheonggyeStyle}<style>
+<title>청계패스 · 청계면상인회</title><link rel="manifest" href="/cgma/my/pass/app.webmanifest"><meta name="theme-color" content="#143d2e">${cheonggyeStyle}<style>
 :root{color-scheme:only light}*{box-sizing:border-box}body{margin:0;background:#f6f2ea;color:#16312a;font:16px/1.65 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all}
 main,#hero,#nav,.msgbox{width:min(1120px,calc(100% - 32px));margin-inline:auto}#hero{margin-top:18px}#hero .cg-hero{min-height:clamp(250px,30vw,350px)}#hero[hidden]{display:none}
 main{min-height:36vh;padding-bottom:48px}main:not(.wide)>*{max-width:760px;margin-inline:auto}
@@ -475,7 +489,7 @@ h1,h2,h3,p{margin:0 0 8px}h1{font-size:26px;letter-spacing:-.035em}h2{font-size:
 .offer{display:flex;justify-content:space-between;align-items:center;gap:10px}.offer>div{min-width:0}.offer button,.offer .go{flex:none}
 .steps{padding-left:22px;margin:0}.steps li{margin:4px 0}.done{color:#49655e}
 .tag{display:inline-block;background:#efe6d3;color:#143d2e;border-radius:8px;padding:1px 8px;font-size:13px;font-weight:700}.bar{height:8px;border-radius:8px;background:#e4ebe8;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:#143d2e}
-input[type=checkbox]{display:inline-block;width:20px;min-height:20px;margin:0 6px 0 0;vertical-align:middle}.need{border:2px solid #b7791f}.ask{text-align:left}.offer strong{white-space:nowrap}.asked{background:#fff1c8;border-radius:10px;padding:10px 12px}article details{box-shadow:none;padding:12px;margin:12px 0 0}#sheet td{white-space:pre-line;vertical-align:top}#sheet.paper td,#sheet.paper th{text-align:left;padding:8px 6px}#sheet.paper td:first-child{width:86px;font-weight:700}
+input[type=checkbox]{display:inline-block;width:20px;min-height:20px;margin:0 6px 0 0;vertical-align:middle}.need{border:2px solid #b7791f}.ask{text-align:left}.tag.no{background:#fbe3d6;color:#8a3412}.filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.filters button{min-height:44px;padding:6px 12px}.filters button[aria-pressed=true]{background:#143d2e;color:#fff;border-color:#143d2e}.pick{margin-top:10px;position:relative;display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:10px;border:1px solid #143d2e;font-weight:700;color:#143d2e;background:#fffdf9;cursor:pointer}.pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}.pick:focus-within{outline:3px solid #c08a3e;outline-offset:2px}.checks{max-height:260px;overflow:auto;margin:0 0 10px}.checks label{display:flex;gap:8px;align-items:center;min-height:44px}#proofs{width:min(94vw,720px);max-height:90vh;border:0;border-radius:14px;padding:16px;background:#fffdf9;color:#16312a}#proofs::backdrop{background:rgba(0,0,0,.6)}#proofs img{display:block;width:100%;height:auto;border-radius:10px;margin:10px 0 4px}.offer strong{white-space:nowrap}.asked{background:#fff1c8;border-radius:10px;padding:10px 12px}article details{box-shadow:none;padding:12px;margin:12px 0 0}#sheet td{white-space:pre-line;vertical-align:top}#sheet.paper td,#sheet.paper th{text-align:left;padding:8px 6px}#sheet.paper td:first-child{width:86px;font-weight:700}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px solid #dbe5e0;padding:5px 3px;text-align:right}td:first-child,th:first-child{text-align:left}
 #msg:not(:empty){background:#fff1c8;padding:10px;border-radius:10px;margin-bottom:14px}.msgbox{position:sticky;top:5px;z-index:2}
 .shops{max-height:300px;overflow:auto;border:1px solid #dbe5e0;border-radius:12px;margin:0 0 10px}.shops label{display:flex;gap:10px;align-items:center;min-height:48px;padding:7px 10px;border-bottom:1px solid #e8efec;cursor:pointer}.shops label:has(:checked){background:#efe6d3}.shops input{width:20px;min-height:20px;margin:0;flex:none}.agree{display:flex;align-items:flex-start;margin:6px 0 12px}.agree input{flex:none;margin:2px 8px 0 0}[hidden]{display:none!important}
@@ -486,7 +500,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px
 .ekodi-user-ui-footer{border-top:1px solid #ddd5c5;background:#143028;color:#f4f7f5;font-size:13px;line-height:1.7}.ekodi-user-ui-footer__inner{width:min(1120px,calc(100% - 32px));margin:auto;padding:28px 0 30px;display:grid;justify-items:center;gap:14px;text-align:center}.ekodi-user-ui-footer__copy{display:grid;gap:6px}.ekodi-user-ui-footer__brand{font-size:14px;letter-spacing:.12em}.ekodi-user-ui-footer__business,.ekodi-user-ui-footer__address,.ekodi-user-ui-footer__links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px}.ekodi-user-ui-footer a{color:#fff;font-weight:700;text-decoration:none}.ekodi-user-ui-footer__links a{min-height:44px;display:inline-flex;align-items:center}.ekodi-user-ui-footer__copyright,.ekodi-user-ui-footer__scope{color:#dbe5df}
 @media(max-width:760px){main,main.wide,#hero,#nav,.msgbox{width:calc(100% - 24px)}#hero{margin-top:12px}#hero .cg-hero{min-height:240px}#hero .cg-hero__go{display:none}#nav{margin-top:12px;margin-bottom:14px}#nav button{flex:1;padding:0 2px}.offers,.pics{grid-template-columns:minmax(0,1fr)}.empty{grid-template-columns:minmax(0,1fr);gap:0}.empty img{min-height:0;height:170px}.empty>div{padding:18px}.empty .go{display:flex}article,details{padding:16px}}
 </style></head><body>${cheonggyeHeader('pass', '/cgma/my/pass', { origin: MAIN })}
-<div id="hero"></div><nav id="nav" aria-label="내 청계패스"></nav><div class="msgbox"><div id="msg" role="status"></div></div><main id="main"></main>${renderEkodiUserFooter()}${heroes}${guide}
+<div id="hero"></div><nav id="nav" aria-label="내 청계패스"></nav><div class="msgbox"><div id="msg" role="status"></div></div><main id="main"></main><dialog id="proofs" aria-label="증빙 사진"></dialog>${renderEkodiUserFooter()}${heroes}${guide}
 <script defer src="/o2o-qr-vendor.js"></script><script defer src="/cgma/my/pass/app.js"></script></body></html>`;
 
 const clientScript = String.raw`(function client(){
@@ -509,7 +523,10 @@ const clientScript = String.raw`(function client(){
   const settled={open:'매장 확인 전',confirmed:'지급 대기',dispute:'매장이 확인 요청',paid:'지급함',received:'받음'};
   const tag=o=>o.payer?'<span class="tag">'+esc(o.payer)+' 지원</span> ':'';
   const who={cgma:'상인회',agency:'기관'};
-  let sheet=null,paper=null,edit=null;
+  let sheet=null,paper=null,edit=null,hist='전체',more=20;
+  const methods=['카드','현금','이체','지역상품권'],kinds={deposit:'통장 입금',receipt:'현금영수증',transfer:'이체 입금'};
+  const proven=o=>o.photos>0||Boolean(o.proof_kind);
+  const today=()=>new Date(Date.now()+9*3600000).toISOString().slice(0,10);
   const phase={draft:'조건 정하는 중',agreed:'조건 확정 · 시작 전',active:'진행 중',closed:'종료'};
   const whenList=['매월 말일까지 모아 다음 달 10일까지','사업 종료 후 14일 이내 한 번에','사업 종료 후 30일 이내 한 번에'];
   const proofList=['정산서와 거래내역','매장 사업자등록증 사본','매장 통장 사본','매장 영수증(카드전표·현금영수증)','세금계산서 또는 계산서'];
@@ -517,7 +534,7 @@ const clientScript = String.raw`(function client(){
   const rule='일부만 취소하면 남은 주문이 쿠폰의 최소 주문액 이상일 때 할인을 그대로 두고, 그보다 적으면 할인액을 빼고 돌려드립니다. 할인을 빼면 돌려드릴 금액이 없을 때는 전체를 환불하고 다시 결제합니다.';
   const help=card('<h2>손님</h2><ol class="steps"><li>매장 QR을 휴대폰 카메라로 엽니다.</li><li>쿠폰을 고르고 주문금액을 넣습니다.</li><li>나온 화면을 직원에게 보여 주고 매장에서 결제합니다.</li></ol><p>쿠폰은 2시간 동안 잡아 둡니다. 확인이 늦어도 다시 결제하지 마세요.</p>')+
     card('<h2>취소·환불</h2><ol class="steps"><li>「내역」에서 「취소·환불 요청」을 누릅니다.</li><li>매장이 확인하고 원래 결제수단으로 돌려드립니다.</li><li>매장이 기록하면 쿠폰과 적립금이 정리됩니다.</li></ol><p>'+rule+'</p>')+
-    card('<h2>매장</h2><ol class="steps"><li>「매장」에서 내 매장을 연결합니다.</li><li>쿠폰을 고르고 QR을 계산대에 둡니다.</li><li>손님 화면의 번호를 맞춰 보고, 실제로 돈을 받은 뒤 「수납 확인」을 누릅니다.</li></ol><p>내가 만든 쿠폰은 매장이 할인을 부담합니다. 상인회·기관 지원 쿠폰의 지원금은 정산서로 확인하고 매장이 직접 받습니다. 환불은 원래 결제수단으로 먼저 하고, 「전액 환불했음」이나 「일부 환불」을 꼭 기록해 주세요.</p>')+
+    card('<h2>매장</h2><ol class="steps"><li>「매장」에서 내 매장을 연결합니다.</li><li>쿠폰을 고르고 QR을 계산대에 둡니다.</li><li>손님 화면의 번호를 맞춰 보고, 실제로 돈을 받은 뒤 「수납 확인」을 누릅니다.</li></ol><p>내가 만든 쿠폰은 매장이 할인을 부담합니다. 상인회·기관 지원 쿠폰의 지원금은 정산서로 확인하고 매장이 직접 받습니다. 환불은 원래 결제수단으로 먼저 하고, 「전액 환불했음」이나 「일부 환불」을 꼭 기록해 주세요. 거래마다 카드는 영수증 사진을, 현금은 현금영수증이나 통장 입금을 「이용내역」에 남길 수 있습니다.</p>')+
     card('<h2>예산을 보태고 싶은 분</h2><p>기업, 기관, 단체, 개인이 할인과 행사에 참여할 수 있습니다.</p><a href="https://ekodi.kr/cgpass/sponsor">예산 참여 제안서</a>')+
     card('<a href="https://ekodi.kr/travel/muan">무안 여행 안내</a>');
   function token(){
@@ -553,14 +570,78 @@ const clientScript = String.raw`(function client(){
   }
   function sale(o){
     const net=paid(o);
-    let body='<div class="offer"><div><small>'+state[o.state]+' · '+esc(o.method)+' · '+time(o.created)+'</small><strong>'+code(o)+'</strong></div><div><small>'+(o.state==='done'?'받은 금액':'받을 금액')+'</small><strong>'+digits(net)+'</strong></div></div><p><small>주문 '+digits(o.gross)+' − 할인 '+digits(o.discount)+(o.points?' − 적립금 '+digits(o.points)+(o.points_cgma?' (상인회 정산 '+digits(o.points_cgma)+')':''):'')+(o.payer?' · '+esc(o.payer)+' 지원 '+digits(o.support):'')+(o.approval?' · 카드 승인 끝 '+esc(o.approval):'')+'</small></p>';
+    let body='<div class="offer"><div><small><span class="tag">'+esc(o.method)+'</span> '+state[o.state]+' · '+time(o.created)+'</small><strong>'+code(o)+'</strong></div><div><small>'+(o.state==='done'?'받은 금액':'받을 금액')+'</small><strong>'+digits(net)+'</strong></div></div><p><small>주문 '+digits(o.gross)+' − 할인 '+digits(o.discount)+(o.points?' − 적립금 '+digits(o.points)+(o.points_cgma?' (상인회 정산 '+digits(o.points_cgma)+')':''):'')+(o.payer?' · '+esc(o.payer)+' 지원 '+digits(o.support):'')+(o.approval?' · 카드 승인 끝 '+esc(o.approval):'')+'</small></p>';
     if(o.payer&&o.state==='held')body+='<p><small>지원 쿠폰은 손님이 「결제했습니다」를 눌러야 완료할 수 있습니다.</small></p>'+button('결제 안 함 · 취소','cancel',o.id);
     else if(waiting.includes(o.state))body+=button('수납 확인 · 완료','complete',o.id,'primary wide')+'<p></p><div class="row">'+(o.state!=='problem'?button('금액이 달라요','problem',o.id):'')+button('결제 안 함 · 취소','cancel',o.id)+'</div>';
     body+=partText(o);
     if(o.ask==='open')body+='<p class="asked"><b>손님이 '+askWhat(o)+'를 요청했습니다.</b>'+(o.ask_note?'<br>'+esc(o.ask_note):'')+'<br><small>원래 결제수단으로 돌려준 뒤 기록해 주세요. 지원 쿠폰은 확인이 끝나야 정산됩니다.</small></p>';
-    if(o.state==='done')body+='<div class="row">'+button('전액 환불했음 기록','refund',o.id,o.ask==='open'&&!o.ask_amount?'primary':'')+(o.ask==='open'?button('환불 대상 아님','refund_decline',o.id):'')+'</div><details'+(o.ask==='open'&&o.ask_amount?' open':'')+'><summary>일부 환불</summary><form class="partial" data-id="'+esc(o.id)+'"><label>취소한 상품값 (할인 전 가격, 원)<input name="cancel" type="number" inputmode="numeric" min="1" max="'+(o.gross-(o.cancelled||0)-1)+'" value="'+(o.ask==='open'&&o.ask_amount||'')+'" required></label><p class="plan">'+(o.ask==='open'&&o.ask_amount?planText(o,o.ask_amount):'')+'</p><button class="primary wide">돌려준 뒤 일부 환불 기록</button></form></details>';
+    body+=proofBox(o);
+    if(o.state==='done')body+='<p></p><div class="row">'+button('전액 환불했음 기록','refund',o.id,o.ask==='open'&&!o.ask_amount?'primary':'')+(o.ask==='open'?button('환불 대상 아님','refund_decline',o.id):'')+'</div><details'+(o.ask==='open'&&o.ask_amount?' open':'')+'><summary>일부 환불</summary><form class="partial" data-id="'+esc(o.id)+'"><label>취소한 상품값 (할인 전 가격, 원)<input name="cancel" type="number" inputmode="numeric" min="1" max="'+(o.gross-(o.cancelled||0)-1)+'" value="'+(o.ask==='open'&&o.ask_amount||'')+'" required></label><p class="plan">'+(o.ask==='open'&&o.ask_amount?planText(o,o.ask_amount):'')+'</p><button class="primary wide">돌려준 뒤 일부 환불 기록</button></form></details>';
     else if(o.ask==='open')body+='<p></p>'+button('환불 대상 아님','refund_decline',o.id);
     return card(body);
+  }
+  // 증빙: 카드·지역상품권은 영수증 사진, 현금·이체는 입금 기록. 수납 확인을 막지 않고 나중에 남길 수 있다.
+  const noteText=o=>o.proof_kind?kinds[o.proof_kind]+' · '+esc(o.paid_on)+(o.proof_kind==='receipt'?' · 승인 끝 '+esc(o.last4):' · '+digits(o.paid_amount))+(o.proof_memo?' · '+esc(o.proof_memo):''):'';
+  function proofBox(o){
+    if(!['done','cancelled'].includes(o.state)||(o.state==='cancelled'&&!proven(o)))return '';
+    let b='<p><span class="tag'+(proven(o)?'':' no')+'">'+(proven(o)?'증빙 있음':'증빙 없음')+'</span> <small>'+noteText(o)+(o.proof_locked?' · 지급이 끝나 바꿀 수 없음':'')+'</small></p>'+(o.photos?button('증빙 사진 '+o.photos+'장 보기','proof_view',o.id):'');
+    if(o.state!=='done'||o.proof_locked)return b;
+    const cash=o.method==='현금',form=cash||o.method==='이체'?'<form class="proofnote" data-id="'+esc(o.id)+'">'+(cash?'<label>기록할 내용<select name="kind"><option value="receipt">현금영수증 발행</option><option value="deposit">통장에 입금</option></select></label>':'<input type="hidden" name="kind" value="transfer">')+'<label>'+(cash?'날짜':'입금된 날짜')+'<input name="paid_on" type="date" max="'+today()+'" value="'+(o.paid_on||today())+'" required></label><label>금액 (원)<input name="amount" type="number" inputmode="numeric" min="1" value="'+paid(o)+'" required></label>'+(cash?'<label data-last4>현금영수증 승인번호 끝 4자리<input name="last4" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required></label>':'')+'<label>메모 (선택, 계좌번호는 적지 마세요)<input name="memo" maxlength="60" placeholder="예: 신협 통장"></label><button class="primary wide">기록 저장</button></form>':'';
+    return b+'<details><summary>'+(proven(o)?'증빙 고치기':'증빙 남기기')+'</summary><p></p>'+form+(o.photos<3?'<label class="pick">'+(form?'사진도 올리기 (선택)':'영수증 사진 찍기·올리기')+'<input type="file" accept="image/*" data-proof="'+esc(o.id)+'"></label><p><small>카드번호나 손님 이름이 보이면 가리고 찍어 주세요. 우리 매장'+(o.payer?'과 지원금 담당자':'')+'만 볼 수 있습니다.</small></p>':'')+(o.proof_kind?button('입금 기록 지우기','proof_unnote',o.id):'')+
+      '<form class="methodfix" data-id="'+esc(o.id)+'"><label>결제수단이 다르면 바로잡기<select name="method">'+methods.map(m=>'<option '+(m===o.method?'selected':'')+'>'+m+'</option>').join('')+'</select></label><button class="wide">결제수단 바꾸기</button></form></details>';
+  }
+  function pastView(past){
+    if(!past.length)return '';
+    const done=past.filter(o=>o.state==='done'),miss=done.filter(o=>!proven(o)),cash=miss.filter(o=>o.method==='현금'&&!o.proof_locked).slice(0,50);
+    const month=new Date();month.setDate(1);month.setHours(0,0,0,0);const now=done.filter(o=>o.updated>=month.getTime());
+    const list=hist==='전체'?past:hist==='증빙 없음'?miss:past.filter(o=>o.method===hist);
+    return '<h2>이용내역</h2>'+card('<b>이번 달 결제수단별</b><table><tr><th>구분</th><th>건수</th><th>받은 금액</th><th>증빙</th></tr>'+methods.filter(m=>now.some(o=>o.method===m)).map(m=>{const x=now.filter(o=>o.method===m);return '<tr><td>'+m+'</td><td>'+x.length+'</td><td>'+digits(x.reduce((a,o)=>a+paid(o),0))+'</td><td>'+x.filter(proven).length+'/'+x.length+'</td></tr>'}).join('')+'</table><p><small>최근 200건 안에서 셉니다.</small></p>')+
+      (cash.length>1?'<details class="batch"><summary>현금 '+cash.length+'건 한 번에 입금 기록</summary><p><small>하루 현금을 모아 통장에 넣었다면 해당 거래를 고르고 입금 내용을 한 번만 적습니다.</small></p><form class="cashbatch"><div class="checks">'+cash.map(o=>'<label><input type="checkbox" name="ids" value="'+esc(o.id)+'" data-amount="'+paid(o)+'" checked>'+day(o.updated)+' · '+code(o)+' · '+digits(paid(o))+'</label>').join('')+'</div><p class="sum">'+cashSum(cash.reduce((a,o)=>a+paid(o),0),cash.reduce((a,o)=>a+paid(o),0))+'</p><label>입금한 날짜<input name="paid_on" type="date" max="'+today()+'" value="'+today()+'" required></label><label>통장에 넣은 금액 (원)<input name="amount" type="number" inputmode="numeric" min="1" value="'+cash.reduce((a,o)=>a+paid(o),0)+'" required></label><label>메모 (선택, 계좌번호는 적지 마세요)<input name="memo" maxlength="60" placeholder="예: 신협 통장"></label><button class="primary wide">고른 거래에 입금 기록</button></form></details><p></p>':'')+
+      '<div class="filters">'+['전체',...methods.filter(m=>past.some(o=>o.method===m)),'증빙 없음'].map(t=>button(t+' '+(t==='전체'?past:t==='증빙 없음'?miss:past.filter(o=>o.method===t)).length,'hist',t).replace('<button','<button aria-pressed="'+(t===hist)+'"')).join('')+'</div>'+(list.slice(0,more).map(sale).join('')||card(hist==='증빙 없음'?'증빙이 빠진 거래가 없습니다.':'해당하는 거래가 없습니다.'))+(list.length>more?button('더 보기','more','','wide'):'');
+  }
+  const cashSum=(sum,amount)=>'고른 거래 합계 <b>'+digits(sum)+'</b>'+(amount&&amount!==sum?' · 입금액과 '+digits(Math.abs(amount-sum))+' 차이가 납니다. 메모에 이유를 적어 주세요.':'');
+  async function showProofs(id,edit){
+    const box=$('proofs');box.innerHTML='<p>불러오는 중입니다.</p>';box.showModal();
+    try{
+      const v=await api('proof_files',{id});let h='<div class="row"><b>증빙 사진</b><button type="button" data-act="proof_close">닫기</button></div>';
+      for(const f of v.items){const x=await api('proof_file',{id,file:f.id});h+='<img alt="증빙 사진" src="'+esc(x.image)+'">'+(edit?button('이 사진 지우기','proof_remove',id).replace('<button','<button data-file="'+esc(f.id)+'"'):'')}
+      box.innerHTML=h+(v.items.length?'':'<p>올린 사진이 없습니다.</p>');
+    }catch(e){box.innerHTML='<p>'+esc(e.message)+'</p><button type="button" data-act="proof_close">닫기</button>'}
+  }
+  async function uploadProof(id,file){
+    if(busy||!file)return;msg.textContent='사진을 올리는 중…';
+    try{
+      const {prepareImage}=await import('/cgma/my/evidence.js'),blob=await prepareImage(file);
+      const image=await new Promise((done,fail)=>{const q=new FileReader();q.onload=()=>done(String(q.result).split(',')[1]);q.onerror=()=>fail(q.error);q.readAsDataURL(blob)});
+      await run('proof_photo',{id,image});
+    }catch(e){msg.textContent=e.message}
+  }
+  // 휴대폰 알림(기기마다 켠다). 알림을 받는 서비스 워커는 ekodi.kr 에 하나뿐이다.
+  const PUSH='cgpass:push',pushed=()=>{try{return localStorage.getItem(PUSH)==='1'}catch{return false}},setPushed=v=>{try{v?localStorage.setItem(PUSH,'1'):localStorage.removeItem(PUSH)}catch{}};
+  const subscription=async()=>(await navigator.serviceWorker?.getRegistration('/notifications/'))?.pushManager.getSubscription();
+  function pushCard(){
+    const text=tab==='매장'?'손님이 결제하거나 취소를 요청하면 이 휴대폰으로 알려 드립니다.':'매장이 결제를 확인하거나 환불 요청에 답하면 알려 드립니다.';
+    if(location.hostname!=='ekodi.kr')return card('<h2>휴대폰 알림</h2><p>'+text+'</p><a class="go" href="https://ekodi.kr/cgma/my/'+(tab==='매장'?'sales':'pass/my')+'">ekodi.kr에서 알림 켜기</a>');
+    return card('<h2>휴대폰 알림 '+(pushed()?'<span class="tag">켜짐</span>':'')+'</h2><p>'+text+'</p><div class="row">'+button(pushed()?'이 휴대폰 알림 끄기':'이 휴대폰으로 알림 받기','push_toggle','',pushed()?'':'primary')+(pushed()?button('알림 시험','push_try'):'')+'</div>'+(pushed()?'':'<p><small>아이폰은 Safari의 공유 버튼에서 「홈 화면에 추가」한 뒤 그 아이콘으로 열어 켜 주세요.</small></p>'),pushed()||tab!=='매장'?'':'need');
+  }
+  async function pushOn(ask){
+    if(!('serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window))throw Error('이 화면에서는 알림을 켤 수 없습니다. 안드로이드는 Chrome에서 열고, 아이폰은 Safari에서 「홈 화면에 추가」한 뒤 그 아이콘으로 열어 주세요.');
+    if(Notification.permission!=='granted'&&(!ask||await Notification.requestPermission()!=='granted'))throw Error('알림이 차단되어 있습니다. 브라우저의 사이트 설정에서 알림을 허용해 주세요.');
+    const reg=await navigator.serviceWorker.register('/notifications/sw.js',{scope:'/notifications/'});for(let i=0;!reg.active&&i<50;i++)await new Promise(q=>setTimeout(q,100));
+    const {vapid}=await api('push_key'),want=Uint8Array.from(atob(vapid.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(vapid.length/4)*4,'=')),c=>c.charCodeAt(0));
+    let sub=await reg.pushManager.getSubscription();
+    if(sub){const have=sub.options?.applicationServerKey&&new Uint8Array(sub.options.applicationServerKey);if(!have||have.length!==want.length||!have.every((x,i)=>x===want[i])){await sub.unsubscribe();sub=null}}
+    sub||=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:want});await api('push_on',{subscription:sub.toJSON()});
+  }
+  async function pushToggle(test){
+    if(busy)return;busy=true;msg.textContent='확인 중…';let text;
+    try{
+      const sub=pushed()?await subscription():null;
+      if(test){await api('push_test',{endpoint:sub?.endpoint||''});text='시험 알림을 보냈습니다. 몇 초 안에 휴대폰에 떠야 합니다.'}
+      else if(pushed()){if(sub)await api('push_off',{endpoint:sub.endpoint});setPushed(false);text='이 휴대폰의 청계패스 알림을 껐습니다.'}
+      else{await pushOn(true);setPushed(true);text='알림을 켰습니다. 「알림 시험」을 눌러 확인해 보세요.'}
+    }catch(e){text=e.message}finally{busy=false}
+    if(data)render();msg.textContent=text;
   }
   // 적립금(2026-12-29): 손님 잔액, 매장 부담 비율, 상인회 설정·장부. 비율은 0.5% 단위(bp=1/100%).
   const pct=bp=>(Number(bp)/100).toLocaleString('ko-KR')+'%';
@@ -668,14 +749,15 @@ const clientScript = String.raw`(function client(){
     let out='';
     if(!data.member)return out+card('<p>상인회 회원 매장이 쿠폰을 낼 수 있습니다.</p><a class="go" href="/cgma/my/join">정회원 가입 신청</a>');
     if(me?.state!=='paused'&&!running.length)out+=card('<h2>시작하기</h2><ol class="steps"><li class="'+(stores.length?'done':'')+'">내 매장 연결'+(stores.length?' ✓':'')+'</li><li class="'+(usable.length?'done':'')+'">상인회 확인'+(usable.length?' ✓':stores.length?' · 기다리는 중':'')+'</li><li>쿠폰 고르기</li><li>QR을 계산대에 두기</li></ol>');
+    if(usable.length)out+=pushCard();
     if(own){
       if(usable.length>1)out+='<select id="own" aria-label="사업장">'+opts(usable,own)+'</select>';
       if(!live)out+=card('이용이 중지된 매장입니다. 남은 거래는 처리할 수 있고, 다시 시작하려면 상인회에 문의해 주세요.');
-      const start=new Date();start.setHours(0,0,0,0);const today=mine.filter(o=>o.state==='done'&&o.updated>=start.getTime());
+      const start=new Date();start.setHours(0,0,0,0);const doneToday=mine.filter(o=>o.state==='done'&&o.updated>=start.getTime());
       const asks=mine.filter(o=>o.ask==='open');
       if(asks.length)out+='<h2>취소·환불 확인 '+asks.length+'건</h2>'+asks.map(sale).join('');
       out+='<h2>수납 확인 '+(wait.length?wait.length+'건':'')+'</h2>'+(wait.map(sale).join('')||card('기다리는 손님이 없습니다. 이 화면을 열어 두면 자동으로 갱신됩니다.'))+
-        card('<small>오늘 완료 '+today.length+'건</small><strong>'+digits(today.reduce((a,o)=>a+paid(o)+(o.points||0),0))+'</strong><small>할인해 드린 금액 '+digits(today.reduce((a,o)=>a+(o.withdrawn?0:o.discount),0))+'</small>')+pointsStoreCard();
+        card('<small>오늘 완료 '+doneToday.length+'건</small><strong>'+digits(doneToday.reduce((a,o)=>a+paid(o)+(o.points||0),0))+'</strong><small>할인해 드린 금액 '+digits(doneToday.reduce((a,o)=>a+(o.withdrawn?0:o.discount),0))+'</small>')+pointsStoreCard();
       {
       const open=live?data.programs.filter(f=>!cp.some(o=>o.fund===f.id&&o.active)):[];
       if(open.length)out+='<h2>참여할 수 있는 지원 쿠폰</h2>'+open.map(f=>card('<span class="tag">'+who[f.kind]+' · '+esc(f.payer)+'</span><h3>'+esc(f.title)+'</h3><p>'+digits(f.minimum)+' 이상 <b>'+digits(f.discount)+' 할인</b><br>지원금 '+digits(f.support)+(f.discount>f.support?' · 매장 부담 '+digits(f.discount-f.support):' · 매장 부담 없음')+'<br><small>매장당 '+f.stock+'매 · 1인 '+f.per_person+'회 · '+day(f.ends)+'까지</small></p>'+button('참여하기','join',f.id,'primary wide'))).join('');
@@ -689,7 +771,7 @@ const clientScript = String.raw`(function client(){
       if(cp.length)out+='<details><summary>내 쿠폰 '+running.length+'개 진행 중</summary>'+running.map(o=>'<div class="offer"><div>'+esc(o.title)+'<br><small>'+digits(o.minimum)+' 이상 '+digits(o.discount)+' · '+o.taken+'/'+o.stock+'매 · '+day(o.expires)+'까지</small></div>'+button('그만하기','stop',o.id)+'</div><p></p>').join('')+
         (live?ended.filter(o=>!o.fund).map(o=>'<div class="offer"><div>'+esc(o.title)+'<br><small>종료 · '+digits(o.minimum)+' 이상 '+digits(o.discount)+'</small></div>'+button('다시 발행','again',o.id)+'</div><p></p>').join(''):'')+'</details>';
       const past=mine.filter(o=>['done','cancelled'].includes(o.state)&&o.ask!=='open');
-      if(past.length)out+='<details><summary>지난 거래 '+past.length+'건</summary>'+past.map(sale).join('')+'<small>최근 200건까지 보입니다.</small></details>';
+      out+=pastView(past);
     }
     out+='<details'+(stores.length?'':' open')+'><summary>매장 연결</summary>'+stores.map(s=>'<p>'+esc(s.name)+' · '+({pending:'상인회 확인 중',active:'이용 중',paused:'중지됨'})[s.state]+'</p>').join('')+connectForm()+'</details>';
     return out;
@@ -698,7 +780,7 @@ const clientScript = String.raw`(function client(){
   function bill(t,manage){
     const back=t.amount<0,at=' data-amount="'+t.amount+'"';
     const act=(label,a,style='')=>button(label,a,t.id,style).replace('<button','<button'+at);
-    let b='<div class="offer"><div><small>'+esc(t.payer)+' · '+esc(t.title)+'</small><h3>'+esc(t.name)+'</h3><small>'+day(t.until)+'까지 '+t.count+'건 · '+settled[t.state]+(t.memo?' · '+esc(t.memo):'')+'</small></div><strong>'+digits(t.amount)+'</strong></div>'+(back?'<p><small>지급한 뒤 환불된 거래입니다. 매장이 돌려줄 금액입니다.</small></p>':'')+(t.asks?'<p><b>손님이 취소를 요청한 거래 '+t.asks+'건이 있습니다.</b> <small>매장 확인이 끝난 뒤 지급하세요.</small></p>':'')+'<div class="row">';
+    let b='<div class="offer"><div><small>'+esc(t.payer)+' · '+esc(t.title)+'</small><h3>'+esc(t.name)+'</h3><small>'+day(t.until)+'까지 '+t.count+'건 · '+settled[t.state]+(t.memo?' · '+esc(t.memo):'')+'</small></div><strong>'+digits(t.amount)+'</strong></div>'+(back?'<p><small>지급한 뒤 환불된 거래입니다. 매장이 돌려줄 금액입니다.</small></p>':'')+(t.asks?'<p><b>손님이 취소를 요청한 거래 '+t.asks+'건이 있습니다.</b> <small>매장 확인이 끝난 뒤 지급하세요.</small></p>':'')+(t.pays?'<p><small>결제 증빙 '+t.proofs+'/'+t.pays+'건'+(t.proofs<t.pays?(manage?' · 빠진 증빙은 매장에 요청하세요.':' · 「이용내역」에서 빠진 증빙을 남겨 주세요.'):'')+'</small></p>':'')+'<div class="row">';
     if(manage){
       if(['open','confirmed'].includes(t.state))b+=t.mine?'<small>본인 매장은 다른 담당자가 지급을 확인합니다.</small>':act(back?'돌려받음 기록':'지급했음 기록','pay','primary');
       if(data.manager&&['open','confirmed','dispute'].includes(t.state))b+=act('정산서 취소','void');
@@ -784,14 +866,15 @@ const clientScript = String.raw`(function client(){
       '<div class="subtabs" role="tablist">'+panels.map(([n,c])=>'<button type="button" role="tab" data-act="msub" data-id="'+esc(n)+'" aria-selected="'+(n===msub)+'" class="'+(n===msub?'on':'')+'">'+esc(n)+(c?' <span class="badge">'+c+'</span>':'')+'</button>').join('')+'</div>'+
       '<section role="tabpanel">'+cur[2]()+'</section>';
   }
+  const proofText=o=>[o.approval?'승인 끝 '+o.approval:'',o.proof_kind?kinds[o.proof_kind]+' '+o.paid_on+(o.proof_kind==='receipt'?' 끝 '+o.last4:''):'',o.photos?'사진 '+o.photos+'장':''].filter(Boolean).map(esc).join(' · ')||'없음';
   function sheetView(){
     const rows=sheet.rows,sum=rows.reduce((a,o)=>a+o.support,0),names=[...new Set(rows.map(o=>o.name))];
-    return '<div id="sheet"><h1>청계패스 지원금 정산서</h1><p>'+esc(rows[0].payer)+' · '+esc(rows[0].title)+'<br><small>작성 '+new Date().toLocaleDateString('ko-KR')+' · 청계면상인회</small></p><table><tr><th>매장</th><th>건수</th><th>지원금</th></tr>'+names.map(n=>{const x=rows.filter(o=>o.name===n);return '<tr><td>'+esc(n)+'</td><td>'+x.length+'</td><td>'+digits(x.reduce((a,o)=>a+o.support,0))+'</td></tr>'}).join('')+'<tr><th>합계</th><th>'+rows.length+'</th><th>'+digits(sum)+'</th></tr></table><h2>거래 내역</h2><table><tr><th>일시 · 번호</th><th>주문</th><th>할인</th><th>지원</th></tr>'+rows.map(o=>'<tr><td>'+time(o.updated)+' · '+o.code.slice(0,4).toUpperCase()+'<br><small>'+esc(o.name)+(o.kind==='back'?' · 환불 차감':'')+'</small></td><td>'+digits(o.gross)+'</td><td>'+digits(o.discount)+'</td><td>'+digits(o.support)+'</td></tr>').join('')+'</table><p><small>손님 정보와 계좌번호는 담지 않습니다.</small></p><div class="row">'+button('인쇄','print','','primary')+button('엑셀용 파일','csv')+button('돌아가기','back')+'</div></div>';
+    return '<div id="sheet"><h1>청계패스 지원금 정산서</h1><p>'+esc(rows[0].payer)+' · '+esc(rows[0].title)+'<br><small>작성 '+new Date().toLocaleDateString('ko-KR')+' · 청계면상인회</small></p><table><tr><th>매장</th><th>건수</th><th>지원금</th></tr>'+names.map(n=>{const x=rows.filter(o=>o.name===n);return '<tr><td>'+esc(n)+'</td><td>'+x.length+'</td><td>'+digits(x.reduce((a,o)=>a+o.support,0))+'</td></tr>'}).join('')+'<tr><th>합계</th><th>'+rows.length+'</th><th>'+digits(sum)+'</th></tr></table><h2>거래 내역</h2><table><tr><th>일시 · 번호</th><th>주문</th><th>할인</th><th>지원</th><th>결제 · 증빙</th></tr>'+rows.map(o=>'<tr><td>'+time(o.updated)+' · '+o.code.slice(0,4).toUpperCase()+'<br><small>'+esc(o.name)+(o.kind==='back'?' · 환불 차감':'')+'</small></td><td>'+digits(o.gross)+'</td><td>'+digits(o.discount)+'</td><td>'+digits(o.support)+'</td><td>'+esc(o.method)+'<br><small>'+proofText(o)+'</small>'+(o.photos?'<br>'+button('사진','proof_look',o.order_id):'')+'</td></tr>').join('')+'</table><p><small>손님 정보와 계좌번호는 담지 않습니다.</small></p><div class="row">'+button('인쇄','print','','primary')+button('엑셀용 파일','csv')+button('돌아가기','back')+'</div></div>';
   }
   function csv(){
     // 수식으로 해석될 수 있는 글자로 시작하는 이름은 글자로 고정한다.
     const cell=v=>{let t=String(v);if(typeof v==='string'&&'=+-@'.includes(t[0]||' '))t="'"+t;return '"'+t.replaceAll('"','""')+'"'};
-    const lines=[['부담 주체','사업','매장','거래번호','일시','구분','주문액','할인액','지원금','결제','정산 상태','지급 기록'],...sheet.rows.map(o=>[o.payer,o.title,o.name,o.code,new Date(o.updated).toLocaleString('ko-KR'),o.kind==='back'?'환불 차감':'지급',o.gross,o.discount,o.support,o.method,settled[o.state],o.memo])];
+    const lines=[['부담 주체','사업','매장','거래번호','일시','구분','주문액','할인액','지원금','결제','증빙','정산 상태','지급 기록'],...sheet.rows.map(o=>[o.payer,o.title,o.name,o.code,new Date(o.updated).toLocaleString('ko-KR'),o.kind==='back'?'환불 차감':'지급',o.gross,o.discount,o.support,o.method,proofText(o),settled[o.state],o.memo])];
     save('cgpass-settlement-'+new Date().toISOString().slice(0,10)+'.csv',lines.map(l=>l.map(cell).join(',')).join('\r\n'));
   }
   async function showSheet(fields){
@@ -812,6 +895,7 @@ const clientScript = String.raw`(function client(){
   }
   async function logout(){
     const t=token();
+    if(pushed()){try{const sub=await subscription();if(sub)await api('push_off',{endpoint:sub.endpoint})}catch{}setPushed(false)}
     try{await fetch('https://renzehysxirjilvdxacv.supabase.co/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:'sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_',authorization:'Bearer '+t},keepalive:true,credentials:'omit'})}catch{}
     try{for(const k of Object.keys(localStorage))if(/^sb-renzehysxirjilvdxacv-auth-token(?:\.\d+)?$/.test(k))localStorage.removeItem(k)}catch{}
     try{for(const k of Object.keys(sessionStorage))if(k==='ekodi-auth-token'||/session/i.test(k))sessionStorage.removeItem(k)}catch{}
@@ -837,7 +921,7 @@ const clientScript = String.raw`(function client(){
       main.innerHTML=(shop&&open?.stamp?card('<p>쿠폰이 없어도 로그인하면 이 매장에서 낸 금액에 청계 적립금이 쌓입니다.</p><a class="go" href="'+loginTarget()+'">로그인하고 적립받기</a>'):'')+shopSelect(open?.shops||[])+(rows.length?'<div class="offers">'+rows.map(o=>card(offerText(o)+'<a class="go" href="'+loginTarget()+'">로그인하고 쓰기</a>','offer')).join('')+'</div>':!open?card('쿠폰을 불러오는 중입니다.'):open.failed?card('쿠폰을 불러오지 못했습니다. 잠시 후 다시 열어 주세요.'):none('지금 쓸 수 있는 쿠폰이 없습니다.','<p>참여 매장이 준비되는 대로 이곳에 올라옵니다.</p>'+go))+guide();return;
     }
     const {offers,shops,purchases}=data;
-    if(tab==='내역'){const live=purchases.filter(o=>waiting.includes(o.state)),past=purchases.filter(o=>!waiting.includes(o.state));main.innerHTML=pointsCard()+newsCard()+(live.map(ticket).join('')+past.map(history).join('')||card('아직 이용내역이 없습니다.'));return}
+    if(tab==='내역'){const live=purchases.filter(o=>waiting.includes(o.state)),past=purchases.filter(o=>!waiting.includes(o.state));main.innerHTML=(purchases.length?pushCard():'')+pointsCard()+newsCard()+(live.map(ticket).join('')+past.map(history).join('')||card('아직 이용내역이 없습니다.'));return}
     if(tab==='쿠폰'){
       const live=purchases.filter(o=>waiting.includes(o.state)),held=live.some(o=>o.state==='held');
       const rows=offers.slice().sort((a,b)=>b.discount-a.discount).filter(o=>(!shop||o.store===shop)&&!o.used&&!o.mine&&o.taken<o.stock);
@@ -858,7 +942,7 @@ const clientScript = String.raw`(function client(){
       if(first&&!data.manager&&!data.member&&data.funds.length&&tab==='쿠폰'&&!shop)tab='관리';
       const n=data.sales.filter(o=>waiting.includes(o.state)||o.ask==='open').length;if(n>seen&&quiet&&navigator.vibrate)navigator.vibrate(200);seen=n;
       if(action==='reserve'||action==='stamp'){tab='쿠폰';scrollTo(0,0)}
-      render();msg.textContent=action==='read'?'':({reserve:'쿠폰을 잡았습니다. 직원에게 화면을 보여 주세요.',stamp:'적립 화면을 만들었습니다. 직원에게 화면을 보여 주고 결제하세요.',complete:'수납을 확인했습니다.',publish:'쿠폰을 발행했습니다. 계산대 QR을 확인하세요.',apply:'신청했습니다. 상인회 확인 후 쿠폰을 낼 수 있습니다.',join:'참여했습니다. 손님에게 지원 쿠폰이 보입니다.',fund:'저장했습니다. 지급시기와 증빙방식이 정해지면 시작할 수 있습니다.',fund_terms:'지급시기와 증빙방식을 확정했습니다.',fund_note:'상인회에 요청을 남겼습니다.',fund_start:'사업을 시작했습니다. 매장이 참여하면 쿠폰이 나갑니다.',news_reward:'적립금을 받았습니다. 쿠폰을 쓸 때 함께 쓸 수 있습니다.',redeem:'대상을 확인했습니다. 이제 쿠폰을 쓸 수 있습니다.',sponsor:'신청을 받았습니다. 상인회가 검토한 뒤 이 화면에 답변을 남깁니다.',sponsor_cancel:'신청을 거두고 내용을 지웠습니다.',settle:'정산서를 만들었습니다. 매장이 금액을 확인할 수 있습니다.',pay:'지급 사실을 기록했습니다.',refund:'전액 환불을 기록했습니다.',partial:'일부 환불을 기록했습니다.',refund_ask:'매장에 요청했습니다. 환불은 매장이 합니다.',refund_unask:'요청을 거뒀습니다.',refund_decline:'손님에게 답변을 남겼습니다.'})[action]||'처리했습니다.';
+      render();msg.textContent=action==='read'?'':({reserve:'쿠폰을 잡았습니다. 직원에게 화면을 보여 주세요.',stamp:'적립 화면을 만들었습니다. 직원에게 화면을 보여 주고 결제하세요.',complete:'수납을 확인했습니다.',publish:'쿠폰을 발행했습니다. 계산대 QR을 확인하세요.',apply:'신청했습니다. 상인회 확인 후 쿠폰을 낼 수 있습니다.',join:'참여했습니다. 손님에게 지원 쿠폰이 보입니다.',fund:'저장했습니다. 지급시기와 증빙방식이 정해지면 시작할 수 있습니다.',fund_terms:'지급시기와 증빙방식을 확정했습니다.',fund_note:'상인회에 요청을 남겼습니다.',fund_start:'사업을 시작했습니다. 매장이 참여하면 쿠폰이 나갑니다.',news_reward:'적립금을 받았습니다. 쿠폰을 쓸 때 함께 쓸 수 있습니다.',redeem:'대상을 확인했습니다. 이제 쿠폰을 쓸 수 있습니다.',sponsor:'신청을 받았습니다. 상인회가 검토한 뒤 이 화면에 답변을 남깁니다.',sponsor_cancel:'신청을 거두고 내용을 지웠습니다.',settle:'정산서를 만들었습니다. 매장이 금액을 확인할 수 있습니다.',pay:'지급 사실을 기록했습니다.',refund:'전액 환불을 기록했습니다.',partial:'일부 환불을 기록했습니다.',refund_ask:'매장에 요청했습니다. 환불은 매장이 합니다.',refund_unask:'요청을 거뒀습니다.',refund_decline:'손님에게 답변을 남겼습니다.',proof_photo:'증빙 사진을 올렸습니다.',proof_note:'증빙을 기록했습니다.',method:'결제수단을 바꿨습니다.'})[action]||'처리했습니다.';
     }catch(e){if(!quiet)msg.textContent=action==='read'&&!signed?'':e.message}
     finally{busy=false}
   }
@@ -870,8 +954,9 @@ const clientScript = String.raw`(function client(){
   function net(){const o=data.offers.find(x=>x.id===selected),n=Number($('gross').value),pt=$('points')?Math.max(0,Math.floor(Number($('points').value)||0)):0;
     if($('points'))$('points').max=String(pmax(o,n));
     $('net').textContent=n<o.minimum?digits(o.minimum)+' 이상부터 쓸 수 있습니다.':pt>pmax(o,n)?'적립금은 '+digits(pmax(o,n))+'까지 쓸 수 있습니다.':'결제할 금액 '+digits(n-o.discount-pt)}
-  document.onchange=e=>{if(e.target.name==='range'&&e.target.form.className==='askform'){const l=e.target.form.querySelector('[data-part]'),on=e.target.value==='part';l.hidden=!on;l.querySelector('input').required=on}if(e.target.name==='kind'&&e.target.form.id==='fund'){const c=e.target.value==='cgma',o=$('officer');o.hidden=c;o.querySelector('input').required=!c}if(e.target.id==='shop'){shop=e.target.value;selected='';render()}if(e.target.id==='own'){own=e.target.value;render()}};
-  document.oninput=e=>{if(e.target.name==='cancel'&&e.target.form.className==='partial'){const o=data.sales.find(x=>x.id===e.target.form.dataset.id);e.target.form.querySelector('.plan').innerHTML=planText(o,Number(e.target.value));return}if(e.target.id==='shopFind'){findShop(e.target.value);return}if(e.target.id==='gross'||e.target.id==='points')net();if(e.target.id==='sgross'||e.target.id==='spoints')snet();if(e.target.closest?.('#publish'))burden();if(e.target.closest?.('#fund'))share()};
+  document.onchange=e=>{if(e.target.dataset.proof){uploadProof(e.target.dataset.proof,e.target.files[0]);return}if(e.target.name==='kind'&&e.target.form.className==='proofnote'){const l=e.target.form.querySelector('[data-last4]'),on=e.target.value==='receipt';l.hidden=!on;l.querySelector('input').required=on;return}if(e.target.form?.className==='cashbatch')batchSum(e.target.form);if(e.target.name==='range'&&e.target.form.className==='askform'){const l=e.target.form.querySelector('[data-part]'),on=e.target.value==='part';l.hidden=!on;l.querySelector('input').required=on}if(e.target.name==='kind'&&e.target.form.id==='fund'){const c=e.target.value==='cgma',o=$('officer');o.hidden=c;o.querySelector('input').required=!c}if(e.target.id==='shop'){shop=e.target.value;selected='';render()}if(e.target.id==='own'){own=e.target.value;render()}};
+  function batchSum(f){f.querySelector('.sum').innerHTML=cashSum([...f.querySelectorAll('[name=ids]:checked')].reduce((a,x)=>a+Number(x.dataset.amount),0),Number(f.querySelector('[name=amount]').value))}
+  document.oninput=e=>{if(e.target.form?.className==='cashbatch'){batchSum(e.target.form);return}if(e.target.name==='cancel'&&e.target.form.className==='partial'){const o=data.sales.find(x=>x.id===e.target.form.dataset.id);e.target.form.querySelector('.plan').innerHTML=planText(o,Number(e.target.value));return}if(e.target.id==='shopFind'){findShop(e.target.value);return}if(e.target.id==='gross'||e.target.id==='points')net();if(e.target.id==='sgross'||e.target.id==='spoints')snet();if(e.target.closest?.('#publish'))burden();if(e.target.closest?.('#fund'))share()};
   document.onsubmit=e=>{
     e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
     for(const k of ['gross','minimum','discount','stock','days','support','budget','per_person','points'])if(k in f)f[k]=Number(f[k]);
@@ -880,6 +965,13 @@ const clientScript = String.raw`(function client(){
       if(f.support>f.discount||f.discount>=f.minimum){msg.textContent='지원금은 할인액 이하, 할인액은 최소 주문액보다 작아야 합니다.';return}
       if(!confirm(f.payer+' 부담\n예산 '+digits(f.budget)+' · 쿠폰 1장 지원금 '+digits(f.support)+'\n근거: '+f.basis+'\n등록할까요?'))return;
       run('fund',{...f,...(edit?.id?{id:edit.id}:{}),...(edit?.request?{request:edit.request}:{}),verified:true});return;
+    }
+    if(e.target.className==='proofnote'){run('proof_note',{ids:[e.target.dataset.id],kind:f.kind,paid_on:f.paid_on,amount:Number(f.amount),last4:f.kind==='receipt'?f.last4:'',memo:f.memo});return}
+    if(e.target.className==='cashbatch'){const ids=[...e.target.querySelectorAll('[name=ids]:checked')].map(x=>x.value);if(!ids.length){msg.textContent='거래를 골라 주세요.';return}run('proof_note',{ids,kind:'deposit',paid_on:f.paid_on,amount:Number(f.amount),memo:f.memo});return}
+    if(e.target.className==='methodfix'){
+      const o=data.sales.find(x=>x.id===e.target.dataset.id);if(f.method===o.method){msg.textContent='바꿀 결제수단을 골라 주세요.';return}
+      const approval=f.method==='카드'?window.prompt('카드 영수증의 승인번호 끝 4자리를 적어 주세요.'):'';if(approval===null)return;
+      if(confirm('결제수단을 바꿀까요?\n'+o.method+' → '+f.method+(o.proof_kind?'\n적어 둔 입금 기록은 지워집니다.':'')))run('method',{id:o.id,method:f.method,approval:approval.trim()});return;
     }
     if(e.target.className==='askform'){run('refund_ask',{id:e.target.dataset.id,amount:f.range==='part'?Number(f.amount):0,note:f.note});return}
     if(e.target.className==='partial'){
@@ -905,6 +997,13 @@ const clientScript = String.raw`(function client(){
   };
   document.onclick=e=>{
     const {act,id}=e.target.dataset;if(!act||busy)return;
+    if(act==='proof_close'){$('proofs').close();return}
+    if(act==='proof_view'){showProofs(id,!data.sales.find(x=>x.id===id)?.proof_locked);return}
+    if(act==='proof_look'){showProofs(id,false);return}
+    if(act==='proof_remove'){if(confirm('이 사진을 지울까요? 되돌릴 수 없습니다.')){$('proofs').close();run(act,{id,file:e.target.dataset.file})}return}
+    if(act==='hist'){hist=id;more=20;const y=scrollY;render();scrollTo(0,y);return}
+    if(act==='more'){more+=20;const y=scrollY;render();scrollTo(0,y);return}
+    if(act==='push_toggle'||act==='push_try'){pushToggle(act==='push_try');return}
     if(act==='logout'){if(confirm('로그아웃할까요?'))logout();return}
     if(act==='back'){sheet=null;paper=null;render();return}
     if(act==='proposal'||act==='agreement'){showPaper(act,id);return}
@@ -958,7 +1057,7 @@ const clientScript = String.raw`(function client(){
       if(confirm(f.title+'\n손님에게 '+digits(f.discount)+' 할인'+(f.discount>f.support?'\n매장 부담 '+digits(f.discount-f.support):'')+'\n지원금 '+digits(f.support)+'은 정산 후 '+f.payer+'에서 받습니다.\n참여할까요?'))run(act,{fund:id,store:own,confirm:true});return;
     }
     const o=data.sales.find(x=>x.id===id),pay=o?paid(o):0;
-    const prompt={approve:'정회원 자격과 계정, 점포 소유를 확인했습니까?',suspend:'이 매장의 새 쿠폰 사용을 중지할까요? 남은 거래는 매장이 계속 처리할 수 있습니다.',resume:'이 매장의 이용을 다시 시작할까요?',report:'매장 계좌로 이체하셨습니까?',release:'결제하지 않은 쿠폰만 취소하세요. 취소할까요?',stop:'새 손님에게 이 쿠폰을 그만 보여 줄까요? 이미 잡은 손님은 쓸 수 있습니다.',complete:digits(pay)+'을 실제로 받았습니까?',problem:'금액 확인이 필요한 거래로 표시할까요?',cancel:'돈을 받지 않은 것을 확인했습니까?',refund:digits(pay)+'을 손님에게 실제로 환불했습니까?',refund_unask:'취소·환불 요청을 거둘까요?',agree:digits(amount)+' 정산이 맞습니까?',dispute:'상인회에 금액 확인을 요청할까요?',received:digits(Math.abs(amount))+(amount<0?' 반환을 확인했습니까?':'을 실제로 받았습니까?'),void:'이 정산서를 취소할까요? 거래는 다음 정산서에 다시 담깁니다.',unpay:'잘못 기록한 지급을 취소할까요?',fund_close:'새 손님의 사용을 끝낼까요? 이미 잡은 쿠폰과 정산은 그대로입니다.',fund_reopen:'다시 열까요?',sponsor_cancel:'신청을 거둘까요? 신청 내용과 연락처를 바로 지웁니다.',fund_start:(data.funds.find(x=>x.id===id)?.officer?'기관과 협약서에 서명을 마쳤습니까?\n':'')+'확정된 조건으로 사업을 시작할까요? 시작하면 금액을 고칠 수 없습니다.',fund_drop:'이 등록을 취소할까요?'};
+    const prompt={approve:'정회원 자격과 계정, 점포 소유를 확인했습니까?',suspend:'이 매장의 새 쿠폰 사용을 중지할까요? 남은 거래는 매장이 계속 처리할 수 있습니다.',resume:'이 매장의 이용을 다시 시작할까요?',report:'매장 계좌로 이체하셨습니까?',release:'결제하지 않은 쿠폰만 취소하세요. 취소할까요?',stop:'새 손님에게 이 쿠폰을 그만 보여 줄까요? 이미 잡은 손님은 쓸 수 있습니다.',complete:digits(pay)+'을 실제로 받았습니까?',problem:'금액 확인이 필요한 거래로 표시할까요?',cancel:'돈을 받지 않은 것을 확인했습니까?',refund:digits(pay)+'을 손님에게 실제로 환불했습니까?',refund_unask:'취소·환불 요청을 거둘까요?',proof_unnote:'입금 기록을 지울까요?',agree:digits(amount)+' 정산이 맞습니까?',dispute:'상인회에 금액 확인을 요청할까요?',received:digits(Math.abs(amount))+(amount<0?' 반환을 확인했습니까?':'을 실제로 받았습니까?'),void:'이 정산서를 취소할까요? 거래는 다음 정산서에 다시 담깁니다.',unpay:'잘못 기록한 지급을 취소할까요?',fund_close:'새 손님의 사용을 끝낼까요? 이미 잡은 쿠폰과 정산은 그대로입니다.',fund_reopen:'다시 열까요?',sponsor_cancel:'신청을 거둘까요? 신청 내용과 연락처를 바로 지웁니다.',fund_start:(data.funds.find(x=>x.id===id)?.officer?'기관과 협약서에 서명을 마쳤습니까?\n':'')+'확정된 조건으로 사업을 시작할까요? 시작하면 금액을 고칠 수 없습니다.',fund_drop:'이 등록을 취소할까요?'};
     if(act==='complete'&&o&&o.method==='카드'){
       const ap=window.prompt(digits(pay)+' 카드 결제를 확인합니다.\n단말기 영수증의 승인번호 끝 4자리를 적어 주세요.');
       if(ap===null)return;if(!/^\d{4}$/.test(ap.trim())){msg.textContent='승인번호 끝 4자리 숫자를 적어 주세요.';return}
@@ -966,10 +1065,10 @@ const clientScript = String.raw`(function client(){
     }
     if(confirm(prompt[act]))run(act,{id,amount,net:pay,offer:id,store:id,confirm:true,verified:true});
   };
-  render();if(token())run('read');else preview();
+  render();if(token())run('read').then(()=>{if(data&&pushed()&&location.hostname==='ekodi.kr')pushOn(false).catch(()=>setPushed(false))});else preview();
   // Keep the counter and the customer's ticket up to date without closing a form or an open section.
   setInterval(()=>{
-    if(!data||busy||document.hidden||selected||main.querySelector('details[open]'))return;
+    if(!data||busy||document.hidden||selected||main.querySelector('details[open]')||$('proofs').open)return;
     if((tab==='매장'&&own)||(['쿠폰','내역'].includes(tab)&&data.purchases.some(o=>waiting.includes(o.state)||o.ask==='open')))run('read',{},true);
   },20000);
 } )();`;

@@ -3,6 +3,7 @@
 // 계좌번호와 손님 정보는 정산 자료에 담지 않는다.
 import { papers } from './cgma-pass-papers.js';
 import { lostSupport, openAsk } from './cgma-pass-refunds.js';
+import { hasProof } from './cgma-pass-proofs.js';
 export const MONEY_UNIT = 100; // 할인액·지원금은 100원 단위(2026-12-31)
 export const FUND_KINDS = Object.freeze({ cgma: '상인회', agency: '기관' });
 export const fundTables = [
@@ -44,7 +45,9 @@ export async function readFunds(all, { uid, member, manager, email }, now) {
     all(
       `SELECT t.id,t.fund,t.store,t.state,t.until,t.memo,t.created,t.changed,s.name,s.owner=? mine,f.title,f.payer,f.kind,${AMOUNT} amount,
       (SELECT count(*) FROM cp_settlement_items WHERE settlement=t.id) count,
-      (SELECT count(*) FROM cp_settlement_items i WHERE i.settlement=t.id AND i.kind='pay' AND ${openAsk('i.order_id')}) asks
+      (SELECT count(*) FROM cp_settlement_items i WHERE i.settlement=t.id AND i.kind='pay' AND ${openAsk('i.order_id')}) asks,
+      (SELECT count(*) FROM cp_settlement_items i WHERE i.settlement=t.id AND i.kind='pay') pays,
+      (SELECT count(*) FROM cp_settlement_items i WHERE i.settlement=t.id AND i.kind='pay' AND ${hasProof('i.order_id')}) proofs
       FROM cp_settlements t JOIN cp_stores s ON s.id=t.store JOIN cp_funds f ON f.id=t.fund
       WHERE t.state!='void' AND EXISTS(SELECT 1 FROM cp_settlement_items WHERE settlement=t.id) ${where} ORDER BY t.created DESC,s.name LIMIT 300`,
       uid,
@@ -247,8 +250,9 @@ export async function fundAction({ db, sql, all, one, check, word, num }, user, 
     check(member || all_stores, '권한이 없습니다.', 403);
     return {
       rows: await all(
-        `SELECT t.id settlement,t.state,t.memo,s.name,f.payer,f.title,i.kind,i.support,substr(r.id,1,8) code,r.updated,r.gross-COALESCE((SELECT cancelled FROM cp_partials WHERE order_id=r.id),0) gross,o.discount,r.method
-        FROM cp_settlement_items i JOIN cp_settlements t ON t.id=i.settlement JOIN cp_funds f ON f.id=t.fund JOIN cp_stores s ON s.id=t.store JOIN cp_orders r ON r.id=i.order_id JOIN cp_offers o ON o.id=r.offer
+        `SELECT t.id settlement,t.state,t.memo,s.name,f.payer,f.title,i.kind,i.support,substr(r.id,1,8) code,r.updated,r.gross-COALESCE((SELECT cancelled FROM cp_partials WHERE order_id=r.id),0) gross,o.discount,r.method,r.id order_id,(SELECT count(*) FROM ledger_evidence e WHERE e.scope='cgpass' AND e.entry_id=r.id AND e.deleted_at IS NULL) photos,
+        (SELECT approval FROM cp_order_proofs WHERE order_id=r.id) approval,n.proof_kind,n.paid_on,n.last4
+        FROM cp_settlement_items i JOIN cp_settlements t ON t.id=i.settlement JOIN cp_funds f ON f.id=t.fund JOIN cp_stores s ON s.id=t.store JOIN cp_orders r ON r.id=i.order_id JOIN cp_offers o ON o.id=r.offer LEFT JOIN cp_proof_notes n ON n.order_id=r.id
         WHERE (t.id=? OR t.fund=?) AND t.state!='void' AND (?=1 OR s.owner=?) ORDER BY s.name,r.updated LIMIT 5000`,
         b.id ? ref() : '', b.fund ? word(b.fund, 64) : '', all_stores ? 1 : 0, uid,
       ),

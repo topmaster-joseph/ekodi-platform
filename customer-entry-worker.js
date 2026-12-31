@@ -11,6 +11,7 @@ import { isMokpoPolicyApiPath, handleMokpoMissionPolicyRegistrations, purgeExpir
 import { isRosterApiPath, handleRosterApi } from './mokpo-presbytery-roster-api.js';
 import { isBoothApiPath, handleCgmurrcBooth } from './cgmurrc-booth-api.js';
 import { isOpinionApiPath, handleCgmurrcOpinions } from './cgmurrc-opinion-api.js';
+import { isPassAlertPath, handlePassAlerts } from './cgma-pass-alerts.js';
 import { isStoreOrdersApiPath, handleStoreOrders } from './store-orders-api.js';
 import { isMokdaehumunChannelPath, handleMokdaehumunChannel } from './mokdaehumun-channel-api.js';
 import { isEdocApiPath, handleCgmaEdocs } from './cgma-edoc-api.js';
@@ -302,6 +303,9 @@ export default {
     }
     if (isMokdaehumunChannelPath(path)) {
       return handleMokdaehumunChannel(request, env, { ctx });
+    }
+    if (isPassAlertPath(path)) {
+      return handlePassAlerts(request, env);
     }
     if (isStoreOrdersApiPath(path)) {
       return handleStoreOrders(request, env, { ctx });
