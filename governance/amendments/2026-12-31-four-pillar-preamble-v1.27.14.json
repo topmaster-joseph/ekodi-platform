@@ -1,0 +1,13 @@
+{
+  "amendmentId": "PREAMBLE-FOUR-PILLARS-20261231",
+  "constitutionVersion": "1.27.14",
+  "approvedAt": "2026-12-31",
+  "approvedBy": "topmaster-joseph",
+  "status": "approved",
+  "changeClass": "C2",
+  "taskId": "constitution-preamble-20261231",
+  "summary": "헌법 전문 신설: 에클레시아·코이노니아·디아스포라·희년 네 기둥, 청지기 정신, 사람을 앞서지 못하는 기술과 AI를 헌법의 해석 기준으로 밝힌다.",
+  "approvalBasis": "Owner reply 2026-12-31 10:08 KST in chat: '만들어', answering the question whether to prepare the amendment PR for the preamble text shown in full in the same chat. The binding approval is the constitution-approved label the owner applies; this record has no effect unless merged under that label.",
+  "approvalScope": "Preamble text, version bump and its display on ekodi.kr/constitution only. No existing article changed, no authority expansion, billing, data or release-gate change. Duplicate section number 8B is left for a separate proposal.",
+  "rollback": "Revert the amendment PR and restore constitution v1.27.13; no data migration included."
+}

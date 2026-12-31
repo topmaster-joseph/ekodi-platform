@@ -20,7 +20,11 @@ const executionFabric = json('config/autonomous-execution-fabric-policy.json');
 const remoteComputer = json('config/remote-computer-execution-policy.json');
 const sitePublicationConfig = json('config/site-publication-policy.json');
 
-if (constitution.version !== '1.27.13') fail('constitution version must be 1.27.13 with unified-auth ID-only consent-based sharing (3A-3), the super administrator fast release lane (8D), the bounded attended operator browser (1D-1), multi-method login (3A-1), mandatory pre-login authentication return, apex-only web topology and previous security safeguards');
+if (constitution.version !== '1.27.14') fail('constitution version must be 1.27.14 with the four-pillar preamble, unified-auth ID-only consent-based sharing (3A-3), the super administrator fast release lane (8D), the bounded attended operator browser (1D-1), multi-method login (3A-1), mandatory pre-login authentication return, apex-only web topology and previous security safeguards');
+const preamble = constitution.preamble || {};
+if (preamble.id !== 'PREAMBLE-FOUR-PILLARS-001' || preamble.grantsAuthority !== false) fail('four-pillar preamble must remain bound and must not grant authority');
+const preambleText = fs.readFileSync(path.join(root, 'CONSTITUTION.md'), 'utf8').split('## Preamble')[1]?.split('\n## ')[0] || '';
+for (const pillar of ['에클레시아', '코이노니아', '디아스포라', '희년']) if (!preamble.pillars?.includes(pillar) || !preambleText.includes(pillar)) fail(`preamble pillar missing: ${pillar}`);
 const consentSharing = constitution.unifiedIdentityConsentSharingPolicy || {};
 if (consentSharing.id !== 'UNIFIED-ID-CONSENT-SHARING-001' || consentSharing.section !== '3A-3' || consentSharing.status !== 'mandatory') fail('unified ID consent sharing policy (3A-3) must remain mandatory');
 if (JSON.stringify(consentSharing.rules?.unifiedAuthSharesOnly||[]) !== JSON.stringify(['ekodi_person_id','authentication_fact_and_method','session_security_state'])) fail('unified authentication must share the EKODI ID only');

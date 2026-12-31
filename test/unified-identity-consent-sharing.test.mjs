@@ -19,5 +19,5 @@ test('3A-3: PIPA §17② notice items and the markdown section are recorded', ()
   assert.deepEqual(constitution.unifiedIdentityConsentSharingPolicy.thirdPartyConsentNotice, ['recipient', 'purpose', 'items', 'retention_period', 'right_to_refuse_and_consequence']);
   assert.match(markdown, /## 3A-3\. Unified Authentication = EKODI ID Only/);
   assert.match(markdown, /에코디통합인증은 ID만 해당/);
-  assert.equal(constitution.version, '1.27.13');
+  assert.equal(constitution.version, '1.27.14');
 });

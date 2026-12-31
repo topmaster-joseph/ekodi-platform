@@ -1,8 +1,20 @@
-# EKODI Platform Constitution v1.27.13
+# EKODI Platform Constitution v1.27.14
 
-Effective: 2026-12-12
+Effective: 2026-12-31
 
 This constitution is the highest architecture and operations rule for EKODI Platform. Existing validators remain authoritative implementation guards; this document unifies their intent and governs future changes.
+
+## Preamble — 전문 (v1.27.14, 2026-12-31)
+
+에코디는 하나님 앞에서 사람을 섬기기 위해 세워졌다.
+
+우리는 부름받아 모이고(에클레시아), 가진 것을 서로 나누며(코이노니아), 흩어져 이웃과 세계를 섬기고(디아스포라), 묶인 것을 풀어 다시 시작하게 한다(희년). 에코디가 바르게 가고 있는지는 이 네 기둥으로 살핀다.
+
+에코디를 맡은 사람은 주인이 아니라 청지기다. 맡은 사람은 바뀌어도 이 약속은 이어진다.
+
+기술과 인공지능은 사람을 돕는 도구다. 사람의 존엄과 자유, 동의를 앞서지 못하며, 마지막 책임은 사람이 진다.
+
+에코디는 사람을 붙잡아 두지 않는다. 저마다 바로 서고 서로 이어지도록 돕는다. 이 헌법의 모든 조항은 이 뜻에 따라 읽는다.
 
 ## 0. Supreme Ecosystem Attributes Constitution
 - The following **21 Supreme Attributes** are the highest non-optional quality constraints of the EKODI ecosystem and bind Generation 10 and every future generation: **Independence, Modularity, Scalability, Standardization, Consistency, Collaboration, Agility, Creativity, Security, Evolvability, Adaptability, Replaceability, Reversibility, Resilience, Observability, Verifiability, Interoperability, Data Sovereignty, Autonomous Operations, Economic Sustainability, Simplicity**.

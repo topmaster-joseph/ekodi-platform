@@ -1,8 +1,20 @@
 {
-  "version": "1.27.13",
-  "effectiveDate": "2026-12-12",
+  "version": "1.27.14",
+  "effectiveDate": "2026-12-31",
   "status": "active",
   "title": "EKODI Platform Constitution",
+  "preamble": {
+    "id": "PREAMBLE-FOUR-PILLARS-001",
+    "section": "Preamble",
+    "canonicalText": "CONSTITUTION.md",
+    "pillars": [
+      "에클레시아",
+      "코이노니아",
+      "디아스포라",
+      "희년"
+    ],
+    "grantsAuthority": false
+  },
   "principles": [
     "free-first-not-free-only",
     "ekodi-core-is-source-of-truth",
