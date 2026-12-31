@@ -101,7 +101,7 @@ export function parseCabinetList(html){
   const re=/제\s*(\d{1,3})\s*회\s*(임시\s*)?국무회의\s*(?:결과\s*)?브리핑/g;let t;
   while((t=re.exec(flat))){
     const before=flat.slice(Math.max(0,t.index-12),t.index);
-    if(/수어/.test(before))continue;
+    if(/수어|영상/.test(before))continue;
     const key=`${Number(t[1])}${t[2]?'t':''}`;
     if(known.has(key))continue;
     const near=flat.slice(t.index,t.index+t[0].length+160);
@@ -117,16 +117,19 @@ export function parseCabinetList(html){
 
 // 날짜를 아직 읽지 못한 회차(이전·다음 글로 찾은 원문)는 맨 뒤로 밀리지 않게, 같은 번호대에서
 // 원문 번호가 바로 아래인 날짜 있는 회차의 날짜를 정렬 기준으로 쓴다(표시 날짜는 비워 둔다).
-function sortDate(x,dated){
+// 같은 번호대의 어떤 날짜 있는 원문보다도 번호가 크면 가장 최근 회차이므로 목록 전체의 최신 날짜를 쓴다.
+function sortDate(x,dated,latest){
   if(x.date)return x.date;
   if(!/^\d+$/.test(String(x.id)))return '';
-  const id=Number(x.id);let best=null;
-  for(const d of dated)if(String(d.id).length===String(x.id).length&&Number(d.id)<id&&(!best||Number(d.id)>Number(best.id)))best=d;
-  return best?best.date:'';
+  const id=Number(x.id);let best=null,newest=true;
+  for(const d of dated)if(String(d.id).length===String(x.id).length){if(Number(d.id)>id)newest=false;else if(!best||Number(d.id)>Number(best.id))best=d}
+  if(!best)return '';
+  return newest?latest:best.date;
 }
 export function sortCabinetItems(items){
   const dated=items.filter(x=>x.date&&/^\d+$/.test(String(x.id))&&x.kind!=='sign');
-  const key=new Map(items.map(x=>[x,sortDate(x,dated)]));
+  const latest=items.reduce((m,x)=>x.date&&x.date>m?x.date:m,'');
+  const key=new Map(items.map(x=>[x,sortDate(x,dated,latest)]));
   return [...items].sort((a,b)=>key.get(b).localeCompare(key.get(a))||(b.round||0)-(a.round||0)||(a.kind==='sign')-(b.kind==='sign')||String(b.id).localeCompare(String(a.id)));
 }
 // 같은 회차 번호는 해마다 되풀이되므로(2025년 제56회 ≠ 2026년 제56회) 회차 식별에 연도를 넣는다.
