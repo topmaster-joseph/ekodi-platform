@@ -6,6 +6,7 @@
 //   roles      : 새 문서의 기본 서명 순서(왼쪽 → 오른쪽). 문서마다 관리자가 바꿀 수 있습니다.
 //   required   : 이 사이트에서 '꼭 서명받아 보관해야 하는' 문서 — 올해 완료 건수를 관리자 화면 상단에 표시합니다.
 // 데이터 분리는 workspace_id(정본 tenant slug)로 하고, 권한은 서버에서 resolveTenantAccessAuthority로 확인합니다.
+import { COMMON_SITE_LABELS } from './common-site-admin.js';
 export const EDOC_PATH_ALIASES=Object.freeze({ekodibiz:'ekodi-biz',ekodichurch:'ekodi-church',ekodilab:'ekodi-lab',cheonggye:'cgma'});
 export const canonicalEdocTenant=value=>{const v=String(value||'').trim().toLowerCase();return EDOC_PATH_ALIASES[v]||v;};
 export const EDOC_TENANT_RE=/^[a-z0-9][a-z0-9-]{1,62}$/;
@@ -80,7 +81,7 @@ export const EDOC_PROFILES=Object.freeze({
 export function edocProfile(tenant){
   const slug=canonicalEdocTenant(tenant);
   const profile=EDOC_PROFILES[slug]||DEFAULT_PROFILE;
-  return {tenant:slug,label:profile.label||slug,categories:[...profile.categories],roles:[...profile.roles],required:profile.required.map(([category,label])=>({category,label}))};
+  return {tenant:slug,label:profile.label||COMMON_SITE_LABELS[slug]||slug,categories:[...profile.categories],roles:[...profile.roles],required:profile.required.map(([category,label])=>({category,label}))};
 }
 // 문서번호 접두어: 청계면상인회는 기존 CGMA-YYYY-NNNN을 그대로 쓰고, 다른 사이트는 정본 slug에서 만듭니다.
 export const edocDocCode=tenant=>{const slug=canonicalEdocTenant(tenant);return slug==='cgma'?'CGMA':slug.toUpperCase().replace(/[^A-Z0-9]+/g,'').slice(0,24)||'EDOC';};

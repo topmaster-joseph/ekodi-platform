@@ -27,7 +27,7 @@ test('directory response comes only from registered safe canonical paths, with t
 });
 test('real registries are available without AI providers', () => {
   const text=buildAdminSiteDirectoryReply();
-  assert.match(text, /Workspace 사이트 12개/); // 요거트퍼플 폐업 -1 (2026-12-28)
+  assert.match(text, /Workspace 사이트 13개/); // 요거트퍼플 폐업 -1 (2026-12-28), 에코디선교회 정기 개선 +1 (2026-12-31)
   assert.match(text, /에코디공방 · \/gongbang/);
   assert.match(text, /등록 서비스 43개/); // 2026-12-13 정식 등록 +6 (policy #12258)
   assert.match(text, /에코디교회/);

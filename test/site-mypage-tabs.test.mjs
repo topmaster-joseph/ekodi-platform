@@ -44,7 +44,8 @@ test('사이트관리 탭 메뉴: 등록 사이트는 기존 전용메뉴, 그 �
   assert.equal(church.commonHref, '/ekodichurch/admin/services');
 
   const gongbang = siteAdminHubMenuForSite('gongbang', { canManage: true, adminRoot: '/gongbang/admin', label: '에코디공방' });
-  assert.deepEqual(gongbang.groups, [{ id: 'site-admin', label: '사이트관리', items: [{ key: 'home', label: '관리자 화면', href: '/gongbang/admin', top: false }] }]);
+  assert.deepEqual(gongbang.groups, [{ id: 'site-admin', label: '사이트관리', items: [{ key: 'home', label: '관리자 화면', href: '/gongbang/admin', top: false }] },
+    { id: 'common-admin', label: '공통 관리', items: [['edocs', '전자문서 · 서명'], ['documents', '문서함'], ['services', '서비스설정']].map(([key, label]) => ({ key, label, href: `/gongbang/admin/${key}?embed=my`, top: false })) }]);
   assert.equal(gongbang.label, '에코디공방');
   assert.equal(gongbang.version, SITE_MYPAGE_VERSION);
   for (const i of gongbang.groups.flatMap((g) => g.items)) assert.ok(SITE_ADMIN_FRAME_ROOT.test(new URL(i.href, 'https://ekodi.kr').pathname), i.href);

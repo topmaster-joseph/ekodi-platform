@@ -11,7 +11,8 @@ const read = p => readFile(new URL('../' + p, import.meta.url), 'utf8');
 
 test('SITE-AI-FLEET-INSPECTION-001: only the approved EKODI sites, 상인회 on hold', async () => {
   const config = await fleetConfig();
-  assert.deepEqual(Object.keys(config.sites), ['ekodimission', 'ekodibiz', 'ekodicafe', 'ekoditrade', 'ekodilab', 'gongbang']);
+  assert.deepEqual(Object.keys(config.sites), ['ekodimission', 'ekodibiz', 'ekodicafe', 'ekoditrade', 'ekodilab', 'gongbang',
+    'singles', 'invest', 'learn', 'edu', 'books', 'publishing', 'print', 'photos', 'bible', 'admission', 'policy', 'village', 'messenger', 'video', 'music']);
   assert.throws(() => fleetSite(config, 'cgma'), /not in the approved fleet/);
   assert.throws(() => fleetSite(config, 'constructor'), /not in the approved fleet/);
   const wf = await read('.github/workflows/ekodi-site-ai-fleet-inspection.yml');

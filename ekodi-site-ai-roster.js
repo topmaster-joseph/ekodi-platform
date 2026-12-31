@@ -103,6 +103,7 @@ export const SCOPE_BRIDGE = Object.freeze({
   'ekodi-church': 'church',
   'ekodi-biz': 'biz',
   'local-cheonggye': 'local-commerce',
+  ekodimission: 'mission',
 });
 
 const MODULE_AI_BY_PROFILE = Object.freeze({

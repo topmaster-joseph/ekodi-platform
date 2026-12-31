@@ -1,4 +1,5 @@
-﻿import { handleSiteAdminLayout } from './site-admin-layout.js';
+﻿import { COMMON_SITE_ADMIN_PATHS, COMMON_SITE_LABELS } from './common-site-admin.js';
+import { handleSiteAdminLayout } from './site-admin-layout.js';
 import { withAiHistoryMenu } from './site-ai-history-page.js';
 import { ensureSiteAiGovernanceSchema, recordSiteAiActivity } from './site-ai-change-governance.js';
 import { siteChromeDefaults } from './config/site-chrome-defaults.js';
@@ -45,6 +46,7 @@ export const SERVICE_SITE_ADMIN_PATHS=Object.freeze({
   bnslove:'/bnslove/admin',guro:'/guro/admin',print:'/print/admin','cheonggye-local':'/cgconnect/admin',mnubiz:'/mnubiz/admin',jubilee:'/jubilee/admin',open:'/open/admin',cmpmyi:'/cmpmyi/admin',
   bbqcg:'/bbqcg/admin',jadam:'/jadam/admin',pizzamaru:'/pizzamaru/admin',yogurt:'/yogurt/admin',
   invest:'/invest/admin',ekodipay:'/ekodipay/admin',books:'/books/admin',edu:'/edu/admin',
+  ...COMMON_SITE_ADMIN_PATHS,
 });
 const clean=(value,max=240)=>String(value??'').trim().slice(0,max);
 const nowIso=()=>new Date().toISOString();
@@ -315,6 +317,7 @@ export function siteMyPageProjection({subjectKey,label='',role='',platformAdmin=
 export const SITE_ADMIN_CATALOG_VERSION='2026-12-21.v1';
 // 서비스 사이트 이름(작업공간 테넌트가 아닌 사이트). 모르는 사이트는 경로로 표시한다(이름을 지어내지 않는다).
 const SERVICE_SITE_LABELS=Object.freeze({
+  ...COMMON_SITE_LABELS,
   gongbang:'에코디공방',insurance:'에코디보험',singles:'에코디 동행',seonammedi:'서남권국립의대',live:'에코디라이브',work:'에코디워크',
   mail:'에코디메일',ekodimall:'에코디몰',homepage:'에코디 홈페이지',publishing:'에코디출판',ekodimission:'에코디선교회',print:'에코디인쇄',
   guro:'구로마을 연명부',mnubiz:'경영동문회',jubilee:'희년세상협동조합',open:'열린유통협동조합',bbqcg:'BBQ 무안청계점',

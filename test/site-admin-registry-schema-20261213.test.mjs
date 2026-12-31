@@ -39,7 +39,7 @@ test('SITE-ADMIN-REGISTRY-003: both EKODI super admins on every site, now and fo
   assert.match(sql, /-- Backfill every existing tenant\.[\s\S]*from public\.tenants t\s+cross join unnest\(public\.ekodi_default_site_admin_emails\(\)\)/);
   assert.doesNotMatch(sql.replace(/--.*$/gm, ''), /\b(delete\s+from|truncate|drop\s+(table|column|function))\b/i);
   const sh = read('scripts/deploy-site-admin-registry-schema.sh');
-  assert.match(sh, /migrations=\(supabase\/migrations\/20261212233000_site_admin_registry_service_sites\.sql supabase\/migrations\/20261225030000_default_super_admins_every_site\.sql supabase\/migrations\/20261231080000_site_ai_auditor_role\.sql\)/);
+  assert.match(sh, /migrations=\(supabase\/migrations\/20261212233000_site_admin_registry_service_sites\.sql supabase\/migrations\/20261225030000_default_super_admins_every_site\.sql supabase\/migrations\/20261231080000_site_ai_auditor_role\.sql supabase\/migrations\/20261231140000_common_site_admin_tenants\.sql\)/);
   const post = read('scripts/sql/site-admin-registry-postflight.sql');
   for (const k of ['every_tenant_has_both_super_admins', 'default_admin_trigger', 'default_admin_helpers_not_public']) assert.ok(post.includes(`'${k}'`), k);
   assert.match(read('scripts/converge-orchestrated-pr-merge.mjs'), /file==='supabase\/migrations\/20261225030000_default_super_admins_every_site\.sql'/);

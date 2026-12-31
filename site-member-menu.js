@@ -5,6 +5,7 @@
 // 마이페이지에 섞지 않고 최고관리자 전용 페이지(ekodi.kr/admin)로만 연결한다.
 //
 // 이 모듈은 메뉴 모양만 정한다(권한을 주지 않는다). 각 목적지 화면·API가 서버에서 권한을 다시 확인한다.
+import { commonSiteAdmin, commonSiteAdminGroup } from './common-site-admin.js';
 import { CHURCH_ADMIN_MENU } from './church-admin-navigation.js';
 import { TENANT_ADMIN_CAPABILITIES, tenantAdminCan, normalizeTenantAdminRole } from './tenant-admin-policy.js';
 import { CHECKIN_SITES, CHECKIN_SUBJECT_SITE } from './checkin-route.js';
@@ -395,7 +396,9 @@ export function siteAdminHubMenuForSite(subject, { role = '', platformAdmin = fa
     if (items.length) return Object.freeze({ version: SITE_MYPAGE_VERSION, subject: key, label, role: effectiveRole,
       commonHref: null, groups: [{ id: mall ? 'mall' : 'store', label: mall ? '몰 관리' : '매장관리', items }, ...newsletterGroups(subject, effectiveRole, platformAdmin)] });
   }
-  const sections = workspaceAdmin && SINGLE_ADMIN_ROOT.test(base);
+  // SITE-COMMON-ADMIN-001: 공통 관리 화면을 쓰는 에코디 서비스 사이트는 자체 관리 화면 + 실제로 동작하는 공통 메뉴.
+  const commonGroup = commonSiteAdminGroup(key, base, (capability) => capable(roleForMenu, capability));
+  const sections = workspaceAdmin && SINGLE_ADMIN_ROOT.test(base) && !commonGroup;
   const embedHref = (href) => (sections && href.startsWith(base + '/') && !href.includes('?') ? `${href}?embed=my` : href);
   // 자체 마이페이지가 전용 업무 탭을 이미 가진 사이트(상인회)는 중복하지 않고 관리자 화면만 둔다.
   const dedicated = (OWN_MY_PAGES[siteMemberSubject(subject)] ? [] : (site?.groups || [])).map((g) => ({ id: g.id, label: g.label, items: g.items
@@ -416,7 +419,8 @@ export function siteAdminHubMenuForSite(subject, { role = '', platformAdmin = fa
     ? WORKSPACE_ADMIN_MY_GROUPS.map((g) => ({ id: g.id, label: g.label, items: g.items
       .filter((i) => !taken.has(i.key) && capable(roleForMenu, i.capability))
       .map((i) => ({ key: i.key, label: i.label, href: `${base}/${i.key}?embed=my`, top: false })) })).filter((g) => g.items.length)
-    : [{ id: 'site-admin', label: '사이트관리', items: [{ key: 'home', label: '관리자 화면', href: base, top: false }] }];
+    : [...(commonGroup && !commonSiteAdmin(key).own ? [] : [{ id: 'site-admin', label: '사이트관리', items: [{ key: 'home', label: '관리자 화면', href: base, top: false }] }]),
+      ...(commonGroup ? [commonGroup] : [])];
   const participation = OWN_MY_PAGES[siteMemberSubject(subject)] ? null : siteParticipation(subject);
   const checkin = participation && (platformAdmin || capable(roleForMenu, 'attendance') || capable(roleForMenu, 'memberRoster'))
     ? [{ id: 'participation', label: '참여관리', items: [{ key: 'checkin', label: '참여관리 · QR출석', href: `/checkin/manage?site=${participation.site}&embed=1`, top: false }] }]
