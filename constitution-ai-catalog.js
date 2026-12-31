@@ -4,7 +4,7 @@
 import lifecycle from './config/site-lifecycle-registry.json' with { type:'json' };
 import ecosystem from './config/ecosystem-services.json' with { type:'json' };
 
-export const GUIDE_VERSION='1.27.14';
+export const GUIDE_VERSION='1.27.15';
 export const CONSTITUTION_SOURCE_URL='https://github.com/topmaster-joseph/ekodi-platform/blob/main/CONSTITUTION.md';
 const f=Object.freeze;
 // 원문 전문과 글자까지 같아야 한다(test/constitution-ai.test.mjs가 대조한다).
@@ -34,7 +34,7 @@ export const ARTICLES=f([
   f({id:'secure',title:'보안을 기본으로 갖춥니다',text:'비밀 열쇠와 내부 정보는 화면에 내보내지 않습니다. 화면에서 가리는 것만으로는 부족하므로, 볼 수 없는 정보는 서버에서 먼저 걸러 냅니다.',example:'다른 사이트가 에코디 화면을 몰래 덮어씌우지 못하게 막습니다.',source:'6',guard:'auto',checks:f(['browser_guard','no_secret']),keywords:'보안 해킹 안전 비밀 유출 암호 보호'}),
   f({id:'site-scope',title:'사이트마다 권한과 자료가 따로 있습니다',text:'한 사이트의 관리자가 다른 사이트의 관리자가 되지는 않습니다. 회원 자료와 권한은 그 사이트 안에만 있습니다.',example:'상인회 관리자가 교회 교인 명부를 볼 수 없습니다.',source:'3 · 3A-0',guard:'code',checks:f([]),keywords:'권한 관리자 자료 분리 회원명부 교인 등급 운영자'}),
   f({id:'ai-limit',title:'AI는 돕고, 결정은 사람이 합니다',text:'AI는 권한, 결제, 되돌리기 어려운 결정을 스스로 갖지 못합니다. 돈, 권한, 삭제, 비밀 열쇠, 헌법 변경은 최고관리자의 확인을 거칩니다.',example:'AI가 고칠 점을 찾아도 헌법은 스스로 바꾸지 못합니다.',source:'7 · 8D',guard:'human',checks:f([]),keywords:'ai 인공지능 자율 결정 승인 사람 최고관리자 통제'}),
-  f({id:'ai-honest',title:'AI의 말만으로 사실이 되지는 않습니다',text:'"됐다", "적용했다"는 말에는 실제 증거가 있어야 합니다. 모르는 것은 모른다고 하고, 확인한 범위보다 넓게 말하지 않습니다.',example:'재지 못한 항목은 이 페이지에도 "확인 필요"로 표시합니다.',source:'8B · 8C',guard:'code',checks:f([]),keywords:'거짓 사실 증거 확인 신뢰 정확 믿을 환각 출처'}),
+  f({id:'ai-honest',title:'AI의 말만으로 사실이 되지는 않습니다',text:'"됐다", "적용했다"는 말에는 실제 증거가 있어야 합니다. 모르는 것은 모른다고 하고, 확인한 범위보다 넓게 말하지 않습니다.',example:'재지 못한 항목은 이 페이지에도 "확인 필요"로 표시합니다.',source:'8B-1 · 8C',guard:'code',checks:f([]),keywords:'거짓 사실 증거 확인 신뢰 정확 믿을 환각 출처'}),
   f({id:'change',title:'헌법은 정해진 절차로만 바뀝니다',text:'먼저 제안하고, 최고관리자가 승인하고, 기록과 되돌릴 방법을 남긴 뒤에 고칩니다. 누구도 슬쩍 고칠 수 없습니다.',example:'지난 개정은 모두 개정 기록에서 볼 수 있습니다.',source:'9',guard:'human',checks:f([]),keywords:'개정 변경 바꾸 수정 절차 제안 승인 의견 헌법'}),
 ]);
 
