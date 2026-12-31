@@ -57,7 +57,7 @@ test('loaders + topic: monthly figures join the site topics; unregistered servic
   const env = { DATA_GO_KR_SERVICE_KEY: KEY };
   const fetchImpl = async u => {
     const s = String(u);
-    if (s.includes('RTMSDataSvcAptTrade')) return new Response(aptXml([{ aptNm: 'A', umdNm: '남악리', excluUseAr: '84', dealAmount: '30,000', dealYear: 2026, dealMonth: 11, dealDay: 1, floor: 5 }]));
+    if (s.includes('RTMSDataSvcAptTrade')) return new Response(aptXml(s.includes('LAWD_CD=46840') ? [] : [{ aptNm: 'A', umdNm: '남악리', excluUseAr: '84', dealAmount: '30,000', dealYear: 2026, dealMonth: 11, dealDay: 1, floor: 5 }]));
     if (s.includes('stdgPpltnHhStus')) return new Response(JSON.stringify({ Response: { head: { resultCode: '0' }, items: { item: [{ stdgNm: '청계면', liNm: '도림리', totNmprCnt: '8100', hhCnt: '3700' }] } } }));
     return new Response('{}', { status: 404 });
   };
@@ -106,4 +106,33 @@ test('gateway 401/403 bodies keep their reason and health shows per-source state
   assert.ok(h.upstreams.mois, 'per-source state is visible');
   assert.match(String(h.upstreams.mois.lastError), /http_401/);
   assert.doesNotMatch(JSON.stringify(h), new RegExp(KEY));
+});
+
+test('통합특별시 출범 뒤 바뀐 무안군 코드를 이름으로 찾아 새·옛 코드를 함께 조회한다', async () => {
+  const { resetUpstreamStateForTest } = await import('../stats-route.js');
+  resetUpstreamStateForTest(); // 앞 테스트의 404가 상가정보 차단기를 연 상태를 지운다
+  const env = { DATA_GO_KR_SERVICE_KEY: KEY };
+  const asked = [];
+  const fetchImpl = async u => {
+    const url = new URL(String(u));
+    if (url.pathname.endsWith('/baroApi')) return new Response(JSON.stringify({ header: { resultCode: '00' }, body: { items: [{ ctprvnNm: '전남광주통합특별시', signguCd: '53840', signguNm: '무안군' }] } }));
+    if (url.pathname.includes('RTMSDataSvcAptTrade')) {
+      const lawd = url.searchParams.get('LAWD_CD'); asked.push(lawd);
+      const items = lawd === '53840' ? [{ aptNm: 'N', umdNm: '남악리', excluUseAr: '84', dealAmount: '31,000', dealYear: 2026, dealMonth: 11, dealDay: 2, floor: 9 }] : [];
+      return new Response(aptXml(items));
+    }
+    if (url.pathname.includes('stdgPpltnHhStus')) {
+      const ok = url.searchParams.get('stdgCd') === '5384000000';
+      return new Response(JSON.stringify(ok ? { Response: { head: { resultCode: '0' }, items: { item: [{ stdgNm: '청계면', totNmprCnt: '8050', hhCnt: '3690' }] } } } : { Response: { head: { resultCode: 'NODATA_ERROR', resultMsg: 'NODATA_ERROR' } } }));
+    }
+    return new Response('{}', { status: 404 });
+  };
+  const now = () => Date.parse('2026-12-31T00:00:00Z');
+  const apt = await loadAptTrades(env, { fetchImpl, now });
+  assert.ok(asked.includes('53840') && asked.includes('46840'));
+  assert.equal(apt.lawdCd, '53840');
+  assert.equal(apt.total, 6);
+  const pop = await loadResidentPopulation(env, { fetchImpl, now });
+  assert.equal(pop.stdgCd, '5384000000');
+  assert.equal(pop.focus.pop, 8050);
 });
