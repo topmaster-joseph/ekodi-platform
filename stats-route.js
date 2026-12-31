@@ -79,6 +79,7 @@ export function statsHealth(now=Date.now(),env={}){
     sources:{live:srcs.filter(s=>s.mode==='live_adapter').map(s=>s.id),credentialRequired:srcs.filter(s=>s.mode==='credential_required').map(s=>s.id),catalogOnly:srcs.filter(s=>s.mode==='catalog_only').map(s=>s.id)},
     worldBank:{breakerOpen:now<state.openUntil,consecutiveFailures:state.failures,lastSuccessAt:state.lastSuccessAt,lastFailureAt:state.lastFailureAt,lastError:state.lastError,isolateCachedSeries:state.lastGood.size},
     budget:{costPerCall:UPSTREAM_POLICY.costPerCall,windowMs:UPSTREAM_POLICY.windowMs,maxCallsPerWindow:UPSTREAM_POLICY.maxCallsPerWindow,usedInWindow:now-state.windowStart<UPSTREAM_POLICY.windowMs?state.used:0,scope:'per_worker_isolate'},
+    upstreams:Object.fromEntries([...upstreamStates.entries()].map(([k,v])=>[k,{breakerOpen:now<v.openUntil,consecutiveFailures:v.failures,lastSuccessAt:v.lastSuccessAt,lastFailureAt:v.lastFailureAt,lastError:v.lastError}])),
     storage:{uploadedDataStored:false}};
 }
 // ---------- KOSIS runtime (own breaker/budget; key only from env.KOSIS_API_KEY) ----------
@@ -162,7 +163,11 @@ export async function sourceFetch(name,url,ttl,{parse,cacheId,fetchImpl,ctx,now,
   try{
     const res=await fetchImpl(url,{method:'GET',redirect:'manual',headers:{accept:'application/json','user-agent':'EKODI-Statistics/1.0 (+https://ekodi.kr/stats)'},signal:AbortSignal.timeout(SOURCE_POLICY.timeoutMs)});
     if(res.status>=300&&res.status<400)throw new Error('upstream_redirect_refused');
-    if(!res.ok)throw new Error('upstream_http_'+res.status);
+    if(!res.ok){ // 공공데이터포털 게이트웨이는 활용신청 전 키에 401/403과 사유 본문을 돌려준다 → 사유를 숨기지 않는다
+      if((name==='molit'||name==='mois')&&[400,401,403].includes(res.status)){let b='';try{b=(await res.text()).slice(0,600)}catch{}
+        const m=b.match(/<returnAuthMsg>([^<]{1,80})<\/returnAuthMsg>|<resultMsg>([^<]{1,80})<\/resultMsg>|"(?:resultMsg|message)"\s*:\s*"([^"]{1,80})"/);
+        throw new Error('datagokr_error_http_'+res.status+(m?'_'+String(m[1]||m[2]||m[3]).replace(/[^0-9A-Za-z_]/g,'').slice(0,40):''))}
+      throw new Error('upstream_http_'+res.status)}
     const data=parse(text?await res.text():await res.json());
     st.failures=0;st.lastSuccessAt=new Date(t).toISOString();cachePut(key,data,ctx,ttl);cachePut(lgKey,data,ctx,SOURCE_POLICY.lastGoodTtlSec);
     return {data,cache:'miss',stale:false};

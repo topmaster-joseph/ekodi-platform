@@ -93,3 +93,17 @@ test('restricted links are re-checked from the visitor device; page CSP only add
   assert.doesNotMatch(csp, /connect-src[^;]*\*/);
   assert.match(csp, /script-src 'self';/);
 });
+
+test('gateway 401/403 bodies keep their reason and health shows per-source state', async () => {
+  const { statsHealth } = await import('../stats-route.js');
+  const env = { DATA_GO_KR_SERVICE_KEY: KEY };
+  const unauthorized = async () => new Response('<OpenAPI_ServiceResponse><cmmMsgHeader><returnAuthMsg>SERVICE_ACCESS_DENIED_ERROR</returnAuthMsg></cmmMsgHeader></OpenAPI_ServiceResponse>', { status: 401 });
+  const r = await routeStats(new Request('https://ekodi.kr/stats/api/mois/population'), env, undefined, { fetchImpl: unauthorized });
+  const j = await r.json();
+  assert.equal(j.ok, false);
+  assert.match(j.error, /datagokr_error_http_401_SERVICE_ACCESS_DENIED_ERROR/);
+  const h = statsHealth(Date.now(), env);
+  assert.ok(h.upstreams.mois, 'per-source state is visible');
+  assert.match(String(h.upstreams.mois.lastError), /http_401/);
+  assert.doesNotMatch(JSON.stringify(h), new RegExp(KEY));
+});
