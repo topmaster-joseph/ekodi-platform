@@ -62,9 +62,11 @@
     displayedAccount = '';
     displayedAccountEmail = '';
     for (const host of hosts) {
-      host.querySelector('[data-mall-login]').hidden = false;
-      host.querySelector('[data-mall-signed]').hidden = true;
-      host.querySelector('[data-mall-id]').textContent = '';
+      // 마이페이지에서는 공통 머리글이 계정 칸 일부를 정리할 수 있다. 없는 칸은 건너뛴다(없다고 멈추지 않는다).
+      const login = host.querySelector('[data-mall-login]'), signed = host.querySelector('[data-mall-signed]'), id = host.querySelector('[data-mall-id]');
+      if (login) login.hidden = false;
+      if (signed) signed.hidden = true;
+      if (id) id.textContent = '';
     }
   }
   function userLabel(user) {
@@ -111,11 +113,14 @@
     displayedAccount = id;
     displayedAccountEmail = String(user?.email || '').trim();
     for (const host of hosts) {
-      host.querySelector('[data-mall-id]').textContent = id;
-      host.querySelector('[data-mall-id]').title = id + ' · 마이페이지';
-      host.querySelector('[data-mall-id]').setAttribute?.('aria-label', id + ' · 마이페이지');
-      host.querySelector('[data-mall-login]').hidden = true;
-      host.querySelector('[data-mall-signed]').hidden = false;
+      const login = host.querySelector('[data-mall-login]'), signed = host.querySelector('[data-mall-signed]'), slot = host.querySelector('[data-mall-id]');
+      if (slot) {
+        slot.textContent = id;
+        slot.title = id + ' · 마이페이지';
+        slot.setAttribute?.('aria-label', id + ' · 마이페이지');
+      }
+      if (login) login.hidden = true;
+      if (signed) signed.hidden = false;
     }
     tidyCategoryAccount();
     const nav = document.querySelector?.('.mall-primary-nav');
