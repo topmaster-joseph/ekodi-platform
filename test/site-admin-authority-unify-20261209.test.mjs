@@ -88,3 +88,20 @@ test('the central read uses the allowlisted RPC with the publishable key only', 
   assert.match(src, /sb_publishable_/);
   assert.doesNotMatch(src, /service_role|SUPABASE_SERVICE/);
 });
+
+// COMMON-SITE-DOC-ACCESS-001 (owner approval 2026-12-31)
+test('동행·투자의 중앙 등록 관리자는 자기 사이트의 전자문서·문서함만 열 수 있다', async () => {
+  const run = (tenantSlug, accessItem, rows) => asUser('delegate@ekodi.test', () =>
+    resolveTenantAccessAuthority(req, { DB: db() }, { tenantSlug, accessItem, fetchCentral: central(rows) }));
+  const admin = t => [{ site: t, tenant: t, authorization_role: 'tenant_admin' }];
+  for (const site of ['singles', 'invest']) for (const item of ['edocs', 'documents']) {
+    const a = await run(site, item, admin(site));
+    assert.equal(a.ok, true, `${site}/${item}`);
+    assert.equal(a.scope, 'tenant'); assert.equal(a.tenantSlug, site); assert.equal(a.tenantId, null); assert.equal(a.canManageAllTenants, false);
+  }
+  assert.equal((await run('invest', 'documents', admin('singles'))).ok, false); // 다른 사이트 관리자
+  assert.equal((await run('singles', 'documents', [{ site: 'singles', tenant: 'singles', authorization_role: 'member' }])).ok, false);
+  assert.equal((await run('singles', 'documents', [])).ok, false);
+  for (const item of ['', 'members', 'finance']) assert.equal((await run('singles', item, admin('singles'))).ok, false, item); // 다른 기능
+  assert.equal((await run('learn', 'documents', admin('learn'))).ok, false); // 승인하지 않은 사이트
+});
