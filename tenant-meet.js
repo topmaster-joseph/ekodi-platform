@@ -202,7 +202,13 @@ async function startImageShare(files) {
 }
 async function startCameraShare() {
   closeShareSheet();
-  let stream; try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); } catch { toast('후면 카메라를 사용할 수 없습니다.'); return; }
+  const open = () => navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+  let stream; try { stream = await open(); } catch {
+    // 안드로이드는 카메라를 하나만 열 수 있다: 내 얼굴 카메라를 끈 뒤 후면 카메라를 다시 연다.
+    if (!state.camOn) { toast('후면 카메라를 사용할 수 없습니다.'); return; }
+    await setCam(false, { silent: true }); await new Promise(r => setTimeout(r, 350));
+    try { stream = await open(); toast('후면 카메라를 쓰는 동안 내 얼굴 카메라를 껐습니다.'); } catch { toast('후면 카메라를 사용할 수 없습니다.'); await setCam(true, { silent: true }); return; }
+  }
   await publishShare(stream, { kind: 'camera' });
 }
 function renderShareControls() {
