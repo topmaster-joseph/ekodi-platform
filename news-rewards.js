@@ -71,7 +71,7 @@ export async function rewardAction({ db, sql, all, one, check, word }, user, b, 
   if (b.action === 'news_program') {
     check(user.manager && b.verified === true, '상인회 담당자 확인이 필요합니다.', 403);
     const whole = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
-    check(typeof b.enabled === 'boolean' && whole(b.amount, 100, 10000) && whole(b.person, 1, 30) && whole(b.budget, b.amount, 1000000), '건당 금액, 1인 건수, 월 총액을 확인해 주세요.');
+    check(typeof b.enabled === 'boolean' && whole(b.amount, 100, 10000) && b.amount % 100 === 0 && whole(b.person, 1, 30) && whole(b.budget, b.amount, 1000000), '건당 금액(100원 단위), 1인 건수, 월 총액을 확인해 주세요.');
     await one(`INSERT INTO cp_news_program(id,enabled,amount,person,budget,actor,changed) VALUES(?,?,?,?,?,?,?)
       ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled,amount=excluded.amount,person=excluded.person,budget=excluded.budget,actor=excluded.actor,changed=excluded.changed`, PROGRAM, b.enabled ? 1 : 0, b.amount, b.person, b.budget, uid, now);
     return { ok: true };
