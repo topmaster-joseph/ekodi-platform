@@ -65,3 +65,8 @@ test('일정에서 지금 또는 다음 방송을 고르고, 다른 사이트 �
 test('한 줄을 비우면 다음 화면이 된다', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(program().toSlides('제목\n내용 1\n내용 2\n\n\n둘째\n'))), [{ title: '제목', lines: ['내용 1', '내용 2'] }, { title: '둘째', lines: [] }]);
 });
+test('일정이 늦게 와도 직접 고른 방송을 덮어쓰지 않고, 지난 일정을 먼저 보여 준다', () => {
+  assert.match(live, /touched=true;current=next/);
+  assert.match(live, /const next=locked\|\|touched\|\|title/);
+  assert.match(live, /localStorage\.getItem\(CACHE\)[\s\S]*shared-schedules/);
+});

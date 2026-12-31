@@ -1050,7 +1050,8 @@ document.getElementById('liveShareSend')?.addEventListener('click',()=>{const ti
     mission:'사역 안내\n\n현장 이야기\n\n함께 나눔\n\n기도와 협력\n\n마무리\n함께해 주셔서 감사합니다',
     live:'환영합니다\n잠시 후 방송을 시작합니다\n\n함께 나눔\n\n마무리\n함께해 주셔서 감사합니다'
   };
-  let options=[],saved={},current=null,ready=false,locked=false;
+  const CACHE='ekodi-live-schedule-v1';
+  let options=[],saved={},current=null,ready=false,locked=false,touched=false;
   const say=text=>{$('programStatus').textContent=text};
   const kst=at=>new Date(at).toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'});
   function whenText(date,time){
@@ -1104,15 +1105,20 @@ document.getElementById('liveShareSend')?.addEventListener('click',()=>{const ti
     if(ready)return;ready=true;links();options=manual();
     const asked=NAMES[params.get('activity')]?params.get('activity'):MAIN,title=String(params.get('title')||'').slice(0,80),fixed=Boolean(title||params.get('date')||params.get('studioTab')||asked!==MAIN);
     current=options.find(row=>row.activity===asked)||options.at(-1);if(title)current.title=title;paintOptions();apply();void loadSaved();
+    // 일정 응답은 몇 초 걸린다: 지난번 일정을 먼저 보여 주고 새 일정으로 바꾼다. 그 사이 직접 고른 방송은 덮어쓰지 않는다.
+    const use=items=>{
+      const rows=scheduled(items),free=options.filter(row=>!row.start);options=[...rows,...free];
+      const same=current?.start?rows.find(row=>row.key===current.key):null;if(same)current=same;else if(current?.start&&!locked)current=free.find(row=>row.activity===current.activity)||free[0];
+      const next=locked||touched||title||params.get('date')?null:fixed?pickDefault(rows.filter(row=>row.activity===asked)):pickDefault(rows);if(next)current=next;
+      paintOptions();if(!locked)apply();
+    };
+    try{const kept=JSON.parse(localStorage.getItem(CACHE)||'[]');if(Array.isArray(kept)&&kept.length)use(kept)}catch{}
     try{
       const res=await fetch('/ekodichurch/board/api/shared-schedules',{cache:'no-store',credentials:'omit'}),data=await res.json();if(!res.ok||!Array.isArray(data.items))throw new Error('schedule_unavailable');
-      const rows=scheduled(data.items);options=[...rows,...options];
-      // 링크가 방송 종류만 지정했다면 같은 종류의 일정에 맞추고, 지정이 없으면 지금·다음 방송을 고른다.
-      const next=locked||title||params.get('date')?null:fixed?pickDefault(rows.filter(row=>row.activity===asked)):pickDefault(rows);if(next)current=next;
+      use(data.items);$('programPicker').dataset.schedule='ready';try{localStorage.setItem(CACHE,JSON.stringify(data.items.slice(0,40)))}catch{}
     }catch{say('일정을 불러오지 못했습니다. 방송 종류를 직접 고르세요.')}
-    paintOptions();if(!locked)apply();
   }
-  picker.addEventListener('change',()=>{const next=options.find(row=>row.key===picker.value);if(!next||locked)return;current=next;say('');apply()});
+  picker.addEventListener('change',()=>{const next=options.find(row=>row.key===picker.value);if(!next||locked)return;touched=true;current=next;say('');apply()});
   $('programLayoutSelect').addEventListener('change',event=>{const layout=event.target.value;saved={...saved,[current.activity]:{...(saved[current.activity]||{}),layout}};apply();void save({layout},'화면 배치를 저장했습니다.')});
   $('programSave').addEventListener('click',()=>{const text=$('programText').value.trim();void save({text:text===DEFAULT_TEXT[current.activity]?'':text,...(current.start?{}:{title:$('programTitle').value.trim()})},'저장했습니다. 왼쪽 화면에 바로 반영됩니다.')});
   $('programReset').addEventListener('click',()=>{if(confirm(`${NAMES[current.activity]}의 왼쪽 화면을 기본 내용으로 되돌릴까요?`)){$('programText').blur();void save({text:'',title:''},'기본 내용으로 되돌렸습니다.')}});
