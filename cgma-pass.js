@@ -457,6 +457,7 @@ button,.go{background:#fffdf9;color:#143d2e;cursor:pointer;font-weight:700}butto
 .go{display:flex;align-items:center;justify-content:center;min-height:48px;text-decoration:none;border-radius:10px;padding:8px 18px}.wide{width:100%}main.wide{width:min(1120px,calc(100% - 32px))}
 #nav{display:flex;gap:4px;margin-top:22px;margin-bottom:22px;border-bottom:1px solid #ddd5c5}#nav button{flex:none;min-height:50px;padding:0 18px;border:0;border-radius:0;background:none;color:#3b5249;font-weight:650}#nav button[aria-pressed=true]{color:#0f3a2b;font-weight:850;box-shadow:inset 0 -3px #a8793b}
 .cg-head__auth{gap:14px}.cg-head__auth button{min-height:44px;padding:0;border:0;background:none;color:#3b5249;font-size:15px}.cg-head__auth a{min-height:44px;display:inline-flex;align-items:center}
+.subtabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px}.subtabs button{min-height:40px;padding:0 14px;border:1px solid #d8cfbd;border-radius:999px;background:#fffdf8;color:#3b4a40;font-weight:700;font-size:14px}.subtabs button.on{background:#173a2c;border-color:#173a2c;color:#fff}.subtabs .badge{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:10px;background:#c08a3e;color:#fff;font-size:12px;line-height:20px}
 main button:focus-visible,#nav button:focus-visible,.cg-head button:focus-visible,main a:focus-visible,summary:focus-visible{outline:3px solid #c08a3e;outline-offset:2px}
 .offers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.offers>article{margin:0}.offers>article:has(form){grid-column:1/-1}
 .empty{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:center;gap:26px;padding:0;overflow:hidden}.empty img{display:block;width:100%;height:100%;min-height:210px;max-height:260px;object-fit:cover}.empty>div{padding:22px 22px 22px 0}.empty .go{display:inline-flex}
@@ -732,16 +733,25 @@ const clientScript = String.raw`(function client(){
   function sponsorCard(x){
     return card('<span class="tag">'+applied[x.state]+'</span> <small>'+day(x.created)+'</small><h3>'+esc(x.org)+' <small>'+esc(x.kind)+'</small></h3><p>'+esc(x.area)+' · 희망 예산 <b>'+digits(x.budget)+'</b>'+(x.audience?'<br>대상 '+esc(x.audience):'')+(x.message?'<br>'+esc(x.message):'')+'</p><small>'+esc(x.person)+' · '+esc(x.email)+(x.phone?' · '+esc(x.phone):'')+'</small>'+(x.note?'<p>보낸 답변: '+esc(x.note)+'</p>':'')+(['new','talking'].includes(x.state)?'<p></p><div class="row">'+(x.area==='청계잇다 행사·프로그램'?'':button('지원사업으로 등록','sponsor_fund',x.id,'primary'))+button('답변 남기기','sponsor_talk',x.id)+button('진행 안 함','sponsor_decline',x.id)+'</div>':''));
   }
+  // 2026-12-31 회장 요청: 관리 탭의 세부 메뉴를 탭 버튼으로 나누고, 누른 메뉴의 내용만 보인다.
+  let msub='';
   function manageView(){
     const f=data.funds,ledger=data.ledger,todo=ledger.filter(t=>['open','confirmed','dispute'].includes(t.state)),past=ledger.filter(t=>!todo.includes(t));
-    let out='<p><small>청계패스는 돈을 맡지 않습니다. 부담 주체가 매장에 직접 지급하고, 여기에는 지급 사실만 기록합니다.</small></p>'+pointsManageCard()+newsManageCard();
-    out+='<h2>처리할 정산서 '+(todo.length?todo.length+'건':'')+'</h2>'+(todo.map(t=>bill(t,true)).join('')||card('처리할 정산서가 없습니다.'));
-    if(data.manager){const s=data.sponsors,todo=s.filter(x=>['new','talking'].includes(x.state)),rest=s.filter(x=>!todo.includes(x));out+='<h2>예산 참여 신청 '+(todo.length?todo.length+'건':'')+'</h2>'+(todo.map(sponsorCard).join('')||card('검토할 신청이 없습니다.<br><a href="https://ekodi.kr/cgpass/sponsor">공개 제안서 보기</a>'))+(rest.length?'<details><summary>지난 신청 '+rest.length+'건</summary>'+rest.map(sponsorCard).join('')+'</details>':'')}
-    out+='<h2>지원사업</h2>'+(f.map(fundCard).join('')||card('등록한 지원사업이 없습니다.'));
-    if(data.manager)out+='<details id="fundbox"'+(edit||!f.length?' open':'')+'><summary>'+(edit?.id?'지원사업 고치기':'지원사업 등록')+'</summary>'+fundForm(edit)+'</details>';
-    if(past.length)out+='<details><summary>지급한 정산서 '+past.length+'건</summary>'+past.map(t=>bill(t,true)).join('')+'</details>';
-    if(!data.manager)return out;
-    return out+'<details><summary>매장 확인 (대기 '+data.review.filter(s=>s.state==='pending').length+'건)</summary>'+'<p><small>정회원 명부와 계정, 사업장 소유를 대조한 뒤 승인하세요. 본인 매장은 다른 담당자가 승인해야 합니다.</small></p>'+data.review.map(s=>card('<b>'+esc(s.name)+'</b> · '+({pending:'확인 대기',active:'이용 중',paused:'중지됨'})[s.state]+(s.source==='new'?' <span class="tag">추가등록 신청</span>':s.source==='list'?' <span class="tag">상가목록</span>':'')+'<br><small>'+(s.address?esc(s.address)+'<br>':'')+esc(s.owner)+'</small>'+(s.source==='new'&&s.state==='pending'?'<br><small>상가목록 등록은 상인회 사이트관리의 회원 승인 목록 「신규 점포」에서 따로 승인합니다.</small>':'')+'<br>'+(s.state==='pending'?button('확인 후 승인','approve',s.id,'primary'):s.state==='active'?button('이용 중지','suspend',s.id):button('이용 재개','resume',s.id)))).join('')+'</details>';
+    const sp=data.manager?data.sponsors.filter(x=>['new','talking'].includes(x.state)).length:0,rv=data.manager?data.review.filter(s=>s.state==='pending').length:0;
+    const panels=[
+      ['정산서',todo.length,()=>'<h2>처리할 정산서 '+(todo.length?todo.length+'건':'')+'</h2>'+(todo.map(t=>bill(t,true)).join('')||card('처리할 정산서가 없습니다.'))+(past.length?'<details><summary>지급한 정산서 '+past.length+'건</summary>'+past.map(t=>bill(t,true)).join('')+'</details>':'')],
+      ['지원사업',0,()=>'<h2>지원사업</h2>'+(f.map(fundCard).join('')||card('등록한 지원사업이 없습니다.'))+(data.manager?'<details id="fundbox"'+(edit||!f.length?' open':'')+'><summary>'+(edit?.id?'지원사업 고치기':'지원사업 등록')+'</summary>'+fundForm(edit)+'</details>':'')],
+      data.manager&&['예산 참여 신청',sp,()=>{const s=data.sponsors,todo=s.filter(x=>['new','talking'].includes(x.state)),rest=s.filter(x=>!todo.includes(x));return '<h2>예산 참여 신청 '+(todo.length?todo.length+'건':'')+'</h2>'+(todo.map(sponsorCard).join('')||card('검토할 신청이 없습니다.<br><a href="https://ekodi.kr/cgpass/sponsor">공개 제안서 보기</a>'))+(rest.length?'<details><summary>지난 신청 '+rest.length+'건</summary>'+rest.map(sponsorCard).join('')+'</details>':'')}],
+      data.manager&&['청계 적립금',0,()=>pointsManageCard()],
+      ['소식 보상',0,()=>newsManageCard()],
+      data.manager&&['매장 확인',rv,()=>'<h2>매장 확인</h2><p><small>정회원 명부와 계정, 사업장 소유를 대조한 뒤 승인하세요. 본인 매장은 다른 담당자가 승인해야 합니다.</small></p>'+'<p><small>정회원 명부와 계정, 사업장 소유를 대조한 뒤 승인하세요. 본인 매장은 다른 담당자가 승인해야 합니다.</small></p>'+data.review.map(s=>card('<b>'+esc(s.name)+'</b> · '+({pending:'확인 대기',active:'이용 중',paused:'중지됨'})[s.state]+(s.source==='new'?' <span class="tag">추가등록 신청</span>':s.source==='list'?' <span class="tag">상가목록</span>':'')+'<br><small>'+(s.address?esc(s.address)+'<br>':'')+esc(s.owner)+'</small>'+(s.source==='new'&&s.state==='pending'?'<br><small>상가목록 등록은 상인회 사이트관리의 회원 승인 목록 「신규 점포」에서 따로 승인합니다.</small>':'')+'<br>'+(s.state==='pending'?button('확인 후 승인','approve',s.id,'primary'):s.state==='active'?button('이용 중지','suspend',s.id):button('이용 재개','resume',s.id)))).join('')],
+    ].filter(Boolean).filter(x=>x[0]!=='소식 보상'||newsManageCard());
+    if(edit)msub='지원사업';
+    if(!panels.some(x=>x[0]===msub))msub=(panels.find(x=>x[1])||panels[0])[0];
+    const cur=panels.find(x=>x[0]===msub);
+    return '<p><small>청계패스는 돈을 맡지 않습니다. 부담 주체가 매장에 직접 지급하고, 여기에는 지급 사실만 기록합니다.</small></p>'+
+      '<div class="subtabs" role="tablist">'+panels.map(([n,c])=>'<button type="button" role="tab" data-act="msub" data-id="'+esc(n)+'" aria-selected="'+(n===msub)+'" class="'+(n===msub?'on':'')+'">'+esc(n)+(c?' <span class="badge">'+c+'</span>':'')+'</button>').join('')+'</div>'+
+      '<section role="tabpanel">'+cur[2]()+'</section>';
   }
   function sheetView(){
     const rows=sheet.rows,sum=rows.reduce((a,o)=>a+o.support,0),names=[...new Set(rows.map(o=>o.name))];
@@ -883,6 +893,7 @@ const clientScript = String.raw`(function client(){
     if(act==='bill'){showSheet({id});return}
     if(act==='report'&&data.funds.some(x=>x.id===id)){showSheet({fund:id});return}
     if(act==='tab'){sheet=null;paper=null;edit=null;tab=id;selected='';msg.textContent='';render();return}
+    if(act==='msub'){msub=id;edit=null;msg.textContent='';render();scrollTo({top:Math.min(scrollY,($('nav')?.offsetTop||0)),behavior:'smooth'});return}
     if(act==='unlock'){selected=id;render();document.querySelector('#redeem [name=code]').focus();return}
     if(act==='choose'){selected=id;render();$('gross').focus();return}
     if(act==='maxpoints'){const o=data.offers.find(x=>x.id===selected);$('points').value=String(pmax(o,Number($('gross').value)));net();return}
