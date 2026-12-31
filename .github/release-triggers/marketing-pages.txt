@@ -6,3 +6,4 @@
 2026-12-29 jadam-maru#55 marketing-ai photo header, tab menu, free limits 5/3/1
 2026-12-29 jadam-maru#56 marketing-ai first paint without layout shift
 2026-12-29 jadam-maru#57 marketing-ai draft tone/topic choices, tab handoff from my-store
+2026-12-31 jadam-maru#58 shell served from canonical /shell/ path
