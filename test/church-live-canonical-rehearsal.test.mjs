@@ -20,9 +20,9 @@ test('only actual canonical /live/church/ studio gets private rehearsal controls
   assert.doesNotMatch(await other.text(),/id="localRehearsalStart"/);
 });
 
-test('half-size monitor is scoped to church, has responsive fallback and preserves production capture',()=>{
+test('monitor uses the same 1120px width as the header and footer, has responsive fallback and preserves production capture',()=>{
   assert.match(css,/body\[data-tenant="ekodichurch"\] #studioView\.studio/);
-  assert.match(css,/grid-template-columns:minmax\(0,460px\) minmax\(0,390px\)/);
+  assert.match(css,/max-width:1120px;padding-inline:0;\s*grid-template-columns:minmax\(0,1fr\) minmax\(0,390px\)/);
   assert.match(css,/@media\(max-width:900px\)/);
   assert.match(css,/#programStage\.stage\.portrait\{aspect-ratio:9\/16\}/);
   assert.match(script,/LANDSCAPE=\{width:1280,height:720\}/);

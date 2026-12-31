@@ -495,6 +495,7 @@ button,.go{background:#fffdf9;color:#143d2e;cursor:pointer;font-weight:700}butto
 .go{display:flex;align-items:center;justify-content:center;min-height:48px;text-decoration:none;border-radius:10px;padding:8px 18px}.wide{width:100%}main.wide{width:min(1120px,calc(100% - 32px))}
 #nav{display:flex;gap:4px;margin-top:22px;margin-bottom:22px;border-bottom:1px solid #ddd5c5}#nav button{flex:none;min-height:50px;padding:0 18px;border:0;border-radius:0;background:none;color:#3b5249;font-weight:650}#nav button[aria-pressed=true]{color:#0f3a2b;font-weight:850;box-shadow:inset 0 -3px #a8793b}
 .cg-head__auth{gap:14px}.cg-head__auth button{min-height:44px;padding:0;border:0;background:none;color:#3b5249;font-size:15px}.cg-head__auth a{min-height:44px;display:inline-flex;align-items:center}
+.lines{display:grid;gap:4px;margin:6px 0}.lines>details.line{margin:0;padding:0;border:1px solid #e4dccb;border-radius:10px;background:#fffdf8;box-shadow:none}.lines>details.line>summary{display:flex;align-items:center;gap:10px;margin:0;padding:8px 12px;min-height:0;cursor:pointer;list-style:none;font-size:14px;white-space:nowrap;overflow:hidden}.lines>details.line>summary::-webkit-details-marker{display:none}.lines>details.line>summary::before{content:none}.line>summary .w,.line>summary .m{color:#5d6b62;font-size:12px}.line>summary .c{font-weight:700;letter-spacing:.04em}.line>summary b{margin-left:auto}.line>summary .tag{font-size:11px;padding:1px 6px;margin:0}.line[open]>summary{border-bottom:1px solid #e4dccb}.line>article{margin:8px;border:0;box-shadow:none}@media(max-width:420px){.lines>details.line>summary{gap:7px;padding:8px 10px;font-size:13px}}
 .subtabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px}.subtabs button{min-height:40px;padding:0 14px;border:1px solid #d8cfbd;border-radius:999px;background:#fffdf8;color:#3b4a40;font-weight:700;font-size:14px}.subtabs button.on{background:#173a2c;border-color:#173a2c;color:#fff}.subtabs .badge{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:10px;background:#c08a3e;color:#fff;font-size:12px;line-height:20px}
 main button:focus-visible,#nav button:focus-visible,.cg-head button:focus-visible,main a:focus-visible,summary:focus-visible{outline:3px solid #c08a3e;outline-offset:2px}
 .offers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.offers>article{margin:0}.offers>article:has(form){grid-column:1/-1}
@@ -609,6 +610,14 @@ const clientScript = String.raw`(function client(){
     return b+'<details><summary>'+(proven(o)?'증빙 고치기':'증빙 남기기')+'</summary><p></p>'+form+(o.photos<3?'<label class="pick">'+(form?'사진도 올리기 (선택)':'영수증 사진 찍기·올리기')+'<input type="file" accept="image/*" data-proof="'+esc(o.id)+'"></label><p><small>카드번호나 손님 이름이 보이면 가리고 찍어 주세요. 우리 매장'+(o.payer?'과 지원금 담당자':'')+'만 볼 수 있습니다.</small></p>':'')+(o.proof_kind?button('입금 기록 지우기','proof_unnote',o.id):'')+
       '<form class="methodfix" data-id="'+esc(o.id)+'"><label>결제수단이 다르면 바로잡기<select name="method">'+methods.map(m=>'<option '+(m===o.method?'selected':'')+'>'+m+'</option>').join('')+'</select></label><button class="wide">결제수단 바꾸기</button></form></details>';
   }
+  // 이용내역 한 줄: 누르면 그 거래 카드(증빙·환불)가 펼쳐진다(2026-12-31). 자동 갱신돼도 펼친 줄은 그대로 둔다.
+  const openLines=new Set();
+  document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.dataset.line){if(d.open)openLines.add(d.dataset.line);else openLines.delete(d.dataset.line)}},true);
+  function saleLine(o){
+    const t=new Date(o.updated),when=(t.getMonth()+1)+'.'+t.getDate()+' '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0');
+    const st=o.state==='cancelled'?'<span class="tag no">환불</span>':proven(o)?'<span class="tag">증빙</span>':'<span class="tag no">미증빙</span>';
+    return '<details class="line" data-line="'+esc(o.id)+'"'+(openLines.has(o.id)?' open':'')+'><summary><span class="w">'+when+'</span><span class="m">'+esc(o.method)+'</span><span class="c">'+esc(code(o))+'</span><b>'+digits(paid(o))+'</b>'+st+'</summary>'+sale(o)+'</details>';
+  }
   function pastView(past){
     if(!past.length)return '';
     const done=past.filter(o=>o.state==='done'),miss=done.filter(o=>!proven(o)),cash=miss.filter(o=>o.method==='현금'&&!o.proof_locked).slice(0,50);
@@ -616,7 +625,7 @@ const clientScript = String.raw`(function client(){
     const list=hist==='전체'?past:hist==='증빙 없음'?miss:past.filter(o=>o.method===hist);
     return '<h2>이용내역</h2>'+card('<b>이번 달 결제수단별</b><table><tr><th>구분</th><th>건수</th><th>받은 금액</th><th>증빙</th></tr>'+methods.filter(m=>now.some(o=>o.method===m)).map(m=>{const x=now.filter(o=>o.method===m);return '<tr><td>'+m+'</td><td>'+x.length+'</td><td>'+digits(x.reduce((a,o)=>a+paid(o),0))+'</td><td>'+x.filter(proven).length+'/'+x.length+'</td></tr>'}).join('')+'</table><p><small>최근 200건 안에서 셉니다.</small></p>')+
       (cash.length>1?'<details class="batch"><summary>현금 '+cash.length+'건 한 번에 입금 기록</summary><p><small>하루 현금을 모아 통장에 넣었다면 해당 거래를 고르고 입금 내용을 한 번만 적습니다.</small></p><form class="cashbatch"><div class="checks">'+cash.map(o=>'<label><input type="checkbox" name="ids" value="'+esc(o.id)+'" data-amount="'+paid(o)+'" checked>'+day(o.updated)+' · '+code(o)+' · '+digits(paid(o))+'</label>').join('')+'</div><p class="sum">'+cashSum(cash.reduce((a,o)=>a+paid(o),0),cash.reduce((a,o)=>a+paid(o),0))+'</p><label>입금한 날짜<input name="paid_on" type="date" max="'+today()+'" value="'+today()+'" required></label><label>통장에 넣은 금액 (원)<input name="amount" type="number" inputmode="numeric" min="1" value="'+cash.reduce((a,o)=>a+paid(o),0)+'" required></label><label>메모 (선택, 계좌번호는 적지 마세요)<input name="memo" maxlength="60" placeholder="예: 신협 통장"></label><button class="primary wide">고른 거래에 입금 기록</button></form></details><p></p>':'')+
-      '<div class="filters">'+['전체',...methods.filter(m=>past.some(o=>o.method===m)),'증빙 없음'].map(t=>button(t+' '+(t==='전체'?past:t==='증빙 없음'?miss:past.filter(o=>o.method===t)).length,'hist',t).replace('<button','<button aria-pressed="'+(t===hist)+'"')).join('')+'</div>'+(list.slice(0,more).map(sale).join('')||card(hist==='증빙 없음'?'증빙이 빠진 거래가 없습니다.':'해당하는 거래가 없습니다.'))+(list.length>more?button('더 보기','more','','wide'):'');
+      '<div class="filters">'+['전체',...methods.filter(m=>past.some(o=>o.method===m)),'증빙 없음'].map(t=>button(t+' '+(t==='전체'?past:t==='증빙 없음'?miss:past.filter(o=>o.method===t)).length,'hist',t).replace('<button','<button aria-pressed="'+(t===hist)+'"')).join('')+'</div>'+((list.length?'<div class="lines">'+list.slice(0,more).map(saleLine).join('')+'</div>':'')||card(hist==='증빙 없음'?'증빙이 빠진 거래가 없습니다.':'해당하는 거래가 없습니다.'))+(list.length>more?button('더 보기','more','','wide'):'');
   }
   function practiceCard(has){
     return card('<h2>연습하기 <span class="tag">담당자 전용</span></h2><p>매장 승인이나 기능을 켜기 전에 혼자 시험합니다. 30,000원 주문에 3,000원을 할인받은 가상 거래가 생기고, 켜 둔 휴대폰으로 알림이 갑니다.</p><div class="row">'+['카드','현금','이체'].map(m=>button(m+' 결제 연습','practice',m,m==='카드'?'primary':'')).join('')+'</div>'+(has?'<ol class="steps"><li>아래 「수납 확인」에서 확인을 누릅니다. 카드 승인번호는 아무 숫자 4자리나 적습니다.</li><li>「이용내역」에서 증빙을 남깁니다.</li><li><a href="/cgma/my/pass/my">「내역」</a>에서 손님이 되어 취소·환불을 요청해 봅니다.</li></ol>'+button('연습 기록 모두 지우기','practice_clear'):'')+'<p><small>손님에게 보이지 않으며 적립금·지원금·정산과 관계없습니다. 실제 돈은 오가지 않습니다.</small></p>');
@@ -782,12 +791,13 @@ const clientScript = String.raw`(function client(){
       consent+'<label class="agree"><input type="checkbox" required> 등록 확인을 위한 개인정보(사업자번호·이름·연락처) 수집·이용에 동의합니다.</label><button class="primary wide">추가등록하고 연결 신청</button></form>';
   }
   function findShop(q){let n=0;q=q.replace(/\s+/g,'').toLowerCase();for(const l of document.querySelectorAll('.shops label')){const on=l.dataset.find.includes(q);l.hidden=!on;if(on)n++;else l.querySelector('input').checked=false}$('shopNone').hidden=n>0}
+  let ssub='';
   function storeView(){
     const {stores,sales,coupons}=data,usable=stores.filter(s=>s.state!=='pending');
     if(!usable.some(s=>s.id===own))own=(usable.find(s=>s.state==='active')||usable[0])?.id||'';
     const me=stores.find(s=>s.id===own),live=me?.state==='active',mine=sales.filter(o=>o.store===own),wait=mine.filter(o=>waiting.includes(o.state)&&o.ask!=='open'),cp=coupons.filter(o=>o.store===own),now=Date.now();
     const running=cp.filter(o=>o.active&&o.expires>now),ended=cp.filter(o=>!(o.active&&o.expires>now));
-    let out='';
+    let out='',recv='',setup='',hist='',conn='';
     if(!data.member)return out+card('<p>상인회 회원 매장이 쿠폰을 낼 수 있습니다.</p><a class="go" href="/cgma/my/join">정회원 가입 신청</a>');
     if(!['paused','practice'].includes(me?.state)&&!running.length)out+=card('<h2>시작하기</h2><ol class="steps"><li class="'+(stores.length?'done':'')+'">내 매장 연결'+(stores.length?' ✓':'')+'</li><li class="'+(usable.length?'done':'')+'">상인회 확인'+(usable.length?' ✓':stores.length?' · 기다리는 중':'')+'</li><li>쿠폰 고르기</li><li>QR을 계산대에 두기</li></ol>');
     out+=pushCard();
@@ -800,26 +810,31 @@ const clientScript = String.raw`(function client(){
       else if(!live)out+=card('이용이 중지된 매장입니다. 남은 거래는 처리할 수 있고, 다시 시작하려면 상인회에 문의해 주세요.');
       const start=new Date();start.setHours(0,0,0,0);const doneToday=mine.filter(o=>o.state==='done'&&o.updated>=start.getTime());
       const asks=mine.filter(o=>o.ask==='open');
-      if(asks.length)out+='<h2>취소·환불 확인 '+asks.length+'건</h2>'+asks.map(sale).join('');
-      out+='<h2>수납 확인 '+(wait.length?wait.length+'건':'')+'</h2>'+(wait.map(sale).join('')||card('기다리는 손님이 없습니다. 이 화면을 열어 두면 자동으로 갱신됩니다.'))+
-        card('<small>오늘 완료 '+doneToday.length+'건</small><strong>'+digits(doneToday.reduce((a,o)=>a+paid(o)+(o.points||0),0))+'</strong><small>할인해 드린 금액 '+digits(doneToday.reduce((a,o)=>a+(o.withdrawn?0:o.discount),0))+'</small>')+pointsStoreCard()+(live?numberStoreCard():'');
+      if(asks.length)recv+='<h2>취소·환불 확인 '+asks.length+'건</h2>'+asks.map(sale).join('');
+      recv+='<h2>수납 확인 '+(wait.length?wait.length+'건':'')+'</h2>'+(wait.map(sale).join('')||card('기다리는 손님이 없습니다. 이 화면을 열어 두면 자동으로 갱신됩니다.'))+
+        card('<small>오늘 완료 '+doneToday.length+'건</small><strong>'+digits(doneToday.reduce((a,o)=>a+paid(o)+(o.points||0),0))+'</strong><small>할인해 드린 금액 '+digits(doneToday.reduce((a,o)=>a+(o.withdrawn?0:o.discount),0))+'</small>');
+      setup+=pointsStoreCard()+(live?numberStoreCard():'');
       {
       const open=live?data.programs.filter(f=>!cp.some(o=>o.fund===f.id&&o.active)):[];
-      if(open.length)out+='<h2>참여할 수 있는 지원 쿠폰</h2>'+open.map(f=>card('<span class="tag">'+who[f.kind]+' · '+esc(f.payer)+'</span><h3>'+esc(f.title)+'</h3><p>'+digits(f.minimum)+' 이상 <b>'+digits(f.discount)+' 할인</b><br>지원금 '+digits(f.support)+(f.discount>f.support?' · 매장 부담 '+digits(f.discount-f.support):' · 매장 부담 없음')+'<br><small>매장당 '+f.stock+'매 · 1인 '+f.per_person+'회 · '+day(f.ends)+'까지</small></p>'+button('참여하기','join',f.id,'primary wide'))).join('');
+      if(open.length)setup+='<h2>참여할 수 있는 지원 쿠폰</h2>'+open.map(f=>card('<span class="tag">'+who[f.kind]+' · '+esc(f.payer)+'</span><h3>'+esc(f.title)+'</h3><p>'+digits(f.minimum)+' 이상 <b>'+digits(f.discount)+' 할인</b><br>지원금 '+digits(f.support)+(f.discount>f.support?' · 매장 부담 '+digits(f.discount-f.support):' · 매장 부담 없음')+'<br><small>매장당 '+f.stock+'매 · 1인 '+f.per_person+'회 · '+day(f.ends)+'까지</small></p>'+button('참여하기','join',f.id,'primary wide'))).join('');
       const due=data.owed.filter(o=>o.store===own),bills=data.settlements.filter(t=>t.store===own);
-      if(due.length||bills.length)out+='<h2>받을 지원금</h2>'+(due.length?card(due.map(o=>'<div class="offer"><div>'+esc(o.payer)+'<br><small>'+esc(o.title)+' · '+o.count+'건 · 정산서 만들기 전'+(o.unproven?' · <b>증빙 없는 '+o.unproven+'건은 정산되지 않습니다</b>':'')+'</small></div><b>'+digits(o.amount)+'</b></div>').join('')):'')+bills.map(t=>bill(t,false)).join('');
+      if(due.length||bills.length)setup+='<h2>받을 지원금</h2>'+(due.length?card(due.map(o=>'<div class="offer"><div>'+esc(o.payer)+'<br><small>'+esc(o.title)+' · '+o.count+'건 · 정산서 만들기 전'+(o.unproven?' · <b>증빙 없는 '+o.unproven+'건은 정산되지 않습니다</b>':'')+'</small></div><b>'+digits(o.amount)+'</b></div>').join('')):'')+bills.map(t=>bill(t,false)).join('');
     }
       if(live){
-        out+=counterSheet(me);
-        out+='<details'+(running.length?'':' open')+'><summary>쿠폰 발행</summary>'+publishForm()+'</details>';
+        setup+=counterSheet(me);
+        setup+='<details'+(running.length?'':' open')+'><summary>쿠폰 발행</summary>'+publishForm()+'</details>';
       }
-      if(cp.length)out+='<details><summary>내 쿠폰 '+running.length+'개 진행 중</summary>'+running.map(o=>'<div class="offer"><div>'+esc(o.title)+'<br><small>'+digits(o.minimum)+' 이상 '+digits(o.discount)+' · '+o.taken+'/'+o.stock+'매 · '+day(o.expires)+'까지</small></div>'+button('그만하기','stop',o.id)+'</div><p></p>').join('')+
+      if(cp.length)setup+='<details><summary>내 쿠폰 '+running.length+'개 진행 중</summary>'+running.map(o=>'<div class="offer"><div>'+esc(o.title)+'<br><small>'+digits(o.minimum)+' 이상 '+digits(o.discount)+' · '+o.taken+'/'+o.stock+'매 · '+day(o.expires)+'까지</small></div>'+button('그만하기','stop',o.id)+'</div><p></p>').join('')+
         (live?ended.filter(o=>!o.fund).map(o=>'<div class="offer"><div>'+esc(o.title)+'<br><small>종료 · '+digits(o.minimum)+' 이상 '+digits(o.discount)+'</small></div>'+button('다시 발행','again',o.id)+'</div><p></p>').join(''):'')+'</details>';
       const past=mine.filter(o=>['done','cancelled'].includes(o.state)&&o.ask!=='open');
-      out+=pastView(past);
+      hist=pastView(past);
     }
-    out+='<details'+(stores.length?'':' open')+'><summary>매장 연결</summary>'+stores.map(s=>'<p>'+esc(s.name)+' · '+({pending:'상인회 확인 중',active:'이용 중',paused:'중지됨',practice:'연습용'})[s.state]+'</p>').join('')+connectForm()+'</details>';
-    return out;
+    conn='<h2>매장 연결</h2>'+card(stores.map(s=>'<p>'+esc(s.name)+' · '+({pending:'상인회 확인 중',active:'이용 중',paused:'중지됨',practice:'연습용'})[s.state]+'</p>').join('')+connectForm());
+    // 2026-12-31 회장 요청: 수납 확인 · 이용내역 · 매장 연결을 탭으로, 누른 탭만 보인다(쿠폰·적립 설정은 따로 한 탭).
+    const tabs=[own&&['수납 확인',recv,(mine.filter(o=>o.ask==='open').length+wait.length)],own&&hist&&['이용내역',hist,0],own&&setup&&['쿠폰·적립',setup,0],['매장 연결',conn,0]].filter(Boolean);
+    if(!tabs.some(t=>t[0]===ssub))ssub=tabs[0][0];
+    const cur=tabs.find(t=>t[0]===ssub);
+    return out+'<div class="subtabs" role="tablist">'+tabs.map(([n,,c])=>'<button type="button" role="tab" data-act="ssub" data-id="'+esc(n)+'" aria-selected="'+(n===ssub)+'" class="'+(n===ssub?'on':'')+'">'+esc(n)+(c?' <span class="badge">'+c+'</span>':'')+'</button>').join('')+'</div><section role="tabpanel">'+cur[1]+'</section>';
   }
   // 정산서 한 장. 금액이 0보다 작으면 이미 지급한 뒤 환불된 거래를 돌려받는 정산이다.
   function bill(t,manage){
@@ -1099,6 +1114,7 @@ const clientScript = String.raw`(function client(){
     if(act==='bill'){showSheet({id});return}
     if(act==='report'&&data.funds.some(x=>x.id===id)){showSheet({fund:id});return}
     if(act==='tab'){sheet=null;paper=null;edit=null;tab=id;selected='';msg.textContent='';render();return}
+    if(act==='ssub'){ssub=id;msg.textContent='';render();return}
     if(act==='msub'){msub=id;edit=null;msg.textContent='';render();scrollTo({top:Math.min(scrollY,($('nav')?.offsetTop||0)),behavior:'smooth'});return}
     if(act==='unlock'){selected=id;render();document.querySelector('#redeem [name=code]').focus();return}
     if(act==='choose'){selected=id;render();$('gross').focus();return}
