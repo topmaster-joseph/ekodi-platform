@@ -626,7 +626,7 @@ async function routePlatform(request,env,ctx){
     if(host===PUBLIC_HOST&&isCgmaMotorFestivalPath(url.pathname))return routeCgmaMotorFestival(request,env);
     if(host===PUBLIC_HOST&&isCgmaEdocSignPath(url.pathname))return routeCgmaEdocSign(request,env);
     if(host===PUBLIC_HOST&&isCgmaCheckinPath(url.pathname))return routeCgmaCheckin(request,env);
-    if(host===PUBLIC_HOST&&isCgmaMyPath(url.pathname))return routeCgmaMy(request,env);
+    if(host===PUBLIC_HOST&&isCgmaMyPath(url.pathname))return routeCgmaMy(request,env,ctx);
     // 국무회의 이력·실시간(공개): 페이지는 공통 헤더·푸터(방문통계 포함)를 입히고, API·자산은 그대로 돌려준다.
     if(host===PUBLIC_HOST&&isCabinetCouncilPath(url.pathname)){const cabinet=await routeCabinetCouncil(request,env,ctx);return injectEkodiShell(cabinet,'ekodi','public');}
     // 에코디정책(#12258, 공개·읽기 전용): 정책 화면에는 공통 헤더·푸터(방문통계 포함)를 입히고 API·자산은 그대로 돌려준다.
@@ -1050,7 +1050,7 @@ const ekodiSharedSiteEntry=withChapelLive({
     // The CGMA My page (상인회 마이페이지, 업무 메뉴 탭) follows the same rule.
     if(resolvedHost(request,env)===PUBLIC_HOST&&isCgmaMyPath(incomingUrl.pathname)){
       let myPage;
-      try{myPage=await routeCgmaMy(request,env)}catch(error){record(500);throw error}
+      try{myPage=await routeCgmaMy(request,env,ctx)}catch(error){record(500);throw error}
       return finalize(myPage);
     }
     // /cgma/marketing follows the same rule: the CGMA gateway accepts only the marketing projection, so the

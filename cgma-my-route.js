@@ -21,9 +21,9 @@ export const CGMA_DEDICATED_ADMIN_KEYS=Object.freeze([...new Set([...siteDedicat
 export const CGMA_EMBED_COMMON_KEYS=Object.freeze([...new Set(WORKSPACE_ADMIN_MY_GROUPS.flatMap(g=>g.items.map(i=>i.key)))].filter(k=>k!=='overview'&&!siteDedicatedKeys('cgma').includes(k)));
 export function isCgmaMyPath(pathname){return isPass(pathname)||pathname===PREFIX||String(pathname||'').startsWith(PREFIX+'/')}
 function headers(extra={}){return {'cache-control':'no-store','x-content-type-options':'nosniff','x-ekodi-route':ROUTE,'x-robots-tag':'noindex, nofollow',...extra}}
-export async function routeCgmaMy(request,env){
+export async function routeCgmaMy(request,env,ctx){
   const url=new URL(request.url);
-  if(isPass(url.pathname))return routePass(request,env);
+  if(isPass(url.pathname))return routePass(request,env,ctx);
   if(!isCgmaMyPath(url.pathname))return null;
   if(!['GET','HEAD'].includes(request.method))return new Response('Method Not Allowed',{status:405,headers:headers({allow:'GET, HEAD'})});
   if(url.pathname===PREFIX||url.pathname===PREFIX+'/index.html'){const t=new URL(request.url);t.pathname=PREFIX+'/';return new Response(null,{status:308,headers:headers({location:t.toString()})})}
