@@ -1,4 +1,4 @@
-# EKODI Platform Constitution v1.27.14
+# EKODI Platform Constitution v1.27.15
 
 Effective: 2026-12-31
 
@@ -110,15 +110,6 @@ This constitution is the highest architecture and operations rule for EKODI Plat
 - Webmail browser entry is `/mail`. Email domains with MX/SPF/DKIM/DMARC and ownership verification DNS are not browser hostnames, and must not be destroyed by this migration.
 - Changes are C3 and require owner approval, amendment, staged tests, rollback proof and operational verification. See `docs/DOMAIN-NAMING.md`.
 
-## 2B. Canonical Authentication Entry — Mandatory, Inherited (v1.27.6, 2026-10-28)
-- **All first-party EKODI login entrypoints use `https://ekodi.kr/auth/`; platform administration uses `https://ekodi.kr/admin/`; workspace/service administration uses its registered `/{site}/admin` or `/{site}/{service}/admin` path.** Legacy EKODI authentication/administration subdomain hosts and every other first-party subdomain browser login/admin entrypoint are forbidden, including links, JavaScript navigations, configuration defaults, generated URLs, notices and future sites.
-- This rule is **constitutionally inherited by every current and future EKODI site, Workspace, service, module and AI execution actor**. No operator, local policy, agent or provider may override it. The EKODI Orchestrator owns change coordination; the EKODI Platform Super Administrator retains final C2/C3 authority.
-- Authentication must reuse an existing valid central session, show the verified account, and return to the **exact trusted initiating URL** (path and functional query) via a validated `return_to`. Administrator subpaths are preserved. A generic `/my` landing, cross-site fallback or automatic Google relogin is prohibited.
-- One apex browser origin never grants another Workspace's access. Server-side identity, tenant, Role/Capability, anti-CSRF, strict site-scoped `return_to` allowlists and one-time handoff token hygiene remain compulsory. A broad `ekodi.kr` origin allowlist is **not** a substitute for path-scoped authorization.
-- **Migration exception is not a public URL exception:** verified old OAuth/provider callback registrations or private execution bindings may exist *temporarily* during controlled C3 cutover. They cannot appear in public login buttons or user-facing navigation. Each has a documented per-host inventory, deadline/owner, provider callback evidence, rollback plan and protected release. Removing DNS or replacing callback URLs without that evidence is forbidden; retain customer-owned domains and email MX/SPF/DKIM/DMARC.
-- **Forced execution:** `scripts/zero-subdomain-guard.mjs` blocks newly introduced legacy EKODI hosts; `scripts/validate-constitution.mjs` enforces this constitutional policy's exact route, inheritance, return and security flags against the domain/workspace policy registries. EKODI Orchestrator must route all source changes through required CI, protected PR review/approval, guarded deployment, PC/mobile production canaries and evidence-based completion; an unmerged PR, green unit test or legacy redirect is never a completed migration.
-- Authority: `governance/constitution/constitution.json` → `canonicalAuthenticationEntryPolicy`; binding: `config/domain-canonical-policy.json` → `canonicalAuthEntry`, `config/service-workspace-policy.json` → `canonicalAuthenticationEntryPolicy`. Migration work remains tracked in issue #5798.
-
 ## 2A. Public User Surface Constitution
 - Every canonical public user page is **guest-open by default**. A person must be able to reach and read the safe public projection without signing in.
 - Authentication **enhances rather than replaces** the public experience. After sign-in, membership tier, workspace relationship, role and capability may add, personalize, enable or reorder content and actions, but they must not turn the canonical public page into a login wall.
@@ -138,6 +129,15 @@ This constitution is the highest architecture and operations rule for EKODI Plat
 - The shared Shell owns the provider-independent document-load seed, common ambient tokens and visual-ready signal. Services and subordinate user pages inherit the same contract rather than implementing independent randomizers. Reduced-motion/accessibility preferences and a safe fixed fallback remain mandatory.
 - Machine-readable authority: `governance/constitution/constitution.json` -> `publicUserSurfacePolicy` / `publicInteractionPolicy`, `config/service-workspace-policy.json` -> `publicUserSurfaceDefault` / `publicInteractionDefault`, and runtime contract `workspace-route-policy.js` -> `PUBLIC_USER_ACCESS_CONTRACT`.
 
+## 2B. Canonical Authentication Entry — Mandatory, Inherited (v1.27.6, 2026-10-28)
+- **All first-party EKODI login entrypoints use `https://ekodi.kr/auth/`; platform administration uses `https://ekodi.kr/admin/`; workspace/service administration uses its registered `/{site}/admin` or `/{site}/{service}/admin` path.** Legacy EKODI authentication/administration subdomain hosts and every other first-party subdomain browser login/admin entrypoint are forbidden, including links, JavaScript navigations, configuration defaults, generated URLs, notices and future sites.
+- This rule is **constitutionally inherited by every current and future EKODI site, Workspace, service, module and AI execution actor**. No operator, local policy, agent or provider may override it. The EKODI Orchestrator owns change coordination; the EKODI Platform Super Administrator retains final C2/C3 authority.
+- Authentication must reuse an existing valid central session, show the verified account, and return to the **exact trusted initiating URL** (path and functional query) via a validated `return_to`. Administrator subpaths are preserved. A generic `/my` landing, cross-site fallback or automatic Google relogin is prohibited.
+- One apex browser origin never grants another Workspace's access. Server-side identity, tenant, Role/Capability, anti-CSRF, strict site-scoped `return_to` allowlists and one-time handoff token hygiene remain compulsory. A broad `ekodi.kr` origin allowlist is **not** a substitute for path-scoped authorization.
+- **Migration exception is not a public URL exception:** verified old OAuth/provider callback registrations or private execution bindings may exist *temporarily* during controlled C3 cutover. They cannot appear in public login buttons or user-facing navigation. Each has a documented per-host inventory, deadline/owner, provider callback evidence, rollback plan and protected release. Removing DNS or replacing callback URLs without that evidence is forbidden; retain customer-owned domains and email MX/SPF/DKIM/DMARC.
+- **Forced execution:** `scripts/zero-subdomain-guard.mjs` blocks newly introduced legacy EKODI hosts; `scripts/validate-constitution.mjs` enforces this constitutional policy's exact route, inheritance, return and security flags against the domain/workspace policy registries. EKODI Orchestrator must route all source changes through required CI, protected PR review/approval, guarded deployment, PC/mobile production canaries and evidence-based completion; an unmerged PR, green unit test or legacy redirect is never a completed migration.
+- Authority: `governance/constitution/constitution.json` → `canonicalAuthenticationEntryPolicy`; binding: `config/domain-canonical-policy.json` → `canonicalAuthEntry`, `config/service-workspace-policy.json` → `canonicalAuthenticationEntryPolicy`. Migration work remains tracked in issue #5798.
+
 ## 3. Identity and Tenant Constitution
 - EKODI `user_id` is canonical. Google, Microsoft, email and future identities are linked identities.
 - Tenant/workspace membership and authorization are canonical EKODI data.
@@ -154,9 +154,9 @@ This constitution is the highest architecture and operations rule for EKODI Plat
 - Enforcement: `validate:constitution`, `test/multi-method-login-constitution.test.mjs` (repository-wide scan + routing assertions) and production system verification. Owner approval: 2026-11-10, "현재 에코디의 모든 사이트 로그인 방식은 다양한 방식으로 가능하도록 … 강제실행규칙으로 정하고 잘 작동하도록 구현해".
 
 ## 3A-0. Universal FREE Identity Constitution
-- A verified first Google sign-in from any registered EKODI user service creates or resolves exactly one canonical EKODI Person and establishes the ecosystem-wide FREE entitlement.
+- A verified first sign-in through any approved login method (Section 3A-1), from any registered EKODI user service, creates or resolves exactly one canonical EKODI Person and establishes the ecosystem-wide FREE entitlement.
 - Registered user services inherit this FREE entitlement automatically. Per-service repeat signup is forbidden.
-- A valid central EKODI session is reused across registered user services; Google reauthentication is requested only when session validity or security policy requires it.
+- A valid central EKODI session is reused across registered user services; reauthentication is requested only when session validity or security policy requires it.
 - Authentication returns to the exact trusted initiating site and path. Cross-service fallback and generic My EKODI fallback are forbidden.
 - Universal FREE never grants or upgrades paid features, tenant/workspace membership, site administrator authority or platform administrator authority.
 - Site administrator authority is site-scoped and cannot propagate to another site without an explicit EKODI membership/capability grant for that target site.
@@ -291,7 +291,7 @@ This constitution is the highest architecture and operations rule for EKODI Plat
 - Machine-readable authority: `governance/constitution/constitution.json` -> `surfaceSystemVerificationPolicy`. Operational contract: `config/surface-system-verification-policy.json`. Human-readable contract: `SURFACE_SYSTEM_VERIFICATION_POLICY.md`.
 
 
-## 8B. AI Claim Integrity Constitution
+## 8B-1. AI Claim Integrity Constitution
 - Every AI-produced statement about implementation, merge, deployment, production availability, runtime health, verification, completion, or ecosystem-wide application is a **claim** until authoritative evidence proves it.
 - **AI speech never creates operational truth.** A model output, previous chat, memory entry, plan, pull-request description, worker report, Sentinel agreement or another AI statement cannot by itself create or prove current system state.
 - Current operational state requires fresh evidence from authoritative system sources. Conversation memory may supply context but may never be the sole basis for a current completion, deployment, runtime-health or broad-scope claim.
@@ -326,12 +326,18 @@ This constitution is the highest architecture and operations rule for EKODI Plat
 ## 9. Change Constitution
 - **C0**: operational parameter change with no constitutional impact. Automated validation may apply it.
 - **C1**: backward-compatible implementation change. CI validation is mandatory.
-- **C2**: constitution, domain topology, source-of-truth or core-provider policy change. Propose first, obtain explicit owner confirmation, record amendment, bump version, define rollback, then apply.
-- **C3**: breaking domain/security/data architecture change. C2 requirements plus migration plan, staged rollout and rollback proof are mandatory.
+- **C2**: constitution, source-of-truth or core-provider policy change. Propose first, obtain explicit owner confirmation, record amendment, bump version, define rollback, then apply.
+- **C3**: domain topology change (Section 2) or breaking domain/security/data architecture change. C2 requirements plus migration plan, staged rollout and rollback proof are mandatory.
 - Protected constitutional files must not be silently changed as part of unrelated work.
+- **Approval in advance (bounded standing delegation, v1.27.15):** C0 and C1 describe how a change is validated; they do not by themselves authorize a production release. The Super Administrator may approve a class of reversible production changes in advance, only within `productionRule.boundedStandingDelegation` of `governance/architecture/sovereign-autonomous-operations.v1.json`. This records an existing rule and creates no new authority.
+- **Site AI automatic repair** is one such approval, limited to the following. It replaces a retired static-file address (script, style, image or font) with the same file at its registered new address, and only from the fixed table in `scripts/constitution-site-repair.mjs`; at most five files per run, otherwise nothing is changed and the finding goes to central review.
+  - Login, payment, permission, administrator, data, secret, test and deployment files are never touched. AI-written code is never applied.
+  - Every run follows: live measurement -> fixed replacement -> that repository's CI -> its own guarded deployment -> live re-check -> rollback if the page got worse. A site without its own deployment and rollback stops at a pull request.
+  - A repository setting that blocks automation is respected, never bypassed.
+  - Adding a table entry, raising the file limit or adding a repair type is a C2 change. The Super Administrator may withdraw this approval at any time; repair then stops at the finding.
 
 ## 10. Legacy Migration Rule
-Workspace type-prefixed public routes are retired and are not part of the runtime routing grammar. Any maintained `space.ekodi.kr` or `user.ekodi.kr` workspace alias maps a workspace slug directly to `ekodi.kr/{slug}`. Workspace type remains internal metadata bound to immutable `workspace_id`; it is not a public path component. Root-route collisions are prevented by the platform route registry and verified before release.
+Workspace type-prefixed public routes are retired and are not part of the runtime routing grammar. The former workspace alias hosts (`space`, `user`) are removal inventory under Section 2, not maintained addresses: until their guarded C3 retirement completes, a remaining alias may only send a workspace slug directly to `ekodi.kr/{slug}`, and it must not appear in links, notices or new code. Workspace type remains internal metadata bound to immutable `workspace_id`; it is not a public path component. Root-route collisions are prevented by the platform route registry and verified before release.
 
 ## 11. Enforcement
 `npm run validate:constitution` validates this constitution against `platform-boundaries.json`, data/storage policy, evolution policy and governance records. `npm run validate:surface-system-verification` validates the universal self-verification contract for all user, operator and administrator surfaces. `npm run validate:architecture` validates the Governance -> OS -> Core -> Responsible Independent Service -> External Connected Service -> Workspace responsibility registry, capability-routing rules and sustainable boundary-growth rules. `npm run check` includes both. GitHub CI runs the same checks on constitutional and platform changes.
@@ -348,7 +354,7 @@ Machine-readable sustainable evolution authority: `governance/architecture/ekodi
 - Security is a core platform capability: least privilege, Zero Trust boundaries, strong authentication and authorization, secrets protection, encryption, auditability, tenant isolation, sandboxing, supply-chain checks, AI/agent identity, tool and data boundary protection, anomaly detection, isolation, rollback, backup and recovery are designed into shared control layers.
 - Technology selection prioritizes verified maturity, security, interoperability, operational reliability, provider independence, replaceability, cost efficiency and measured EKODI fit over vendor claims or fashion.
 - Capacity and traffic recommendations prefer root-cause and structural improvement before raw resource expansion: cache, query optimization, asynchronous queues, fault isolation, routing, autoscaling and data architecture are compared with cost and rollback evidence.
-- Low-risk observation, analysis, forecasting, scoring and sandbox experiments may run automatically within delegated limits. Production changes, shared-core creation, permission expansion, paid commitments, data migration, destructive changes, security-boundary changes and production DNS changes require EKODI Platform Super Administrator approval and the guarded release pipeline.
+- Low-risk observation, analysis, forecasting, scoring and sandbox experiments may run automatically within delegated limits. Production changes, shared-core creation, permission expansion, paid commitments, data migration, destructive changes, security-boundary changes and production DNS changes require EKODI Platform Super Administrator approval and the guarded release pipeline. For production changes only, that approval may be explicit for the change or given in advance as a bounded standing delegation under Section 9; every other item in this list always needs explicit approval.
 - `EKODI Evolution Intelligence` recommends; it never becomes sovereign authority. Final platform authority remains the EKODI Platform Super Administrator.
 
 ## 13. Open-Ended Generation Evolution Constitution

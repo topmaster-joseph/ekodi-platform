@@ -1,5 +1,5 @@
 {
-  "version": "1.27.14",
+  "version": "1.27.15",
   "effectiveDate": "2026-12-31",
   "status": "active",
   "title": "EKODI Platform Constitution",
@@ -296,8 +296,8 @@
   "changeControl": {
     "C0": "operational parameter change; no constitutional impact; automated validation allowed",
     "C1": "backward-compatible implementation change; CI validation required",
-    "C2": "constitutional or topology policy amendment; explicit owner confirmation, amendment record, version bump and rollback plan required",
-    "C3": "breaking domain/security/data architecture change; explicit owner confirmation, migration plan, staged rollout and rollback proof required",
+    "C2": "constitutional, source-of-truth or core-provider policy amendment; explicit owner confirmation, amendment record, version bump and rollback plan required",
+    "C3": "domain topology change or breaking domain/security/data architecture change; explicit owner confirmation, migration plan, staged rollout and rollback proof required",
     "protectedPaths": [
       "CONSTITUTION.md",
       "governance/constitution/**",
@@ -335,7 +335,8 @@
       "test/automatic-execution-constitution.test.mjs",
       "config/domain-canonical-policy.json",
       "scripts/zero-subdomain-guard.mjs",
-      "test/canonical-auth-constitution.test.mjs"
+      "test/canonical-auth-constitution.test.mjs",
+      "scripts/constitution-site-repair.mjs"
     ],
     "owner": "topmaster-joseph",
     "rule": "C2/C3 changes are proposed first and applied only after explicit owner confirmation."
@@ -1239,7 +1240,8 @@
       "scripts/validate-universal-membership.mjs",
       "scripts/validate-constitution.mjs",
       "system-verification"
-    ]
+    ],
+    "anyApprovedLoginMethodCreatesCanonicalPerson": true
   },
   "sitePublicationPolicy": {
     "id": "EKODI-SITE-PUBLICATION-001",
@@ -1695,5 +1697,40 @@
       "site": "mnubiz",
       "migration": "supabase/migrations/20261212220000_ekodi_shared_profile_consent.sql"
     }
+  },
+  "siteRepairStandingDelegationPolicy": {
+    "id": "SITE-REPAIR-STANDING-DELEGATION-001",
+    "section": "9",
+    "parentAuthority": "governance/architecture/sovereign-autonomous-operations.v1.json#productionRule.boundedStandingDelegation",
+    "newAuthorityGranted": false,
+    "allowedRepairTypes": [
+      "retired-static-file-address-to-registered-address"
+    ],
+    "maxFilesPerRun": 5,
+    "overLimitDisposition": "change-nothing-and-central-review",
+    "excluded": [
+      "login",
+      "payment",
+      "permission",
+      "administrator",
+      "data",
+      "secret",
+      "test",
+      "deployment"
+    ],
+    "aiWrittenCodeForbidden": true,
+    "requiredSequence": [
+      "live-measurement",
+      "fixed-replacement",
+      "repository-ci",
+      "guarded-deployment",
+      "live-recheck",
+      "rollback-if-worse"
+    ],
+    "withoutOwnDeploymentAndRollback": "pull-request-only",
+    "repositorySettingBypassForbidden": true,
+    "wideningChangeClass": "C2",
+    "withdrawableBy": "ekodi_platform_super_administrator",
+    "implementation": "scripts/constitution-site-repair.mjs"
   }
 }
