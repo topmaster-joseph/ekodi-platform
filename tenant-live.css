@@ -147,12 +147,11 @@
 }
 
 
-/* Church canonical studio: the program monitor is ~half of its former 900px desktop width.
-   Narrowed overall layout keeps controls adjacent rather than leaving a large empty column. */
+/* 교회 방송 준비실: 머리글·바닥글과 같은 폭(1120px, 2026-12-31 소유자 지시). 이전의 반쪽 미리보기(900px)를 대체한다. */
 @media(min-width:901px){
   body[data-tenant="ekodichurch"] #studioView.studio{
-    width:100%;max-width:900px;
-    grid-template-columns:minmax(0,460px) minmax(0,390px);
+    width:100%;max-width:1120px;padding-inline:0;
+    grid-template-columns:minmax(0,1fr) minmax(0,390px);
     margin-inline:auto;gap:16px;align-items:start
   }
   body[data-tenant="ekodichurch"] #programStage.stage{
@@ -311,3 +310,46 @@ body[data-tenant="ekodichurch"] .church-rehearsal-playback{
 .slides-on .studio-tab[data-tab="진행"]{display:none!important}
 /* 미리보기 칸이 16:9보다 낮을 때 방송 화면 아래가 잘리지 않고 통째로 보이게 한다. */
 body[data-tenant="ekodi-biz"] #programStage>#mainVideo{position:absolute;inset:0}
+
+/* LIVE-STUDIO-PLAIN-001 (2026-12-31): 영상 아래 = 방송 종류·배치·넘기기, 오른쪽 = 장비·탭·방송 시작. 중복 문구는 숨긴다. */
+.studio-under{display:grid;gap:10px;min-width:0;padding:14px;border:1px solid #dce5de;border-radius:14px;background:#fff}
+.studio-under .program-picker{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:0;align-items:end}
+.program-layout{display:grid;gap:4px;min-width:0}.program-layout>span{font-size:12px;font-weight:700;color:#455a4f}
+.program-layout-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;border-radius:10px;background:#eef3ef}
+.program-layout-tabs button{min-height:36px;padding:4px 2px;border:0;border-radius:8px;background:transparent;color:#4f6357;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.program-layout-tabs button[aria-pressed="true"]{background:#1c3a2e;color:#fff}.program-layout-tabs button:focus-visible{outline:2px solid #315b45;outline-offset:1px}
+.studio-pager:empty{display:none}.studio-pager>*{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin:0}
+.studio-pager button{min-height:44px;border:1px solid #1c3a2e;border-radius:12px;background:#1c3a2e;color:#fff;font:inherit;font-size:14px;font-weight:700}
+.studio-pager button:disabled{border-color:#d5e0d8;background:#f1f5f2;color:#5d6f65}
+#programBadge[hidden]{display:none}
+html:not(.slides-on) .studio-plain .studio-status-strip,.studio-plain .studio-title small,.studio-plain .studio-title h2,.studio-plain .church-host-guide>p:not([id]){display:none}
+.studio-plain .studio-title{align-items:center;justify-content:flex-start;margin:0}.studio-plain .studio-live-meta{display:flex;flex-direction:row;align-items:center;gap:8px}
+.studio-plain .compact-controls button[aria-pressed="true"]::after{content:' 켜짐'}
+.studio-plain .connection-check{display:block;margin:8px 0 0;padding:0;border:0;background:none}.studio-plain .connection-check[hidden]{display:none}
+.studio-plain .connection-check-head{display:block}.studio-plain .connection-check-head>:not(#connectionCheckSummary),.studio-plain .connection-check-body{display:none!important}
+.studio-plain #connectionCheckSummary{display:block;font-size:12px;text-align:center;color:#455a4f}
+.studio-plain .test-live-panel .church-rehearsal{margin:8px 0 0}
+.slides-on .studio-under{display:none!important}
+@media(min-width:901px) and (not ((pointer:coarse) and (orientation:portrait))){
+  #studioView.studio-plain{grid-template-rows:auto 1fr}
+  #studioView.studio-plain>.stage{grid-column:1;grid-row:1}#studioView.studio-plain>.studio-under{grid-column:1;grid-row:2;align-self:start}#studioView.studio-plain>.compact-panel{grid-column:2;grid-row:1 / span 2}
+}
+@media(max-width:560px){.studio-under{padding:10px}.studio-under .program-picker{grid-template-columns:minmax(0,1fr)}}
+#studioView#studioView.studio-plain>.stage:not(.portrait){aspect-ratio:16/9;height:auto;min-height:0;max-height:none}
+#studioView#studioView.studio-plain .studio-tabs{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+#studioView#studioView.studio-plain .studio-tab{width:100%;font-size:13px}
+#studioView.studio-plain .studio-pager>*{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.studio-pager button{width:100%}.studio-pager strong{min-width:56px;text-align:center}
+.studio-plain .church-host-guide>a,.studio-plain #churchHostGuideStatus:empty{display:none}
+#studioView#studioView.studio-plain .broadcast-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.studio-plain .broadcast-actions>.connection-check,.studio-plain .broadcast-actions>#endLiveButton:not(.hidden){grid-column:1/-1}
+.studio-plain .broadcast-actions>.connection-check{margin:0}
+.studio-plain:has(.delivery-settings.studio-pane-active) .broadcast-actions>.connection-check{display:none}
+/* LIVE-STUDIO-EMBED-FIT-001 (2026-12-31): 마이페이지 안 방송 준비실 — 스크롤 하나, 「방송 시작」은 탭 위. */
+.studio-embed,.studio-embed body{min-height:0}.studio-embed .mission-live-state{display:none}
+.studio-embed body .live-shell{width:100%;max-width:none;min-height:0;margin:0;padding:8px}
+.studio-embed #studioView#studioView.studio-plain{min-height:0}
+.studio-embed #studioView#studioView.studio-plain .compact-panel{display:flex;flex-direction:column;position:static;max-height:none;overflow:visible}
+.studio-embed #studioView#studioView.studio-plain .compact-panel>*{order:3}
+.studio-embed #studioView#studioView.studio-plain .compact-panel>.studio-title{order:0}.studio-embed #studioView#studioView.studio-plain .compact-panel>.compact-controls{order:1}
+.studio-embed #studioView#studioView.studio-plain .compact-panel>.broadcast-actions{order:2;position:static;margin:0 0 6px;padding:0;border:0;background:none;box-shadow:none}
+.studio-embed #studioView#studioView.studio-plain .compact-panel>:is(.status,.test-live-panel,.live-share,.studio-host-status,.studio-host-login){order:2}
+#studioView#studioView.studio-plain>.stage{position:relative;top:auto}
