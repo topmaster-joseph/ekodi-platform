@@ -34,16 +34,16 @@ function headers(cache='no-store'){
 // /live/ is Korean-first; /wechat/ (and /live/?lang=zh) is the same page Chinese-first for WeChat.
 const LIVE_COPY={
   ko:{lang:'ko',title:'EKODI Live · 에코디방송',eyebrow:'EKODI BROADCAST PLATFORM',h1:'에코디방송 ·<br>라이브와 영상모임을 한곳에서',lead:'교회·선교·사업·교육·상권의 실시간 방송과 영상모임을 하나의 공통 기술로 제공합니다. 각 사이트는 자신의 브랜드와 관리자 권한을 그대로 유지합니다.',
-    nowTitle:'지금 방송 중',nowEmpty:'지금 진행 중인 방송이 없습니다. 아래 일정에 맞춰 다시 들어와 주세요.',services:'서비스',svcLive:'라이브방송',svcLiveText:'한 곳에서 여러 사람에게 보내는 방송. 링크만 있으면 로그인 없이 시청합니다.',svcMeet:'영상모임',svcMeetText:'줌처럼 서로 보고 듣는 모임. 로그인 후 진행자 수락으로 입장합니다.',svcWechat:'위챗·中文 시청',svcWechatText:'위챗에서 링크로 바로 시청하거나 위챗 채널(视频号)로 봅니다.',
+    nowTitle:'지금 방송 중',nowEmpty:'지금 진행 중인 방송이 없습니다. 아래 일정에 맞춰 다시 들어와 주세요.',services:'서비스',svcLive:'라이브방송',svcLiveText:'한 곳에서 여러 사람에게 보내는 방송. 링크만 있으면 로그인 없이 시청합니다.',svcMeet:'영상모임',svcMeetText:'줌처럼 서로 보고 듣는 모임. 로그인 후 진행자 수락으로 입장합니다.',svcWechat:'위챗·中文 시청',svcWechatText:'한국·해외에서 위챗을 쓰는 분을 위한 시청 방법입니다.',
     sitesEyebrow:'LIVE SITES',sitesTitle:'라이브 서비스 사이트',sitesNote:n=>`${n}개 운영공간의 방송·영상모임 입구`,watch:'라이브 보기',meet:'영상모임',site:'사이트',live:'방송 중',offline:'대기',
     schedTitle:'정기 방송 일정',schedNote:'한국 시간(KST) 기준 · 중국 시간은 1시간 빠름(−1시간)',sched:[['에코디교회 주일예배','매주 일요일 11:00','/ekodichurch/live/?mode=viewer'],['에코디 심야기도회','일–목 밤 23:30','/ekodichurch/live/?mode=viewer']],
-    wechatTitle:'위챗으로 보기',wechatSteps:['이 페이지나 라이브 링크를 위챗 대화방에 보내고 누르면 위챗 안에서 바로 열립니다.','영상이 안 나오면 오른쪽 위 ··· 를 누르고 「브라우저로 열기」를 선택하세요.','중국 본토에서는 연결이 느리거나 막힐 수 있습니다. 그때는 위챗 앱의 채널(视频号) 동시방송으로 보세요.'],
+    wechatTitle:'위챗으로 보기',wechatSteps:['한국·해외에서는 위챗에서 이 페이지나 라이브 링크를 누르면 바로 열립니다.','영상이 안 나오면 오른쪽 위 ··· 를 누르고 「브라우저로 열기」를 선택하세요.','중국 본토에 계신 분은 현지 규정과 본인의 상황을 먼저 확인하시고, 예배 링크를 위챗으로 전달하지 마세요.'],
     share:'이 페이지 링크 복사',copied:'복사했습니다',switchLabel:'中文',switchHref:'/wechat/',admin:'Live 관리자',noteAdmin:'공개 여부와 각 사이트의 방송관리·하위관리자 진입은',noteAdmin2:'에서 통합 관리합니다.',foot:'EKODI Live · ekodi.kr/live · 각 운영공간의 권한과 데이터 경계를 유지합니다.'},
   zh:{lang:'zh-CN',title:'EKODI 在线直播 · 微信观看',eyebrow:'EKODI 直播 · 视频聚会',h1:'EKODI 在线聚会<br>直播与视频聚会',lead:'在微信里点开链接即可观看直播；视频聚会需登录后由主持人同意进入。韩国时间比中国时间快 1 小时。',
-    nowTitle:'正在直播',nowEmpty:'现在没有正在进行的直播。请按下方时间再来观看。',services:'服务',svcLive:'观看直播',svcLiveText:'无需登录，点开链接即可观看。',svcMeet:'视频聚会',svcMeetText:'像 Zoom 一样互相看见、互相交谈。需登录，主持人同意后进入。',svcWechat:'微信观看说明',svcWechatText:'在微信中打开链接，或通过微信视频号观看同步直播。',
+    nowTitle:'正在直播',nowEmpty:'现在没有正在进行的直播。请按下方时间再来观看。',services:'服务',svcLive:'观看直播',svcLiveText:'无需登录，点开链接即可观看。',svcMeet:'视频聚会',svcMeetText:'像 Zoom 一样互相看见、互相交谈。需登录，主持人同意后进入。',svcWechat:'微信观看说明',svcWechatText:'供在韩国及海外使用微信的朋友参考。',
     sitesEyebrow:'LIVE SITES',sitesTitle:'直播站点 · 라이브 서비스 사이트',sitesNote:n=>`${n} 个站点的直播与视频聚会入口`,watch:'观看直播',meet:'视频聚会',site:'网站',live:'直播中',offline:'未开始',
     schedTitle:'固定直播时间',schedNote:'以下为中国（北京）时间 · 韩国时间快 1 小时',sched:[['EKODI 教会 主日礼拜','每周日 10:00','/ekodichurch/live/?mode=viewer'],['EKODI 深夜祷告会','周日至周四 22:30','/ekodichurch/live/?mode=viewer']],
-    wechatTitle:'在微信中观看',wechatSteps:['把本页或直播链接发到微信聊天里，点击即可在微信中打开。','如果视频无法播放，请点击右上角 ··· ，选择「在浏览器中打开」。','在中国大陆连接可能较慢或被限制，此时请在微信「视频号」观看同步直播。'],
+    wechatTitle:'在微信中观看',wechatSteps:['在韩国及海外，在微信中点击本页或直播链接即可打开。','如果视频无法播放，请点击右上角 ··· ，选择「在浏览器中打开」。','身在中国大陆的朋友，请先了解当地规定和自身情况，不要通过微信转发礼拜链接。'],
     share:'复制本页链接',copied:'已复制',switchLabel:'한국어',switchHref:'/live/',admin:'Live 관리자',noteAdmin:'各站点的公开设置与直播管理在',noteAdmin2:'统一管理。',foot:'EKODI Live · ekodi.kr/wechat · 各站点保持各自的权限与数据边界。'}
 };
 const meetSlug=tenant=>[tenant.id,tenant.apiTenant,...(tenant.aliases||[])].filter(v=>/^[a-z0-9][a-z0-9-]{0,40}$/.test(v)).sort((a,b)=>a.length-b.length)[0]||tenant.id;
