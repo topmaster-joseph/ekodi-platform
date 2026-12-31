@@ -87,3 +87,10 @@ test('EKODI broadcast platform hub: live status, meeting entrance per site, and 
   assert.match(zh, /每周日 10:00/, 'Beijing time is one hour behind KST');
   assert.match(zh, /<link rel="canonical" href="https:\/\/ekodi\.kr\/wechat\/">/);
 });
+
+test('라이브 안내는 위챗 채널 시청을 권하지 않고 전달에 주의하도록 알린다', async () => {
+  const ko = await liveServicePage().text(), zh = await liveServicePage({ lang: 'zh' }).text();
+  for (const html of [ko, zh]) assert.doesNotMatch(html, /视频号/);
+  assert.match(ko, /예배 링크를 위챗으로 전달하지 마세요/);
+  assert.match(zh, /不要通过微信转发礼拜链接/);
+});
