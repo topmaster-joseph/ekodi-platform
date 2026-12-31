@@ -43,3 +43,11 @@ test('공개 함수는 지난 행사와 신청·운영자 정보를 내보내지
  assert.match(sql,/set search_path=''/);
  assert.doesNotMatch(sql,/host_user_id|description|rsvps|grant select/);
 });
+test('행사 날짜·시각은 기기 시간대와 관계없이 한국 시간으로 보인다',()=>{
+ const app=readFileSync(new URL('../sites/ekodi-singles/public/app.js',import.meta.url),'utf8');
+ const src=app.slice(app.indexOf('function dateBadge('),app.indexOf('async function showEvents('));
+ const text=(t,b='')=>({t:String(b),kids:[],setAttribute(){},append(...k){this.kids.push(...k)}});
+ const {dateBadge,whenText}=new Function('text',src+';return {dateBadge,whenText}')(text);
+ assert.deepEqual(dateBadge('2027-01-08T20:00:00Z').kids.map(k=>k.t),['1월','9','토요일']);
+ assert.match(whenText({kind:'event',starts_at:'2027-01-09T08:00:00Z'}),/1월 9일.*오후 5:00/);
+});

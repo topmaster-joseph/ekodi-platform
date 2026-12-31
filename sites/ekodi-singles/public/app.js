@@ -219,13 +219,14 @@ function appendList(h,items,onItem){
  const grid=text('div','','card-grid');for(const item of items){const card=text('article','','mini-card');onItem(card,item);grid.append(card)}h.append(grid);
 }
 // 행사(한 번의 만남)·모임(정기 소그룹). 보기는 로그인한 누구나, 무료 행사는 참여 동의, 참가비 행사는 유료회원이 신청한다.
-const localTime=iso=>{const d=new Date(iso);return Number.isFinite(d.getTime())?d.toLocaleString('ko-KR',{month:'long',day:'numeric',weekday:'short',hour:'numeric',minute:'2-digit'}):''};
+const localTime=iso=>{const d=new Date(iso);return Number.isFinite(d.getTime())?d.toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',weekday:'short',hour:'numeric',minute:'2-digit'}):''};
 const RSVP_STATUS={requested:'신청 완료',approved:'참가 확정',pending_payment:'입금 대기'};
 const REFUND_REASON={withdrawal:'구독권 청약철회',event_cancel:'행사 참가 취소',event_cancelled:'행사 취소',event_unavailable:'기한 뒤 입금'};
 const EVENT_REFUND_RULE='참가비 환불: 행사 시작 24시간 전까지 취소하면 전액, 그 뒤 취소는 환불되지 않습니다. 운영자가 행사를 취소하면 전액 돌려드립니다.';
-function dateBadge(iso){const d=new Date(iso);const b=text('div','','date-badge');b.setAttribute('aria-hidden','true');
- b.append(text('span',(d.getMonth()+1)+'월'),text('strong',String(d.getDate())),text('small',['일','월','화','수','목','금','토'][d.getDay()]+'요일'));return b}
-function whenText(e){const d=new Date(e.starts_at);const t=d.toLocaleString('ko-KR',{month:'long',day:'numeric',weekday:'short',hour:'numeric',minute:'2-digit'});return e.kind==='group'?(e.schedule_note||'정기 모임')+(Date.parse(e.starts_at)>Date.now()?' · 첫 모임 '+t:''):t}
+// 행사는 한국에서 열리므로 보는 기기의 시간대와 관계없이 한국 시간으로 보여 준다.
+function dateBadge(iso){const d=new Date(Date.parse(iso)+9*3600000);const b=text('div','','date-badge');b.setAttribute('aria-hidden','true');
+ b.append(text('span',(d.getUTCMonth()+1)+'월'),text('strong',String(d.getUTCDate())),text('small',['일','월','화','수','목','금','토'][d.getUTCDay()]+'요일'));return b}
+function whenText(e){const d=new Date(e.starts_at);const t=d.toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',weekday:'short',hour:'numeric',minute:'2-digit'});return e.kind==='group'?(e.schedule_note||'정기 모임')+(Date.parse(e.starts_at)>Date.now()?' · 첫 모임 '+t:''):t}
 async function showEvents(h,kind='event'){
  const box=text('section','','member-card program');box.append(text('h3',kind==='group'?'우리 모임':'공개 행사'));
  paragraph(box,kind==='group'?'말씀과 일상을 나누는 정기 소그룹입니다. 서로 천천히 알아가는 자리로, 특정 상대를 소개하거나 짝지어 주지 않습니다.':'함께 걷고 배우고 나누는 열린 만남입니다. 참가는 각자의 선택이며, 특정 상대를 소개하거나 짝지어 주지 않습니다.');
