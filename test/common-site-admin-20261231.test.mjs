@@ -44,7 +44,7 @@ test('사이트관리 메뉴와 최고관리자 목록이 같은 공통 메뉴�
     assert.ok(entry, key);
     const keys = items(entry).map(i => i.key);
     for (const k of ['edocs', 'documents', 'services', 'ai-history']) assert.equal(keys.filter(x => x === k).length, 1, `${key}/${k}`);
-    if (site.sections !== 'all') assert.equal(keys.includes('home'), Boolean(site.own), key);
+    if (site.sections !== 'all') assert.equal(keys.includes('home'), Boolean(site.own) && key !== 'gongbang', key); // 공방 업무는 「내 공방」 본문에 있다
   }
   const photos = siteAdminHubMenuForSite('photos', { platformAdmin: true, adminRoot: '/photos/admin' });
   assert.deepEqual(items(photos).map(i => i.href), COMMON_SITE_ADMIN_SECTIONS.map(s => `/photos/admin/${s}?embed=my`));

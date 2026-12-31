@@ -190,6 +190,7 @@ jobs:
               # Church/mission headers own their login UI, so they are not a stable cross-site marker.
               actions='[{"type":"waitFor","selector":"#memberHero","timeoutMs":15000},{"type":"snapshot"},{"type":"goto","path":"/mnubiz/members"},{"type":"waitFor","selector":"#mb-profile","timeoutMs":20000},{"type":"assertHidden","selector":"#mb-directory"},{"type":"snapshot"}]';;
             /ekodimission/admin/documents)
+              start_path="$SURFACE?direct=1"
               # SITE-VERIFY-MATRIX-001: 선교회 관리자 — 로그인 → 사이트 관리자 권한 → 문서함 목록 화면(검색 양식)까지. 읽기만.
               actions='[{"type":"waitFor","selector":"#docSearch","timeoutMs":25000},{"type":"assertText","text":"문서함"},{"type":"snapshot"}]';;
             /ekodimission/admin/activities\?activity=261225-christmas-open-table)
@@ -201,6 +202,7 @@ jobs:
               # SITE-ADMIN-REGISTRY-001: 주민협의체 관리자 — 로그인 → 사이트 관리자 권한 → 문서함 목록까지. 읽기만.
               actions='[{"type":"waitFor","selector":"#docSearch","timeoutMs":25000},{"type":"assertText","text":"문서함"},{"type":"snapshot"}]';;
             /ekodichurch/admin/documents)
+              start_path="$SURFACE?direct=1"
               # SITE-VERIFY-MATRIX-001: 교회 관리자 — 로그인 → 교회 관리자 권한(세부 메뉴가 열림) 확인. 읽기만.
               actions='[{"type":"waitFor","selector":"#sectionNav:not([hidden])","timeoutMs":25000},{"type":"snapshot"}]';;
             /cgma/admin/member)

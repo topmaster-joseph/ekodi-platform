@@ -44,7 +44,8 @@ test('사이트관리 탭 메뉴: 등록 사이트는 기존 전용메뉴, 그 �
   assert.equal(church.commonHref, '/ekodichurch/admin/services');
 
   const gongbang = siteAdminHubMenuForSite('gongbang', { canManage: true, adminRoot: '/gongbang/admin', label: '에코디공방' });
-  assert.deepEqual(gongbang.groups, [{ id: 'site-admin', label: '사이트관리', items: [{ key: 'home', label: '관리자 화면', href: '/gongbang/admin', top: false }] },
+  // 공방의 관리 업무는 「내 공방」 본문에 이미 있다. 같은 화면을 프레임으로 겹쳐 열지 않는다(SITE-CHROME-UNIFY-001).
+  assert.deepEqual(gongbang.groups, [
     { id: 'common-admin', label: '공통 관리', items: [['edocs', '전자문서 · 서명'], ['documents', '문서함'], ['services', '서비스설정']].map(([key, label]) => ({ key, label, href: `/gongbang/admin/${key}?embed=my`, top: false })) }]);
   assert.equal(gongbang.label, '에코디공방');
   assert.equal(gongbang.version, SITE_MYPAGE_VERSION);
@@ -126,7 +127,7 @@ test('권한 서버: 최고관리자는 어느 사이트에서나 세 탭, 일�
   assert.equal(superAdmin.status, 200);
   assert.equal(superAdmin.body.myUrl, '/gongbang/my/');
   assert.equal(superAdmin.body.myPage.roleLabel, '최고관리자');
-  assert.equal(superAdmin.body.adminHub.groups[0].items[0].href, '/gongbang/admin');
+  assert.equal(superAdmin.body.adminHub.groups[0].items[0].href, '/gongbang/admin/edocs?embed=my');
   assert.equal(superAdmin.body.platformMenu.length, ADMIN_MENU_GROUPS.length);
 
   const member = await access({ subject: 'gongbang' });

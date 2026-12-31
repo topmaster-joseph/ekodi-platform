@@ -97,9 +97,12 @@ function siteNameFallback(){
 }
 
 // 머리글·바닥글은 그대로 두고 본문 자리만 바꾼다.
+let frameHeader=null;
 function frameParts(){
   const main=document.querySelector('main');
-  const header=document.querySelector('body header');
+  // 공통 대체 머리글이 숨어 있고 사이트 자체 머리글이 보이면(메신저) 보이는 쪽이 그 사이트 머리글이다.
+  const heads=[...document.querySelectorAll('body header')];
+  const header=frameHeader||heads.find(h=>!h.matches('.ekodi-user-ui-fallback-header')&&h.getClientRects().length&&!h.closest('section,article'))||heads[0]||null;frameHeader=header;
   const container=main||(header?.parentElement)||document.body;
   return {main,header,container};
 }
@@ -392,7 +395,7 @@ function renderSite(data,s){
   let host=adoptPageAdminHub();
   if(!host){host=el('section','ekodi-admin-hub');host.dataset.ekodiSiteAdminHub=subject;state.panels.site.append(host);}
   if(data&&s?.user?.id)host.__ekodiHubAccess={user:s.user.id,data};
-  loadScript('/shell/site-admin-hub.js?v=20261230-1','adminHub');
+  loadScript('/shell/site-admin-hub.js?v=20261231-1','adminHub');
 }
 const loaded=new Set();
 function loadScript(src,key){

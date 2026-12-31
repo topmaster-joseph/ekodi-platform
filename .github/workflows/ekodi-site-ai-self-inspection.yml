@@ -120,14 +120,14 @@ jobs:
             pages='overview calendar'
           fi
           actions="$(for p in $pages; do
-              [ "$p" = overview ] || jq -nc --arg p "/ekodichurch/admin/$p" '{type:"goto",path:$p}'
+              [ "$p" = overview ] || jq -nc --arg p "/ekodichurch/admin/$p?direct=1" '{type:"goto",path:$p}'
               # wait until the screen has replaced its loading placeholder with real content
               jq -nc '{type:"waitFor",selector:"#mainPanel > :not(.loading):not(.loading-shell)",timeoutMs:15000}'
               jq -nc --arg l "$p" '{type:"layoutAudit",label:$l}'
             done; jq -nc '{type:"snapshot"}')"
           actions="$(echo "$actions" | jq -sc '.')"
           jq -n --arg d "$DEVICE" --argjson a "$actions" --arg id "site-ai-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$DEVICE" \
-            '{taskId:$id,path:"/ekodichurch/admin/overview",deviceProfile:$d,allowMutation:false,authenticated:true,timeoutMs:120000,actions:$a}' > artifacts/site-ai-task.json
+            '{taskId:$id,path:"/ekodichurch/admin/overview?direct=1",deviceProfile:$d,allowMutation:false,authenticated:true,timeoutMs:120000,actions:$a}' > artifacts/site-ai-task.json
       - name: Run EKODI authenticated browser
         env:
           EKODI_BROWSER_TASK_FILE: artifacts/site-ai-task.json
