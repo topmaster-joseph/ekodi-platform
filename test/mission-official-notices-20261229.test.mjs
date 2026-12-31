@@ -62,7 +62,7 @@ test('other sites never receive it and the public source holds no phone, e-mail 
   const f=fixture();
   await f.call('/api/health',undefined,'ekodichurch');
   assert.equal(f.rows().length,0);
-  for(const notice of MISSION_OFFICIAL_NOTICES)assert.doesNotMatch(notice.body,/\d{2,3}-\d{3,4}-\d{4}|@|계좌/);
+  for(const notice of MISSION_OFFICIAL_NOTICES)assert.doesNotMatch(notice.body.replace('ekodichurch@gmail.com',''),/\d{2,3}-\d{3,4}-\d{4}|@|계좌/);
 });
 
 const api=async(f,path,{method='GET',token='',body}={})=>{
@@ -133,4 +133,43 @@ test('a letter published before photos existed gains them without touching its t
   await syncMissionOfficialNotices({DB:database(f.sql)},instance);
   assert.equal(f.rows().length,1);
   assert.equal((await letterFrom(f)).photos.length,2);
+});
+
+test('an already published letter gets the corrected trip dates; the rest of a manager edit survives',async()=>{
+  const f=fixture();await f.call('/api/health');
+  const instance=f.sql.prepare("SELECT * FROM ekodi_board_instances WHERE site_id='ekodimission'").get();
+  const [fix]=LETTER.corrections;
+  const old={...LETTER,corrections:[],body:LETTER.body.replace(fix.to,fix.from)+'\n관리자가 더한 줄'};
+  await syncMissionOfficialNotices({DB:database(f.sql)},instance,new Date(),[old]);
+  await syncMissionOfficialNotices({DB:database(f.sql)},instance);
+  const body=f.rows()[0].body;
+  assert.match(body,/1월 17일 주일 저녁에 떠나 20일에 돌아오는/);assert.doesNotMatch(body,/21일까지/);assert.match(body,/관리자가 더한 줄$/);
+});
+
+test('the Church supporter letter lives on the Church board only and opens through its own link',async()=>{
+  const f=fixture();
+  const church=async(path,opt={})=>{
+    const r=await handleSiteBoardRequest(new Request('https://ekodi.kr/ekodichurch/board'+path,{method:opt.method||'GET',headers:opt.token?{authorization:'Bearer '+opt.token}:{}}),{...f.env,CHURCH_BULLETIN_AUTO:'off'});
+    const text=await r.text();let data=null;try{data=JSON.parse(text)}catch{}
+    return{status:r.status,text,data};
+  };
+  const page=await church('/share/supporter-letter-2027-01-02');
+  assert.equal(page.status,200);
+  assert.match(page.text,/<h1>2027년 1~2월 후원자 기도편지<\/h1>/);
+  assert.match(page.text,/og:site_name" content="에코디교회"/);
+  assert.match(page.text,/<a href="https:\/\/ekodi\.kr\/ekodichurch\/accounting">/);assert.match(page.text,/<a href="mailto:ekodichurch@gmail\.com">/);
+  assert.match(page.text,/<main class="ekodi-board-content"><div data-shared-post>/,'the shared shell must style this page');
+  assert.match(page.text,/og:url" content="https:\/\/ekodi\.kr\/ekodichurch\/board\/share\/supporter-letter-2027-01-02"/);
+  assert.doesNotMatch(page.text,/· 에코디선교회<\/title>/);
+  assert.equal((await api(f,'/share/supporter-letter-2027-01-02')).status,404,'not on the Mission board');
+  assert.equal((await church('/share/'+LETTER.shareToken)).status,404);
+  const visitor=(await church('/api/posts?category=notice')).data.items.find(i=>/후원자 기도편지/.test(i.title));
+  assert.equal(visitor.shareUrl,undefined,'the unlisted link is not handed to visitors');
+  // A prayer request can never be shared, not even by a manager.
+  f.sql.prepare("INSERT INTO ekodi_board_memberships(board_id,person_id,role,status,created_at,updated_at) VALUES('site:ekodichurch:main','admin:reader@example.org','owner','active','t','t')").run();
+  f.sql.prepare("INSERT INTO ekodi_board_posts(id,board_id,author_person_id,title,body,status,created_at,updated_at) VALUES(900,'site:ekodichurch:main','admin:reader@example.org','기도','비밀','published','2027-01-01T00:00:00Z','2027-01-01T00:00:00Z')").run();
+  f.sql.prepare("INSERT INTO ekodi_board_post_categories(board_id,post_id,category_id) VALUES('site:ekodichurch:main',900,'prayer')").run();
+  assert.equal((await church('/api/posts/900/share',{method:'POST',token:'reader'})).status,403);
+  const item=(await church('/api/posts?category=notice',{token:'reader'})).data.items.find(i=>/후원자 기도편지/.test(i.title));
+  assert.equal(item.canShare,true);assert.match(item.shareUrl,/ekodichurch\/board\/share/);assert.equal(item.photos.length,2);
 });

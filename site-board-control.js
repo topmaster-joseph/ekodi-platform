@@ -1138,7 +1138,7 @@ export async function handleSiteBoardRequest(request,env){
   const method=request.method.toUpperCase(),sub=route.subPath.replace(/\/+$/,'')||'/';
   // Reviewed Mission notices are stored before the login gate; reading them still needs a login.
   // A failed sync must never take the board down.
-  if(route.siteId==='ekodimission'&&method==='GET'&&(sub==='/'||sub==='/api/posts'||sub.startsWith('/share/'))){
+  if(isShareableSite(route.siteId)&&method==='GET'&&(sub==='/'||sub==='/api/posts'||sub.startsWith('/share/'))){
     await syncMissionOfficialNotices(env,instance).catch(error=>console.error('mission_notice_sync_failed',error?.message));
   }
   const who=await actor(request,env,instance);
@@ -1281,7 +1281,7 @@ export async function handleSiteBoardRequest(request,env){
   // BOARD-POST-SHARE-001: an explicitly shared post opens without a login; sharing needs its author or a manager.
   if(isShareableSite(instance.site_id)){
     const shared=sub.match(/^\/share\/([a-z0-9-]{8,64})$/);
-    if(shared&&(method==='GET'||method==='HEAD'))return sharedPostPage(html=>boardIdentityShell(route,html),await sharedPost(env,instance,shared[1]));
+    if(shared&&(method==='GET'||method==='HEAD'))return sharedPostPage(html=>boardIdentityShell(route,html),await sharedPost(env,instance,shared[1]),instance.site_id);
     const share=sub.match(/^\/api\/posts\/(\d+)\/share$/);
     if(share){
       if(!who.authenticated)return tierDenied(instance,who,'read');
@@ -1483,8 +1483,8 @@ export async function handleSiteBoardRequest(request,env){
     if(tiered&&who.authenticated){
       const names=await authorNamesFor(env,instance,'ekodi_board_posts',items.map(item=>item.id));
       items=items.map(item=>({...item,authorName:names.get(item.id)||AUTHOR_FALLBACK}));
-      items=await withShareInfo(env,instance,who,items);
     }
+    if(who.authenticated)items=await withShareInfo(env,instance,who,items);
     if(route.siteId==='ekodichurch'&&who.boardMember)items=await withPrayerAnswers(env,instance,items);
     const response=boardJson(instance,{boardId:instance.board_id,categoryId:selected||null,items:visitor?items.map(churchVisitorPost):items,...(route.siteId==='ekodichurch'?{access:churchAccessTier(who)}:{})});
     // Signed-in readers receive bodies, so their copy must never be shared by a cache.
@@ -1506,8 +1506,8 @@ export async function handleSiteBoardRequest(request,env){
         authorNamesFor(env,instance,'ekodi_board_comments',(post.comments||[]).map(comment=>comment.id))]);
       detail={...detail,authorName:postNames.get(post.id)||AUTHOR_FALLBACK,
         comments:(post.comments||[]).map(comment=>({...comment,authorName:commentNames.get(comment.id)||AUTHOR_FALLBACK}))};
-      [detail]=await withShareInfo(env,instance,who,[detail]);
     }
+    [detail]=await withShareInfo(env,instance,who,[detail]);
     if(church&&who.boardMember)[detail]=await withPrayerAnswers(env,instance,[detail]);
     const response=boardJson(instance,detail);
     response.headers.set('cache-control','private, no-store');

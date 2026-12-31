@@ -7,7 +7,8 @@
     catch{say('아래 링크를 길게 눌러 복사해 주세요: '+url)}
   }
   // post: {id,title,shareUrl,canShare}. Returns null when this reader has nothing to share.
-  function control(post,token){
+  // base: the board this post belongs to; token: a function returning the login token (may be async).
+  function control(post,token,base='/ekodimission/board'){
     if(!post?.shareUrl&&!post?.canShare)return null;
     const make=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;if(text)n.textContent=text;return n};
     const row=make('div','post-share'),open=make('button','post-share-button','공유하기'),stop=make('button','post-share-stop','공유 중지'),status=make('p','post-share-status');
@@ -16,7 +17,7 @@
     const say=t=>{status.textContent=t};
     const draw=()=>{stop.hidden=!(url&&post.canShare)};
     async function change(method){
-      const r=await fetch('/ekodimission/board/api/posts/'+post.id+'/share',{method,headers:{authorization:'Bearer '+token(),accept:'application/json'},cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(9000)});
+      const r=await fetch(base+'/api/posts/'+post.id+'/share',{method,headers:{authorization:'Bearer '+await token(),accept:'application/json'},cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(9000)});
       const d=await r.json().catch(()=>null);if(!r.ok||!d?.ok)throw new Error(String(r.status));
       url=d.shareUrl||'';draw();
     }
