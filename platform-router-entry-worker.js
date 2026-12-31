@@ -66,6 +66,7 @@ import { tradeProductPublicRoute, tradeProductPublicPage } from './trade-product
 import { isEkodiBizRefundPolicyPath, ekodiBizRefundPolicyResponse } from './ekodibiz-refund-policy-page.js';
 import { ekodiBizHomepageRoute } from './ekodibiz-homepage-service-page.js';
 import { isPublicWorkspacePath } from './workspace-route-policy.js';
+import { isCommonSiteAdminPath } from './common-site-admin.js';
 import { routeGuroApex } from './guro-petition-apex-gateway.js';
 import { workspaceRouteFromPublicPath } from './workspace-route-policy.js';
 import { isInsurancePublicPath, routeInsurancePublic } from './insurance-public-route.js';
@@ -581,6 +582,12 @@ async function routePlatform(request,env,ctx){
     const host=resolvedHost(request,env);
     // Block legacy payment host family before legacy routing or shell fallback.
     if(host.startsWith('pay.')&&host.endsWith('.ekodi.kr'))return new Response('Gone',{status:410,headers:{'cache-control':'no-store','x-robots-tag':'noindex, nofollow, noarchive','x-content-type-options':'nosniff'}});
+    // SITE-COMMON-ADMIN-001 (2026-12-31): 관리 화면이 없던 에코디 사이트의 공통 관리 화면. 각 사이트 자체 관리 주소보다 먼저,
+    // 등록된 메뉴 주소만 받는다(자체 관리 화면 /X/admin 은 그대로). 마이페이지 프레임(embed=my)에는 본문만.
+    if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&isCommonSiteAdminPath(url.pathname)){
+      if(url.searchParams.get('embed')==='my')return workspaceAdminPage(url.pathname,{embed:true});
+      return injectEkodiShell(workspaceAdminPage(url.pathname),'space','admin');
+    }
     if(host===PUBLIC_HOST&&(url.pathname==='/pay'||url.pathname==='/pay/')){
       if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{allow:'GET, HEAD','cache-control':'no-store'}});
       return new Response(null,{status:308,headers:{location:'https://ekodi.kr/ekodipay/','cache-control':'no-store','x-content-type-options':'nosniff'}});
@@ -768,12 +775,11 @@ async function routePlatform(request,env,ctx){
       if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:410,headers:{'cache-control':'no-store','x-robots-tag':'noindex, nofollow, noarchive'}});
       return new Response(null,{status:308,headers:{location:new URL('/ekodibiz',request.url).toString(),'cache-control':'no-store','x-robots-tag':'noindex, nofollow, noarchive'}});
     }
-    // SITE-AI-TOOLS-ADMIN-ROUTE-001: Only these two site-owned settings pages
-    // need the shared authenticated tenant-admin shell. The region/lab public
+    // SITE-AI-TOOLS-ADMIN-ROUTE-001: This site-owned settings page
+    // needs the shared authenticated tenant-admin shell. The region/lab public
     // roots and all other dedicated admin pages keep their canonical owners.
     if(host===PUBLIC_HOST&&['GET','HEAD'].includes(request.method)&&
-      (url.pathname==='/cgconnect/admin/services'||url.pathname==='/cgconnect/admin/services/'||
-       url.pathname==='/ekodilab/admin/services'||url.pathname==='/ekodilab/admin/services/')){
+      (url.pathname==='/cgconnect/admin/services'||url.pathname==='/cgconnect/admin/services/')){
       return injectEkodiShell(workspaceAdminPage(url.pathname),'space','admin');
     }
     const canonical=await routeCanonicalSurface(request,env,{legacyFetch:next=>legacyPlatformRouter.fetch(next,env,ctx)});

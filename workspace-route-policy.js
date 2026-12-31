@@ -1,5 +1,6 @@
 import { isReservedPlatformRoot, platformRouteRegistrySnapshot } from './platform-route-registry.js';
 import { isForbiddenAdminAggregationPath } from './admin-address-policy.js';
+import { isCommonSiteAdminPath } from './common-site-admin.js';
 
 const WORKSPACE_SLUG=/^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?$/;
 const SITE_OWNED_ADMIN_ROOTS=new Set(['ekodimall','ekodimission','mission']);
@@ -116,6 +117,7 @@ export async function resolveWorkspaceRoute(pathname,resolveBySlug){
 export function isWorkspaceAdminPathShape(pathname){
   const path=String(pathname||'');
   if(isForbiddenAdminAggregationPath(path))return false;
+  if(isCommonSiteAdminPath(path))return true;
   const match=/^\/([^/]+)\/(?:admin(?:\/[^/]+)*|[^/]+\/admin(?:\/[^/]+)*)\/?$/i.exec(path);
   if(match){const root=normalizeWorkspaceSlug(match[1]);if(isWorkspaceSlug(root)||SITE_OWNED_ADMIN_ROOTS.has(root))return true;}
   return false;

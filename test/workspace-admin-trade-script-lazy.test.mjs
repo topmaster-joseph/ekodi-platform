@@ -32,7 +32,7 @@ test('unspecified pathname preserves legacy direct API callers',async()=>{
 test('both production route owners pass actual requested pathname for targeted loading',()=>{
   const router=readFileSync(new URL('../platform-router-entry-worker.js',import.meta.url),'utf8');
   const site=readFileSync(new URL('../site-worker.js',import.meta.url),'utf8');
-  assert.equal((router.match(/workspaceAdminPage\(url\.pathname\)/g)||[]).length,3);
+  assert.equal((router.match(/workspaceAdminPage\(url\.pathname\)/g)||[]).length,4);
   assert.equal((site.match(/workspaceAdminPage\(url\.pathname\)/g)||[]).length,1);
   assert.ok(!router.includes("workspaceAdminPage(),'space','admin'"));
   assert.ok(!site.includes("workspaceAdminPage(), 'space', 'admin'"));
