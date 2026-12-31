@@ -392,6 +392,8 @@ async function identity(req, env) {
     manager: ['tenant_admin', 'workspace_admin', 'owner', 'platform_admin'].includes(role),
   };
 }
+// 앱 정보(manifest)는 아이폰·아이패드에만 준다. 안드로이드는 설치 없이 알림이 되므로 Chrome의 설치 안내가 뜨지 않게 한다(2026-12-31).
+export const isApple = (ua) => /iPhone|iPad|iPod|Macintosh/.test(String(ua || ''));
 export async function routePass(req, env, ctx) {
   const url = new URL(req.url),
     path = canonicalPath(url.pathname);
@@ -453,7 +455,7 @@ export async function routePass(req, env, ctx) {
   if (path === passRoot + '/app.webmanifest') return Response.json({ name: '청계패스', short_name: '청계패스', scope: '/cgma/my/', display: 'standalone', background_color: '#f6f2ea', theme_color: '#143d2e', icons: [{ src: MAIN + '/notifications/icon.svg', sizes: 'any', type: 'image/svg+xml' }] }, { headers: { ...headers, 'content-type': 'application/manifest+json; charset=utf-8' } });
   const js = path === passRoot + '/app.js';
   headers['content-type'] = (js ? 'text/javascript' : 'text/html') + '; charset=utf-8';
-  return new Response(req.method === 'HEAD' ? null : js ? clientScript : html, { headers });
+  return new Response(req.method === 'HEAD' ? null : js ? clientScript : isApple(req.headers.get('user-agent')) ? html.replace('</title>', '</title><link rel="manifest" href="/cgma/my/pass/app.webmanifest">') : html, { headers });
 }
 // 청계패스 메인(/cgpass)과 같은 머리글·메뉴·사진 첫 화면(2026-12-30 회장 지시). 탭마다 사진이 다르고, 결제 중인 쿠폰이 있으면 사진을 접어 번호를 먼저 보인다.
 const MAIN = 'https://ekodi.kr';
@@ -469,7 +471,7 @@ const heroes = [
 ].join('');
 const guide = `<template id="guide"><section class="pics"><article>${photo('shelf', { origin: MAIN })}<h3>손님</h3><p>쿠폰을 고르고 직원에게 화면을 보여 준 뒤 매장에서 결제합니다.</p><a href="/cgma/my/pass/help">쓰는 방법 보기</a></article><article>${photo('maker', { origin: MAIN })}<h3>상인</h3><p>상인회 회원 매장이면 쿠폰을 내고 계산대 QR로 받을 수 있습니다.</p><a href="/cgma/my/sales">내 매장 연결</a></article><article>${photo('plan', { origin: MAIN })}<h3>기관·기업·단체</h3><p>할인 비용을 보태고, 실제로 쓰인 만큼만 매장에 지급합니다.</p><a href="${MAIN}/cgpass/sponsor">제안서 보기</a></article></section></template><template id="emptyPhoto">${photo('street', { origin: MAIN })}</template>`;
 const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
-<title>청계패스 · 청계면상인회</title><link rel="manifest" href="/cgma/my/pass/app.webmanifest"><meta name="theme-color" content="#143d2e">${cheonggyeStyle}<style>
+<title>청계패스 · 청계면상인회</title><meta name="theme-color" content="#143d2e">${cheonggyeStyle}<style>
 :root{color-scheme:only light}*{box-sizing:border-box}body{margin:0;background:#f6f2ea;color:#16312a;font:16px/1.65 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all}
 main,#hero,#nav,.msgbox{width:min(1120px,calc(100% - 32px));margin-inline:auto}#hero{margin-top:18px}#hero .cg-hero{min-height:clamp(250px,30vw,350px)}#hero[hidden]{display:none}
 main{min-height:36vh;padding-bottom:48px}main:not(.wide)>*{max-width:760px;margin-inline:auto}
@@ -623,14 +625,15 @@ const clientScript = String.raw`(function client(){
   }
   // 휴대폰 알림(기기마다 켠다). 알림을 받는 서비스 워커는 ekodi.kr 에 하나뿐이다.
   const PUSH='cgpass:push',pushed=()=>{try{return localStorage.getItem(PUSH)==='1'}catch{return false}},setPushed=v=>{try{v?localStorage.setItem(PUSH,'1'):localStorage.removeItem(PUSH)}catch{}};
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1),installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
   const subscription=async()=>(await navigator.serviceWorker?.getRegistration('/notifications/'))?.pushManager.getSubscription();
   function pushCard(){
     const text=tab==='매장'?'손님이 결제하거나 취소를 요청하면 이 휴대폰으로 알려 드립니다.':'매장이 결제를 확인하거나 환불 요청에 답하면 알려 드립니다.';
     if(location.hostname!=='ekodi.kr')return card('<h2>휴대폰 알림</h2><p>'+text+'</p><a class="go" href="https://ekodi.kr/cgma/my/'+(tab==='매장'?'sales':'pass/my')+'">ekodi.kr에서 알림 켜기</a>');
-    return card('<h2>휴대폰 알림 '+(pushed()?'<span class="tag">켜짐</span>':'')+'</h2><p>'+text+'</p><div class="row">'+button(pushed()?'이 휴대폰 알림 끄기':'이 휴대폰으로 알림 받기','push_toggle','',pushed()?'':'primary')+(pushed()?button('알림 시험','push_try'):'')+'</div>'+(pushed()?'':'<p><small>아이폰은 Safari의 공유 버튼에서 「홈 화면에 추가」한 뒤 그 아이콘으로 열어 켜 주세요.</small></p>'),pushed()||tab!=='매장'?'':'need');
+    return card('<h2>휴대폰 알림 '+(pushed()?'<span class="tag">켜짐</span>':'')+'</h2><p>'+text+'</p><div class="row">'+button(pushed()?'이 휴대폰 알림 끄기':'이 휴대폰으로 알림 받기','push_toggle','',pushed()?'':'primary')+(pushed()?button('알림 시험','push_try'):'')+'</div>'+(pushed()||!ios||installed?'':'<p><small>아이폰은 Safari의 공유 버튼에서 「홈 화면에 추가」한 뒤 그 아이콘으로 열어 켜 주세요.</small></p>'),pushed()||tab!=='매장'?'':'need');
   }
   async function pushOn(ask){
-    if(!('serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window))throw Error('이 화면에서는 알림을 켤 수 없습니다. 안드로이드는 Chrome에서 열고, 아이폰은 Safari에서 「홈 화면에 추가」한 뒤 그 아이콘으로 열어 주세요.');
+    if(!('serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window))throw Error(ios?'아이폰은 Safari에서 「홈 화면에 추가」한 뒤 그 아이콘으로 열어야 알림을 켤 수 있습니다.':'이 화면에서는 알림을 켤 수 없습니다. 카카오톡 같은 앱 안에서 열렸다면 Chrome이나 삼성 인터넷으로 열어 주세요.');
     if(Notification.permission!=='granted'&&(!ask||await Notification.requestPermission()!=='granted'))throw Error('알림이 차단되어 있습니다. 브라우저의 사이트 설정에서 알림을 허용해 주세요.');
     const reg=await navigator.serviceWorker.register('/notifications/sw.js',{scope:'/notifications/'});for(let i=0;!reg.active&&i<50;i++)await new Promise(q=>setTimeout(q,100));
     const {vapid}=await api('push_key'),want=Uint8Array.from(atob(vapid.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(vapid.length/4)*4,'=')),c=>c.charCodeAt(0));
