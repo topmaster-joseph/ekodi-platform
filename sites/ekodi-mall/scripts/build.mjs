@@ -467,8 +467,8 @@ const digitalCards = digitalGroups.map(group => `<section class="dg-group" aria-
   ${item.kind === 'subscription'
     ? `<div class="dg-actions"><a class="btn primary" data-subscribe-link="${esc(item.sourceId)}" href="${esc(item.checkoutPath)}">구독 신청 · 장바구니 담기</a><a class="btn ghost" href="${esc(item.detailUrl)}">서비스 자세히</a></div>
   <p class="dg-note">월 ${won(item.price)} 또는 연납 ${won(item.annual)}(12개월). 카드 자동결제(정기결제)로 매월 같은 날 결제되며 언제든 해지할 수 있습니다.</p>`
-    : `<div class="dg-actions"><button type="button" class="btn primary dg-buy" data-digital-buy="${esc(item.id)}" data-checkout-path="${esc(item.checkoutPath)}" disabled aria-disabled="true">결제 준비 중</button><a class="btn ghost" href="${esc(item.detailUrl)}">상품 자세히</a></div>
-  <p class="dg-note" data-digital-note>무형상품 전용 결제 상점 심사가 끝나면 이 화면에서 바로 카드 결제할 수 있습니다. 지금은 결제·청구되지 않습니다.</p>`}
+    : `<div class="dg-actions"><a class="btn primary" data-ebook-cart-link="${esc(item.sourceId)}" href="/digital/cart/?book=${encodeURIComponent(item.sourceId)}">장바구니 담기</a><a class="btn ghost" href="${esc(item.detailUrl)}">상품 자세히</a></div>
+  <p class="dg-note">결제 즉시 내 서재에서 열람합니다. 무형상품 결제 상점 심사 중에는 테스트 결제로 진행되어 실제 청구되지 않습니다.</p>`}
   </div></article>`).join('')}</div></section>`).join('');
 await write('digital/index.html', fill(pageTemplate, {
   PAGE_TITLE: '디지털·구독 상품',
@@ -535,7 +535,28 @@ await write('digital/index.html', fill(pageTemplate, {
       <div class="sb-actions"><button type="button" class="sb-btn ghost" id="sbCancel" hidden>구독 해지</button></div></div></section>` },
     'subscribe/billing/fail/index.html': { MODE: 'fail', PAGE_TITLE: '카드 등록 미완료', TOSS_SCRIPT: '', BODY: `<section class="sb-card sb-result"><div class="seal">!</div><h1>카드 등록이 완료되지 않았습니다</h1><p>청구된 금액은 없습니다. 다시 시도해 주세요.</p><div class="sb-actions"><a class="sb-btn" href="/subscribe/order/">주문서로 돌아가기</a></div></section>` },
   };
-  for (const [file, values] of Object.entries(pagesOut)) await write(file, fill(subscribeTemplate, { ...values, PLANS_JSON: plansJson }));
+  const subRefund = await read('src/partials/subscription-refund.html');
+  for (const [file, values] of Object.entries(pagesOut)) await write(file, fill(subscribeTemplate, { STEP4: '카드 등록', SCRIPT: 'subscribe.js', CART_LINK: '/subscribe/cart/', REFUND_HTML: subRefund, ...values, PLANS_JSON: plansJson }));
+
+  // MALL-DIGITAL-TEST-CHECKOUT-001: 전자책(무형상품) 구매 흐름 — 무형상품 상점 심사 화면(장바구니·로그인/비회원·주문서·결제창).
+  const ebooks = Object.fromEntries(digitalProducts.filter(i => i.kind === 'ebook').map(i => [i.sourceId, { id: i.sourceId, name: i.name, price: i.price, provides: i.provides, image: i.image }]));
+  const ebooksJson = JSON.stringify(ebooks).replace(/</g, '\\u003c');
+  const ebookRefund = await read('src/partials/ebook-refund.html');
+  const common = { STEP4: '결제', SCRIPT: 'digital-buy.js', CART_LINK: '/digital/cart/', REFUND_HTML: ebookRefund, PLANS_JSON: ebooksJson };
+  const ebookPages = {
+    'digital/cart/index.html': { MODE: 'ebook-cart', PAGE_TITLE: '장바구니 · 전자책', TOSS_SCRIPT: '', BODY: pagesOut['subscribe/cart/index.html'].BODY
+      .replace(/<td class="sb-opt">[\s\S]*?<\/td>/, '<td class="sb-opt">전자책(EPUB)<br>1회 결제 · 내 서재 영구 열람</td>').replace('결제 주기(옵션)', '상품 유형') },
+    'digital/order/index.html': { MODE: 'ebook-order', PAGE_TITLE: '주문서 · 전자책', TOSS_SCRIPT: pagesOut['subscribe/order/index.html'].TOSS_SCRIPT, BODY: pagesOut['subscribe/order/index.html'].BODY
+      .replace('<dt>다음 자동결제일</dt><dd id="sbNext"></dd>', '')
+      .replace('결제수단 · 신용/체크카드 자동결제(정기결제)', '결제수단 · 신용/체크카드(1회 결제)')
+      .replace(/<label class="sb-agree"><input type="checkbox" id="sbAgreeBilling">[\s\S]*?<\/label>/, '')
+      .replace(/<span><a href="#refund">정기결제 환불 규정<\/a>[^<]*<\/span>/, '<span><a href="#refund">전자책 청약철회·환불 안내</a>와 개인정보 수집·이용(주문 처리 목적)에 동의합니다.</span>')
+      .replace('카드 등록하고 결제하기', '결제하기')
+      .replace('홈페이지는 결제 확인 후 온라인으로 개설·공개됩니다.', '전자책은 결제 즉시 같은 EKODI 계정의 내 서재에서 열람합니다.') },
+    'digital/pay/success/index.html': { MODE: 'ebook-success', PAGE_TITLE: '결제 결과', TOSS_SCRIPT: '', BODY: `<section class="sb-card sb-result"><div class="seal">✓</div><h1>테스트 결제창 진행이 끝났습니다</h1><p>무형상품 결제 상점 심사 중이라 테스트 결제로 진행되어 실제 구매·청구는 되지 않았습니다. 상점 승인 후에는 이 단계에서 결제가 승인되고 전자책이 내 서재에 담깁니다.</p><div class="sb-actions"><a class="sb-btn" href="/digital/">디지털·구독 상품 보기</a></div></section>` },
+    'digital/pay/fail/index.html': { MODE: 'ebook-fail', PAGE_TITLE: '결제 미완료', TOSS_SCRIPT: '', BODY: `<section class="sb-card sb-result"><div class="seal">!</div><h1>결제가 완료되지 않았습니다</h1><p>청구된 금액은 없습니다.</p><div class="sb-actions"><a class="sb-btn" href="/digital/order/">주문서로 돌아가기</a></div></section>` },
+  };
+  for (const [file, values] of Object.entries(ebookPages)) await write(file, fill(subscribeTemplate, { ...common, ...values }));
 }
 
 await write('digital/products.json', JSON.stringify({ category: 'digital', currency: 'KRW', taxIncluded: true, checkout: 'digital-merchant-required', products: digitalProducts }, null, 2));

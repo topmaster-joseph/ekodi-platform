@@ -131,8 +131,8 @@ for (const [file, marker] of [['checkout/book/index.html','data-book-checkout-mo
 // MALL-DIGITAL-GOODS-001: 무형상품 진열 화면에는 심사 필수 정보가 있어야 하고, 결제 버튼은 닫혀서 빌드된다.
 {
   const html = await readFile(path.join(dist, 'digital', 'index.html'), 'utf8').catch(() => '');
-  for (const word of ['이용 기간', '취소·환불', '213-13-01959', '부가세 포함', 'data-digital-buy']) if (!html.includes(word)) errors.push('Mall digital goods page missing: ' + word);
-  if (/data-digital-buy="[^"]+"[^>]*>(?!결제 준비 중)/.test(html.replace(/disabled aria-disabled="true">결제 준비 중/g, '>결제 준비 중'))) errors.push('Mall digital buy button must be built closed');
+  for (const word of ['이용 기간', '취소·환불', '213-13-01959', '부가세 포함', 'data-ebook-cart-link']) if (!html.includes(word)) errors.push('Mall digital goods page missing: ' + word);
+  for (const f of ['digital/cart/index.html','digital/order/index.html','digital/pay/success/index.html']) { const h = await readFile(path.join(dist, ...f.split('/')), 'utf8').catch(() => ''); if (!h.includes('digital-buy.js') || !h.includes('전자책 청약철회')) errors.push('Mall ebook checkout page incomplete: ' + f); }
 }
 const booksStore = await readFile(path.join(dist, 'stores', 'ekodi-books', 'index.html'), 'utf8');
 for (const marker of ['data-bookstore-store="true"','data-bookstore-store-grid','data-bookstore-public-count','src="/assets/bookstore-live.js"']) {
