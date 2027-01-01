@@ -156,6 +156,12 @@ begin
  perform public.singles_bank_confirm_order(rc,op,'verified','KB-C-0001');
  -- a: 미사용 → 철회 가능
  e:=public.singles_subscription_withdrawal_eval(a,ra); if not (e->>'eligible')::boolean then raise exception 'FAIL a eligible %',e; end if;
+ -- a: 참가비 없는 행사만 신청 → 철회 가능, 참가비 행사를 신청하면 사용으로 봄(2027-01-01 소유자 결정)
+ insert into public.singles_event_rsvps(event_id,user_id,status,fee_krw) values(gen_random_uuid(),a,'requested',0);
+ if not (public.singles_subscription_withdrawal_eval(a,ra)->>'eligible')::boolean then raise exception 'FAIL a free event'; end if;
+ insert into public.singles_event_rsvps(event_id,user_id,status,fee_krw) values(gen_random_uuid(),a,'requested',20000);
+ if public.singles_subscription_withdrawal_eval(a,ra)->>'reason'<>'already_used' then raise exception 'FAIL a paid event'; end if;
+ delete from public.singles_event_rsvps where user_id=a;
  -- b: 요청 보냄(사용) → 불가
  r:=public.singles_postpaid_request_create(b,c,'message');
  if public.singles_subscription_withdrawal_eval(b,rb)->>'reason'<>'already_used' then raise exception 'FAIL b used'; end if;

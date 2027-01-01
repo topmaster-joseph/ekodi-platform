@@ -652,7 +652,7 @@ async function showOwnerProposals(h){
  }catch(e){notice(box,e.status===403?'소유자(설정 권한 운영자)만 볼 수 있습니다.':errorText(e))}
  h.append(box);
 }
-const WITHDRAW_REASON={already_used:'이 구독 기간에 요청·수락·거절·메시지·행사 신청을 이용해 청약철회 대상이 아닙니다.',
+const WITHDRAW_REASON={already_used:'이 구독 기간에 요청·수락·거절·메시지·참가비가 있는 행사 신청을 이용해 청약철회 대상이 아닙니다.',
  withdrawal_period_over:'입금 확인일로부터 7일이 지나 청약철회 기간이 끝났습니다.',newer_subscription_exists:'이어서 구매한 구독권이 있어, 가장 최근 구독권부터 철회할 수 있습니다.',
  subscription_period_ended:'구독 기간이 이미 끝났습니다.',already_requested:'이미 청약철회를 신청했습니다.',not_paid:'입금 확인 전 주문입니다.'};
 async function showWithdrawals(h){
@@ -660,7 +660,7 @@ async function showWithdrawals(h){
  const list=w.withdrawals||[],done=w.order_refunds||[];
  if(!list.length&&!done.length)return;
  const box=text('section','','member-card');box.dataset.withdrawal='1';box.append(text('h3','청약철회·환불'));
- paragraph(box,'입금 확인일로부터 7일 안에, 그 구독 기간에 요청·수락·거절·메시지·행사 신청을 한 번도 하지 않았다면 전액 환불받을 수 있습니다(전자상거래법상 청약철회). 신청하면 그 구독 기간은 바로 회수됩니다.');
+ paragraph(box,'입금 확인일로부터 7일 안에, 그 구독 기간에 요청·수락·거절·메시지·참가비가 있는 행사 신청을 한 번도 하지 않았다면 전액 환불받을 수 있습니다(전자상거래법상 청약철회). 무료 행사·모임 신청은 이용으로 보지 않습니다. 신청하면 그 구독 기간은 바로 회수됩니다.');
  for(const o of list){
   if(done.some(d=>d.reference===o.reference))continue;
   const card=text('article','','mini-card');
