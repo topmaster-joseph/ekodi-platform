@@ -404,3 +404,19 @@ body[data-mall-search="true"] #shop #mallSearchResults{display:block!important}
   #mallSearchGroups .mall-search-stage-title{font-size:16px;min-height:32px;display:flex;align-items:center}
   #mallSearchGroups .mall-search-stage-note{clear:both}
 }
+
+/* MALL-SUBSCRIPTION-LISTING-001 */
+.mall-digital-note{display:none;margin:0 0 18px;font-size:14px}
+body[data-mall-view="catalog"][data-mall-category="digital"] .mall-digital-note{display:block}
+.mall-digital-note a{text-decoration:underline;text-underline-offset:3px}
+.mall-load-more button[hidden]{display:none}
+
+/* MALL-CATALOG-VISIBLE-001: 공통 셸의 '홈 간단히 보기'(data-ekodi-progressive-hidden)는 홈 화면에만 적용한다.
+   카테고리·추천은 같은 페이지의 별도 화면이므로 그 화면의 본문은 절대 숨기지 않는다. */
+body[data-mall-view="catalog"] #shop[data-ekodi-progressive-hidden]{display:block!important}
+body[data-mall-view="recommend"] #recommend[data-ekodi-progressive-hidden]{display:block!important}
+body:is([data-mall-view="catalog"],[data-mall-view="recommend"]) [data-ekodi-progressive-reveal]{display:none!important}
+@media(max-width:720px){
+  #filters{flex-wrap:nowrap!important;overflow-x:auto!important;justify-content:flex-start!important}
+  #filters button{flex:0 0 auto!important;width:auto!important;white-space:nowrap!important;word-break:keep-all}
+}

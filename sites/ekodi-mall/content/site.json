@@ -195,6 +195,10 @@
       "label": "책·배움"
     },
     {
+      "id": "digital",
+      "label": "디지털·구독"
+    },
+    {
       "id": "gift",
       "label": "선물"
     }

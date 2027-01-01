@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { LINK_PREVIEW_SITES } from '../link-preview-sites.js';
+import { linkPreviewPalette } from '../link-preview-card.js';
 import { missingLinkPreviewSites } from './link-preview-coverage.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -93,12 +94,11 @@ const DESIGN = {
   music: ['음악을 만들고 함께 나누는 공간', '#4b1f3a', '#ffd0b0'],
   photos: ['사진을 모으고 함께 나누는 공간', '#234a55', '#ffe0a8'],
   'mokpo-presbytery': ['노회와 선교부 소식', '#3a2c4a', '#e8d2a0'],
-  hammu: ['', '#3c4a2f', '#f0dca0'],
+  hammu: ['목포노회', '#3c4a2f', '#f0dca0'],
   ekodipay: ['모든 에코디 서비스를 위한 결제 창구', '#152a4a', '#8fd6b5'],
 };
 // A new site gets its own card at once: its name on a color picked from its key. Add a DESIGN row to refine it.
-const PALETTE = [['#1f4e5f', '#f6d186'], ['#4a3b6b', '#f4cfd6'], ['#2f5a45', '#f0dfa0'], ['#6b3a2e', '#ffd9b0'], ['#23395b', '#a9d6e5'], ['#54452f', '#ead7a4']];
-const designOf = site => DESIGN[site.key] || ['', ...PALETTE[[...site.key].reduce((sum, c) => sum + c.charCodeAt(0), 0) % PALETTE.length]];
+const designOf = site => DESIGN[site.key] || ['', ...linkPreviewPalette(site.key)];
 const esc = value => String(value).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 function html(site) {

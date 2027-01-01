@@ -40,3 +40,6 @@
   .detail-main-v2 .product-blocks{grid-template-columns:1fr}
   .detail-main-v2 .related-products{padding:30px 0 0}
 }
+
+/* MALL-SUBSCRIPTION-LISTING-001: SVG 대표 이미지는 고유 크기가 없어 폭을 지정한다 */
+.product-detail-v2 .detail-art.digital.has-image img{width:100%;box-shadow:none}

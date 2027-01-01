@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { LINK_PREVIEW_DEFAULT_IMAGE, linkPreviewTags, replacementPreviewImage, shouldGuaranteeLinkPreview } from '../link-preview-guarantee.js';
-import { LINK_PREVIEW_SITES, linkPreviewSiteForPath } from '../link-preview-sites.js';
-import { LINK_PREVIEW_PLATFORM_ROOTS, missingLinkPreviewSites } from '../scripts/link-preview-coverage.mjs';
+import { LINK_PREVIEW_PLATFORM_ROOTS, LINK_PREVIEW_SITES, linkPreviewSiteForPath } from '../link-preview-sites.js';
+import { missingLinkPreviewSites } from '../scripts/link-preview-coverage.mjs';
 import { injectLinkPreviewIntoHtml } from '../scripts/link-preview-postbuild.mjs';
 
 const found = () => ({ properties: new Set(), title: 'T', description: '', canonical: '' });
