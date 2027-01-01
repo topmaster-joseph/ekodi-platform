@@ -76,3 +76,11 @@ test('homepage subscriptions are shelved in the Mall digital category from the p
   // 판매자 API에는 없는 분류이므로 '전체' 판매자 상품으로 잘못 채우지 않는다.
   assert.match(readFileSync(path.join(root, 'assets/marketplace-live.js'), 'utf8'), /currentCategory === 'digital'/);
 });
+
+test('subscription manage page helpers live in the page scope, not inside the step loop (2027-01-01 regression)', () => {
+  const src = readFileSync(path.join(root, 'assets/subscribe.js'), 'utf8');
+  const loop = src.slice(src.indexOf("for (const li of document.querySelectorAll('.sb-steps li'))"), src.indexOf("if (mode === 'manage') { document.querySelector('.sb-steps')"));
+  assert.doesNotMatch(loop, /cardText/);
+  const manage = src.indexOf("if (mode === 'manage') {\n    const token");
+  assert.ok(src.indexOf('const cardText') > 0 && src.indexOf('const cardText') < manage);
+});
