@@ -9,6 +9,11 @@
 //      studio 화면 높이에 맞춰 쓰는 작업 화면(방송 준비실) — 높이를 내용에 맞추지 않는다
 const pane = (from, key, label, view = {}) => ({ from, key, label, view });
 const main = (id, label, panes) => ({ id, label, panes });
+// EVENT-PRESENTER-TAB-001 (2027-01-02 소유자 지시: 모임·행사별 「진행화면」 탭은 항상 필요하다)
+// 「모임 · 행사」의 모든 대상은 마지막 탭이 「진행화면」이다. 전용 진행화면이 없는 모임은 방송 준비실을 그 모임으로 고정해 연다
+// (같은 화면을 새로 만들지 않는다). needs: 그 모임 메뉴를 볼 수 있는 계정에만 보인다. 새 행사를 넣을 때도 이 탭을 함께 넣는다(테스트가 확인).
+const STUDIO = { studio: 'wide' };
+const presenter = (needs, query) => ({ ...pane('live-broadcast', `${needs}-presenter`, '진행화면', { ...STUDIO, query }), needs });
 // SITE-ADMIN-HUB-3LEVEL-001 (2026-12-26 소유자 지시: 기능별 탭과 행사별 탭이 섞이고 겹친다)
 // 1차 = 기능(모임·방송·재정…), 2차 = 대상(토요모임·송년모임, 방송·채널 연결…), 3차 = 그 대상에서 하는 일. 새 행사는 1차가 아니라 「모임 · 행사」의 2차로 넣는다.
 const set = (id, label, panes) => panes.map((p) => ({ ...p, set: { id, label } }));
@@ -55,13 +60,15 @@ export const SITE_ADMIN_HUB_LAYOUTS = Object.freeze({
         pane('saturday', 'saturday', '모임 목록', prep({ off: '.panel-tabs [aria-expanded="true"]' })),
         pane('saturday', 'saturday-edit', '모임 정보 입력', prep({ click: PREP_TAB('panelService'), hide: ['#reviewCard'] })),
         pane('saturday', 'saturday-output', '자료 만들기', prep({ click: PREP_TAB('panelOutputs'), hide: ['#reviewCard'] })),
+        presenter('saturday', { activity: 'saturday' }),
       ]),
       ...set('yearend', '송년모임', [
         pane('yearend', 'yearend', '신청자', yearend('sa-list')),
-        pane('yearend', 'yearend-share', '나눔 순서지 (말씀·묵상·기도)', yearend('sa-share')),
+        pane('yearend', 'yearend-share', '나눔 순서지', yearend('sa-share')),
         pane('yearend', 'yearend-notice', '공지문', yearend('sa-notice')),
         pane('yearend', 'yearend-edit', '모임 설정', yearend('sa-edit')),
         pane('yearend', 'yearend-photo', '식당 사진', yearend('sa-photo')),
+        presenter('yearend', { activity: 'event', title: '에코디선교회 성탄·송년 토요모임' }),
       ]),
       ...set('christmas', '성탄행사', [
         pane('christmas', 'christmas', '신청자', activity({ hide: [...ACTIVITY_SETTINGS, '.activity-add'] })),
@@ -72,6 +79,7 @@ export const SITE_ADMIN_HUB_LAYOUTS = Object.freeze({
       ...set('activities', '그 밖의 행사', [
         pane('activities', 'activities', '신청자 명단', activity({ hide: [...ACTIVITY_SETTINGS, '.activity-add'] })),
         pane('activities', 'activities-new', '참가자 추가', activity({ hide: [...ACTIVITY_LIST, ...ACTIVITY_SETTINGS], open: '.activity-add', form: true })),
+        presenter('activities', { activity: 'event' }),
       ]),
     ]),
     main('media', '방송 · 채널', [
@@ -81,9 +89,9 @@ export const SITE_ADMIN_HUB_LAYOUTS = Object.freeze({
         pane('publishing', 'publishing-links', '링크 확인', channel('links')),
       ]),
       ...set('live', '방송', [
-        pane('live-broadcast', 'live-broadcast', '방송 준비실', { studio: true }),
-        pane('publishing', 'publishing-live', '송출 채널 · 스트림 키', channel('live')),
-        pane('live-channel', 'live-channel', '송출 채널 · 스트림 키', { studio: true }),
+        pane('live-broadcast', 'live-broadcast', '방송 준비실', STUDIO),
+        // 2027-01-02: 채널관리 안에 준비실을 한 번 더 넣어 열던 방식은 휴대폰에서 빈칸으로 남았다. 준비실의 송출 탭을 바로 연다.
+        pane('live-broadcast', 'publishing-live', '송출 채널 · 스트림 키', { ...STUDIO, query: { studioTab: 'delivery' } }),
       ]),
       ...set('posting', '게시', [
         pane('publishing', 'publishing-auto', '자동게시', channel('settings')),
@@ -167,6 +175,14 @@ export const SITE_ADMIN_HUB_LAYOUTS = Object.freeze({
 // 마케팅 AI(채널관리와 같은 화면). 예전 주소(?admin=marketing)는 채널관리로 이어진다.
 export const SITE_ADMIN_HUB_DROPPED = Object.freeze({ ekodimission: Object.freeze({ work: '', overview: '', status: '', records: '', marketing: 'publishing' }) });
 
+// 같은 화면을 다른 값으로 여는 메뉴. 경로는 바꾸지 않고 정해 둔 값만 더한다.
+function withQuery(href, query) {
+  if (!query) return href;
+  const url = new URL(href, 'https://ekodi.kr');
+  for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
+  return url.pathname + url.search;
+}
+
 export function layoutSiteAdminHub(adminHub, subject = '') {
   const layout = Object.hasOwn(SITE_ADMIN_HUB_LAYOUTS, subject) ? SITE_ADMIN_HUB_LAYOUTS[subject] : null;
   if (!layout || !Array.isArray(adminHub?.groups)) return adminHub;
@@ -174,19 +190,21 @@ export function layoutSiteAdminHub(adminHub, subject = '') {
   const source = new Map(adminHub.groups.flatMap((g) => (g.items || []).map((i) => [i.key, i])));
   // 대신 열 화면(예: 채널관리)이 이 계정에 없으면 원래 메뉴를 그대로 남긴다.
   const placed = new Set(Object.keys(dropped).filter((k) => !dropped[k] || source.has(dropped[k])));
+  // 송출 채널은 준비실 메뉴에서 바로 열므로, 채널관리가 없는 계정에 생기는 「채널설정」을 겹쳐 두지 않는다.
+  if (source.has('live-broadcast')) placed.add('live-channel');
   const groups = [];
   for (const m of layout) {
     const items = [];
     for (const p of m.panes) {
       const item = source.get(p.from);
-      if (!item) continue;
+      if (!item || (p.needs && !source.has(p.needs))) continue;
       placed.add(p.from);
       // 읽기만 허용된 계정(접근권한 표)에는 등록 양식을 보이지 않고, 이름에 (읽기)를 그대로 붙인다.
       if (item.readOnly && p.view.form) continue;
       // view.link: 그 행사 메뉴를 볼 수 있는 계정에만 보이는 바로가기(진행화면 등) — 같은 사이트 경로만.
       const link = typeof p.view.link === 'string' && p.view.link.startsWith('/') && !p.view.link.startsWith('//') ? p.view.link : '';
       if (p.view.link && (!link || item.readOnly)) continue;
-      items.push({ key: p.key, label: item.readOnly ? `${p.label} (읽기)` : p.label, href: link || item.href, top: link ? true : item.top === true, view: p.view, ...(p.set ? { set: p.set } : {}), ...(item.readOnly ? { readOnly: true } : {}) });
+      items.push({ key: p.key, label: item.readOnly ? `${p.label} (읽기)` : p.label, href: link || withQuery(item.href, p.view.query), top: link ? true : item.top === true, view: p.view, ...(p.set ? { set: p.set } : {}), ...(item.readOnly ? { readOnly: true } : {}) });
     }
     if (items.length) groups.push({ id: m.id, label: m.label, items });
   }
