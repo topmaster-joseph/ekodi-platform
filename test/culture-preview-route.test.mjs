@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {routeCulturePreview,CULTURE_PREVIEW_CSP} from '../culture-preview-route.js';
-const ids=['culture','art','photo','cinema','stage'];
+const ids=['culture','art','photo','cinema','reading','stage'];
 const fixture=(rows=[],sites=[])=>({DB:{prepare:sql=>({all:async()=>({results:sql.includes('customer_tenants')?rows:sites})})},ASSETS:{fetch:async request=>new Response(new URL(request.url).pathname)}});
 test('exact routes only, independent collision gates and no mutation',async()=>{
  for(const id of ids){for(const suffix of ['', '/','/index.html']){const r=await routeCulturePreview(new Request('https://ekodi.kr/'+id+suffix),fixture());assert.equal(r.status,200);assert.equal(r.headers.get('x-ekodi-route'),'culture-local-preview');assert.equal(r.headers.get('content-security-policy'),CULTURE_PREVIEW_CSP);assert.equal(await r.text(),'/_sites/culture/'+id+'/')}

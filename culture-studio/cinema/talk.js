@@ -1,9 +1,10 @@
-// CINEMA-TALK-001: 나눔 질문마다 답을 적으면 모두의 화면에 몇 초 안에 함께 보인다.
+// CINEMA-TALK-001 (에코디영화·에코디독서 공용, 나눔 이름은 화면의 data-talk): 나눔 질문마다 답을 적으면 모두의 화면에 몇 초 안에 함께 보인다.
 'use strict';
 (()=>{
-  const API='/mission/board/api/film-talk?film=the-way-home',CODE='ekodi-film-talk-code',NAME='ekodi-film-talk-name';
+  const CODE='ekodi-film-talk-code',NAME='ekodi-film-talk-name';
   const panel=document.querySelector('[data-static-panel="talk"]'),nameBox=document.getElementById('talk-name');
-  if(!panel||!nameBox)return;
+  if(!panel?.dataset.talk||!nameBox)return;
+  const API='/mission/board/api/film-talk?film='+encodeURIComponent(panel.dataset.talk);
   const cards=[...panel.querySelectorAll('[data-question]')];
   const MESSAGES={invalid_nickname:'이름을 확인해 주세요.',invalid_message:'500자 안에서 적어 주세요. 꺾쇠(< >)는 쓸 수 없습니다.',
     private_text:'전화번호, 메일, 링크는 빼고 적어 주세요.',submission_limit:'글이 한꺼번에 올라오고 있습니다. 잠시 뒤 다시 눌러 주세요.'};

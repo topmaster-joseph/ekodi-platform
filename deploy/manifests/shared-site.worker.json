@@ -9,6 +9,7 @@
       {"url":"https://ekodi.kr/photo/","statuses":[200],"redirect":"manual","expect":["data-ekodi-culture-preview=\"photo\"","/_sites/culture/app.js"],"headerExpect":["x-ekodi-route: culture-local-preview","x-content-type-options: nosniff"],"rollbackVerify":false},
       {"url":"https://ekodi.kr/cinema/","statuses":[200],"redirect":"manual","expect":["data-ekodi-culture-preview=\"cinema\"","/_sites/culture/app.js","/_sites/culture/cinema/meeting.js","/_sites/culture/cinema/talk.js"],"headerExpect":["x-ekodi-route: culture-local-preview","x-content-type-options: nosniff"],"rollbackVerify":false},
       {"url":"https://ekodi.kr/film","statuses":[302],"redirect":"manual","headerExpect":["location: /cinema/","x-ekodi-route: culture-film-alias"],"rollbackVerify":false},
+      {"url":"https://ekodi.kr/reading/","statuses":[200],"redirect":"manual","expect":["data-ekodi-culture-preview=\"reading\"","/_sites/culture/app.js","/_sites/culture/reading/tools.js","/_sites/culture/cinema/talk.js"],"headerExpect":["x-ekodi-route: culture-local-preview","x-content-type-options: nosniff"],"rollbackVerify":false},
       {"url":"https://ekodi.kr/stage/","statuses":[200],"redirect":"manual","expect":["data-ekodi-culture-preview=\"stage\"","/_sites/culture/app.js"],"headerExpect":["x-ekodi-route: culture-local-preview","x-content-type-options: nosniff"],"rollbackVerify":false},
       {"url":"https://ekodi.kr/_sites/culture/app.js","statuses":[200],"redirect":"manual","expect":["URL.createObjectURL","sessionStorage"],"rollbackVerify":false},
       {
