@@ -3,7 +3,7 @@
 // 사전 검토가 없으므로 연락처·링크는 막고, 선교회 게시판 운영자는 누구의 글이든 가릴 수 있다.
 const PATH='/api/film-talk';
 // 에코디독서(READING-HOME-001)도 같은 원장을 쓴다. 책 나눔은 book- 으로 시작한다.
-export const FILM_TALKS=Object.freeze({'the-way-home':Object.freeze(['memory','change','step']),'book-ai-progress-poverty':Object.freeze(['life','share','step'])});
+export const FILM_TALKS=Object.freeze({'mother-and-guest':Object.freeze(['memory','heart','step']),'the-way-home':Object.freeze(['memory','change','step']),'book-ai-progress-poverty':Object.freeze(['life','share','step'])});
 const LIST_LIMIT=300,CACHE_MS=2000;
 const CONTROL=/[\x00-\x09\x0b-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/;
 const PRIVATE=/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|(?:\+?82[\s.-]?)?0?1[016789][\s.-]?\d{3,4}[\s.-]?\d{4}|https?:\/\/|www\./i;
