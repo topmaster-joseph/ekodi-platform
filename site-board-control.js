@@ -1294,6 +1294,9 @@ export async function handleSiteBoardRequest(request,env){
     }
   }
   if(!MEMBER_GATE_PUBLIC_PATHS.has(sub)&&!sub.startsWith('/api/memberships')&&!sub.startsWith('/api/lifecycle')){
+    // NOTICE-EDIT-001 (2027-01-01): a plain link carries no login token, so a Mission post link opens the board page that can send it.
+    const linked=route.siteId==='ekodimission'&&!who.authenticated&&['GET','HEAD'].includes(method)&&sub.match(/^\/post\/(\d{1,12})$/);
+    if(linked)return new Response(null,{status:302,headers:{location:'/mission/community?post='+linked[1],'cache-control':'no-store','x-robots-tag':'noindex, nofollow'}});
     const gate=tierGate(instance,who,method,{sub,html:method==='GET'&&(sub==='/'||/^\/post\/\d+$/.test(sub)),route});
     if(gate)return gate;
   }
@@ -1509,6 +1512,8 @@ export async function handleSiteBoardRequest(request,env){
       detail={...detail,authorName:postNames.get(post.id)||AUTHOR_FALLBACK,
         comments:(post.comments||[]).map(comment=>({...comment,authorName:commentNames.get(comment.id)||AUTHOR_FALLBACK}))};
     }
+    // Same rule as PATCH/DELETE below: official posts need a board manager, other posts their author or a manager.
+    detail.canEdit=who.manage===true||(detail.own&&!['notice','schedule','assembly','mission-notice','mission-schedule'].includes(post.categoryId));
     [detail]=await withShareInfo(env,instance,who,[detail]);
     if(church&&who.boardMember)[detail]=await withPrayerAnswers(env,instance,[detail]);
     const response=boardJson(instance,detail);

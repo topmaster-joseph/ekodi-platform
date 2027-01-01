@@ -76,13 +76,14 @@
       const post=await call('/posts/'+id);
       detail.replaceChildren();
       const head=make('div','community-detail-head');
-      const meta=make('p','community-meta');meta.append(make('b','',post.authorName||'회원'),make('time','',day(post.createdAt)));
+      const meta=make('p','community-meta');meta.append(make('b','',OFFICIAL.has(post.categoryId)?'에코디선교회':post.authorName||'회원'),make('time','',day(post.createdAt)));
       head.append(make('h2','',post.title),meta);
       const close=make('button','button secondary','목록으로');close.type='button';
-      close.addEventListener('click',()=>{detail.hidden=true;openId=0;history.replaceState(null,'','/ekodimission/community');});
+      close.addEventListener('click',()=>{if(OFFICIAL.has(post.categoryId)){location.assign('/ekodimission'+(post.categoryId==='mission-notice'?'#notices':'#schedule'));return;}detail.hidden=true;openId=0;history.replaceState(null,'','/ekodimission/community');});
       detail.append(head,make('div','community-body',post.body));
       for(const extra of [window.EKODIPostShare?.photos(post.photos),window.EKODIPostShare?.control(post,()=>window.EKODIMissionAuth?.getToken?.()||'')])if(extra)detail.append(extra);
-      if(post.own){
+      // NOTICE-EDIT-001: a board manager edits and deletes notices here too. A schedule keeps its dated form on the home page.
+      if(post.canEdit&&post.categoryId!=='mission-schedule'){
         const actions=make('div','community-actions');
         const edit=make('button','button secondary','수정');edit.type='button';
         edit.addEventListener('click',()=>{editingId=post.id;form.elements.title.value=post.title;form.elements.body.value=post.body;cancel.hidden=false;write.scrollIntoView({behavior:'smooth'});form.elements.title.focus();});
@@ -94,7 +95,7 @@
         remove.addEventListener('click',()=>{confirmRow.hidden=false;});
         no.addEventListener('click',()=>{confirmRow.hidden=true;});
         yes.addEventListener('click',async()=>{
-          try{await call('/posts/'+post.id,{method:'DELETE'});detail.hidden=true;openId=0;await load();status.textContent='글을 지웠습니다.';}
+          try{await call('/posts/'+post.id,{method:'DELETE'});detail.hidden=true;openId=0;history.replaceState(null,'','/ekodimission/community');await load();status.textContent='글을 지웠습니다.';status.scrollIntoView({block:'center'});}
           catch(error){status.textContent=failure(error,'지우지 못했습니다.');}
         });
         actions.append(edit,remove);detail.append(actions,confirmRow);

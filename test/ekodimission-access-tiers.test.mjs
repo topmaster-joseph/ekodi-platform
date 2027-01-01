@@ -61,7 +61,10 @@ test('guest: board, posts, comments, search and schedules need an EKODI login',a
     assert.equal(body.error,'authentication_required',path);
     assert.equal(body.tier,'guest',path);
   }
-  for(const path of ['/','/post/1']){
+  // NOTICE-EDIT-001: a post link moves to the board page, which asks for the login; no post content leaves here.
+  const link=await call(db,'/post/1');
+  assert.deepEqual([link.status,link.headers.get('location'),await link.text()],[302,'/mission/community?post=1','']);
+  for(const path of ['/']){
     const r=await call(db,path);
     assert.equal(r.status,401,path);
     assert.match(r.headers.get('content-type'),/text\/html/);
@@ -216,8 +219,8 @@ test('mission community board page is registered, shell-compliant, noindex and C
   assert.ok(!/\sstyle=/.test(page)&&!/<script>(?!<\/script>)/.test(page));
   assert.ok(missionPageEntries(worker).some(e=>e.publicPath==='/ekodimission/community'));
   assert.match(worker,/MISSION_NOINDEX_PATHS=new Set\(\[[^\]]*'\/ekodimission\/community'/);
-  // Official notices/schedules stay on the home page; only own posts expose edit/delete.
+  // Official notices/schedules stay on the home page; edit/delete follow the server's canEdit (own post, or a board manager).
   assert.ok(js.includes("const OFFICIAL=new Set(['mission-notice','mission-schedule'])"));
-  assert.ok(js.includes('if(post.own){'));
+  assert.ok(js.includes('if(post.canEdit&&'));
   assert.ok(!js.includes('innerHTML'),'user text is rendered with textContent only');
 });

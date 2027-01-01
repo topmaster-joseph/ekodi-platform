@@ -107,3 +107,4 @@ html[data-my-opening] .my-wrap>*{visibility:hidden!important;height:0!important;
 .post-share-stop[hidden]{display:none}
 .post-share-status{flex:1 0 100%;margin:0;color:#64776c;font-size:.8rem;overflow-wrap:anywhere}
 .post-share-status:empty{display:none}
+.my-notice-edit{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-size:.88rem;font-weight:800}
