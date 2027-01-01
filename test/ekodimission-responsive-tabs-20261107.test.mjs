@@ -30,7 +30,7 @@ test('home and activity navigation retain keyboard-accessible tabs with URL rest
   assert.match(site,/location\.hash=selected/);
 });
 
-test('Saturday public roster contains only consented names grouped by explicit public reply state',async()=>{
+test('Saturday public roster draws only server-masked or consented names and never private reply data (SATURDAY-ROSTER-001)',async()=>{
   const [html,saturday,participation]=await Promise.all([
     read('space/ekodimission.page'),
     read('space/ekodimission-saturday.js'),
@@ -40,11 +40,11 @@ test('Saturday public roster contains only consented names grouped by explicit p
     assert.match(html,new RegExp('data-mission-attendance-tab="'+kind+'"'));
     assert.match(html,new RegExp('data-mission-attendance-panel="'+kind+'"'));
   }
-  const publicRender=saturday.slice(saturday.indexOf('function renderReplies(items){'),saturday.indexOf('function mountAttendanceTabs(){'));
+  const publicRender=saturday.slice(saturday.indexOf('function renderRoster(roster,items){'),saturday.indexOf('function mountAttendanceTabs(){'));
   assert.match(publicRender,/item\.attendance===kind/);
-  assert.match(publicRender,/row\.textContent=item\.displayName\.trim\(\)/);
+  assert.match(publicRender,/row\.textContent=text/);
   assert.doesNotMatch(publicRender,/reply\.body|item\.body|createdAt|date\.textContent|innerHTML|privateRsvp/);
-  assert.match(html,/개인 정기참여·비공개 참석 여부는 공개하지 않습니다/);
+  assert.match(html,/정기참여와 명단 안내 전에 접수된 신청은 이름 없이 인원수로만 표시합니다/);
   assert.match(saturday,/function mountAttendanceTabs\(/);
   assert.match(participation,/const hasPrimaryLogin=Boolean/);
 });

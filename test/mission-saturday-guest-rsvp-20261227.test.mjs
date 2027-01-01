@@ -69,6 +69,32 @@ test('인원에는 비로그인 신청과 회원 신청이 한 번씩만 더해�
   assert.equal((await call('GET',{path:'',as:'other'})).data.summary.plannedJoin,1);
 });
 
+test('참여 명단: 인원은 참여 신청 수와 같고, 안내를 보고 낸 신청만 가려서 나온다 (SATURDAY-ROSTER-001)',async t=>{
+  const {call}=world(t);
+  await call('POST',{code:CODE,body:form()});
+  await call('POST',{code:OTHER,body:form({name:'김불참',phone:'010-2222-3333',attendance:'cancel',listNotice:true})});
+  await call('POST',{as:'member',body:form({name:'이회원',phone:'010-9999-8888',listNotice:true})});
+  await call('POST',{path:'/participation',as:'boss',body:{kind:'recurring',enabled:true}});
+  const view=async as=>(await call('GET',{path:'',as})).data;
+  const seen=await view('other');
+  assert.equal(seen.summary.plannedJoin,3);
+  assert.deepEqual(seen.roster,{join:{total:3,unnamed:2,rows:[{name:'이○원',phone:'010-****-8888'}]},cancel:{total:1,unnamed:1,rows:[]}});
+  assert.doesNotMatch(JSON.stringify(seen),/홍길동|홍○동|이회원|김불참|김○참|5678|9999/);
+  assert.deepEqual((await view('boss')).roster.join,{total:3,unnamed:1,rows:[{name:'홍○동',phone:'010-****-5678',operatorOnly:true},{name:'이○원',phone:'010-****-8888'}]});
+  assert.equal((await call('GET',{path:''})).data.roster,undefined,'로그인 전에는 명단도 인원도 주지 않는다');
+  // 공개 답글을 함께 남긴 사람은 한 번만 나온다.
+  await call('POST',{path:'',as:'member',body:{meetingDate:DATE,displayName:'회원이',attendance:'join',body:'',publicConsent:true}});
+  const both=await view('other');
+  assert.deepEqual([both.summary.plannedJoin,both.roster.join],[3,{total:3,unnamed:2,rows:[{name:'회원이'}]}]);
+  // 나중에 불참으로 바꾸면 명단에서 바로 빠진다.
+  assert.equal((await call('POST',{as:'member',body:form({name:'이회원',phone:'010-9999-8888',attendance:'cancel',listNotice:true})})).status,200);
+  const left=await view('other');
+  assert.deepEqual([left.summary.plannedJoin,left.roster.join.rows,left.roster.join.total,left.roster.cancel.total],[2,[],2,2]);
+  // 안내를 보고 다시 저장하면 그때부터 가려서 나온다.
+  await call('POST',{code:CODE,body:form({listNotice:true})});
+  assert.deepEqual((await view('other')).roster.join.rows,[{name:'홍○동',phone:'010-****-5678'}]);
+});
+
 test('로그인하면 다음 모임에 본인의 지난 이름·연락처만 자동 입력용으로 돌아온다',async t=>{
   const {call}=world(t);
   await call('POST',{as:'member',body:form({name:'이회원',phone:'010-9999-8888'})});
@@ -92,6 +118,7 @@ test('화면: 신청서는 하나이고 이름·연락처가 필수이며 로그
   assert.match(rsvp,/name="name"[^>]*required/);assert.match(rsvp,/name="phone"[^>]*required/);assert.match(rsvp,/name="privacyConsent" required/);
   assert.doesNotMatch(html,/data-mission-rsvp="/);
   assert.match(html,/assets\/saturday-rsvp\.js/);assert.match(worker,/'saturday-rsvp\.js'/);
+  assert.match(js,/listNotice:true/);assert.match(rsvp,/「참여 명단」에 이름과 연락처 일부를 가려 표시합니다/);
   assert.match(js,/!form\.elements\[name\]\.value/);assert.doesNotMatch(js,/innerHTML/);
   assert.match(shell,/getSelf\('ekodi_profile_me'\)/);
 });
