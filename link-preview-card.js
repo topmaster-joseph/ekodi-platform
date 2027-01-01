@@ -7,7 +7,7 @@
 // page's own <title>. Nothing in the image URL is ever printed as text, so nobody can make EKODI publish
 // a card with words of their choice, and a private or unfinished page keeps the platform card.
 // The Worker has no font engine: letters come from shell/assets/og/glyphs (scripts/build-link-preview-glyphs.py).
-import { LINK_PREVIEW_AUTO_BASE, linkPreviewAutoKey, linkPreviewSiteForPath, linkPreviewSiteImage } from './link-preview-sites.js';
+import { LINK_PREVIEW_AUTO_BASE, linkPreviewAutoKey } from './link-preview-sites.js';
 
 export const LINK_PREVIEW_PALETTE = Object.freeze([['#1f4e5f', '#f6d186'], ['#4a3b6b', '#f4cfd6'], ['#2f5a45', '#f0dfa0'], ['#6b3a2e', '#ffd9b0'], ['#23395b', '#a9d6e5'], ['#54452f', '#ead7a4']]);
 export const linkPreviewPalette = key => LINK_PREVIEW_PALETTE[[...key].reduce((sum, c) => sum + c.charCodeAt(0), 0) % LINK_PREVIEW_PALETTE.length];
@@ -145,7 +145,7 @@ export async function linkPreviewCardResponse(request, { fetchPage, readAsset })
   const key = (/\/([a-z0-9][a-z0-9-]{0,63})\.png$/.exec(url.pathname) || [])[1] || '';
   const reply = (body, type, maxAge, state) => new Response(request.method === 'HEAD' ? null : body, { headers: {
     'content-type': type, 'cache-control': `public, max-age=${maxAge}`, 'x-content-type-options': 'nosniff', 'x-ekodi-link-preview-card': state } });
-  if (linkPreviewSiteForPath(`/${key}`)) return new Response(null, { status: 302, headers: { location: linkPreviewSiteImage(linkPreviewSiteForPath(`/${key}`)), 'cache-control': 'public, max-age=3600' } });
+  let reason = 'no-site';
   if (linkPreviewAutoKey(`/${key}`) === key && key) {
     try {
       const headers = new Headers({ accept: 'text/html' });
@@ -153,13 +153,14 @@ export async function linkPreviewCardResponse(request, { fetchPage, readAsset })
       let page = await fetchPage(new Request(`${ORIGIN}/${key}`, { headers, redirect: 'manual' }));
       const location = [301, 302, 307, 308].includes(page.status) ? new URL(page.headers.get('location') || '/', ORIGIN).toString() : '';
       if (location === `${ORIGIN}/${key}/`) page = await fetchPage(new Request(location, { headers, redirect: 'manual' }));
-      const name = await publicPageName(page);
+      const status = page.status, name = await publicPageName(page);
+      reason = name ? 'name-not-drawable' : `page-not-public-${status}`;
       const png = name && await renderLinkPreviewCard({ name, address: `ekodi.kr/${key}`, key, readAsset });
       if (png) return reply(png, 'image/png', 86400, 'drawn');
-    } catch (error) { console.error('link preview card skipped', error); }
+    } catch (error) { reason = 'error'; console.error('link preview card skipped', error); }
   }
   // Not public (yet): the platform card, kept only briefly so that publication shows at once.
-  return reply(await readAsset(DEFAULT_ASSET), 'image/png', 60, 'platform');
+  return reply(await readAsset(DEFAULT_ASSET), 'image/png', 60, `platform; ${reason}`);
 }
 
 // Shared Site entry point: null for every other path. fetchPage(request) answers a page of this same site.
@@ -171,7 +172,11 @@ export async function handleLinkPreviewCard(request, env, ctx, fetchPage) {
   const hit = request.method === 'GET' && await cache?.match(cacheKey).catch(() => null);
   if (hit) return new Response(hit.body, hit);
   const response = await linkPreviewCardResponse(request, {
-    fetchPage,
+    // Asset-first pages (/notifications, ...) never reach the Worker routes: read them from Static Assets.
+    fetchPage: async page => {
+      const answer = await fetchPage(page.clone());
+      return answer.status === 404 && env.ASSETS?.fetch ? env.ASSETS.fetch(page) : answer;
+    },
     readAsset: async path => {
       const asset = await env.SHELL.fetch(new Request(`${ORIGIN}${path}`));
       return asset.ok ? asset.arrayBuffer() : null;
