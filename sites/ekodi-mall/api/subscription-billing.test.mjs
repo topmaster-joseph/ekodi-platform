@@ -112,6 +112,8 @@ test('manage link shows the prorated refund; cancel stops future charges without
   const c = await cancelSubscription(e, { token: r.manageToken }, { now: '2027-01-20T03:00:00.000Z' });
   assert.equal(c.status, 'canceled'); assert.equal(c.refundExecution, 'manual_review'); assert.equal(c.nextChargeAt, null);
   assert.equal((await runSubscriptionBilling(e, { now: '2027-03-01T00:00:00.000Z', fetchImpl: tossMock().impl })).charged, 0);
+  const after = await viewSubscription(e, r.manageToken, { now: '2027-01-25T03:00:00.000Z' });
+  assert.equal(after.refundLocked, true); assert.equal(after.refundQuote.refund, c.refundQuote.refund);
   const bad = await handleSubscriptionRequest(new Request('https://x/api/subscriptions/manage?token=short'), e);
   assert.equal(bad.status, 404);
 });

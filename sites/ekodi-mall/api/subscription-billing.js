@@ -211,9 +211,16 @@ const publicView = (sub, quote) => ({
 });
 export async function viewSubscription(env, token, { now = nowIso() } = {}) {
   const sub = await byToken(env, token);
-  const quote = sub.status === 'active' || sub.status === 'past_due'
+  let quote = sub.status === 'active' || sub.status === 'past_due'
     ? refundQuote({ amount: sub.amount, periodStart: sub.current_period_start, periodEnd: sub.current_period_end, cancelAt: now, started: true }) : null;
-  return publicView(sub, quote);
+  let refundLocked = false;
+  if (sub.status === 'canceled') {
+    // MALL-SUB-MANAGE-002: 해지 후에도 해지 시점에 확정한 환불 예정액을 그대로 보여 준다(다시 계산하지 않음).
+    const row = await env.DB.prepare("SELECT detail_json FROM subscription_events WHERE subscription_id=? AND kind='canceled' ORDER BY id DESC LIMIT 1").bind(sub.id).first().catch(() => null);
+    try { quote = JSON.parse(row?.detail_json || '{}').refundQuote || null; } catch { quote = null; }
+    refundLocked = Boolean(quote);
+  }
+  return { ...publicView(sub, quote), refundLocked };
 }
 export async function cancelSubscription(env, body, { now = nowIso() } = {}) {
   const sub = await byToken(env, body?.token);
