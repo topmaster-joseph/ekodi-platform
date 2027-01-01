@@ -125,8 +125,8 @@ test('trade manager and supplier product workspaces are separated by responsibil
   assert.ok(admin.includes('A/S'));
   assert.ok(admin.includes('에코디비즈 총괄 중간관리자'));
   assert.ok(admin.includes('제품 공급자'));
-  assert.ok(portal.includes('SUPPLIER PRODUCT WORKSPACE'));
-  assert.ok(portal.includes('자기 회사에 연결된 제품·사업만 확인'));
+  assert.ok(portal.includes('PRIVATE TRADE WORKSPACE'));
+  assert.ok(portal.includes('사전에 등록된 상대회사 관계자만 이용할 수 있습니다'));
 });
 
 test('trade products expose separate buyer admin, supplier collaboration and consumer purchase surfaces',async()=>{
@@ -205,4 +205,16 @@ test('private trade portal uses apex identity and clears proof before asynchrono
   assert.ok(source.includes("clearTimeout(startupWatchdog)"));
   assert.ok(source.includes("TRADE_PORTAL_NAME_PRELUDE='(()=>{const __name="));
   assert.ok(source.includes("'cache-control':'no-store'"),'fixed browser runtime must not remain in a five-minute edge cache');
+});
+
+test('거래업무: 계정은 한 번만, 탭은 모두 보이고 누른 내용만 표시, 반복 문구 없음',async()=>{
+  const source=await read('workspace-trade-portal.js');
+  const html=source.slice(source.indexOf('<body>'),source.indexOf('</body>'));
+  assert.match(html,/<header class="top" data-ekodi-page-account>/);
+  assert.equal((html.match(/role="tab"/g)||[]).length,3);
+  assert.match(html,/id="panel-records"/);
+  assert.doesNotMatch(html,/class="(?:hero|eyebrow|state|summary)"/);
+  assert.match(source,/\.tabs\{display:flex;flex-wrap:wrap/);
+  assert.match(source,/classList\.toggle\('hidden',!on\)/);
+  assert.match(source,/확인 실패 ·/,'실패 안내는 남긴다');
 });

@@ -177,10 +177,10 @@ body .${STRIP_CLASS} .${STRIP_ITEM_CLASS}.active{border:2px solid #155eef;paddin
 .admin-risk-dialog button[data-risk-confirm]{border-color:#b42318;background:#b42318;color:#fff}
 .admin-risk-toast{position:fixed;right:16px;bottom:96px;z-index:2147482000;display:flex;align-items:center;gap:10px;max-width:min(520px,calc(100vw - 32px));padding:10px 12px;border-radius:12px;background:#172033;color:#fff;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
 .admin-risk-toast button{min-height:34px;padding:4px 10px;border:1px solid #8fb5d6;border-radius:8px;background:transparent;color:#fff;font:inherit;font-weight:700;cursor:pointer}
-.admin-risk-history{display:grid;gap:6px;margin:0 0 12px;padding:10px 12px;border:1px solid #d9e2ec;border-radius:10px;background:#f8fafc;font-size:13px;color:#33475b}
+.admin-risk-history{order:99!important;display:grid;gap:6px;margin:12px 0 0;padding:8px 12px;border:1px solid #d9e2ec;border-radius:10px;background:#f8fafc;font-size:13px;color:#33475b}
 .admin-risk-history[hidden]{display:none!important}
 .admin-risk-history ol{margin:0;padding-left:18px}.admin-risk-history li{margin:2px 0;word-break:keep-all}
-@media(max-width:760px){body .${STRIP_CLASS}{flex-wrap:nowrap;overflow-x:auto;padding:6px 8px;scrollbar-width:thin}body .${STRIP_CLASS} .${STRIP_ITEM_CLASS}{min-height:44px}body .${STRIP_CLASS} .admin-work-strip-label{display:none}}
+@media(max-width:760px){body .${STRIP_CLASS}{padding:6px 8px;gap:5px}body .${STRIP_CLASS} .${STRIP_ITEM_CLASS}{min-height:44px}body .${STRIP_CLASS} .admin-work-strip-label{display:none}}
 @media(max-width:760px){body.admin-compact .admin-global-navs{gap:2px;margin:3px 0 5px}body.admin-compact .admin-global-nav{min-height:38px;padding:6px 8px;font-size:13px}body.admin-compact .content{padding:8px 8px 20px!important}body.admin-compact #campusPanel .campus-toolbar{padding:13px!important}body.admin-compact #campusSiteGroups .campus-site-item{padding:11px!important}body.admin-compact #campusSiteGroups .campus-row-action{min-height:44px!important;font-size:14px!important}}
 `;
   document.head.append(style);
@@ -625,10 +625,10 @@ function renderRiskHistory(section = riskSection(), doc = document) {
   const entries = readRiskHistory().filter(entry => entry.section === section).slice(0, 5);
   let box = panel.querySelector(':scope>.admin-risk-history');
   if (!entries.length) { if (box) box.hidden = true; return; }
-  if (!box) { box = doc.createElement('details'); box.className = 'admin-risk-history'; panel.prepend(box); }
+  if (!box) { box = doc.createElement('details'); box.className = 'admin-risk-history'; panel.append(box); }
   box.hidden = false;
   const summary = doc.createElement('summary');
-  summary.textContent = `이 메뉴의 변경 이력 ${entries.length}건 (이 브라우저 기록)`;
+  summary.textContent = `변경 이력 ${entries.length}건`;
   const list = doc.createElement('ol');
   for (const entry of entries) {
     const li = doc.createElement('li');
@@ -911,7 +911,7 @@ function ensurePanelTabStyle(doc = document) {
 .admin-panel-tabs.admin-panel-subtabs button[aria-selected="true"]{background:#2563eb;color:#fff}
 .admin-panel-tabs button small{margin-left:6px;color:#64748b;font-weight:500}
 .admin-panel-tabs>button{flex:0 0 auto!important;min-width:max-content!important;max-width:none!important;overflow:visible!important;text-overflow:clip!important}
-@media(max-width:760px){.admin-panel-tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin}}`;
+@media(max-width:760px){.admin-panel-tabs{position:static}}`;
   doc.head?.append(style);
 }
 function panelBlockLabel(node, index) {
@@ -1095,10 +1095,18 @@ export function revealAdminPanelTab(target, doc = document) {
   }
   return changed;
 }
+// ADMIN-HEADING-ONCE-001 (2027-01-02 소유자 지시): 상단 제목과 같은 첫 제목은 화면에서 되풀이하지 않는다(읽어주기 도구에는 남는다).
+const headingKey = text => String(text || '').replace(/에코디|ekodi|[^0-9a-z가-힣]/gi, '').toLowerCase();
+export function markDuplicateHeading(panel, doc = document) {
+  const title = headingKey(doc.querySelector('#pageTitle')?.textContent);
+  const heading = panel.querySelector('h1,h2');
+  if (heading) heading.classList.toggle('admin-title-repeat', Boolean(title) && headingKey(heading.textContent) === title);
+}
 export function refreshAdminPanelTabs(doc = document) {
   for (const panel of doc.querySelectorAll('.content [data-panel]')) {
     if (panel.hidden || panel.classList.contains('hidden-panel')) continue;
     try {
+      markDuplicateHeading(panel, doc);
       applyPanelTabs(panel, doc);
       for (const host of ADMIN_SUBTAB_HOSTS) for (const node of panel.querySelectorAll(host.selector)) applyPanelTabs(node, doc);
     } catch (error) { console.warn('[EKODI admin tabs]', error?.message || error); }

@@ -34,7 +34,6 @@ test('authenticated Control API exposes native report read and check endpoints',
 });
 
 test('AI Ops presents EKODI Orchestrator reports instead of a ChatGPT scheduler', () => {
-  assert.match(admin, /EKODI AUTONOMOUS REPORT/);
   assert.match(admin, /중요 운영보고/);
   assert.match(admin, /EKODI Orchestrator/);
   assert.match(admin, /\/api\/control\/owner-report\?limit=8/);

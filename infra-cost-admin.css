@@ -126,7 +126,7 @@ body.admin-compact .content #ekodiInfraCosts,
 }
 @media(max-width:640px){
   #ekodiInfraCosts{padding:14px 12px}
-  #ekodiInfraCosts .infra-jump-nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+  #ekodiInfraCosts .infra-jump-nav{flex-wrap:wrap}
   #ekodiInfraCosts .infra-jump-nav button{flex:none;white-space:nowrap}
   #ekodiInfraCosts .infra-summary,#ekodiInfraCosts .infra-providers{grid-template-columns:1fr}
   #ekodiInfraCosts .infra-summary article{min-height:110px}

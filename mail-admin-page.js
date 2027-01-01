@@ -35,7 +35,7 @@ export function mailAdminPage(){
   .ma .smsform{border:1px solid #c9d8f5;background:#f3f7ff;border-radius:12px;padding:14px;display:grid;gap:12px}.ma .smsform .actions{margin:0}.ma .smsstate{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
   .ma .devrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #e8edf5}.ma .devrow b{display:block;font-size:15px;color:#0f1b33!important}.ma .devrow span:not(.status){font-size:13px;color:#4b5565!important}
   .ma .scopehint{margin:6px 0 0;font-size:13px;color:#5b6577!important}
-  .ma .tabs{display:flex;gap:6px;background:#e7ecf5;border-radius:12px;padding:4px;margin-bottom:12px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scroll-padding-inline:4px}
+  .ma .tabs{display:flex;gap:6px;background:#e7ecf5;border-radius:12px;padding:4px;margin-bottom:12px;flex-wrap:wrap}
   .ma .tabs button{flex:1 1 0;min-width:0;border:0;background:transparent;color:#36425a!important;font:inherit;font-size:15px;font-weight:700;padding:11px 8px;border-radius:9px;cursor:pointer;white-space:nowrap;min-height:44px}
   .ma .tabs button[aria-selected=true]{background:#fff;color:#14306e!important;box-shadow:0 1px 3px rgba(15,27,51,.12)}
   .ma .tabs .count{display:inline-block;min-width:20px;margin-left:4px;padding:0 6px;border-radius:999px;background:#14306e;color:#fff!important;font-size:12px;line-height:20px}
