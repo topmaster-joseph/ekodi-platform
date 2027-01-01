@@ -26,7 +26,7 @@ export function renderBbqcgHeader(){
 
 export function renderBbqcgFooter(){
   const year=new Date().getUTCFullYear();
-  return `<footer class="foot"><div class="wrap foot-inner"><div class="foot-copy">© ${year} EKODI (에코디). All rights reserved.</div><div class="foot-brand"><a class="foot-tel" href="tel:${BBQCG_STORE_PHONE.replace(/-/g,'')}" aria-label="매장 전화 ${BBQCG_STORE_PHONE}">${BBQCG_STORE_PHONE}</a><address class="foot-meta">${BBQCG_STORE_ADDRESS}</address></div><nav class="links" aria-label="매장 운영 링크"><a href="https://bbq.co.kr/" target="_blank" rel="noopener noreferrer">BBQ 공식 사이트</a><a href="/bbqcg/admin">매장 운영관리</a></nav></div></footer>`;
+  return `<footer class="foot"><div class="wrap foot-inner"><div class="foot-copy">© ${year} EKODIBIZ. All rights reserved.</div><div class="foot-brand"><a class="foot-tel" href="tel:${BBQCG_STORE_PHONE.replace(/-/g,'')}" aria-label="매장 전화 ${BBQCG_STORE_PHONE}">${BBQCG_STORE_PHONE}</a><address class="foot-meta">${BBQCG_STORE_ADDRESS}</address></div><nav class="links" aria-label="매장 운영 링크"><a href="https://bbq.co.kr/" target="_blank" rel="noopener noreferrer">BBQ 공식 사이트</a><a href="/bbqcg/admin">매장 운영관리</a></nav></div></footer>`;
 }
 
 // Style rules must be defined here once, then appended after each page's own

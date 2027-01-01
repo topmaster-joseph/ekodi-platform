@@ -109,7 +109,7 @@ test('customer footer v2: customer first, EKODI credit small, no repeated captio
   assert.match(foot, /<nav class="hp-foot-links" aria-label="바로가기">.*전화하기.*지도 보기.*인스타그램/);
   assert.match(foot, new RegExp(`<p class="hp-foot-copy">© ${new Date().getFullYear()} 테스트상회</p>`));
   // the shared footer adds its own EKODI copyright only when none is present: keep one in the credit line
-  assert.match(foot, /© \d{4} EKODI\(에코디\)/);
+  assert.match(foot, /© \d{4} EKODIBIZ/);
   assert.match(foot, /data-homepage-photo-note/);
   assert.ok(foot.indexOf('hp-foot-copy') < foot.indexOf('hp-foot-credit'), 'customer copyright before EKODI credit');
   assert.doesNotMatch(html, /<figcaption>테스트상회<\/figcaption>/, 'AI photos no longer repeat the site name as caption');

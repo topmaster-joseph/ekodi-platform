@@ -39,7 +39,7 @@ html[data-mhub-frame][lang] body .mhub-foot>.ekodi-footer-traffic.ekodi-footer-t
 // 다섯 화면이 머리글 – 내용 – 바닥글을 한 화면에 고정해 같은 자리에 보인다. 긴 목록만 카드 안(.mhub-scroll)에서 넘긴다.
 // 화면이 아주 낮을 때(520px 미만)는 보통 페이지 스크롤로 되돌아간다. <html data-mhub-frame> 에서만 적용.
 export function mailHubFooter() {
-  return `<footer class="mhub-foot" data-ekodi-service-footer="true" aria-label="사이트 운영 및 법적 고지"><div class="mhub-foot-in"><span>© ${new Date().getFullYear()} EKODI (에코디). All rights reserved.</span><nav aria-label="법적 고지"><a href="https://ekodi.kr/privacy" target="_top">개인정보처리방침</a><a href="https://ekodi.kr/terms" target="_top">이용약관</a><a href="https://ekodi.kr/ekodibiz/refund" target="_top">환불정책</a><a href="mailto:ekodibiz@gmail.com">문의</a></nav></div></footer>`;
+  return `<footer class="mhub-foot" data-ekodi-service-footer="true" aria-label="사이트 운영 및 법적 고지"><div class="mhub-foot-in"><span>© ${new Date().getFullYear()} EKODIBIZ. All rights reserved.</span><nav aria-label="법적 고지"><a href="https://ekodi.kr/privacy" target="_top">개인정보처리방침</a><a href="https://ekodi.kr/terms" target="_top">이용약관</a><a href="https://ekodi.kr/ekodibiz/refund" target="_top">환불정책</a><a href="mailto:ekodibiz@gmail.com">문의</a></nav></div></footer>`;
 }
 
 export function mailHubBar(active) {

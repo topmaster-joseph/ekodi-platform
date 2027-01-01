@@ -729,7 +729,7 @@ const qtinPortalFooter=org=>{
   +`<section><h3>운영</h3><ul>${o.org}</ul></section>`
   +`</div>`
   +`<nav class="qtin-site-footer-legal" aria-label="법적 고지"><a href="/privacy">개인정보처리방침</a><a href="/terms">이용약관</a><a href="${QTM_ORIGIN}/" target="_blank" rel="noopener">QTM 큐티선교회</a></nav>`
-  +`<div class="qtin-site-footer-bottom"><span>© 2026 EKODI · 표지·가격 출처 QTM 큐티선교회 온라인 스토어 · 결제는 토스페이먼츠로 안전하게 처리됩니다</span><a href="#top">맨 위로 ↑</a></div>`
+  +`<div class="qtin-site-footer-bottom"><span>© 2027 EKODIBIZ · 표지·가격 출처 QTM 큐티선교회 온라인 스토어 · 결제는 토스페이먼츠로 안전하게 처리됩니다</span><a href="#top">맨 위로 ↑</a></div>`
   +`</div></footer>`;
 };
 const QTIN_FOOTER_CSS=`

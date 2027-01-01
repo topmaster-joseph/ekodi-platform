@@ -258,7 +258,7 @@ test('site-owned chrome takes precedence over shell-generated layout',async()=>{
   assert.match(header,/native:true,fallback:false/);
   assert.match(footer,/function nativeFooter\(\)/);
   assert.match(footer,/function creditNativeFooter\(\)/);
-  assert.match(footer,/EKODI \(에코디\)\. All rights reserved/);
+  assert.match(footer,/EKODIBIZ\. All rights reserved/);
   assert.match(footer,/if\(config\.operator\?\.businessRegistrationNumber\)/);
 });
 
@@ -275,7 +275,7 @@ test('BBQ native footer keeps mandatory copyright and visit metrics inside its c
  assert.match(css,/footer\.promise-footer \.promise-footer-inner > \.ekodi-footer-traffic/);
  assert.match(css,/grid-column:1\/-1!important/);
  assert.match(css,/footer\.foot \.foot-copy > \[data-ekodi-copyright-credit\]/);
- assert.match(footer,/EKODI \(에코디\)\. All rights reserved/);
+ assert.match(footer,/EKODIBIZ\. All rights reserved/);
  // No blanket service exception or removal of the licensed copyright.
  assert.match(footer,/SERVICE_OWNED_FOOTER_SERVICES=new Set\(\)/);
  assert.doesNotMatch(footer,/SITE_COPYRIGHT_ATTR=null/);

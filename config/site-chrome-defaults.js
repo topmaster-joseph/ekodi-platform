@@ -49,7 +49,7 @@ export function siteChromeDefaults(siteName='',homeUrl=''){
       brand:name,
       operator,
       contact,
-      copyright:`© ${new Date().getFullYear()} EKODI (에코디). All rights reserved.`,
+      copyright:`© ${new Date().getFullYear()} EKODIBIZ. All rights reserved.`,
       precedenceNotice:'사이트 운영정보 및 별도 정책은 해당 사이트의 운영주체를 기준으로 합니다.',
       legalLinks:base.legalLinks.map(item=>({...item})),
     },

@@ -36,7 +36,7 @@ const NON_TENANT_SITE_CHROME_SUBJECTS=new Set(['edu','education','bbqcg','ai','m
 const USER_SURFACES=new Set(['public','workspace']);
 const SERVICE_OWNED_FOOTER_SERVICES=new Set();
 const SITE_COPYRIGHT_ATTR='data-ekodi-copyright-credit';
-const ekodiCopyright=()=>`© ${new Date().getFullYear()} EKODI (에코디). All rights reserved.`;
+const ekodiCopyright=()=>`© ${new Date().getFullYear()} EKODIBIZ. All rights reserved.`;
 function nativeFooter(){
   // A native site footer wins. Never treat modal or article footers as site chrome.
   return [...document.querySelectorAll('footer:not([data-ekodi-user-footer])')].find(node=>
@@ -176,6 +176,11 @@ function applyServiceContext(footer){
   const service=serviceId()||'ekodi';
   footer.dataset.ekodiFooterService=service;
   const label=document.documentElement.dataset.ekodiFooterProfile==='inherit'?'':serviceLabel();
+  // 2027-01-02 회장 결정: 「EKODI」는 플랫폼 전체 브랜드라 ekodi.kr 플랫폼 화면에만 쓴다.
+  // 개별 사이트(서비스 이름이 붙는 화면)와 다른 도메인에서는 운영 사업자 EKODIBIZ로 표시한다.
+  const brandNode=footer.querySelector('.ekodi-user-ui-footer__brand');
+  const subSite=Boolean(label&&!/^ekodi$/i.test(label))||!/^(?:www\.)?ekodi\.kr$/i.test(location.hostname);
+  if(brandNode&&subSite&&/^\s*EKODI\s*$/.test(brandNode.textContent||''))brandNode.textContent='EKODIBIZ';
   let context=footer.querySelector('.ekodi-user-ui-footer__service');
   if(!label||/^ekodi$/i.test(label)){if(context)context.remove();return;}
   if(!context){

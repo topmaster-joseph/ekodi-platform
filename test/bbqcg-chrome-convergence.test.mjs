@@ -51,7 +51,7 @@ test('canonical four-link site navigation never becomes a page-specific or dupli
  }
  const footer=renderBbqcgFooter();
  assert.equal((footer.match(/class="foot-copy"/g)||[]).length,1);
- assert.match(footer,/EKODI \(에코디\)\. All rights reserved/);
+ assert.match(footer,/EKODIBIZ\. All rights reserved/);
  assert.match(footer,/href="https:\/\/bbq\.co\.kr\/"/);
  assert.match(footer,/href="\/bbqcg\/admin"/);
  assert.doesNotMatch(footer,/\/pizzamaru|\/yogurt|\/jadam/);
@@ -84,7 +84,7 @@ test('public guide remains read-only; shared footer attribution and visit metric
  assert.match(shell,/bbqCenteredFooterHost\(footer\)/);
  assert.match(shell,/footer\.querySelector\('\.foot-inner,\.promise-footer-inner'\)/);
  assert.match(shell,/data-ekodi-footer-traffic/);
- assert.match(shell,/EKODI \(에코디\)\. All rights reserved/);
+ assert.match(shell,/EKODIBIZ\. All rights reserved/);
  assert.equal(renderBbqcgServiceStandards(new Request(base+'/service-guide',{method:'POST'})).status,405);
  const head=renderBbqcgServiceStandards(new Request(base+'/service-guide',{method:'HEAD'}));
  assert.equal(await head.text(),'');
