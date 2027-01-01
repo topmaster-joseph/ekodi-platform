@@ -47,6 +47,12 @@ test('라이브 스크립트: 선교회 경로에서만 토요모임 공개 행�
   assert.match(live, /if\(info\.tenant!==TENANT/);
 });
 
+test('나눔원고 핵심 이미지: 본문 요약 다음 자리는 교회의 표시 도구로만 정하고, 본문이 다르면 붙이지 않는다', () => {
+  assert.match(live, /tag\.src='\/ekodichurch\/worship\/key-images\.js\?v=/);
+  assert.match(live, /place\(box,'h4',\{date,service:'saturday',passage:scripture\}\)\.catch/);
+  assert.match(live, /scripture=String\(pick\.scripture\|\|''\)/);
+});
+
 // ── 진행 위치(커서) API ──
 function fakeDb(room) {
   const cursors = new Map();

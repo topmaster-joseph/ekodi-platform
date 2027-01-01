@@ -847,7 +847,7 @@ function missionGuidePacket(row){
     if(manual){try{sessionStorage.setItem('ekodi:church:guide-language',value)}catch{}}
     render();
   }
-  let date='',deck='',steps=[],slides=[],script=[],index=0,revision=0,room='',role='',busy=false,following=true,tab='order';
+  let date='',scripture='',deck='',steps=[],slides=[],script=[],index=0,revision=0,room='',role='',busy=false,following=true,tab='order';
   const status=msg=>{$('churchGuideStatus').textContent=msg};
   const hostStatus=msg=>{$('churchHostGuideStatus').textContent=msg};
   const count=()=>slides.length||steps.length||1;
@@ -885,6 +885,14 @@ function missionGuidePacket(row){
     $('churchGuideSlidesTab').setAttribute('aria-selected',String(name==='slides'));
     $('churchGuideScriptTab')?.setAttribute('aria-selected',String(name==='script'));
   }
+  // 나눔원고 본문 요약 다음의 핵심 이미지(WORSHIP-KEY-IMAGES-001). 표시 규칙은 교회 worship/key-images.js 하나만 쓴다. 못 읽으면 글만 보인다.
+  function placeKeyImages(box){
+    if(!script.length||!date)return;
+    const put=()=>void window.EkodiKeyImages?.place(box,'h4',{date,service:'saturday',passage:scripture}).catch(()=>{});
+    if(window.EkodiKeyImages)return put();
+    if(document.querySelector('script[data-key-images]'))return;
+    const tag=document.createElement('script');tag.src='/ekodichurch/worship/key-images.js?v=20270101';tag.dataset.keyImages='v1';tag.onload=put;tag.onerror=()=>tag.remove();document.head.append(tag);
+  }
   function renderScript(){
     const box=$('churchGuideScriptBody'),tabButton=$('churchGuideScriptTab');if(!box||!tabButton)return;
     tabButton.disabled=!script.length;box.replaceChildren();
@@ -893,6 +901,7 @@ function missionGuidePacket(row){
       if(/질문/.test(section.title)){const ol=document.createElement('ol');for(const text of section.paras){const li=document.createElement('li');li.textContent=text;ol.append(li)}box.append(ol)}
       else for(const text of section.paras){const p=document.createElement('p');p.textContent=text;box.append(p)}
     }
+    placeKeyImages(box);
   }
   function viewTo(name){
     if(!['split','video','guide'].includes(name))return;
@@ -1007,7 +1016,7 @@ function missionGuidePacket(row){
       const today=todayKst(),pick=rows.find(r=>r?.service_date>=today)||rows.filter(r=>r?.service_date<today).pop();
       if(!pick)throw Error('no_current_published_saturday');
       const packet=missionGuidePacket(pick);
-      date=pick.service_date;steps=packet.steps;slides=packet.slides;script=packet.script;deck='saturday-'+date;
+      date=pick.service_date;scripture=String(pick.scripture||'');steps=packet.steps;slides=packet.slides;script=packet.script;deck='saturday-'+date;
       $('churchGuideDate').textContent=date+' · 에코디선교회 토요모임';
       status('공개된 토요모임 순서지·PPT '+slides.length+'장'+(script.length?'·나눔원고':'')+' 연결됨');
       hostStatus('');
