@@ -160,6 +160,14 @@ const EVENT_SQL=`SELECT e.meeting_date,e.starts_at,e.venue,e.title,e.status,d.pu
 // 행사 상세가 없는 「이번 모임」만 같은 신청 원장으로 받는다. 원본 명단은 운영자만 보고, 「참여 명단」에는 missionSaturdayRoster 가 가린 값만 준다.
 const REGULAR_SQL=`SELECT meeting_date,starts_at,venue,title,status,'{}' AS public_json,'{}' AS private_json,1 AS registration_open,'' AS photo_at
   FROM ekodi_mission_saturday_events WHERE board_id=? AND meeting_date=? LIMIT 1`;
+// CINEMA-GATHERING-001 (대표 지시 2027-01-01): 에코디영화 첫 모임은 그 주가 되기 전부터 신청을 받는다.
+// 별도 명단을 만들지 않고 같은 토요모임 원장에 쌓이므로, 그 주가 되면 토요모임 화면에 그대로 이어진다.
+export const MISSION_EARLY_SATURDAYS=Object.freeze(['2027-01-30']);
+// 일정 행은 매주 두 주 앞까지만 생긴다. 아직 없을 때만 매주 생기는 것과 같은 기본값으로 만든다.
+async function ensureEarlySaturday(env,boardId,date){
+  await env.DB.prepare(`INSERT OR IGNORE INTO ekodi_mission_saturday_events (board_id,meeting_date,starts_at,venue,title,status,created_at)
+    VALUES (?,?,'11:00','에코디교회','토요 성경토론과 함께하는 식사','scheduled',?)`).bind(boardId,date,stampNow()).run();
+}
 // 비로그인 참석 신청 수. 로그인한 신청자는 비공개 참석 원장에 함께 적혀 이미 세어진다.
 export async function missionSaturdayGuestJoin(env,boardId,date){
   const row=await env.DB.prepare(`SELECT COUNT(*) AS n FROM ekodi_mission_saturday_event_rsvps
@@ -236,7 +244,9 @@ export async function handleMissionSaturdayEvent(request,env,{sub,who,instance,a
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return fail('invalid_date',400);
   await ensure(env,boardId);
   let row=await env.DB.prepare(EVENT_SQL).bind(boardId,date).first();
-  const regular=!row&&date===regularDate;
+  const early=!row&&MISSION_EARLY_SATURDAYS.includes(date)&&regularDate!==''&&date>regularDate;
+  const regular=!row&&(date===regularDate||early);
+  if(early)await ensureEarlySaturday(env,boardId,date);
   if(regular)row=await env.DB.prepare(REGULAR_SQL).bind(boardId,date).first();
   if(!row)return fail('event_not_found',404);
   if(regular&&sub!==ROOT&&sub!==ROOT+'/admin')return fail('event_not_found',404);
