@@ -9,7 +9,7 @@ import { directContent } from '../mall-promotion-automation.js';
 import { HOMEPAGE_PRICING } from '../ekodibiz-homepage-service-page.js';
 import { sanitizeProjectionText } from '../secure-projection.js';
 
-const T0 = Date.parse('2027-01-01T14:00:00Z'), DAY = 86400_000, at8 = d => Date.parse('2027-01-01T23:00:00Z') + d * DAY;
+const T0 = Date.parse('2027-01-01T14:00:00Z'), DAY = 86400_000, at8 = d => Date.parse('2027-01-02T00:00:00Z') + d * DAY;
 function d1() {
   const sql = new DatabaseSync(':memory:');
   const stmt = (q, args = []) => ({ bind: (...a) => stmt(q, a), run: async () => ({ meta: { changes: Number(sql.prepare(q).run(...args).changes) } }),
@@ -152,4 +152,16 @@ test('an unfinished day retries after 30 minutes, at most three times, and a fin
 test('public failure reasons are fixed words, never raw provider text', () => {
   assert.deepEqual(['AI_TIMEOUT', 'groq_429_rate', 'WORKERS_AI_DAILY_NEURON_BUDGET', 'GEMINI_PROVIDER_400 User location is not supported', 'openrouter_502', 'GROQ key gsk_abc', 'FREE_QUOTA_DB_UNAVAILABLE'].map(failureClass),
     ['timeout', 'quota', 'quota', 'region', 'http_502', 'other', 'quota']);
+});
+
+test('the daily meeting opens right after the free AI allowance resets at 00:00 UTC', async () => {
+  const db = d1(), up = ['a', 'b', 'c'].map(id => fake(id, 'social:store')); await run(db, T0, []);
+  assert.equal((await run(db, Date.parse('2027-01-01T23:50:00Z'), up)).skipped, 'not-meeting-hour');
+  assert.equal((await run(db, Date.parse('2027-01-02T00:00:00Z'), up)).phase, 'proposed');
+});
+
+test('the admin card says when nothing awaits approval, with the real meeting hour', () => {
+  const ui = readFileSync(new URL('../expert-council-admin.js', import.meta.url), 'utf8');
+  assert.match(ui, /if\(data\.phase!=='proposed'\)/); assert.match(ui, /지금 승인할 안이 없습니다/);
+  assert.ok(ui.includes(`다음 회의 오전 ${COUNCIL_LIMITS.meetingHourKst}시`));
 });

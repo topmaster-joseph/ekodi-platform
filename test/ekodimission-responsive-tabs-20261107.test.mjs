@@ -44,7 +44,7 @@ test('Saturday public roster draws only server-masked or consented names and nev
   assert.match(publicRender,/item\.attendance===kind/);
   assert.match(publicRender,/row\.textContent=text/);
   assert.doesNotMatch(publicRender,/reply\.body|item\.body|createdAt|date\.textContent|innerHTML|privateRsvp/);
-  assert.match(html,/명단 안내 전에 저장한 신청과 정기참여는 다른 분에게 인원수로만 보이고/);
+  assert.match(html,/로그인한 분은 누구나 볼 수 있으며, 정기참여하시는 분도 함께 표시합니다/);
   assert.match(saturday,/function mountAttendanceTabs\(/);
   assert.match(participation,/const hasPrimaryLogin=Boolean/);
 });

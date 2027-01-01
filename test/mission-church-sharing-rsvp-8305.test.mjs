@@ -52,7 +52,9 @@ test('unique public planned count includes recurring/private/public per member a
   assert.equal(anonymousView.data.summary,undefined);
   const publicView=await f.fetch('ekodimission','/api/saturday','GET',null,'visitor');
   assert.equal(publicView.status,200);
-  assert.deepEqual(publicView.data.summary,summary);
+  assert.deepEqual(publicView.data.summary,{plannedJoin:2,comments:2},'A and C never gave a name, so the list and its count leave them out (owner decision 2027-01-01)');
+  for(const [p,n] of [['A','회원 A'],['C','회원 C']])f.sql.prepare('INSERT INTO ekodi_board_display_names(board_id,person_id,display_name,updated_at) VALUES(?,?,?,?)').run(bid,p,n,stamp);
+  assert.deepEqual((await f.fetch('ekodimission','/api/saturday','GET',null,'visitor')).data.summary,summary,'named members are counted once each');
   assert.ok(!JSON.stringify(publicView.data.summary).includes('person_id'));
   assert.ok(!JSON.stringify(publicView.data.summary).includes('display_name'));
   f.sql.prepare("UPDATE ekodi_mission_saturday_private_rsvp SET attendance='cancel' WHERE board_id=? AND person_id='C'").run(bid);

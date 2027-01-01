@@ -53,7 +53,7 @@
       <div class="mission-private-rsvp-title"><h5 id="mission-private-rsvp-title">매주 정기참여</h5></div>
       <div data-mission-participation-controls hidden>
         <label class="mission-private-recurring"><input type="checkbox" data-mission-recurring> <span>매주 토요모임 정기참여에 동의합니다. <small>못 오시는 주에만 위에서 불참으로 신청하세요. 「참여 명단」에는 이름과 연락처 일부를 가려 표시하며, 로그인한 분만 봅니다.</small></span></label>
-        <button type="button" class="button secondary" data-mission-recurring-listed hidden>참여 명단에 가린 이름으로 표시하기</button>
+        <p data-mission-recurring-unnamed hidden>이름이 등록되지 않아 참여 명단과 인원에 나오지 않습니다. 위 참석 신청에 이름과 연락처를 한 번 적어 주세요.</p>
       </div>
       <div class="mission-private-manager" data-mission-private-manager hidden>
         <span>운영자 전용 · 이번 주 참석 예정 <strong data-mission-planned-count>0</strong>명</span>
@@ -86,7 +86,7 @@
       <div role="tabpanel" id="mission-attendance-cancel" aria-labelledby="mission-attendance-cancel-tab" data-mission-attendance-panel="cancel" hidden>
         <ul class="mission-saturday-replies" data-mission-saturday-declined aria-live="polite"></ul>
       </div>
-      <p class="mission-attendance-note">이름과 연락처는 일부를 가려 보여 줍니다. 명단 안내 전에 저장한 신청과 정기참여는 다른 분에게 인원수로만 보이고, 운영자에게는 가린 이름으로 보입니다.</p>
+      <p class="mission-attendance-note">이름과 연락처는 일부를 가려 보여 줍니다. 로그인한 분은 누구나 볼 수 있으며, 정기참여하시는 분도 함께 표시합니다.</p>
     </div>
     </div>
   </div>
