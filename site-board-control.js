@@ -988,6 +988,8 @@ async function missionSaturdayBoard(request,env,instance,who,method){
   const summary=await missionSaturdayPublicSummary(env,instance.board_id,date);
   // Logged-out callers never receive this: the route strips everything but the meeting for them.
   const roster=await missionSaturdayRoster(env,instance.board_id,date,{plannedJoin:summary.plannedJoin});
+  // 「참여 신청(n)」과 「참여 명단」은 같은 숫자를 보인다.
+  summary.plannedJoin=roster.join.total;
   return boardJson(instance,{
     ok:true,meeting:{date:meeting.meeting_date,time:meeting.starts_at,venue:meeting.venue,title:meeting.title,status:meeting.status},
     summary,roster,replies,me:{authenticated:who.authenticated,displayName:replies.find(item=>item.own)?.displayName||'',role:who.role}

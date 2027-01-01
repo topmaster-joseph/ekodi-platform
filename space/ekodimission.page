@@ -53,7 +53,7 @@
       <div class="mission-private-rsvp-title"><h5 id="mission-private-rsvp-title">매주 정기참여</h5></div>
       <div data-mission-participation-controls hidden>
         <label class="mission-private-recurring"><input type="checkbox" data-mission-recurring> <span>매주 토요모임 정기참여에 동의합니다. <small>못 오시는 주에만 위에서 불참으로 신청하세요. 「참여 명단」에는 이름과 연락처 일부를 가려 표시하며, 로그인한 분만 봅니다.</small></span></label>
-        <p data-mission-recurring-unnamed hidden>참여 명단에 「이름 미등록」으로 보입니다. 위 참석 신청에 이름과 연락처를 한 번 적어 주세요.</p>
+        <p data-mission-recurring-unnamed hidden>이름이 등록되지 않아 참여 명단과 인원에 나오지 않습니다. 위 참석 신청에 이름과 연락처를 한 번 적어 주세요.</p>
       </div>
       <div class="mission-private-manager" data-mission-private-manager hidden>
         <span>운영자 전용 · 이번 주 참석 예정 <strong data-mission-planned-count>0</strong>명</span>
