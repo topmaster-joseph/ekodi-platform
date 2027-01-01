@@ -141,3 +141,12 @@ button:focus-visible,a:focus-visible{outline:3px solid #bd8d3f;outline-offset:2p
 .reading #tool-status:empty{display:none}
 .reading #tool-title{margin-top:12px}
 @media(max-width:760px){.reading .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.reading .tabs button{min-width:0;padding:7px 2px}}
+/* 당일 온라인 상영 (CINEMA-SCREEN-001) */
+.screen{margin:10px 0 0;padding:12px;border-radius:13px;background:#171814;color:#f6f2e8}
+.screen h2{font-size:1.15rem;margin:0 0 8px}
+.screen-box{position:relative;aspect-ratio:16/9;border-radius:9px;background:#000;display:grid;place-items:center;overflow:hidden}
+.screen-box iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.screen .screen-box .primary{min-height:54px;padding:0 28px;font-size:1.05rem;font-weight:700;background:#f3dfac;color:#171814;border:0;border-radius:9px}
+.screen p{margin:8px 0 0;font-size:.9rem}
+.screen #screen-note:empty{display:none}
+.screen a{color:#f3dfac;text-decoration:underline;display:inline-block;padding:8px 0}
