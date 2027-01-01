@@ -37,6 +37,7 @@
       const panel=document.getElementById('panel-'+b.dataset.myTab);
       if(panel)panel.hidden=!on;
     }
+    markHeader(name);
     if(updateUrl){
       const next=new URL(location.href);
       const sub=subs.find(x=>x.getAttribute('aria-selected')==='true')?.dataset.mySub||'word';
@@ -51,7 +52,7 @@
   tabs.forEach(b=>{
     b.addEventListener('click',()=>select(b.dataset.myTab,{scroll:true,updateUrl:true}));
     b.addEventListener('keydown',e=>{
-      const list=tabs.filter(t=>!t.hidden),i=list.indexOf(b);
+      const list=tabs.filter(t=>!t.hidden&&!t.hasAttribute('data-my-in-header')),i=list.indexOf(b);
       const n=e.key==='ArrowRight'||e.key==='ArrowDown'?(i+1)%list.length:e.key==='ArrowLeft'||e.key==='ArrowUp'?(i+list.length-1)%list.length:e.key==='Home'?0:e.key==='End'?list.length-1:-1;
       if(n<0)return;e.preventDefault();list[n].focus();select(list[n].dataset.myTab,{scroll:true,updateUrl:true});
     });
@@ -68,8 +69,20 @@
     if(!hit)return;
     e.preventDefault();
     a.closest('details')?.removeAttribute('open');
-    select(hit[1],{scroll:true,updateUrl:true});
+    pressed=a;if(section!=='my')window.EKODISiteMypage?.select('my');select(hit[1],{scroll:true,updateUrl:true});
   },true);
+
+  // 지금 보는 내용을 머리글 메뉴에 표시한다(가운데 탭에는 머리글과 겹치는 메뉴가 없다). 머리글은 늦게 그려지므로 그려진 뒤에도 맞춘다.
+  let pressed=null,section='my';
+  window.addEventListener('ekodi:site-mypage-tab',e=>{section=e.detail?.tab||'my';markHeader()});
+  function markHeader(name=tabs.find(t=>t.getAttribute('aria-selected')==='true')?.dataset.myTab){
+    if(!header)return;
+    const links=[...header.querySelectorAll('nav a[href]')],hit=a=>{try{const u=new URL(a.href,location.href);return u.origin===location.origin?HEADER_TABS.find(([re])=>re.test(u.pathname+u.hash))?.[1]:''}catch{return ''}};
+    const same=a=>name!=='saturday'&&hit(a)===name;
+    const now=pressed&&links.includes(pressed)&&same(pressed)?pressed:links.find(same);
+    for(const a of links)a.toggleAttribute('data-my-current',section==='my'&&a===now);
+  }
+  if(header&&window.MutationObserver)new MutationObserver(()=>markHeader()).observe(header,{childList:true,subtree:true});
 
   // 로그인 상태와 운영권한
   const state=root.querySelector('[data-my-state]'),login=root.querySelector('[data-my-login]');
