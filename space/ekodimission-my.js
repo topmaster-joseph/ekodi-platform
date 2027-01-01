@@ -113,7 +113,9 @@
         const day=Number.isNaN(at.getTime())?'':new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(at);
         head.append(node('strong','',p.title),node('time','',day.replaceAll('-','.')));
         box.append(head,node('p','my-notice-text',String(p.body||'').trim()||'내용이 없습니다.'));
-        const extra=[window.EKODIPostShare?.photos(p.photos),window.EKODIPostShare?.control(p,()=>bearer)].filter(Boolean);
+        // 마이페이지에서는 고치지 않는다(MYPAGE-MEMBER-ONLY-001). 관리자에게만 수정·삭제 버튼이 있는 글 화면으로 가는 링크를 보인다.
+        const edit=p.canShare?node('a','my-notice-edit','수정 · 삭제'):null;if(edit)edit.href='/ekodimission/community?post='+encodeURIComponent(p.id);
+        const extra=[window.EKODIPostShare?.photos(p.photos),window.EKODIPostShare?.control(p,()=>bearer),edit].filter(Boolean);
         if(extra.length){const more=node('div','my-notice-extra');more.append(...extra);box.append(more)}
         return box;
       }));

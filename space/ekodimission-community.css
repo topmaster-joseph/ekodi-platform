@@ -53,3 +53,4 @@
 .post-share-stop[hidden]{display:none}
 .post-share-status{flex:1 0 100%;margin:0;color:#64776c;font-size:.8rem;overflow-wrap:anywhere}
 .post-share-status:empty{display:none}
+.community-detail>.community-actions{margin:0 0 .5rem}
