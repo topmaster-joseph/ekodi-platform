@@ -191,6 +191,10 @@ Optimize for an ecosystem people and paying customers can trust. Visual polish m
 
 Every user-facing EKODI site and every new screen must, on phones (<=760px): use minimal side gutters, tight line spacing, menus as wrapped tab buttons visible at a glance (no hidden horizontal scroll), never clip labels with ellipsis or fixed heights, and never repeat the same text consecutively. The shared implementation is `shell/user-ui-shell.css` + `shell/mobile-fixed-header.js`; the standard is `docs/user-ui-module-principles.md` §5A. Do not override it per site without `data-ekodi-mobile-compact="off"` and a recorded reason.
 
+### Shared links always show their own site (EKODI-LINK-PREVIEW-003)
+
+Owner rule 2027-01-01: a link shared in KakaoTalk or elsewhere shows the image of the site it belongs to, never the platform-wide EKODI card. A new public site or space ships with its entry in `link-preview-sites.js` and its image in `shell/assets/og/sites/`; `node scripts/render-link-preview-images.mjs --sync` creates both (`--live` also covers spaces that exist only in production). `test/link-preview-sites.test.mjs` blocks a registered site without one.
+
 ### Tab + photo design default (EKODI-DESIGN-TAB-PHOTO-001)
 
 Every user-facing EKODI site and new screen groups multiple content sections behind wrapped tab buttons that are all visible at a glance and show only the selected section on click (first, most important tab open by default). Pages open with the site's own real photograph (own photo first, then free real photo, then approved AI photo-real) under a gradient with crisp text, use one restrained site accent color, no emoji/decorative filler, and keep EKODI-MOBILE-COMPACT-001 spacing. Screens with the same function across sites share one structure; only photo, accent and content differ. Standard: `docs/user-ui-module-principles.md` §5B.
