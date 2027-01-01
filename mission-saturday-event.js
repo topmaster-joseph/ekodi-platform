@@ -5,6 +5,7 @@
 // - 명단·식사 요청·예산은 선교회 게시판 운영권한(manage)이 있는 계정에만 준다. 이 저장소는 공개이므로 예산 금액은 코드에 두지 않는다.
 import { readShare, refreshShareScripture, shareSchema, shareSections, shareSeeds } from './mission-saturday-event-share.js';
 import { activityApplicants } from './activity-applicants-core.js';
+import { maskName, maskPhone } from './resident-petition-public-signers.js';
 import { sendOperatorPush, operatorPushReady } from './operator-push.js';
 
 const ROOT='/api/saturday/event';
@@ -167,7 +168,9 @@ export async function missionSaturdayGuestJoin(env,boardId,date){
 }
 // SATURDAY-ROSTER-001 (2027-01-01): 「참여 신청(n)」과 「참여 명단」의 숫자를 같은 기준으로 맞춘다.
 // 이름은 공개 답글(본인 동의)과, 「명단에 가려서 표시」 안내를 보고 낸 참석 신청(list_notice=1)만 나온다.
-// 안내 전 신청과 정기참여는 인원수로만 세고, 안내 전 신청은 운영자에게만 똑같이 가려서 보인다. 불참은 이름 없이 인원만 센다.
+// 2027-01-01 대표 지시: 운영자에게는 정기참여와 안내 전 신청까지 참여자 전원을 똑같이 가려서 보여 준다.
+// 다른 회원에게는 명단 안내를 보고 저장한 사람만 나오고 나머지는 인원수로만 센다. 정기참여의 안내 확인은
+// ekodi_mission_recurring_list_notice 에 남는다. 불참은 이름 없이 인원만 센다.
 export async function missionSaturdayRoster(env,boardId,date,{plannedJoin=0,operator=false}={}){
   const all=(sql,...args)=>env.DB.prepare(sql).bind(...args).all().then(r=>r?.results||[]).catch(()=>[]);
   const replies=await all(`SELECT p.author_person_id AS person,p.display_name AS name,p.attendance AS said,o.attendance AS chosen
@@ -184,6 +187,30 @@ export async function missionSaturdayRoster(env,boardId,date,{plannedJoin=0,oper
   const applied=activityApplicants(forms.filter(row=>row.attendance==='join'&&!(row.person&&known.has(row.person)))
     .map(row=>({name:row.name,phone:row.phone,noticed:Number(row.list_notice)===1})),{operator});
   const join=[...joined.map(row=>({name:row.name})),...applied.rows.map(({name,phone,operatorOnly})=>({name,phone,...(operatorOnly?{operatorOnly}:{})}))];
+  // 신청서 없이 정기참여나 홈에서 참석으로 표시한 회원. 위에서 이미 나온 사람은 다시 세지 않는다.
+  const shown=new Set([...known,...forms.filter(row=>row.attendance==='join').map(row=>row.person)]);
+  const regulars=(await all(`SELECT c.person_id AS person,
+      COALESCE(NULLIF(TRIM(d.display_name),''),NULLIF(TRIM(m.display_name),''),'') AS name,
+      CASE WHEN n.person_id IS NOT NULL AND r.enabled=1 THEN 1 ELSE 0 END AS noticed
+    FROM (SELECT person_id FROM ekodi_mission_recurring_participation WHERE board_id=? AND enabled=1
+      UNION SELECT person_id FROM ekodi_mission_saturday_private_rsvp WHERE board_id=? AND meeting_date=? AND attendance='join') c
+    LEFT JOIN ekodi_mission_saturday_private_rsvp o ON o.board_id=? AND o.meeting_date=? AND o.person_id=c.person_id
+    LEFT JOIN ekodi_mission_saturday_replies p ON p.board_id=? AND p.meeting_date=? AND p.author_person_id=c.person_id AND p.status='published'
+    LEFT JOIN ekodi_mission_recurring_participation r ON r.board_id=? AND r.person_id=c.person_id
+    LEFT JOIN ekodi_mission_recurring_list_notice n ON n.board_id=? AND n.person_id=c.person_id
+    LEFT JOIN ekodi_board_display_names d ON d.board_id=? AND d.person_id=c.person_id
+    LEFT JOIN ekodi_board_member_requests m ON m.board_id=? AND m.person_id=c.person_id
+    WHERE COALESCE(o.attendance,CASE WHEN p.attendance='cancel' THEN 'cancel' ELSE 'join' END)='join'
+    ORDER BY c.person_id LIMIT 200`,boardId,boardId,date,boardId,date,boardId,date,boardId,boardId,boardId,boardId)).filter(row=>!shown.has(row.person));
+  const visible=regulars.filter(row=>operator===true||(Number(row.noticed)===1&&row.name));
+  if(visible.length){
+    const contacts=new Map((await all(`SELECT person_id AS person,name,phone FROM ekodi_mission_saturday_event_rsvps
+      WHERE board_id=? AND person_id IS NOT NULL ORDER BY updated_at,id`,boardId)).map(row=>[row.person,row]));
+    for(const row of visible){
+      const last=contacts.get(row.person),phone=maskPhone(last?.phone),open=Number(row.noticed)===1&&Boolean(row.name);
+      join.push({name:maskName(row.name||last?.name)||'이름 미등록',...(phone?{phone}:{}),...(open?{}:{operatorOnly:true})});
+    }
+  }
   const cancel=open('cancel').map(row=>({name:row.name}));
   const cancelTotal=Number(members[0]?.n||0)+forms.filter(row=>!row.person&&row.attendance==='cancel').length+replies.filter(row=>row.said==='cancel'&&!row.chosen).length;
   const side=(rows,total)=>({total:Math.max(total,rows.length),unnamed:Math.max(0,total-rows.length),rows});
