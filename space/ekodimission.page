@@ -42,11 +42,11 @@
           <label><input type="radio" name="attendance" value="join" checked><span>참석</span></label>
           <label><input type="radio" name="attendance" value="maybe"><span>미정</span></label>
           <label><input type="radio" name="attendance" value="cancel"><span>불참</span></label></fieldset>
-        <label class="mission-rsvp-consent"><input type="checkbox" name="privacyConsent" required><span>개인정보 수집·이용에 동의합니다. <small>목적: 토요모임 준비와 연락 · 항목: 이름, 연락처, 참석 여부 · 보유: 모임 뒤 30일</small></span></label>
+        <label class="mission-rsvp-consent"><input type="checkbox" name="privacyConsent" required><span>개인정보 수집·이용에 동의합니다. <small>목적: 토요모임 준비와 연락 · 항목: 이름, 연락처, 참석 여부 · 보유: 모임 뒤 30일 · 신청자는 만 14세 이상이거나 보호자입니다. 만 14세 미만은 보호자가 대신 신청해 주세요.</small></span></label>
         <label class="mission-rsvp-trap" aria-hidden="true">웹사이트<input name="website" tabindex="-1" autocomplete="off"></label>
         <p class="mission-rsvp-error" data-mission-rsvp-error role="alert"></p>
+        <p class="mission-private-privacy">참석으로 신청하면 「참여 명단」에 이름과 연락처 일부를 가려 표시합니다(예: 홍○동 · 010-****-5678). 명단은 로그인한 분만 봅니다. 불참·미정은 이름을 표시하지 않으며, 전체 이름과 연락처는 운영자만 봅니다.</p>
         <button type="submit" class="button primary">참석 신청하기</button>
-        <p class="mission-private-privacy">이번 주 참석 의사는 공개되지 않습니다. 이름과 연락처는 운영자만 봅니다.</p>
       </form>
     </div>
     <div class="mission-private-rsvp" data-mission-participation role="group" aria-labelledby="mission-private-rsvp-title">
@@ -85,7 +85,7 @@
       <div role="tabpanel" id="mission-attendance-cancel" aria-labelledby="mission-attendance-cancel-tab" data-mission-attendance-panel="cancel" hidden>
         <ul class="mission-saturday-replies" data-mission-saturday-declined aria-live="polite"></ul>
       </div>
-      <p class="mission-attendance-note">공개에 동의한 표시 이름만 보여줍니다. 개인 정기참여·비공개 참석 여부는 공개하지 않습니다.</p>
+      <p class="mission-attendance-note">이름과 연락처는 일부를 가려 보여 줍니다. 정기참여와 명단 안내 전에 접수된 신청은 이름 없이 인원수로만 표시합니다.</p>
     </div>
     </div>
   </div>

@@ -12,7 +12,7 @@
 <div class="se-field" data-se-companions><label for="se-companions">동반 인원 (본인 제외)</label><div class="se-stepper"><button type="button" data-se-step="-1" aria-label="동반 인원 줄이기">−</button><input id="se-companions" name="companions" type="number" inputmode="numeric" min="0" max="10" value="0"><button type="button" data-se-step="1" aria-label="동반 인원 늘리기">+</button></div></div>
 <label class="se-field" data-se-meal>식사 관련 요청사항 (선택)<textarea name="mealNote" rows="2" maxlength="200" placeholder="예: 어린이 의자, 못 먹는 음식"></textarea></label>
 <label class="se-check" data-se-meal-consent hidden><input type="checkbox" name="mealConsent"><span>식사 요청사항(알레르기 등 건강 관련 내용 포함)을 식사 준비에만 쓰는 데 동의합니다.</span></label>
-<label class="se-check"><input type="checkbox" name="privacyConsent" required><span>참석 준비를 위한 개인정보 수집·이용에 동의합니다.</span></label>
+<label class="se-check"><input type="checkbox" name="privacyConsent" required><span>참석 준비를 위한 개인정보 수집·이용에 동의합니다. 신청자는 만 14세 이상이거나 보호자입니다. 만 14세 미만은 보호자가 대신 신청해 주세요.</span></label>
 <p class="se-privacy">수집: 이름, 연락처, 참석 여부, 동반 인원, 식사 요청(선택) · 목적: 참석 확인, 변경 안내, 식사·자리 준비 · 보관: 행사 후 <span data-se-retention>30</span>일, 이후 삭제 · 열람: 선교회 운영관리자. 신청현황에는 이름과 연락처 일부를 가려(예: 홍○동, 010-****-5678) 누구나 볼 수 있게 표시합니다. 동의하지 않을 수 있으나 온라인 신청은 할 수 없습니다.</p>
 <label class="se-check se-same" data-se-same hidden><input type="checkbox" name="sameNameConfirmed"><span>이름이 같은 다른 사람입니다. 새로 신청합니다.</span></label>
 <p class="se-error" data-se-error role="alert"></p><div class="se-actions"><button type="submit" class="button primary">신청하기</button><button type="button" class="button secondary" data-se-cancel hidden>신청 취소</button></div></form>

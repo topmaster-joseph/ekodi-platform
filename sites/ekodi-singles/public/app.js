@@ -14,10 +14,30 @@ function showGuest(){
  $('sectionTitle').textContent=labels[page]||'처음';
  $('serviceStage').textContent='공개 운영 · 로그인 후 이용';
  document.querySelectorAll('[data-guest-nav]').forEach(link=>{link.href=loginUrl();link.hidden=false});
- $('contentDescription').textContent=page===''?'서로를 존중하며 천천히 알아가는 동행입니다.':'로그인 후 이용 가능한 기능은 개통 상태에 따라 달라집니다.';
+ $('contentDescription').textContent=page===''?'서로를 존중하며 천천히 알아가는 동행입니다.':['/events','/groups'].includes(page)?'일정은 누구나 볼 수 있습니다. 자세한 안내와 참가 신청은 로그인 후 이용해 주세요.':'로그인하면 이용할 수 있는 화면입니다.';
  if(page!==''){
    const h=$('publicPanel');if(!h.querySelector('[data-donghaeng-login]')){const c=button('로그인',()=>location.assign(loginUrl()),'primary');c.dataset.donghaengLogin='1';h.append(c);}
  }
+ if(page==='/events'||page==='/groups')showPublicEvents(page==='/groups'?'group':'event').catch(()=>{});
+}
+// 로그인 전 공개 목록: 제목·날짜·지역·참가비·대상 나이만 보여 준다.
+async function showPublicEvents(kind){
+ const list=$('publicList');if(!list||list.dataset.loaded)return;list.dataset.loaded='1';
+ let items;
+ try{const r=await fetch('/singles/api/public/events',{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(9000)});if(!r.ok)throw Error('events_unavailable');items=((await r.json()).events||[]).filter(e=>e.kind===kind)}
+ catch{delete list.dataset.loaded;list.textContent='일정을 불러오지 못했습니다. 잠시 후 다시 열어 주세요.';list.hidden=false;return}
+ list.replaceChildren();list.hidden=false;
+ if(!items.length){list.textContent=kind==='group'?'곧 첫 모임을 엽니다.':'곧 새 행사를 엽니다.';return}
+ list.className='program';
+ const grid=text('div','','program-grid');
+ for(const e of items){
+  const card=text('article','','program-card public-event-card');card.append(dateBadge(e.starts_at));
+  const body=text('div','','program-body'),meta=text('p','','program-meta');
+  meta.append(text('span',e.region||'지역 미정','pill'),text('span',Number(e.min_age??19)>=19?'만 19세 이상':'전 연령','pill'));
+  body.append(meta,text('h4',e.title),text('p',whenText(e),'program-when'),text('p',e.fee_krw>0?'참가비 '+money(e.fee_krw):'참가비 없음','program-seats'));
+  card.append(body);grid.append(card);
+ }
+ list.append(grid);
 }
 async function sessionToken(){
  if(!state.client)throw Error('service_not_configured');
@@ -198,18 +218,19 @@ function appendList(h,items,onItem){
  if(!items.length){h.append(text('p','아직 해당 목록에 등록된 내용이 없습니다.','empty'));return}
  const grid=text('div','','card-grid');for(const item of items){const card=text('article','','mini-card');onItem(card,item);grid.append(card)}h.append(grid);
 }
-// 행사(한 번의 만남)·모임(정기 소그룹). 보기는 로그인한 누구나, 참가 신청은 성인 확인된 유료회원.
-const localTime=iso=>{const d=new Date(iso);return Number.isFinite(d.getTime())?d.toLocaleString('ko-KR',{month:'long',day:'numeric',weekday:'short',hour:'numeric',minute:'2-digit'}):''};
+// 행사(한 번의 만남)·모임(정기 소그룹). 보기는 로그인한 누구나, 무료 행사는 참여 동의, 참가비 행사는 유료회원이 신청한다.
+const localTime=iso=>{const d=new Date(iso);return Number.isFinite(d.getTime())?d.toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',weekday:'short',hour:'numeric',minute:'2-digit'}):''};
 const RSVP_STATUS={requested:'신청 완료',approved:'참가 확정',pending_payment:'입금 대기'};
 const REFUND_REASON={withdrawal:'구독권 청약철회',event_cancel:'행사 참가 취소',event_cancelled:'행사 취소',event_unavailable:'기한 뒤 입금'};
 const EVENT_REFUND_RULE='참가비 환불: 행사 시작 24시간 전까지 취소하면 전액, 그 뒤 취소는 환불되지 않습니다. 운영자가 행사를 취소하면 전액 돌려드립니다.';
-function dateBadge(iso){const d=new Date(iso);const b=text('div','','date-badge');b.setAttribute('aria-hidden','true');
- b.append(text('span',(d.getMonth()+1)+'월'),text('strong',String(d.getDate())),text('small',['일','월','화','수','목','금','토'][d.getDay()]+'요일'));return b}
-function whenText(e){const d=new Date(e.starts_at);const t=d.toLocaleString('ko-KR',{month:'long',day:'numeric',weekday:'short',hour:'numeric',minute:'2-digit'});return e.kind==='group'?(e.schedule_note||'정기 모임')+(Date.parse(e.starts_at)>Date.now()?' · 첫 모임 '+t:''):t}
+// 행사는 한국에서 열리므로 보는 기기의 시간대와 관계없이 한국 시간으로 보여 준다.
+function dateBadge(iso){const d=new Date(Date.parse(iso)+9*3600000);const b=text('div','','date-badge');b.setAttribute('aria-hidden','true');
+ b.append(text('span',(d.getUTCMonth()+1)+'월'),text('strong',String(d.getUTCDate())),text('small',['일','월','화','수','목','금','토'][d.getUTCDay()]+'요일'));return b}
+function whenText(e){const d=new Date(e.starts_at);const t=d.toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',weekday:'short',hour:'numeric',minute:'2-digit'});return e.kind==='group'?(e.schedule_note||'정기 모임')+(Date.parse(e.starts_at)>Date.now()?' · 첫 모임 '+t:''):t}
 async function showEvents(h,kind='event'){
  const box=text('section','','member-card program');box.append(text('h3',kind==='group'?'우리 모임':'공개 행사'));
  paragraph(box,kind==='group'?'말씀과 일상을 나누는 정기 소그룹입니다. 서로 천천히 알아가는 자리로, 특정 상대를 소개하거나 짝지어 주지 않습니다.':'함께 걷고 배우고 나누는 열린 만남입니다. 참가는 각자의 선택이며, 특정 상대를 소개하거나 짝지어 주지 않습니다.');
- box.append(text('p','행사·모임 안내는 로그인 후 무료로 볼 수 있습니다. 참가 신청은 유료회원이 할 수 있고, 참가비가 있는 만 19세 이상 행사·모임은 성인 본인인증도 마쳐야 합니다.','muted'));
+ box.append(text('p','참가비가 없는 행사·모임은 구독 없이 참여 동의만으로 신청할 수 있습니다. 참가비가 있는 행사·모임은 유료회원이 신청할 수 있고, 참가비가 있는 만 19세 이상 행사·모임은 성인 본인인증도 마쳐야 합니다.','muted'));
  h.append(box);
  let d;try{d=await api('/events')}catch(e){notice(box,errorText(e));return}
  const items=(d.events||[]).filter(e=>(e.kind||'event')===kind);
@@ -239,12 +260,12 @@ async function showEvents(h,kind='event'){
     try{const r=await api('/events/'+e.id+'/rsvp',{method:'DELETE'});msg.textContent=r.refund_krw>0?'취소했습니다. '+money(r.refund_krw)+'을 3영업일 안에 돌려드립니다.':'신청을 취소했습니다.'}catch(err){msg.textContent=errorText(err)}}));
   }else if(!(e.capacity&&e.taken>=e.capacity)){
    row.append(button(kind==='group'?'모임 참여 신청':'참가 신청',async()=>{
-    if(state.paidModel&&!state.paid){msg.textContent='참가 신청은 유료회원(구독 중)만 할 수 있습니다. "동행 안내·가입"에서 구독권을 확인해 주세요.';return}
-    if(!state.paidModel&&!state.subscription.active){paywall(card,'행사 참가 신청');return}
+    if(e.fee_krw!==0&&state.paidModel&&!state.paid){msg.textContent='참가비가 있는 행사·모임은 유료회원(구독 중)만 신청할 수 있습니다. "동행 안내·가입"에서 구독권을 확인해 주세요.';return}
+    if(e.fee_krw!==0&&!state.paidModel&&!state.subscription.active){paywall(card,'행사 참가 신청');return}
     if(!confirm('"'+e.title+'"에 참가 신청할까요?'+(e.fee_krw>0?'\n\n참가비 '+money(e.fee_krw)+'은 신청 후 3일 안에(늦어도 행사 1시간 전까지) 계좌이체해 주세요. 기한 안에 입금이 확인되지 않으면 자동으로 취소됩니다.\n'+EVENT_REFUND_RULE:'')))return;
     try{const r=await api('/events/'+e.id+'/rsvp',{method:'POST',body:{}});
      if(r.status==='pending_payment'&&r.order){msg.textContent='자리를 잡아 두었습니다. '+[r.order.bank_name,r.order.account_number,r.order.account_holder].filter(Boolean).join(' ')+'로 '+money(r.order.amount_krw)+'을 '+localTime(r.pay_due_at)+'까지 입금한 뒤, "구독·청구서" 화면의 입금 내역에서 입금 완료를 눌러 주세요. (결제고유번호 '+r.order.reference+')'}
-     else msg.textContent='참가 신청을 접수했습니다. 자세한 안내는 운영자가 따로 드립니다.'}catch(err){msg.textContent=errorText(err)}
+     else msg.textContent='참가 신청을 접수했습니다. 자세한 안내는 운영자가 따로 드립니다.'}catch(err){msg.textContent=errorText(err);if(err?.message==='membership_consent_required'){const a=text('a','참여 동의하러 가기','outline');a.href='/singles/my';msg.append(' ',a)}}
    },'primary'));
   }else if(e.capacity&&e.taken>=e.capacity)row.append(text('span','정원이 찼습니다','pill'));
   body.append(row,msg);card.append(body);grid.append(card);
@@ -490,7 +511,7 @@ function showGuide(h){
  paragraph(box,'에코디 동행은 만 19세 이상 성인이 결혼을 전제로 하지 않고 서로를 존중하며 만남을 이어 가는 만남 공동체입니다. 운영자가 상대를 골라 소개하지 않고, 회원이 스스로 찾아 요청하며 상대가 수락할 때만 연결됩니다.');
  const ul=document.createElement('ul');
  for(const line of [
-  '무료회원: 서비스 안내만 볼 수 있습니다. 프로필 입력·공개, 요청·수락은 할 수 없습니다.',
+  '무료회원: 서비스 안내를 보고, 참여 동의 후 참가비 없는 행사·모임에 신청할 수 있습니다. 프로필 입력·공개, 요청·수락은 할 수 없습니다.',
   '유료회원: 가입비 없이 기간제 구독권(1일·10일·20일·1달)을 구매하면 구독 기간 동안 유료회원입니다.',
   '요청 요금은 "기본 요금 + 입력·공개 할인"입니다. 프로필을 많이 입력·공개할수록 할인이 커집니다. 민감정보(신앙)는 할인 계산에 쓰지 않습니다.',
   '요청을 보낼 때는 아무것도 결제하지 않습니다. 상대가 수락하면 두 사람 각자에게 자기 요금의 청구서가 발행됩니다.',
@@ -631,7 +652,7 @@ async function showOwnerProposals(h){
  }catch(e){notice(box,e.status===403?'소유자(설정 권한 운영자)만 볼 수 있습니다.':errorText(e))}
  h.append(box);
 }
-const WITHDRAW_REASON={already_used:'이 구독 기간에 요청·수락·거절·메시지·행사 신청을 이용해 청약철회 대상이 아닙니다.',
+const WITHDRAW_REASON={already_used:'이 구독 기간에 요청·수락·거절·메시지·참가비가 있는 행사 신청을 이용해 청약철회 대상이 아닙니다.',
  withdrawal_period_over:'입금 확인일로부터 7일이 지나 청약철회 기간이 끝났습니다.',newer_subscription_exists:'이어서 구매한 구독권이 있어, 가장 최근 구독권부터 철회할 수 있습니다.',
  subscription_period_ended:'구독 기간이 이미 끝났습니다.',already_requested:'이미 청약철회를 신청했습니다.',not_paid:'입금 확인 전 주문입니다.'};
 async function showWithdrawals(h){
@@ -639,7 +660,7 @@ async function showWithdrawals(h){
  const list=w.withdrawals||[],done=w.order_refunds||[];
  if(!list.length&&!done.length)return;
  const box=text('section','','member-card');box.dataset.withdrawal='1';box.append(text('h3','청약철회·환불'));
- paragraph(box,'입금 확인일로부터 7일 안에, 그 구독 기간에 요청·수락·거절·메시지·행사 신청을 한 번도 하지 않았다면 전액 환불받을 수 있습니다(전자상거래법상 청약철회). 신청하면 그 구독 기간은 바로 회수됩니다.');
+ paragraph(box,'입금 확인일로부터 7일 안에, 그 구독 기간에 요청·수락·거절·메시지·참가비가 있는 행사 신청을 한 번도 하지 않았다면 전액 환불받을 수 있습니다(전자상거래법상 청약철회). 무료 행사·모임 신청은 이용으로 보지 않습니다. 신청하면 그 구독 기간은 바로 회수됩니다.');
  for(const o of list){
   if(done.some(d=>d.reference===o.reference))continue;
   const card=text('article','','mini-card');

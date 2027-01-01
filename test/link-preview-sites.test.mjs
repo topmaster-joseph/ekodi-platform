@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { LINK_PREVIEW_DEFAULT_IMAGE, linkPreviewTags, replacementPreviewImage, shouldGuaranteeLinkPreview } from '../link-preview-guarantee.js';
 import { LINK_PREVIEW_SITES, linkPreviewSiteForPath } from '../link-preview-sites.js';
+import { LINK_PREVIEW_PLATFORM_ROOTS, missingLinkPreviewSites } from '../scripts/link-preview-coverage.mjs';
 import { injectLinkPreviewIntoHtml } from '../scripts/link-preview-postbuild.mjs';
 
 const found = () => ({ properties: new Set(), title: 'T', description: '', canonical: '' });
@@ -27,7 +28,26 @@ test('the added tags carry the site image and site name; the platform home keeps
   assert.match(tags, /og:image" content="https:\/\/ekodi\.kr\/shell\/assets\/og\/sites\/mission\.jpg\?v=\d+"/);
   assert.match(tags, /og:site_name" content="에코디선교회"/);
   assert.ok(linkPreviewTags(found(), 'https://ekodi.kr/').includes(LINK_PREVIEW_DEFAULT_IMAGE));
-  assert.ok(linkPreviewTags(found(), 'https://seonammedi.kr/mission').includes(LINK_PREVIEW_DEFAULT_IMAGE), 'other domains have their own paths');
+  assert.match(linkPreviewTags(found(), 'https://seonammedi.kr/mission'), /sites\/seonammedi\.jpg/, 'an independent domain belongs to its site, whatever the path');
+  assert.match(linkPreviewTags(found(), 'https://cgma.or.kr/notices'), /sites\/cgma\.jpg/);
+  assert.ok(linkPreviewTags(found(), 'https://example.com/mission').includes(LINK_PREVIEW_DEFAULT_IMAGE));
+});
+
+test('청계패스 and 청계잇다 links show their own card, on every page people share', () => {
+  for (const path of ['/cgpass', '/cgpass/opinion', '/cgpass/sponsor']) assert.equal(key(path), 'cgpass', path);
+  assert.equal(key('/cgconnect/proposals'), 'cgconnect');
+  assert.equal(key('/cgma/programs'), 'cgma');
+  assert.match(replacementPreviewImage(LINK_PREVIEW_DEFAULT_IMAGE, 'https://ekodi.kr/cgpass/opinion'), /sites\/cgpass\.jpg/);
+});
+
+test('EKODI-LINK-PREVIEW-003: every registered public site has its own preview image', async () => {
+  const missing = await missingLinkPreviewSites();
+  assert.deepEqual(missing.map(site => site.key), [], 'run: node scripts/render-link-preview-images.mjs --sync');
+  for (const root of LINK_PREVIEW_PLATFORM_ROOTS) assert.equal(key('/' + root), undefined, root);
+  const live = await missingLinkPreviewSites({ live: true, fetchImpl: async () => Response.json({ resources: [
+    { type: 'site', path: '/brand-new-space', name: '새 공간' }, { type: 'site', path: '/cgpass', name: '청계패스' }, { type: 'page', path: '/admin/x', name: 'x' },
+  ] }) });
+  assert.deepEqual(live, [{ key: 'brand-new-space', name: '새 공간', path: '/brand-new-space' }]);
 });
 
 test('only the platform default and SVG images are replaced, never an image the page chose', () => {

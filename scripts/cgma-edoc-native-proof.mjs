@@ -31,6 +31,7 @@ const sqlite = new DatabaseSync(':memory:');
 sqlite.exec(await fs.readFile(new URL('migrations/202610250500_cgma_edocs.sql', ROOT), 'utf8'));
 sqlite.exec(await fs.readFile(new URL('migrations/202610280400_cgma_edocs_archive.sql', ROOT), 'utf8'));
 sqlite.exec(await fs.readFile(new URL('migrations/202610280600_cgma_edocs_source_url.sql', ROOT), 'utf8'));
+sqlite.exec(await fs.readFile(new URL('migrations/202701011700_cgma_edoc_shelf.sql', ROOT), 'utf8'));
 // The outside web as seen by the server-side link import: one public Google Doc, one private Google Doc.
 const PUBLIC_DOC = 'https://docs.google.com/document/d/1PublicProofDoc000000000000/edit?usp=sharing';
 const PRIVATE_DOC = 'https://docs.google.com/document/d/1PrivateProofDoc00000000000/edit';

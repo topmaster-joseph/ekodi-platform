@@ -21,6 +21,7 @@ function d1() {
   sqlite.exec(MIGRATION_SOURCE_URL);
   sqlite.exec(MIGRATION_REVIEW);
   sqlite.exec(fs.readFileSync(new URL('../migrations/202612302300_cgma_edoc_signer_accounts.sql', import.meta.url), 'utf8'));
+  sqlite.exec(fs.readFileSync(new URL('../migrations/202701011700_cgma_edoc_shelf.sql', import.meta.url), 'utf8'));
   const statement = (sql, params = []) => ({
     bind(...values) { return statement(sql, values); },
     async first() { return sqlite.prepare(sql).get(...params) || null; },
@@ -168,4 +169,43 @@ test('이메일이 비었거나 겹치면 시작할 수 없고, 초안에서 채
   const no = await start(); assert.equal(no.status, 409); assert.match((await no.json()).error, /홍보팀장 박홍보/);
   await put(signers.map(s => ({ ...s, email: 'same@gmail.com' }))); assert.match((await (await start()).json()).error, /두 사람/);
   assert.equal((await put(signers)).status, 200); assert.equal((await start()).status, 200);
+});
+test('목록 정리: 삭제하면 링크가 막히고 되살리면 그대로 돌아온다', async () => {
+  const ctx = setup(), doc = await started(ctx), act = a => ctx.call(`/${doc.id}/${a}`, { method: 'POST', body: '{}' });
+  const list = async q => (await (await ctx.call(q || '')).json());
+  assert.equal((await act('keep')).status, 409, '진행 중에는 보관할 수 없다');
+  assert.equal((await act('remove')).status, 200);
+  assert.equal((await doc.send(0, ['yes', 'yes'])).status, 410);
+  const all = await list(); assert.equal(all.documents.length, 0); assert.equal(all.summary.removed, 1); assert.equal(all.summary.in_progress, 0);
+  assert.equal((await list('?status=removed')).documents[0].removed, true);
+  assert.equal((await act('cancel')).status, 409, '삭제한 문서는 되살리기 전까지 바꿀 수 없다');
+  assert.equal((await act('restore')).status, 200);
+  const view = await doc.see(1); assert.doesNotMatch(JSON.stringify(view), /shelf_by/);
+  assert.equal((await doc.send(0, ['yes', 'yes'])).status, 200);
+  const detail = await doc.admin(); assert.equal(detail.chain_valid, true);
+  assert.deepEqual(detail.events.slice(-3).map(e => e.action), ['removed', 'restored', 'signed']);
+});
+test('수정과 보관: 요청한 문서의 문서명은 잠기고, 초안은 보관·삭제·되살리기를 오간다', async () => {
+  const ctx = setup(), doc = await started(ctx);
+  const edit = (id, v) => ctx.call(`/${id}/details`, { method: 'PUT', body: { title: '새 이름', category: '공문', doc_date: '2026-12-01', summary: '', ...v } });
+  assert.equal((await edit(doc.id)).status, 409);
+  const { id } = await (await ctx.call('', { method: 'POST', body: reviewDraft() })).json();
+  assert.equal((await edit(id, { doc_date: '2026-02-31' })).status, 400);
+  assert.equal((await edit(id, { category: '없음' })).status, 400);
+  assert.equal((await edit(id)).status, 200);
+  const act = a => ctx.call(`/${id}/${a}`, { method: 'POST', body: '{}' }), get = async () => (await (await ctx.call(`/${id}`)).json());
+  assert.equal((await act('keep')).status, 200); assert.equal((await act('start')).status, 409);
+  assert.equal((await act('remove')).status, 200); assert.equal((await act('restore')).status, 200);
+  const d = await get(); assert.equal(d.document.archived, true); assert.equal(d.document.title, '새 이름'); assert.equal(d.chain_valid, true);
+  assert.equal(d.events.find(e => e.action === 'details_updated').detail.after.category, '공문');
+  assert.equal((await (await ctx.call('?status=archived')).json()).documents.length, 1);
+  assert.equal((await act('restore')).status, 200); assert.equal((await get()).document.archived, false);
+});
+test('2026년 1~7번만 보관으로 옮기고 8번부터는 그대로 둔다', () => {
+  const sql = fs.readFileSync(new URL('../migrations/202701011700_cgma_edoc_shelf.sql', import.meta.url), 'utf8');
+  const ctx = setup(), db = ctx.env.DB.sqlite;
+  const add = (n, ws, status) => db.prepare("INSERT INTO cgma_edoc_documents (id,workspace_id,doc_no,title,category,content_kind,status,created_by,created_at,updated_at) VALUES (?,?,?,'t','기타','file',?,'a','2026','2026')").run(ws + n, ws, `${ws === 'cgma' ? 'CGMA' : 'CHURCH'}-2026-${String(n).padStart(4, '0')}`, status);
+  for (let n = 1; n <= 9; n++) add(n, 'cgma', ['draft', 'in_progress', 'completed', 'cancelled'][n % 4]); add(1, 'ekodi-church', 'draft');
+  db.exec(sql.slice(sql.indexOf('UPDATE')));
+  assert.deepEqual(db.prepare("SELECT id FROM cgma_edoc_documents WHERE shelf='kept' ORDER BY id").all().map(x => x.id), [1, 2, 3, 4, 5, 6, 7].map(n => 'cgma' + n));
 });

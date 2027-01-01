@@ -105,9 +105,22 @@ function allowApi(path,method){
  for(const [re,methods,prefix,suffix=''] of patterns){const m=path.match(re);if(m&&methods.includes(method))return[prefix+m[1]+suffix,true]}
  return null;
 }
+// 로그인 전 공개 목록(2027-01-01): 제목·날짜·지역·참가비·대상 나이만 고정 항목으로 내보낸다.
+// 공개 키로 읽기 전용 함수(singles_public_events)만 부르며, 실패하면 빈 목록 대신 503을 돌려 준다.
+async function publicEvents(env){
+ if(!enabled(env)||!socialEnabled(env)||!configuredOrigin(env.SUPABASE_URL))return json({events:[]});
+ try{
+  const r=await fetch(new URL('/rest/v1/rpc/singles_public_events',env.SUPABASE_URL),{method:'POST',body:'{}',
+   headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,'content-type':'application/json'},signal:AbortSignal.timeout(8000)});
+  const rows=r.ok?await r.json():null;
+  if(!Array.isArray(rows))return json({error:'events_unavailable'},503);
+  return json({events:rows.map(e=>({kind:e.kind,title:e.title,region:e.region,starts_at:e.starts_at,schedule_note:e.schedule_note,fee_krw:e.fee_krw,min_age:e.min_age}))});
+ }catch{return json({error:'events_unavailable'},503)}
+}
 async function api(req,env,sub){
  if(sub==='/api/status'&&SAFE_METHODS.has(req.method))return json(status(env));
  if(sub==='/api/public'&&SAFE_METHODS.has(req.method))return json({description_only:true,events:[],groups:[]},200,false);
+ if(sub==='/api/public/events'&&SAFE_METHODS.has(req.method))return publicEvents(env);
  if(!sub.startsWith('/api/'))return null;
  const route=allowApi(sub,req.method);if(!route)return json({error:'not_found'},404);
  // Permit ONLY operator-authorized licensing preparation before member enrollment launch.
@@ -218,7 +231,7 @@ function singlesPrivacyReviewPage(){
   ['어떤 정보를 다루나요?','EKODI 계정과 연결된 내부 식별자, 본인이 선택한 표시 이름·넓은 지역·한 줄 소개, 회원 참여와 동의 기록, 신고·차단 처리 기록을 서비스 목적에 필요한 범위에서 처리하도록 설계했습니다.'],
   ['신앙·신념 정보','신앙·종교 정보는 민감정보입니다. 일반 계정 로그인만으로 수집하거나 공개하지 않으며, 구체적인 이용 목적을 알린 뒤 별도 선택 동의를 받는 것을 원칙으로 합니다. 동의하지 않아도 공개 소개 화면을 볼 수 있습니다.'],
   ['성인확인과 공개 범위','만 19세 이상 자기확인은 법적 본인확인을 대신하지 않습니다. 신뢰할 수 있는 본인확인 결과가 확인되기 전에는 상대방 검색·호감·메시지 등 개인 간 연결을 열지 않습니다. 신분증 원본을 이 사이트에 업로드하지 마세요. 본인확인기관 연동 전에는 회원이 남긴 연락처로 운영자가 연락해 신분증을 영상통화·대면으로 확인하며, 사본은 받지 않고 확인이 끝나면 연락처를 바로 지웁니다. 휴대폰 본인인증은 ㈜코리아포트원(포트원, 연동 중계)과 엔에이치엔케이씨피㈜(NHN KCP, 본인확인기관 연계)에 처리를 위탁하며, 동행은 인증 결과 중 성인 여부와 중복 확인용 암호화 값만 받습니다. 프로필은 기본 비공개입니다.'],
-  ['보관·철회·삭제','회원은 동의와 공개 설정을 변경하거나 탈퇴를 요청할 수 있어야 합니다. 철회 시 공개·추천은 즉시 중단되어야 하며, 개인정보 삭제 및 법정 보존 항목·기간은 실제 운영 체계와 일치하도록 개통 전에 확정합니다.'],
+  ['보관·철회·삭제','회원은 “내 정보”에서 언제든 동의를 철회할 수 있으며, 철회하면 프로필 공개는 바로 중단되고 진행 중인 행사 신청은 취소됩니다. 대금결제·계약 기록은 5년, 소비자 불만·분쟁 처리 기록은 3년 보존합니다(동행 이용약관 제8조). 그 밖의 개인정보 삭제를 원하시면 <a href="mailto:ekodibiz@gmail.com">ekodibiz@gmail.com</a>으로 요청해 주세요.'],
   ['서비스 성격과 결제','동행은 결혼 상대를 소개·알선·중개하지 않는 교제·만남 공동체이며, 만남·교제·결혼의 성사를 보장하지 않습니다. 결제 기록(구독권·청구서·환불)은 전자상거래법에 따라 보존하며, 요금·환불 기준은 <a href="/singles/terms">동행 이용약관</a>에서 확인할 수 있습니다. 유료 기능은 시범 계정·본인확인·운영 권한에 따라 제한될 수 있습니다.']
  ];
  const parts=sections.map(([heading,body])=>'<section class="singles-privacy-item"><h2>'+heading+'</h2><p>'+body+'</p></section>').join('');
@@ -235,7 +248,7 @@ function singlesTermsPage(){
    '동행은 결혼을 상담하거나 결혼 상대를 소개·알선·중개하는 서비스가 아닙니다. 회사는 특정 회원을 골라 다른 회원에게 소개하거나 짝지어 주지 않으며, 만남·교제·결혼의 성사를 약속하거나 보장하지 않습니다.',
    '회원은 스스로 다른 회원을 찾아 요청하고, 요청을 받은 회원은 자유롭게 수락하거나 거절합니다. 만남 이후의 관계는 두 사람 각자의 선택과 책임입니다.'])],
   ['제2조 (무료회원과 유료회원)',ol([
-   '무료회원은 서비스 안내를 볼 수 있습니다. 프로필 입력·공개와 요청·수락은 유료회원만 할 수 있습니다.',
+   '무료회원은 서비스 안내를 보고, 참여 동의를 하면 참가비가 없는 행사·모임에 신청할 수 있습니다. 프로필 입력·공개와 요청·수락은 유료회원만 할 수 있습니다.',
    '유료회원은 기간제 구독권을 구매해 구독 기간 중인 회원입니다. 가입비와 선불 적립금은 받지 않습니다.',
    '구독권을 구매하기 전에 성인 본인확인(본인확인기관 인증 또는 운영자 신분증 확인)을 마쳐야 합니다.'])+
    t([['1일','15,000원'],['10일','75,000원'],['20일','120,000원'],['1달(30일)','150,000원']])],
@@ -254,7 +267,7 @@ function singlesTermsPage(){
    '구독권과 청구서는 회사 지정 계좌로 계좌이체하며, 회사가 입금을 확인한 뒤 반영됩니다.',
    '입금 확인과 환불 송금은 권한을 가진 담당자가 하며, 담당자는 자신의 주문·청구서를 직접 처리할 수 없습니다.'])],
   ['제6조 (청약철회와 환불)',ol([
-   '구독권 청약철회: 입금 확인일로부터 7일 이내이고, 그 구독 기간에 구독 기능(요청 보내기·수락·거절·메시지·행사 신청)을 한 번도 이용하지 않았다면 “내 구독·청구서” 화면에서 직접 청약철회를 신청해 전액 환불받을 수 있습니다(전자상거래법상 청약철회). 신청하면 그 구독 기간은 바로 회수되며, 이어서 산 구독권이 있으면 가장 최근 것부터 철회할 수 있습니다.',
+   '구독권 청약철회: 입금 확인일로부터 7일 이내이고, 그 구독 기간에 구독 기능(요청 보내기·수락·거절·메시지·참가비가 있는 행사 신청)을 한 번도 이용하지 않았다면 “내 구독·청구서” 화면에서 직접 청약철회를 신청해 전액 환불받을 수 있습니다(전자상거래법상 청약철회). 참가비가 없는 행사·모임 신청은 이용으로 보지 않습니다. 신청하면 그 구독 기간은 바로 회수되며, 이어서 산 구독권이 있으면 가장 최근 것부터 철회할 수 있습니다.',
    '구독권 중도 해지: 구독 기능을 이용하기 시작한 뒤 중도에 해지하는 경우 남은 기간은 환불하지 않습니다. 이 내용은 결제 화면에도 미리 안내합니다.',
    '청구서: 연결이 성사된 청구서는 환불하지 않습니다. 상대의 미결제로 연결이 취소된 경우 먼저 결제한 금액을 전액 환불합니다.',
    '회사가 서비스를 종료하거나 오래 중단하면 남은 구독 기간과 성사되지 않은 청구서 금액을 환불합니다.',
@@ -268,6 +281,7 @@ function singlesTermsPage(){
    '본인확인 결과는 성인 여부와 중복 확인용 암호화 값만 보관하며, 이름·생년월일·전화번호는 보관하지 않습니다.'])],
   ['제9조 (행사·모임 참가비)',ol([
    '운영자는 행사·모임을 무료 또는 참가비가 있는 행사로 열 수 있습니다. 참가비는 신청 화면에 미리 표시합니다.',
+   '참가비가 없는 행사·모임은 구독 없이 참여 동의만으로 신청할 수 있고, 참가비가 있는 행사·모임은 유료회원이 신청할 수 있습니다.',
    '행사·모임마다 대상 나이(전 연령 또는 만 19세 이상)를 표시합니다. 참가비가 있고 대상이 만 19세 이상인 행사·모임은 신청 전에 성인 본인인증을 마쳐야 합니다.',
    '유료 행사는 신청하면 자리가 확보되며, 신청 후 3일 안에(늦어도 행사 1시간 전까지) 계좌이체로 입금이 확인되어야 신청이 완료됩니다. 기한 안에 입금이 확인되지 않으면 자동으로 취소됩니다.',
    '행사 시작 24시간 전까지 취소하면 참가비를 전액 돌려드리며, 그 뒤 취소는 환불되지 않습니다. 회사가 행사를 취소하거나, 취소·만료 뒤 입금된 금액은 전액 돌려드립니다.'])],
@@ -281,7 +295,7 @@ function singlesTermsPage(){
    '운영자: EKODIBIZ(대표 정찬균) · 사업자등록번호 213-13-01959 · 통신판매업신고 2023-전남무안-0153 · 문의 <a href="mailto:ekodibiz@gmail.com">ekodibiz@gmail.com</a>'])]
  ];
  const parts=sections.map(([h,b])=>'<section class="singles-privacy-item"'+(h.startsWith('제6조')?' id="refund"':'')+'><h2>'+h+'</h2>'+b+'</section>').join('');
- return '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="description" content="에코디 동행 이용약관. 동행은 결혼 상대를 소개·알선하지 않는 교제·만남 공동체입니다."><title>동행 이용약관 · EKODI 동행</title><link rel="stylesheet" href="/singles/styles.css"></head><body class="romantic-inner"><a class="skip" href="#main">본문 바로가기</a><header class="mast"><div class="mast-inner"><a class="logo" href="/singles"><strong>EKODI</strong><span>동행</span></a><nav aria-label="주요 메뉴"><a href="/singles">처음으로</a><a href="/singles/privacy">동행 개인정보 안내</a></nav></div></header><main id="main" class="singles-privacy singles-terms"><p class="eyebrow">EKODI · TERMS</p><h1>동행 이용약관</h1><p class="singles-privacy-review" role="status">공개 운영 · 기준일 2026-11-06(2026-12-10 서비스 성격 개정) · 법률 검토·무안군 회신 반영</p>'+parts+'<p class="singles-privacy-links"><a class="outline" href="/singles/privacy">동행 개인정보 안내</a><a class="primary" href="/singles">동행으로 돌아가기</a></p></main>'+singlesFooter()+'</body></html>';
+ return '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="description" content="에코디 동행 이용약관. 동행은 결혼 상대를 소개·알선하지 않는 교제·만남 공동체입니다."><title>동행 이용약관 · EKODI 동행</title><link rel="stylesheet" href="/singles/styles.css"></head><body class="romantic-inner"><a class="skip" href="#main">본문 바로가기</a><header class="mast"><div class="mast-inner"><a class="logo" href="/singles"><strong>EKODI</strong><span>동행</span></a><nav aria-label="주요 메뉴"><a href="/singles">처음으로</a><a href="/singles/privacy">동행 개인정보 안내</a></nav></div></header><main id="main" class="singles-privacy singles-terms"><p class="eyebrow">EKODI · TERMS</p><h1>동행 이용약관</h1><p class="singles-privacy-review" role="status">공개 운영 · 기준일 2026-11-06(2026-12-10 서비스 성격, 2027-01-01 무료 행사 신청·청약철회 기준 개정) · 법률 검토·무안군 회신 반영</p>'+parts+'<p class="singles-privacy-links"><a class="outline" href="/singles/privacy">동행 개인정보 안내</a><a class="primary" href="/singles">동행으로 돌아가기</a></p></main>'+singlesFooter()+'</body></html>';
 }
 
 function singlesMuanInquiryPage(){

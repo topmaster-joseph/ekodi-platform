@@ -2,15 +2,19 @@
 // Renders shell/assets/og/sites/{key}.jpg (1200x630) for link-preview-sites.js.
 // Needs a local Chrome (CHROME_BIN, default google-chrome) and a Korean font (Noto Sans CJK KR).
 // Usage: node scripts/render-link-preview-images.mjs [key ...]
+//        node scripts/render-link-preview-images.mjs --sync [--live]
+//   --sync registers every public site that has no entry yet (scripts/link-preview-coverage.mjs) and draws its
+//   image; --live also reads https://ekodi.kr/public-registry.json. A site without a DESIGN row gets a plain card.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { LINK_PREVIEW_SITES } from '../link-preview-sites.js';
+import { missingLinkPreviewSites } from './link-preview-coverage.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-// [tagline, background, accent, photo, photo position or 'band']. Photos are images the site already publishes.
+// [tagline, background, accent, photo, photo position or 'band', photo note]. Photos are images the site already publishes.
 const DESIGN = {
   'christmas-2026-mission': ['2026 성탄기념예배 및 식탁나눔', '#7a1f2b', '#f2cf86', 'space/christmas-2026-hero.jpg', 'band'],
   'christmas-2026-church': ['2026 성탄기념예배 및 식탁나눔', '#17402f', '#f2cf86', 'space/christmas-2026-hero.jpg', 'band'],
@@ -66,12 +70,39 @@ const DESIGN = {
   support: ['지원금 · 장학금 · 공모를 한 번에', '#1f4f5c', '#ffd98a'],
   delivery: ['주문·배달 경로를 한곳에서', '#33415c', '#ffb48a'],
   qtin: ['함께 신청하는 월간 묵상지', '#3f5b3a', '#f2e0a6'],
+  cgpass: ['청계 매장 할인쿠폰과 적립', '#0f5a4a', '#ffd166', 'experience/gongbang/img/startup.webp', '50% 50%', '연출 이미지'],
+  cgconnect: ['청계의 소식과 사람을 잇는 지역플랫폼', '#1d4f63', '#bfe8c9', 'prototypes/cgmurrc-img/street.webp', '50% 50%', '연출 이미지'],
+  trade: ['기술과 공급, 시장을 잇는 국제무역', '#14304a', '#9cc9e6'],
+  marketing: ['가게와 기관의 홍보를 돕는 AI', '#3a2358', '#ffc2a1'],
+  author: ['내 안의 것을 세상으로', '#4a2545', '#f5cfa0'],
+  business: ['사업의 문제를 찾아 실행까지 연결합니다', '#1b2f45', '#a9d6c5'],
+  work: ['지역의 일과 사람을 연결합니다', '#2c4a3a', '#f2d48f'],
+  social: ['조직별 공식 채널과 최신 소식을 한곳에', '#27356b', '#ffb9a8'],
+  energy: ['햇빛부터 전기차까지 에너지의 흐름을 읽다', '#1d4a3a', '#ffd95e'],
+  shop: ['온라인 판매를 위한 쇼핑 플랫폼', '#5a2f22', '#ffcf9a'],
+  money: ['흩어진 금융생활을 안전하게 정리', '#16423c', '#e6cf8b'],
+  media: ['영상과 콘텐츠를 만들고 나누는 공간', '#2a1f3f', '#ffa98f'],
+  hub: ['에코디 서비스를 한곳에서', '#1d2b3f', '#9fd0ff'],
+  developer: ['외부 개발 연동 규격과 공개 계약', '#12202e', '#7fe0c0'],
+  experience: ['에코디의 세계를 탐험하는 가상 체험', '#33255c', '#bfe0ff'],
+  history: ['에코디가 걸어온 길', '#43352a', '#ecd2a0'],
+  research: ['논문 연구지원과 전문가 컨설팅', '#1a3c40', '#a8dcd0'],
+  tax: ['세금과 증빙 정리', '#2f3b46', '#f0cf8e'],
+  travel: ['함께 떠나고 함께 맞이하는 여행', '#0f4f66', '#ffd9a0'],
+  video: ['흩어진 영상을 한 서재에', '#2b2233', '#f2b8a0'],
+  music: ['음악을 만들고 함께 나누는 공간', '#4b1f3a', '#ffd0b0'],
+  photos: ['사진을 모으고 함께 나누는 공간', '#234a55', '#ffe0a8'],
+  'mokpo-presbytery': ['노회와 선교부 소식', '#3a2c4a', '#e8d2a0'],
+  hammu: ['', '#3c4a2f', '#f0dca0'],
   ekodipay: ['모든 에코디 서비스를 위한 결제 창구', '#152a4a', '#8fd6b5'],
 };
+// A new site gets its own card at once: its name on a color picked from its key. Add a DESIGN row to refine it.
+const PALETTE = [['#1f4e5f', '#f6d186'], ['#4a3b6b', '#f4cfd6'], ['#2f5a45', '#f0dfa0'], ['#6b3a2e', '#ffd9b0'], ['#23395b', '#a9d6e5'], ['#54452f', '#ead7a4']];
+const designOf = site => DESIGN[site.key] || ['', ...PALETTE[[...site.key].reduce((sum, c) => sum + c.charCodeAt(0), 0) % PALETTE.length]];
 const esc = value => String(value).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 function html(site) {
-  const [tagline, background, accent, photo, position = '50% 50%'] = DESIGN[site.key];
+  const [tagline, background, accent, photo, position = '50% 50%', note = ''] = designOf(site);
   const band = position === 'band'; // wide photo on top, text below
   const width = photo && !band ? 620 : 1040;
   return `<!doctype html><html lang="ko"><meta charset="utf-8"><style>
@@ -81,18 +112,28 @@ h1{font-weight:900;font-size:120px;line-height:1.16;letter-spacing:-.035em;max-w
 p{margin-top:26px;font-size:${photo ? 36 : 44}px;line-height:1.4;font-weight:500;color:${accent};max-width:${width}px;text-wrap:balance}
 small{margin-top:40px;font-size:28px;color:rgba(255,255,255,.72)}
 img{position:absolute;right:0;top:0;width:440px;height:630px;object-fit:cover;object-position:${position}}
+em{position:absolute;right:16px;bottom:14px;padding:4px 10px;border-radius:6px;background:rgba(0,0,0,.55);font-style:normal;font-size:20px}
 ${band ? 'main{top:auto;height:290px}img{width:1200px;height:340px;object-position:50% 25%}p{margin-top:10px}small{margin-top:12px}' : ''}
-</style><main><h1>${esc(site.name)}</h1><p>${esc(tagline)}</p><small>ekodi.kr${esc(site.paths[0])}</small></main>${photo ? `<img src="${pathToFileURL(join(root, photo))}" alt="">` : ''}
+</style><main><h1>${esc(site.name)}</h1>${tagline ? `<p>${esc(tagline)}</p>` : ''}<small>ekodi.kr${esc(site.paths[0])}</small></main>${photo ? `<img src="${pathToFileURL(join(root, photo))}" alt="">` : ''}${note ? `<em>${esc(note)}</em>` : ''}
 <script>const h=document.querySelector('h1');for(let s=${band ? 84 : photo ? 100 : 124};s>=48;s-=4){h.style.fontSize=s+'px';if(h.scrollWidth<=${width}&&Math.round(h.offsetHeight/(s*1.16))<=${band ? 1 : 2})break}</script></html>`;
 }
 
-const only = process.argv.slice(2);
-const missing = LINK_PREVIEW_SITES.filter(site => !DESIGN[site.key]).map(site => site.key);
-if (missing.length) throw new Error(`no preview design for: ${missing.join(', ')}`);
+const args = process.argv.slice(2);
+const only = args.filter(arg => !arg.startsWith('--'));
+const sites = [...LINK_PREVIEW_SITES];
+if (args.includes('--sync')) {
+  const added = await missingLinkPreviewSites({ live: args.includes('--live') });
+  const table = join(root, 'link-preview-sites.js');
+  const quote = value => `'${String(value).replace(/[\\']/g, '\\$&')}'`;
+  const rows = added.map(site => `  { key: ${quote(site.key)}, name: ${quote(site.name)}, paths: [${quote(site.path)}] },\n`).join('');
+  if (rows) writeFileSync(table, readFileSync(table, 'utf8').replace(/\]\);\n/, () => `${rows}]);\n`));
+  for (const site of added) { sites.push({ key: site.key, name: site.name, paths: [site.path] }); only.push(site.key); }
+  if (!only.length) { console.log('every public site already has its own preview image'); process.exit(0); }
+}
 const out = join(root, 'shell/assets/og/sites');
 const work = mkdtempSync(join(tmpdir(), 'og-'));
 mkdirSync(out, { recursive: true });
-for (const site of LINK_PREVIEW_SITES) {
+for (const site of sites) {
   if (only.length && !only.includes(site.key)) continue;
   const page = join(work, `${site.key}.html`);
   writeFileSync(page, html(site));

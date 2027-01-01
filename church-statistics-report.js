@@ -1,10 +1,10 @@
 // 에코디교회 교세통계(CHURCH-STATISTICS-001, 2026-12-25 소유자 지시)
 // 예장통합 총회 교세통계 입력 순서(기본정보 → 교역자·제직 → 교인수·신급 → 교회학교 → 결산 → 부동산·선교비)로
 // 교인명부에서 셀 수 있는 값은 자동으로 세고, 명부에 없는 값만 사람이 입력한다. 직접 입력값의 원본은 원장 문서의 「교세통계」 탭(연도별 한 줄).
-// 부문 이름·연령 구간은 총회 공개 자료 기준이며, 총회 입력 서식의 세부 칸과는 아직 대조하지 않았다(VERIFIED_FORM=false).
+// 칸 이름·순서는 총회 홈페이지 출력물(2025년 12월 말 기준 집계표)과 대조했다(church-statistics-form.js).
 import { CHURCH_OFFICES, FAITH_LEVELS, ageBand, churchStatistics, officeOf } from './church-roster-care.js';
 
-export const VERIFIED_FORM = false;
+export const VERIFIED_FORM = true;
 // 연도별 총회 공문 안내(공개 문서: 통계위원회 「교회 교세 통계 인터넷 입력 요청」, 행정·재무처-15490, 2026.12.08).
 // 공문 별지의 교회 접속코드는 로그인 수단이므로 코드·화면·원장 어디에도 기록하지 않는다.
 export const REPORT_GUIDES = Object.freeze({ 2026: Object.freeze({
@@ -20,7 +20,9 @@ export const REPORT_FIELDS = Object.freeze({
 });
 export const REPORT_INPUTS = Object.freeze(Object.values(REPORT_FIELDS).flat());
 export const REPORT_MONEY = Object.freeze([...REPORT_FIELDS.totals, ...REPORT_FIELDS.settlement, ...REPORT_FIELDS.mission]);
-export const REPORT_COLUMNS = Object.freeze(['연도', ...REPORT_INPUTS, '수정자', '최종수정']);
+// 총회 서식의 세부 칸과 총회 제출본은 칸 수가 많아 JSON 한 칸에 담는다. 앞쪽 열(합계 등)은 사람이 읽는 요약이다.
+export const REPORT_JSON_COLUMNS = Object.freeze(['세부입력', '총회제출본']);
+export const REPORT_COLUMNS = Object.freeze(['연도', ...REPORT_INPUTS, '수정자', '최종수정', ...REPORT_JSON_COLUMNS]);
 
 // 나이별 행: 0~18세는 한 살 단위, 그 뒤는 10년 단위. 출생연도를 함께 보여 총회 입력칸과 바로 맞춰 볼 수 있게 한다.
 export function ageRows(year) {

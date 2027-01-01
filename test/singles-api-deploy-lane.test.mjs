@@ -86,3 +86,17 @@ test('an identical-bundle deploy is a verified no-op, not a failure (SINGLES-LAN
   assert.match(verify,/test "\$status" = 'ACTIVE'/);
   assert.match(verify,/test "\$jwt" = 'true'/);
 });
+
+test('SINGLES-LAUNCH-001: launch switch follows the reviewed registry, after verification, without printing values',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const wf=await readFile(new URL('../.github/workflows/deploy-singles-api.yml',import.meta.url),'utf8');
+ const reg=JSON.parse(await readFile(new URL('../config/singles-feature-flags.json',import.meta.url),'utf8'));
+ const flag=reg.flags.find(f=>f.name==='SINGLES_PUBLIC_LAUNCH_ENABLED');
+ assert.ok(['true','false'].includes(flag.production));
+ const i=wf.indexOf('- name: Sync public launch switch'),step=wf.slice(i,wf.indexOf('- name: Roll back',i));
+ assert.ok(i>wf.indexOf('- name: Verify deployment'));
+ assert.equal((step.match(/secrets set/g)||[]).length,1);
+ assert.match(step,/secrets set "\$name=\$want"/);
+ assert.doesNotMatch(step,/echo[^\n]*\$(before|expected)\b(?!")/);
+ assert.equal((wf.match(/- "config\/singles-feature-flags\.json"/g)||[]).length,2,'등록 파일만 바꿔도 배포 절차가 돈다');
+});

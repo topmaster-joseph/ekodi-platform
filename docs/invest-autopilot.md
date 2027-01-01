@@ -144,3 +144,12 @@ Task: `invest-autonomous-wealth-p0p3` · Branch: `ai/claude/invest-autonomous-we
 2. 토스는 허용 IP 등록이 필수이고 Cloudflare Workers에는 고정 출구 IP가 없으므로, 고정 IP 중계 방식을 결정해야 합니다(비용 발생 가능 → 본인 승인).
 3. 조회 전용(GET: 계좌·보유·주문가능금액)만 먼저 연결하고 기존 `invest-broker-readonly-snapshot.js` 검증 계층으로 대조.
 4. 실주문 423 잠금, 60일 모의 검증, 별도 실거래 승인 원칙은 그대로 유지합니다.
+
+## 실투자 1단계 · 건별 승인형 소액 실주문 (INVEST-LIVE-STAGE1-001, 소유자 승인 2027-01-01)
+
+- 한도(코드 고정, `invest-live-stage1.js` `LIVE_STAGE1`): 총 1,000,000원 · 1회 100,000원 · 하루 매수 300,000원. 국내 6자리 종목(주식·ETF), 지정가, 평일 09:00~15:20 승인. DB에도 1회 금액 CHECK(≤100,000).
+- 흐름: 마이투자 「실거래 준비」에서 OTP(AAL2) 상태로 주문 입력·금액 확인 = 승인 → D1 `investment_live_orders`(approved, 10분 유효) → 당번 PC 중계기가 `POST /api/control/invest/toss-orders/claim`(서명)으로 수령 → PC가 자체 한도 재검사 후 토스 `POST /api/v1/orders`(LIMIT, `clientOrderId=ekodi-<id>`) → 결과 `…/report` → 체결은 `GET /api/v1/orders/{id}` 대조, 체결·거부·실패 시 휴대폰 알림.
+- 잠금 4중: ① 워커 `INVEST_LIVE_STAGE1_ENABLED` ② 소유자 OTP 건별 승인 ③ 당번(lease) PC만 수령 ④ PC `TOSS_ORDER_ENABLED=true`·`TOSS_ORDER_MAX_KRW`(최대 100,000). 긴급정지는 승인 대기 주문 취소 + 전송된 주문 취소 요청.
+- 중복 방지: 토스 `clientOrderId` 10분 멱등성을 이용해 불확실한 전송은 같은 ID로 재전송, 9.5분 내 토스 주문번호를 못 받으면 `SUBMIT_UNCERTAIN_CHECK_TOSS_APP`로 중단(토스 앱 확인 안내).
+- 기존 `POST /v1/invest/autopilot/live/orders`(HTTP 423)와 AI 자동 실거래 게이트는 그대로 잠금. 2단계(한도 안 자동 실행)는 1단계 4주 무사고 + 전략 검증 기록 후 별도 승인.
+- 확인 필요: 토스 Open API 약관상 개인 자동매매 허용 범위(공식 FAQ는 대량 반복 주문을 남용으로 볼 수 있다고만 안내), 계좌의 투자자지시 거래소 통합(SOR) 설정.

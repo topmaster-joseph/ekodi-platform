@@ -867,7 +867,7 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
         +'<label>이름 *<input name="name" required maxlength="80"></label><label>연락처 *<input name="phone" required maxlength="40"></label><label>이메일<input name="email" type="email" maxlength="254"></label><label>참여 인원<input name="partySize" type="number" min="1" max="20" value="1"></label>'
         +'<label>상태<select name="status">'+activityStatusOptions('applied')+'</select></label><label>역할<input name="role" value="participant" maxlength="80"></label><label>사용 언어<input name="language" value="ko" maxlength="24"></label><label>출처<select name="sourceChannel"><option value="admin">관리자 직접등록</option><option value="google_form">Google Form 이관</option><option value="qr">QR</option><option value="import">기존자료 이관</option><option value="api">API</option></select></label>'
         +'<label>동반자<input name="companions" placeholder="이름을 쉼표로 구분"></label><label>후속상태<select name="followUpStatus">'+followUpOptions('none')+'</select></label><label>지원·비고<input name="supportNotes" maxlength="2000"></label><label>후속 메모<input name="followUpNote" maxlength="2000"></label>'
-        +'</div><label class="check-row"><input name="privacyConsent" type="checkbox" required><span>활동 운영을 위한 개인정보 수집·이용 동의를 확인했습니다. *</span></label><div class="actions"><button class="button primary" type="submit">참가자 추가</button></div><p class="empty" id="activityAddStatus"></p></form></section></details>';
+        +'</div><label class="check-row"><input name="privacyConsent" type="checkbox" required><span>활동 운영을 위한 개인정보 수집·이용 동의를 확인했습니다(만 14세 미만은 보호자 동의). *</span></label><div class="actions"><button class="button primary" type="submit">참가자 추가</button></div><p class="empty" id="activityAddStatus"></p></form></section></details>';
 
       if(christmas){
         const panel=$('mainPanel');
@@ -1760,7 +1760,7 @@ const CHANNEL_AUTOMATION='/marketing-publish-api';
     host.append(frame);
     state('상인회 관리자 연결 중');
   }
-  async function cgmaEdocAdmin(){const moduleUrl=new URL('/cgma/admin/assets/cgma-edoc-admin.js?v=edocs-93c749d279',location.origin).href;const module=await import(moduleUrl);return module.mountCgmaEdocAdmin({root:$('mainPanel'),summaryRoot:$('summaryCards'),getToken:accessToken,state,workspace,orgLabel:workspaceLabel()})}
+  async function cgmaEdocAdmin(){const moduleUrl=new URL('/cgma/admin/assets/cgma-edoc-admin.js?v=edocs-2a48844d7b',location.origin).href;const module=await import(moduleUrl);return module.mountCgmaEdocAdmin({root:$('mainPanel'),summaryRoot:$('summaryCards'),getToken:accessToken,state,workspace,orgLabel:workspaceLabel()})}
   async function cgmaFestivalAdmin(){const moduleUrl=new URL('/cgma/admin/assets/cgma-motor-festival-admin.js?v=20261019-festival-1',location.origin).href;const module=await import(moduleUrl);return module.mountCgmaMotorFestivalAdmin({root:$('mainPanel'),summaryRoot:$('summaryCards'),getToken:accessToken,state})}
   async function cgmaAccountingAdmin(){const moduleUrl=new URL('/cgma/admin/assets/cgma-accounting-ui.js?v=accounting-20261228-fiscal',location.origin).href;const module=await import(moduleUrl);return module.mountCgmaAccounting({root:$('mainPanel'),summaryRoot:$('summaryCards'),getToken:accessToken,state})}
   // Owner decision 2026-12-07: no tabs — 정회원명단 shows 승인 대기(가입신청) and the roster together.

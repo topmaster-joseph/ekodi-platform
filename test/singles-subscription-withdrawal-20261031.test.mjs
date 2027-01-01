@@ -60,6 +60,15 @@ test('member screen offers withdrawal with confirmation; operator queue labels i
  assert.match(app,/'\[\'\+\(REFUND_REASON\[r\.reason\]\|\|'환불'\)\+'\] '/);
  assert.match(app,/'\/bank\/admin\/refunds\/'\+\(r\.reason\?'order\/':''\)/);
  const html=await (await routeSinglesSurface(new Request('https://ekodi.kr/singles/terms'),live)).text();
- assert.ok(html.includes('요청 보내기·수락·거절·메시지·행사 신청)을 한 번도 이용하지 않았다면'));
+ assert.ok(html.includes('요청 보내기·수락·거절·메시지·참가비가 있는 행사 신청)을 한 번도 이용하지 않았다면'));
  assert.ok(html.includes('결혼 상대를 소개·알선·중개하는 서비스가 아닙니다'));
+});
+test('참가비 없는 행사 신청은 구독 이용으로 보지 않고, 참가비 행사는 이용으로 본다',async()=>{
+ const next=await read('supabase/migrations/20270101060000_singles_withdrawal_free_events.sql');
+ assert.match(next,/singles_event_rsvps where user_id=p_user and created_at>=s and fee_krw>0\)/);
+ const strip=t=>t.slice(t.indexOf('function public.singles_subscription_withdrawal_eval('),t.indexOf('end $$;',t.indexOf('function public.singles_subscription_withdrawal_eval('))).replace(/^\s*--.*$/gm,'').replace(/\s+/g,' ');
+ assert.equal(strip(next).replace(' and fee_krw>0',''),strip(sql),'이 조건 말고는 환불 판단이 바뀌지 않는다');
+ const html=await (await routeSinglesSurface(new Request('https://ekodi.kr/singles/terms'),live)).text();
+ assert.ok(html.includes('참가비가 없는 행사·모임 신청은 이용으로 보지 않습니다'));
+ assert.ok(app.includes('무료 행사·모임 신청은 이용으로 보지 않습니다'));
 });

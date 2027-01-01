@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { handleWorkspaceEdocs, edocRoute, isEdocApiPath, sha256Hex } from '../cgma-edoc-api.js';
 import { edocProfile, edocDocCode, edocKeyPrefix, edocSignPage, canonicalEdocTenant, EDOC_PROFILES } from '../workspace-edoc-profiles.js';
 
-const MIGRATIONS = ['202610250500_cgma_edocs.sql', '202610280400_cgma_edocs_archive.sql', '202610280600_cgma_edocs_source_url.sql', '202612100100_site_subscription_plans.sql']
+const MIGRATIONS = ['202610250500_cgma_edocs.sql', '202610280400_cgma_edocs_archive.sql', '202610280600_cgma_edocs_source_url.sql', '202612100100_site_subscription_plans.sql', '202701011700_cgma_edoc_shelf.sql']
   .map(name => fs.readFileSync(new URL(`../migrations/${name}`, import.meta.url), 'utf8'));
 const ORIGIN = 'https://ekodi.kr';
 const T0 = Date.parse('2026-12-07T05:00:00Z');

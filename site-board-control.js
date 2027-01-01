@@ -5,7 +5,7 @@ import { mergeBulletinSchedule, readBulletinWeeks } from './church-bulletin-sche
 import { dropRepeatedBulletinEvents, mergePublishedMeetings, nameRegularMeetings, readPublishedMeetings, schedulePastStart } from './church-shared-meetings.js';
 import { syncMissionOfficialNotices } from './mission-official-notices.js';
 import { isShareableSite,setPostShare,sharedPost,sharedPostPage,withShareInfo } from './board-post-share.js';
-import { MISSION_YEAREND_SATURDAY, handleMissionSaturdayEvent, isMissionSaturdayEventPath, missionSaturdayGuestJoin, purgeMissionEventRsvps } from './mission-saturday-event.js';
+import { MISSION_YEAREND_SATURDAY, handleMissionSaturdayEvent, isMissionSaturdayEventPath, missionSaturdayGuestJoin, missionSaturdayRoster, purgeMissionEventRsvps } from './mission-saturday-event.js';
 
 const CENTRAL_SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const CENTRAL_PUBLISHABLE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
@@ -981,9 +981,11 @@ async function missionSaturdayBoard(request,env,instance,who,method){
     createdAt:row.created_at,updatedAt:row.updated_at,own:who.authenticated&&row.author_person_id===who.personId
   }));
   const summary=await missionSaturdayPublicSummary(env,instance.board_id,date);
+  // Logged-out callers never receive this: the route strips everything but the meeting for them.
+  const roster=await missionSaturdayRoster(env,instance.board_id,date,{plannedJoin:summary.plannedJoin,operator:who.authenticated&&who.manage===true});
   return boardJson(instance,{
     ok:true,meeting:{date:meeting.meeting_date,time:meeting.starts_at,venue:meeting.venue,title:meeting.title,status:meeting.status},
-    summary,replies,me:{authenticated:who.authenticated,displayName:replies.find(item=>item.own)?.displayName||'',role:who.role}
+    summary,roster,replies,me:{authenticated:who.authenticated,displayName:replies.find(item=>item.own)?.displayName||'',role:who.role}
   });
 }
 
@@ -1138,7 +1140,7 @@ export async function handleSiteBoardRequest(request,env){
   const method=request.method.toUpperCase(),sub=route.subPath.replace(/\/+$/,'')||'/';
   // Reviewed Mission notices are stored before the login gate; reading them still needs a login.
   // A failed sync must never take the board down.
-  if(route.siteId==='ekodimission'&&method==='GET'&&(sub==='/'||sub==='/api/posts'||sub.startsWith('/share/'))){
+  if(isShareableSite(route.siteId)&&method==='GET'&&(sub==='/'||sub==='/api/posts'||sub.startsWith('/share/'))){
     await syncMissionOfficialNotices(env,instance).catch(error=>console.error('mission_notice_sync_failed',error?.message));
   }
   const who=await actor(request,env,instance);
@@ -1281,7 +1283,7 @@ export async function handleSiteBoardRequest(request,env){
   // BOARD-POST-SHARE-001: an explicitly shared post opens without a login; sharing needs its author or a manager.
   if(isShareableSite(instance.site_id)){
     const shared=sub.match(/^\/share\/([a-z0-9-]{8,64})$/);
-    if(shared&&(method==='GET'||method==='HEAD'))return sharedPostPage(html=>boardIdentityShell(route,html),await sharedPost(env,instance,shared[1]));
+    if(shared&&(method==='GET'||method==='HEAD'))return sharedPostPage(html=>boardIdentityShell(route,html),await sharedPost(env,instance,shared[1]),instance.site_id);
     const share=sub.match(/^\/api\/posts\/(\d+)\/share$/);
     if(share){
       if(!who.authenticated)return tierDenied(instance,who,'read');
@@ -1292,6 +1294,9 @@ export async function handleSiteBoardRequest(request,env){
     }
   }
   if(!MEMBER_GATE_PUBLIC_PATHS.has(sub)&&!sub.startsWith('/api/memberships')&&!sub.startsWith('/api/lifecycle')){
+    // NOTICE-EDIT-001 (2027-01-01): a plain link carries no login token, so a Mission post link opens the board page that can send it.
+    const linked=route.siteId==='ekodimission'&&!who.authenticated&&['GET','HEAD'].includes(method)&&sub.match(/^\/post\/(\d{1,12})$/);
+    if(linked)return new Response(null,{status:302,headers:{location:'/mission/community?post='+linked[1],'cache-control':'no-store','x-robots-tag':'noindex, nofollow'}});
     const gate=tierGate(instance,who,method,{sub,html:method==='GET'&&(sub==='/'||/^\/post\/\d+$/.test(sub)),route});
     if(gate)return gate;
   }
@@ -1483,8 +1488,8 @@ export async function handleSiteBoardRequest(request,env){
     if(tiered&&who.authenticated){
       const names=await authorNamesFor(env,instance,'ekodi_board_posts',items.map(item=>item.id));
       items=items.map(item=>({...item,authorName:names.get(item.id)||AUTHOR_FALLBACK}));
-      items=await withShareInfo(env,instance,who,items);
     }
+    if(who.authenticated)items=await withShareInfo(env,instance,who,items);
     if(route.siteId==='ekodichurch'&&who.boardMember)items=await withPrayerAnswers(env,instance,items);
     const response=boardJson(instance,{boardId:instance.board_id,categoryId:selected||null,items:visitor?items.map(churchVisitorPost):items,...(route.siteId==='ekodichurch'?{access:churchAccessTier(who)}:{})});
     // Signed-in readers receive bodies, so their copy must never be shared by a cache.
@@ -1506,8 +1511,10 @@ export async function handleSiteBoardRequest(request,env){
         authorNamesFor(env,instance,'ekodi_board_comments',(post.comments||[]).map(comment=>comment.id))]);
       detail={...detail,authorName:postNames.get(post.id)||AUTHOR_FALLBACK,
         comments:(post.comments||[]).map(comment=>({...comment,authorName:commentNames.get(comment.id)||AUTHOR_FALLBACK}))};
-      [detail]=await withShareInfo(env,instance,who,[detail]);
     }
+    // Same rule as PATCH/DELETE below: official posts need a board manager, other posts their author or a manager.
+    detail.canEdit=who.manage===true||(detail.own&&!['notice','schedule','assembly','mission-notice','mission-schedule'].includes(post.categoryId));
+    [detail]=await withShareInfo(env,instance,who,[detail]);
     if(church&&who.boardMember)[detail]=await withPrayerAnswers(env,instance,[detail]);
     const response=boardJson(instance,detail);
     response.headers.set('cache-control','private, no-store');

@@ -837,7 +837,7 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--li
 <label class="f">제목<input id="iTitle" required maxlength="200"></label><label class="f">한 줄 요약<textarea id="iSummary" maxlength="2000" style="min-height:56px"></textarea></label>
 <label class="f">자세한 내용<textarea id="iBody"></textarea></label><div class="f">사진<label class="drop"><input id="iPhotoFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple><span><b>사진 올리기</b> · 휴대폰 사진을 바로 고르세요 (장당 8MB, 최대 20장)</span></label><div class="photo-grid" id="iPhotoGrid"></div></div><label class="f">사진 주소 (자동 입력 · 직접 붙여넣기 가능)<textarea id="iPhotos" style="min-height:48px" placeholder="https://..."></textarea></label>
 <div class="bar"><button class="primary" type="submit">저장</button><button type="button" id="btnNew">새로 쓰기</button></div>
-<div class="note">외국인 사역 사진·이름·체류 관련 정보는 기본 「후원자·동역자만」으로 두고, 본인 동의가 있을 때만 「사이트 공개」로 바꿔 주세요.</div></form></aside></div></section>
+<div class="note">외국인 사역 사진·이름·체류 관련 정보는 기본 「후원자·동역자만」으로 두고, 본인 동의(만 14세 미만은 보호자 동의)가 있을 때만 「사이트 공개」로 바꿔 주세요.</div></form></aside></div></section>
 
 <section class="pane" id="pane-send" hidden><div class="kfm"><h2>한국외국인선교회 본부 격월 보고</h2><p>짝수 달 25~27일에 직전 두 달 소식·기도편지를 에코디교회 이름으로 보냅니다 · 받는 분: 이배영 사무총장</p><p>에코디선교회·에코디교회·에코디 플랫폼 기록과 사진을 모아 초안을 자동으로 만들고, 검토·승인한 뒤에만 보냅니다. 매 짝수 달 20일에 자동으로도 준비됩니다.</p><button type="button" id="btnKfmDraft">이번 보고 초안 자동 작성</button></div><div class="layout"><div class="panel">
 <h2 style="font-size:16px;margin:0 0 8px">체크한 소식</h2><ul id="sendPicked"></ul>
