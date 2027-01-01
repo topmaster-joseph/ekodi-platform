@@ -5,6 +5,7 @@
   const API = 'https://ekodi.kr';
   const TOKEN_KEY = 'ekodi-auth-token';
   const ROOT_ID = 'aiOperationsCenter';
+  // 지원 공급자: Cloudflare·Gemini·OpenRouter·Groq·Cerebras·Qwen·DeepSeek·Hugging Face·OpenAI·Claude
   const TABS = [
     ['overview', '개요'],
     ['agents', '에이전트'],
@@ -86,7 +87,7 @@
     const ownerView = { providers:'connections', routing:'routing' }[tab];
     const ownerTab = ownerView && document.querySelector('[data-aiops-stage-tab="providers"]');
     if (ownerTab) { ownerTab.click(); document.querySelector(`#ekodi-ai-tab-${ownerView}`)?.click(); return; }
-    if (!TABS.some(([id]) => id === tab)) return;
+    if (!ownerView && !TABS.some(([id]) => id === tab)) return;
     state.active = tab;
     const root = document.querySelector(`#${ROOT_ID}`);
     root?.querySelectorAll('.aic-tab').forEach(button => button.classList.toggle('is-active', button.dataset.aicTab === tab));

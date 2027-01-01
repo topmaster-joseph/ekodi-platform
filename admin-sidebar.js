@@ -870,7 +870,7 @@ const PANEL_TAB_MAX_TABS = 8;
 const PANEL_OWN_TABS_SELECTOR = 'nav,[role="tablist"]:not(.admin-panel-tabs),[role="tab"]:not(.admin-panel-tabs [role="tab"]),[data-aiops-stage-tab]';
 const PANEL_TAB_SKIP = 'style,script,template,dialog,link,meta,summary,.admin-panel-tabs,iframe';
 // [data-ekodi-tab-pin]: 모듈이 '항상 위에 고정할 머리말·요약'을 직접 표시한다(제목만 있는 첫 탭 방지).
-const PANEL_TAB_PINNED = '[data-ekodi-tab-pin],.device-panel-head,.admin-panel-head,.section-head:first-child,.admin-panel-tabs+.section-head,.hero,.device-metrics,.finance-status,.finance-note,.release-head,.release-state,.api-cost-banner,.api-cost-summary,.api-cost-meter,.structure-overview-head,.structure-section-nav';
+const PANEL_TAB_PINNED = '[data-ekodi-tab-pin],.device-panel-head,.admin-panel-head,.section-head:first-child,.admin-panel-tabs+.section-head,.hero,.finance-status,.finance-note,.release-head,.release-state,.api-cost-banner,.api-cost-summary,.api-cost-meter,.structure-overview-head,.structure-section-nav,.device-metrics';
 export const ADMIN_PANEL_TAB_PRESETS = Object.freeze({
   devices: Object.freeze([
     { id: 'status', label: '기기 현황', match: '.device-status-tools,.admin-browser-diagnostic', default: true },
@@ -929,7 +929,8 @@ function ensurePanelTabStyle(doc = document) {
   if (doc.getElementById(PANEL_TAB_STYLE_ID)) return;
   const style = doc.createElement('style');
   style.id = PANEL_TAB_STYLE_ID;
-  style.textContent = `[data-ekodi-tab-hidden="true"]:is(#ekodi-never #ekodi-never,*){display:none!important}
+  style.textContent = `[data-ekodi-tab-hidden="true"]{display:none!important}
+[data-ekodi-tab-hidden="true"]:is(#ekodi-never #ekodi-never,*){display:none!important}
 [data-ekodi-tabbed="true"]:not(.hidden-panel):not([hidden]){display:flex;flex-direction:column;align-items:stretch}
 [data-ekodi-tabbed="true"]>*{min-width:0;order:1}
 [data-ekodi-tabbed="true"]>[data-ekodi-tab-pinned="true"]{order:-2}
