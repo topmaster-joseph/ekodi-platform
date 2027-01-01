@@ -4,8 +4,8 @@
 // - 비로그인 신청자는 기기에서 만든 확인코드(약 50비트)로만 자기 신청을 열고 고친다. 서버에는 해시만 남긴다.
 // - 명단·식사 요청·예산은 선교회 게시판 운영권한(manage)이 있는 계정에만 준다. 이 저장소는 공개이므로 예산 금액은 코드에 두지 않는다.
 import { readShare, refreshShareScripture, shareSchema, shareSections, shareSeeds } from './mission-saturday-event-share.js';
-import { activityApplicants } from './activity-applicants-core.js';
-import { maskName, maskPhone } from './resident-petition-public-signers.js';
+import { HIDDEN_PHONE, activityApplicants, maskApplicantPhone } from './activity-applicants-core.js';
+import { maskName } from './resident-petition-public-signers.js';
 import { sendOperatorPush, operatorPushReady } from './operator-push.js';
 
 const ROOT='/api/saturday/event';
@@ -193,7 +193,7 @@ export async function missionSaturdayRoster(env,boardId,date,{plannedJoin=0}={})
   const joined=open('join'),known=new Set(joined.map(row=>row.person));
   const applied=activityApplicants(forms.filter(row=>row.attendance==='join'&&!(row.person&&known.has(row.person)))
     .map(row=>({name:row.name,phone:row.phone,noticed:true})));
-  const join=[...joined.map(row=>({name:row.name})),...applied.rows.map(({name,phone})=>({name,phone}))];
+  const join=[...joined.map(row=>({name:row.name,phone:HIDDEN_PHONE})),...applied.rows.map(({name,phone})=>({name,phone}))];
   // 신청서 없이 정기참여나 홈에서 참석으로 표시한 회원. 위에서 이미 나온 사람은 다시 세지 않는다.
   const shown=new Set([...known,...forms.filter(row=>row.attendance==='join').map(row=>row.person)]);
   const regulars=(await all(`SELECT c.person_id AS person,
@@ -213,9 +213,9 @@ export async function missionSaturdayRoster(env,boardId,date,{plannedJoin=0}={})
     const contacts=new Map((await all(`SELECT person_id AS person,name,phone FROM ekodi_mission_saturday_event_rsvps
       WHERE board_id=? AND person_id IS NOT NULL ORDER BY updated_at,id`,boardId)).map(row=>[row.person,row]));
     for(const row of regulars){
-      const last=contacts.get(row.person),name=maskName(row.name||last?.name),phone=maskPhone(last?.phone);
+      const last=contacts.get(row.person),name=maskName(row.name||last?.name);
       if(!name){nameless++;continue;}
-      join.push({name,...(phone?{phone}:{})});
+      join.push({name,phone:maskApplicantPhone(last?.phone)});
     }
   }
   const cancel=open('cancel').map(row=>({name:row.name}));

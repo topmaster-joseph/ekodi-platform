@@ -235,7 +235,7 @@ test('the public applicant list is masked, omits declines, and only counts peopl
   await call('POST',{code:'KMNPQ23456',body:form('못가요',{phone:'010-1111-2222',attendance:'cancel',listNotice:true})});
   const {status,data,headers}=await call('GET',{path:'/applicants'});
   assert.equal(status,200);assert.match(headers.get('x-robots-tag'),/noindex/);
-  assert.deepEqual(data,{ok:true,total:2,unnamed:1,rows:[{no:1,name:'홍○동',phone:'010-****-4321'}]});
+  assert.deepEqual(data,{ok:true,total:2,unnamed:1,rows:[{no:1,name:'홍○동',phone:'010-****-***1'}]});
   assert.doesNotMatch(JSON.stringify(data),/길|9876|땅콩|먼저/);
   // saving again on the page that carries the notice adds the earlier applicant
   await call('POST',{code:CODE_A,body:form('먼저온이',{listNotice:true})});
@@ -261,7 +261,7 @@ test('an application made before the list notice is named (masked) for the signe
   assert.deepEqual([pub.total,pub.unnamed,pub.rows],[1,1,[]]);
   const boss=(await call('GET',{path:'/applicants',as:'boss'})).data;
   assert.equal(boss.unnamed,0);assert.equal(boss.rows[0].name,'먼○○이');assert.equal(boss.rows[0].operatorOnly,true);
-  assert.match(boss.rows[0].phone,/^010-\*{4}-\d{4}$/);
+  assert.match(boss.rows[0].phone,/^010-\*{4}-\*{3}\d$/);
 });
 
 test('운영자는 마감 뒤에도 신청을 대신 등록·수정하고, 감사 기록에는 이름을 남기지 않는다',async t=>{
