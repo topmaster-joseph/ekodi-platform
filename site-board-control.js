@@ -5,7 +5,7 @@ import { mergeBulletinSchedule, readBulletinWeeks } from './church-bulletin-sche
 import { dropRepeatedBulletinEvents, mergePublishedMeetings, nameRegularMeetings, readPublishedMeetings, schedulePastStart } from './church-shared-meetings.js';
 import { syncMissionOfficialNotices } from './mission-official-notices.js';
 import { isShareableSite,setPostShare,sharedPost,sharedPostPage,withShareInfo } from './board-post-share.js';
-import { MISSION_YEAREND_SATURDAY, handleMissionSaturdayEvent, isMissionSaturdayEventPath, missionSaturdayGuestJoin, purgeMissionEventRsvps } from './mission-saturday-event.js';
+import { MISSION_YEAREND_SATURDAY, handleMissionSaturdayEvent, isMissionSaturdayEventPath, missionSaturdayGuestJoin, missionSaturdayRoster, purgeMissionEventRsvps } from './mission-saturday-event.js';
 
 const CENTRAL_SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const CENTRAL_PUBLISHABLE_KEY='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
@@ -981,9 +981,11 @@ async function missionSaturdayBoard(request,env,instance,who,method){
     createdAt:row.created_at,updatedAt:row.updated_at,own:who.authenticated&&row.author_person_id===who.personId
   }));
   const summary=await missionSaturdayPublicSummary(env,instance.board_id,date);
+  // Logged-out callers never receive this: the route strips everything but the meeting for them.
+  const roster=await missionSaturdayRoster(env,instance.board_id,date,{plannedJoin:summary.plannedJoin,operator:who.authenticated&&who.manage===true});
   return boardJson(instance,{
     ok:true,meeting:{date:meeting.meeting_date,time:meeting.starts_at,venue:meeting.venue,title:meeting.title,status:meeting.status},
-    summary,replies,me:{authenticated:who.authenticated,displayName:replies.find(item=>item.own)?.displayName||'',role:who.role}
+    summary,roster,replies,me:{authenticated:who.authenticated,displayName:replies.find(item=>item.own)?.displayName||'',role:who.role}
   });
 }
 

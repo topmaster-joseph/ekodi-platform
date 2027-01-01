@@ -31,27 +31,24 @@
     status.dataset.state=state;
     status.textContent=message;
   };
-  // The Saturday API returns only consented public replies. Never mix private RSVP data
-  // into the public name-only attendance lists or display message bodies/timestamps.
-  function renderReplies(items){
+  // SATURDAY-ROSTER-001: the server already masked every application name and phone. Draw them as
+  // text, and say how many people are counted without a name so the tab equals 「참여 신청(n)」.
+  function renderRoster(roster,items){
     for(const [kind,container,countNode,emptyText] of [
-      ['join',replies,publicJoinCount,'공개된 참여 명단이 없습니다.'],
-      ['cancel',declined,publicCancelCount,'공개된 불참 명단이 없습니다.']
+      ['join',replies,publicJoinCount,'아직 참여 신청이 없습니다.'],
+      ['cancel',declined,publicCancelCount,'불참을 알린 분이 없습니다.']
     ]){
       if(!container)continue;
-      const names=items.filter(item=>item.attendance===kind&&typeof item.displayName==='string'&&item.displayName.trim());
-      if(countNode)countNode.textContent=String(names.length);
+      const side=Array.isArray(roster?.[kind]?.rows)?roster[kind]:{unnamed:0,rows:items.filter(item=>item.attendance===kind).map(item=>({name:item.displayName}))};
+      const names=side.rows.filter(row=>typeof row?.name==='string'&&row.name.trim());
+      const unnamed=Number.isSafeInteger(side.unnamed)&&side.unnamed>0?side.unnamed:0;
+      if(countNode)countNode.textContent=String(names.length+unnamed);
+      const lines=names.map(row=>row.name.trim()+(row.phone?' · '+row.phone:'')+(row.operatorOnly?' *':''));
+      if(unnamed)lines.push((names.length?'이 밖에 ':'')+'이름 비공개 '+unnamed+'명');
+      if(names.some(row=>row.operatorOnly))lines.push('* 운영자에게만 보입니다');
       container.replaceChildren();
-      if(!names.length){
-        const empty=document.createElement('li');
-        empty.textContent=emptyText;
-        container.append(empty);
-        continue;
-      }
-      for(const item of names){
-        const row=document.createElement('li');
-        row.textContent=item.displayName.trim();
-        container.append(row);
+      for(const text of lines.length?lines:[emptyText]){
+        const row=document.createElement('li');row.textContent=text;container.append(row);
       }
     }
   }
@@ -156,7 +153,7 @@
       data.replies.filter(item=>String(item.body||'').trim()).length;
     if(count)count.textContent=data.restricted?'–':String(attendees);
     if(commentCount)commentCount.textContent=data.restricted?'–':String(comments);
-    renderReplies(data.replies);
+    renderRoster(data.roster,data.replies);
     if(data.restricted){
       // Logged out: the meeting is public, names and counts are shown after login.
       for(const [container,countNode] of [[replies,publicJoinCount],[declined,publicCancelCount]]){

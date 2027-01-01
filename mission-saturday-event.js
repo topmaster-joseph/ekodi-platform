@@ -156,7 +156,7 @@ const EVENT_SQL=`SELECT e.meeting_date,e.starts_at,e.venue,e.title,e.status,d.pu
   FROM ekodi_mission_saturday_event_details d JOIN ekodi_mission_saturday_events e ON e.board_id=d.board_id AND e.meeting_date=d.meeting_date
   WHERE d.board_id=? AND d.meeting_date=? LIMIT 1`;
 // SATURDAY-GUEST-RSVP-001 (대표 지시 2026-12-27): 평소 토요모임도 로그인 없이 이름·연락처로 신청한다.
-// 행사 상세가 없는 「이번 모임」만 같은 신청 원장으로 받는다. 명단은 운영자만 보고 공개 신청현황은 두지 않는다.
+// 행사 상세가 없는 「이번 모임」만 같은 신청 원장으로 받는다. 원본 명단은 운영자만 보고, 「참여 명단」에는 missionSaturdayRoster 가 가린 값만 준다.
 const REGULAR_SQL=`SELECT meeting_date,starts_at,venue,title,status,'{}' AS public_json,'{}' AS private_json,1 AS registration_open,'' AS photo_at
   FROM ekodi_mission_saturday_events WHERE board_id=? AND meeting_date=? LIMIT 1`;
 // 비로그인 참석 신청 수. 로그인한 신청자는 비공개 참석 원장에 함께 적혀 이미 세어진다.
@@ -164,6 +164,30 @@ export async function missionSaturdayGuestJoin(env,boardId,date){
   const row=await env.DB.prepare(`SELECT COUNT(*) AS n FROM ekodi_mission_saturday_event_rsvps
     WHERE board_id=? AND meeting_date=? AND person_id IS NULL AND attendance='join'`).bind(boardId,date).first().catch(()=>null);
   return Number(row?.n||0);
+}
+// SATURDAY-ROSTER-001 (2027-01-01): 「참여 신청(n)」과 「참여 명단」의 숫자를 같은 기준으로 맞춘다.
+// 이름은 공개 답글(본인 동의)과, 「명단에 가려서 표시」 안내를 보고 낸 참석 신청(list_notice=1)만 나온다.
+// 안내 전 신청과 정기참여는 인원수로만 세고, 안내 전 신청은 운영자에게만 똑같이 가려서 보인다. 불참은 이름 없이 인원만 센다.
+export async function missionSaturdayRoster(env,boardId,date,{plannedJoin=0,operator=false}={}){
+  const all=(sql,...args)=>env.DB.prepare(sql).bind(...args).all().then(r=>r?.results||[]).catch(()=>[]);
+  const replies=await all(`SELECT p.author_person_id AS person,p.display_name AS name,p.attendance AS said,o.attendance AS chosen
+    FROM ekodi_mission_saturday_replies p LEFT JOIN ekodi_mission_saturday_private_rsvp o
+      ON o.board_id=p.board_id AND o.meeting_date=p.meeting_date AND o.person_id=p.author_person_id
+    WHERE p.board_id=? AND p.meeting_date=? AND p.status='published' ORDER BY p.created_at,p.id LIMIT 200`,boardId,date);
+  const forms=await all(`SELECT r.person_id AS person,r.name,r.phone,r.list_notice,COALESCE(o.attendance,r.attendance) AS attendance
+    FROM ekodi_mission_saturday_event_rsvps r LEFT JOIN ekodi_mission_saturday_private_rsvp o
+      ON o.board_id=r.board_id AND o.meeting_date=r.meeting_date AND o.person_id=r.person_id
+    WHERE r.board_id=? AND r.meeting_date=? ORDER BY r.created_at,r.id LIMIT 200`,boardId,date);
+  const members=await all(`SELECT COUNT(*) AS n FROM ekodi_mission_saturday_private_rsvp WHERE board_id=? AND meeting_date=? AND attendance='cancel'`,boardId,date);
+  const open=kind=>replies.filter(row=>row.said===kind&&(!row.chosen||row.chosen===kind));
+  const joined=open('join'),known=new Set(joined.map(row=>row.person));
+  const applied=activityApplicants(forms.filter(row=>row.attendance==='join'&&!(row.person&&known.has(row.person)))
+    .map(row=>({name:row.name,phone:row.phone,noticed:Number(row.list_notice)===1})),{operator});
+  const join=[...joined.map(row=>({name:row.name})),...applied.rows.map(({name,phone,operatorOnly})=>({name,phone,...(operatorOnly?{operatorOnly}:{})}))];
+  const cancel=open('cancel').map(row=>({name:row.name}));
+  const cancelTotal=Number(members[0]?.n||0)+forms.filter(row=>!row.person&&row.attendance==='cancel').length+replies.filter(row=>row.said==='cancel'&&!row.chosen).length;
+  const side=(rows,total)=>({total:Math.max(total,rows.length),unnamed:Math.max(0,total-rows.length),rows});
+  return {join:side(join,plannedJoin),cancel:side(cancel,cancelTotal)};
 }
 const ownView=row=>row?{name:row.name,phone:row.phone||'',attendance:row.attendance,companions:Number(row.companions||0),mealNote:row.meal_note||'',linked:Boolean(row.person_id),updatedAt:row.updated_at}:null;
 const rowBy=(env,boardId,date,column,value)=>value?env.DB.prepare(`SELECT * FROM ekodi_mission_saturday_event_rsvps WHERE board_id=? AND meeting_date=? AND ${column}=? LIMIT 1`).bind(boardId,date,value).first():null;

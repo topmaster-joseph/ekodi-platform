@@ -82,7 +82,7 @@
     if(!code&&!token()){code=newCode();writeStore(code)}
     setBusy(true);
     try{
-      const data=await call('',{method:'POST',body:JSON.stringify({name,phone,attendance:f.attendance.value,companions:0,mealNote:'',privacyConsent:true,sameNameConfirmed:true,website:f.website.value})});
+      const data=await call('',{method:'POST',body:JSON.stringify({name,phone,attendance:f.attendance.value,companions:0,mealNote:'',privacyConsent:true,sameNameConfirmed:true,website:f.website.value,listNotice:true})});
       run++;event=data.event;own=data.own;paint();state.focus({preventScroll:true});state.scrollIntoView({block:'center'});changed();
     }catch(error){
       errorBox.textContent=explain(error);

@@ -351,8 +351,8 @@ test('Mission landing, login state and image remain first-party and without hard
  assert.match(client,/filter\(item=>String\(item\.body\|\|''\)\.trim\(\)\)/);
  assert.match(client,/\bPOST\b|method:'POST'/);
  assert.match(client,/credentials:'same-origin'/);
-  const publicRoster=client.slice(client.indexOf('function renderReplies(items){'),client.indexOf('function mountAttendanceTabs(){'));
-  assert.ok(publicRoster.includes("row.textContent=item.displayName.trim()"));
+  const publicRoster=client.slice(client.indexOf('function renderRoster(roster,items){'),client.indexOf('function mountAttendanceTabs(){'));
+  assert.ok(publicRoster.includes("row.textContent=text"));
   assert.ok(!publicRoster.includes("item.body")&&!publicRoster.includes("createdAt")&&!publicRoster.includes("privateRsvp")&&!publicRoster.includes("innerHTML"));
  assert.match(shell,/\/ekodimission\/board\/api\/me/);
  assert.doesNotMatch(shell,/로그인됨|비로그인|로그인 확인 중/);
