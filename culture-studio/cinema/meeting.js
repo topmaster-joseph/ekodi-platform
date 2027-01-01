@@ -36,7 +36,7 @@
     if(saved){
       const f=form.elements;f.name.value=saved.name;f.phone.value=saved.phone;f.companions.value=String(saved.companions);f.privacyConsent.checked=true;
       say(saved.attendance==='join'?saved.name+' 님, 신청이 접수되었습니다. 모두 '+(1+saved.companions)+'명으로 준비하겠습니다.':saved.name+' 님은 참석하지 않는 것으로 기록되어 있습니다.','done');
-    }else say(open?'로그인하지 않아도 신청할 수 있습니다.':'온라인 신청이 마감되었습니다.');
+    }else say(open?'':'온라인 신청이 마감되었습니다.');
   }
   let event=null;
   const explain=error=>MESSAGES[error.message]||'저장을 확인하지 못했습니다. 다시 눌러 주세요. 신청이 두 번 들어가지 않습니다.';
