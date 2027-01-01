@@ -1,6 +1,6 @@
 {
-  "version": "1.27.15",
-  "effectiveDate": "2026-12-31",
+  "version": "1.28.0",
+  "effectiveDate": "2027-01-01",
   "status": "active",
   "title": "EKODI Platform Constitution",
   "preamble": {
@@ -1732,5 +1732,66 @@
     "wideningChangeClass": "C2",
     "withdrawableBy": "ekodi_platform_super_administrator",
     "implementation": "scripts/constitution-site-repair.mjs"
+  },
+  "stewardshipSuccessionPolicy": {
+    "id": "STEWARDSHIP-SUCCESSION-001",
+    "section": "14",
+    "status": "designation_pending",
+    "scope": "platform-super-administrator-role-only",
+    "emergencyStewards": 3,
+    "minimumNonFamilyStewards": 1,
+    "confirmationsRequired": 2,
+    "namesInRepositoryForbidden": true,
+    "deputy": {
+      "maxDays": 90,
+      "renewalConfirmationsRequired": 2,
+      "forbidden": [
+        "constitutional_amendment",
+        "permission_expansion",
+        "new_financial_commitment",
+        "data_deletion",
+        "service_closure"
+      ]
+    },
+    "successorConfirmedBy": [
+      "ekodi-church",
+      "ekodi-mission"
+    ],
+    "aiMayActAsOrSelectSteward": false,
+    "grantsSystemPermission": false,
+    "legalPropertyTransfer": false
+  },
+  "personalDataBreachPolicy": {
+    "id": "PERSONAL-DATA-BREACH-001",
+    "section": "15",
+    "status": "procedure_pending",
+    "noticeDeadlineHours": 72,
+    "possibleBreachNoticeWhereLawRequires": true,
+    "aiMayDecideNoNotice": false,
+    "recordEveryCase": true,
+    "rehearsalAtLeastYearly": true,
+    "stricterLawPrevails": true
+  },
+  "childYouthProtectionPolicy": {
+    "id": "CHILD-YOUTH-PROTECTION-001",
+    "section": "16",
+    "status": "mandatory",
+    "guardianConsentUnderAge": 14,
+    "signupClosedWithoutGuardianProcedure": true,
+    "guestReadingAllowed": true,
+    "identifiableChildMediaRequiresGuardianConsent": true,
+    "targetedAdvertisingForbiddenUnderAge": 19,
+    "stricterLawPrevails": true
+  },
+  "appealHumanReviewPolicy": {
+    "id": "APPEAL-HUMAN-REVIEW-001",
+    "section": "17",
+    "status": "mandatory",
+    "humanFinalDecisionRequired": true,
+    "loginRequired": false,
+    "feeAllowed": false,
+    "answerWithinDays": 30,
+    "outsideRemedyPreconditionForbidden": true,
+    "fallbackContact": "privacy.html"
   }
 }
