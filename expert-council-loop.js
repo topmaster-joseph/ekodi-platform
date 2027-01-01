@@ -273,6 +273,15 @@ export async function readCouncil(env) {
     scores: await expertScores(db, lane), meetings: meetings.map(({ observation_json: raw, ...m }) => ({ ...m, label: label(m.choice), providers: parse(raw).providers || null })) };
 }
 
+/** 공급자 오류를 정해진 낱말로만 줄인다. 원문·주소·키 이름은 밖으로 내보내지 않는다. */
+export function failureClass(message = '') {
+  const m = String(message).toLowerCase(), http = (m.match(/(?:^|[^0-9])([45][0-9]{2})(?![0-9])/) || [])[1];
+  if (/timeout|timed out|aborted/.test(m)) return 'timeout';
+  if (/location|region|country|not supported|not allowed/.test(m)) return 'region';
+  if (/quota|limit|budget|exhausted|throttl|locked/.test(m) || http === '429') return 'quota';
+  if (/not_configured|unavailable/.test(m) && !http) return 'not_ready';
+  return http ? `http_${http}` : /empty/.test(m) ? 'empty' : 'other';
+}
 /** 로그인 없이 보이는 가동 확인. 숫자·문구·의견은 넣지 않는다. */
 export async function handleCouncilHeartbeat(request, env = {}) {
   const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=60', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex' } });
@@ -281,6 +290,6 @@ export async function handleCouncilHeartbeat(request, env = {}) {
     const row = await env.DB.prepare(`SELECT m.held_on,m.outcome,m.ai_calls,m.observation_json,(SELECT COUNT(*) FROM expert_council_votes v WHERE v.meeting_id=m.id AND v.valid=1) AS opinions
       FROM expert_council_meetings m WHERE m.lane=? ORDER BY m.created_at DESC LIMIT 1`).bind(HOMEPAGE_LANE).first();
     const seen = Object.values(parse(row?.observation_json).providers || {});
-    return reply(row ? { ok: true, lastMeetingOn: row.held_on, outcome: row.outcome, aiCalls: n(row.ai_calls), opinions: n(row.opinions), aiDown: seen.filter(p => p.down).length, aiUnusable: seen.reduce((sum, p) => sum + n(p.unusable), 0) } : { ok: true, lastMeetingOn: null });
+    return reply(row ? { ok: true, lastMeetingOn: row.held_on, outcome: row.outcome, aiCalls: n(row.ai_calls), opinions: n(row.opinions), aiDown: seen.filter(p => p.down).length, aiDownWhy: seen.filter(p => p.down).map(p => failureClass(p.down)).sort(), aiUnusable: seen.reduce((sum, p) => sum + n(p.unusable), 0) } : { ok: true, lastMeetingOn: null });
   } catch { return reply({ ok: true, lastMeetingOn: null }); }
 }
