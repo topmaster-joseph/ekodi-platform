@@ -91,7 +91,7 @@
 | G7 | 적립금 환불 처리 화면 | ✅ 해당 없음: 적립금 폐지(2026-10-31). 환불은 H3(청구서)·H6(구독권 청약철회)로 처리 |
 | G8 | 법률 검토(선불금·결혼중개업·입력·공개 할인·수락자 과금), 무안군 회신 | ✅ 2026-11 완료(소유자 확인). 약관 제10조에 법적 근거 표시 |
 | G10 | 본인확인기관 연동(포트원 V2 본인인증, `/singles/verify`): 이름·생년월일·전화번호 미저장, 만 19세 판정·CI 해시로 1인 1계정 | 🟡 코드·DB 배포. 포트원 가입·인증 채널 계약 후 Worker `SINGLES_PORTONE_STORE_ID`·`SINGLES_PORTONE_IDENTITY_CHANNEL_KEY`, Edge `PORTONE_API_SECRET`·`SINGLES_IDENTITY_PROVIDER_ENABLED` 설정 필요 |
-| G9 | 공개 개통: `SINGLES_PUBLIC_LAUNCH_ENABLED=true` | ✅ 2026-11-04 소유자 결정으로 개통. 성인 확인은 본인확인기관 연동 전까지 자체 확인(회원 앱 요청 → 운영자 영상통화·대면 신분증 확인, 사본 미수집·확인 후 연락처 삭제). 되돌리기: 비밀값 삭제 시 즉시 초대 명단만 이용 |
+| G9 | 공개 개통: `SINGLES_PUBLIC_LAUNCH_ENABLED=true` | ✅ 2026-11-04 소유자 결정으로 개통. 성인 확인은 본인확인기관 연동 전까지 자체 확인(회원 앱 요청 → 운영자 영상통화·대면 신분증 확인, 사본 미수집·확인 후 연락처 삭제). 2027-01-01 소유자 승인: singles-api 배포가 `config/singles-feature-flags.json`의 production 값을 비밀값에 자동으로 맞춤. 되돌리기: 비밀값 삭제 시 즉시 초대 명단만 이용하며, 다음 배포에서 다시 열리지 않도록 등록 파일의 production도 `"false"`로 바꿈 |
 
 **실증 시 켤 스위치(시범 명단 제한이 유지되는 상태):**
 - Edge(Supabase 비밀값): `SINGLES_ONBOARDING_ENABLED`, `SINGLES_SOCIAL_ENABLED`, `SINGLES_BANK_TRANSFER_ENABLED`, `SINGLES_BANK_VERIFICATION_ENABLED`, `SINGLES_REQUEST_BILLING_ENABLED` = `true` (`SINGLES_PUBLIC_LAUNCH_ENABLED`는 넣지 않음)
@@ -123,7 +123,7 @@
 | 1. 시범 3계정 | 지금 상태. 실제 계좌이체로 구독 → 요청 → 수락 → 청구서 → 환불(H3)·청약철회(H6) 1회씩 | 오류 0건, 운영자 화면에서 모든 건 확인 | 해당 없음 |
 | 2. 초대 10명 | `singles_pilot_users`에 초대 회원 추가(소유자 지정). 공개 개통 스위치는 끈 채 유지 | 7일 동안 결제·환불 불일치 0건, 신고 처리 2영업일 이내 | 명단에서 제외 |
 | 3. 초대 50명 | 같은 방식으로 확대. 매일 04:00 운영 점검 제안 확인 | 14일 동안 미결제 취소율·신고율이 소유자 기준 이내 | 명단 축소 |
-| 4. 공개 | Edge 비밀값 `SINGLES_PUBLIC_LAUNCH_ENABLED=true` | 소유자 최종 결정 | 비밀값을 지우면 즉시 시범 명단 외 차단(데이터 보존) |
+| 4. 공개 | Edge 비밀값 `SINGLES_PUBLIC_LAUNCH_ENABLED=true` | 소유자 최종 결정 | 비밀값을 지우면 즉시 시범 명단 외 차단(데이터 보존). 등록 파일 production도 `"false"`로 변경 |
 
 매 단계 확인 지표: 가입 시도 기록, 입금 확인 대기 시간, 청구서 미결제 취소 건수, 환불 대기 건수·기한 초과, 신고·차단 건수.
 

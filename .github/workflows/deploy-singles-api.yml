@@ -8,6 +8,7 @@ on:
     paths:
       - "supabase/functions/singles-api/**"
       - "config/singles-api-db-contract.json"
+      - "config/singles-feature-flags.json"
       - "scripts/singles-api-db-preflight.mjs"
       - "test/singles-*.test.mjs"
       - ".github/workflows/deploy-singles-api.yml"
@@ -16,6 +17,7 @@ on:
     paths:
       - "supabase/functions/singles-api/**"
       - "config/singles-api-db-contract.json"
+      - "config/singles-feature-flags.json"
       - "scripts/singles-api-db-preflight.mjs"
       - ".github/workflows/deploy-singles-api.yml"
   workflow_dispatch:
@@ -165,6 +167,30 @@ jobs:
           if [ "$code" = '401' ]; then exit 0; fi
           test "$code" = '503'
           grep -Fq 'singles_enrollment_not_launched' /tmp/singles-api.json
+      # SINGLES-LAUNCH-001 (owner approval 2027-01-01): the public-launch switch follows the
+      # reviewed registry, so a lost or mistyped secret heals on the next release. Only this one
+      # non-secret true/false flag is written; the Management API returns SHA-256 digests, not values.
+      - name: Sync public launch switch from the reviewed registry
+        shell: bash
+        run: |
+          set -euo pipefail
+          name=SINGLES_PUBLIC_LAUNCH_ENABLED
+          want=$(jq -er --arg n "$name" '.flags[] | select(.name==$n) | .production' config/singles-feature-flags.json)
+          [[ "$want" == 'true' || "$want" == 'false' ]] || { echo "Invalid $name in registry" >&2; exit 1; }
+          expected=$(printf '%s' "$want" | sha256sum | cut -d' ' -f1)
+          live() {
+            curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$PROJECT_REF/secrets" \
+              | jq -r --arg n "$name" '[.[] | select(.name==$n) | .value][0] // "missing"'
+          }
+          before=$(live)
+          if [ "$before" = "$expected" ]; then echo "launch switch before: matches registry ($want)"; exit 0; fi
+          if [ "$before" = 'missing' ]; then echo 'launch switch before: missing'; else echo 'launch switch before: different value'; fi
+          npx --yes supabase@2.116.0 secrets set "$name=$want" --project-ref "$PROJECT_REF" >/dev/null
+          for _ in 1 2 3 4 5; do
+            [ "$(live)" = "$expected" ] && { echo "launch switch after: matches registry ($want)"; exit 0; }
+            sleep 3
+          done
+          echo "::error::launch switch did not reach the registry value"; exit 1
       - name: Roll back to previous main on failed verification
         if: failure() && steps.verify.conclusion == 'failure'
         shell: bash
