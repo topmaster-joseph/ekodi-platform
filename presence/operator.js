@@ -2,7 +2,7 @@
 // mountPresenceOperator(container,{tenant,getToken,apiUrl});
 const encode=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
 const uuid=()=>crypto.randomUUID();
-export function mountPresenceOperator(host,{tenant,getToken,apiUrl}){
+export function mountPresenceOperator(host,{tenant,getToken,apiUrl,suggestSession=null}){
   if(!host||!['ekodi-church','ekodimission'].includes(tenant)||typeof getToken!=='function'||!/^https:\/\//.test(apiUrl))throw new Error('INVALID_PRESENCE_CONFIG');
   host.innerHTML=`<section class="ekodi-presence"><h2>현장 출결 관리</h2><p>현장 카메라 인원 추정과 개인 출결은 따로 집계됩니다.</p>
   <div class="presence-status" role="status" aria-live="polite">확인 중</div>
@@ -43,6 +43,13 @@ export function mountPresenceOperator(host,{tenant,getToken,apiUrl}){
     try{await call('POST',{action,data,request_id:uuid()});await refresh();setStatus('기록했습니다.');}
     catch(e){setStatus(`저장 실패: ${e.message}`);}finally{locked=false;}
   }
+  // 개설한 모임이 없을 때만, 비어 있는 개설 칸에 다음 모임을 채운다. 개설은 운영자가 누를 때만 된다.
+  async function suggest(){
+    if(typeof suggestSession!=='function')return;
+    const next=await suggestSession().catch(()=>null),form=q('[data-new-session]');
+    if(!next?.title||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(next.startsAt||'')||form.elements.title.value||form.elements.starts_at.value)return;
+    form.elements.title.value=next.title;form.elements.starts_at.value=next.startsAt;
+  }
   async function refresh(){
     const query=selected?`&session_id=${encodeURIComponent(selected)}`:'';
     snapshot=await call('GET',null,query);
@@ -51,6 +58,7 @@ export function mountPresenceOperator(host,{tenant,getToken,apiUrl}){
     // Re-fetch when selected session differs from the first unscoped snapshot.
     if(selected&&!query)snapshot=await call('GET',null,`&session_id=${encodeURIComponent(selected)}`);
     sessionSelect.innerHTML=sessions.map(s=>`<option value="${encode(s.id)}">${encode(s.title)} (${encode(new Date(s.starts_at).toLocaleDateString('ko-KR'))})</option>`).join('');
+    if(!sessions.length){sessionSelect.innerHTML='<option value="">아직 개설한 모임이 없습니다</option>';await suggest();}
     sessionSelect.value=selected;
     // EKODI-PRESENCE-QR-001: every meeting has a QR; open the shared console for the selected one.
     q('[data-qr-console]').href=`/checkin/manage?site=${tenant==='ekodi-church'?'church':'mission'}${selected?`&s=${encodeURIComponent(selected)}`:''}`;
@@ -58,7 +66,7 @@ export function mountPresenceOperator(host,{tenant,getToken,apiUrl}){
     q('[data-people]').innerHTML=`<option value="">인물 선택</option>`+people.map(p=>`<option value="${encode(p.id)}">${encode(p.name)}</option>`).join('');
     const attendees=(snapshot.attendees||[]).filter(a=>a.status!=='retracted');
     const pending=snapshot.pending||[];
-    q('[data-summary]').textContent=`출석 ${new Set(attendees.map(a=>a.person_id)).size}명 · 미확인 기록 ${pending.length}건 · 현장 추정 ${snapshot.headcount?.estimate??'미집계'}명 (합산하지 않음)`;
+    q('[data-summary]').textContent=`출석 ${new Set(attendees.map(a=>a.person_id)).size}명 · 미확인 기록 ${pending.length}건 · 현장 추정 ${Number.isFinite(snapshot.headcount?.estimate)?snapshot.headcount.estimate+'명':'미집계'} (합산하지 않음)`;
     q('[data-attendees]').innerHTML=attendees.length?`<ul>${attendees.map(a=>`<li>${encode(a.name)} · ${a.channel==='onsite'?'현장':'온라인'} · ${encode(a.status)}</li>`).join('')}</ul>`:'<p>출석 기록 없음</p>';
     q('[data-pending]').innerHTML=pending.length?pending.map(p=>`<div class="presence-pending"><span>${encode(p.label||'미확인 참석자')} (${encode(p.id.slice(0,8))})</span><button type="button" data-resolve="${encode(p.id)}">신원 지정</button></div>`).join(''):'<p>확인 대기 기록 없음</p>';
     const linked=Array.isArray(snapshot.linked)?snapshot.linked:[];
@@ -67,7 +75,7 @@ export function mountPresenceOperator(host,{tenant,getToken,apiUrl}){
     selector.innerHTML='<option value="">확인된 인물 선택</option>'+people.map(p=>`<option value="${encode(p.id)}">${encode(p.name)}</option>`).join('');
     if(resolvingId&&!pending.some(p=>p.id===resolvingId)){resolvingId='';q('[data-resolve-form]').hidden=true;}
     for(const el of [q('[data-observe]'),q('[data-headcount]'),q('[data-checkin]')])el.querySelector('button').disabled=!selected;
-    setStatus('최신 현황');
+    setStatus(selected?'최신 현황':'아래 「모임 개설」에서 모임을 먼저 만들어 주세요. 그다음 출석을 기록할 수 있습니다.');
   }
   sessionSelect.addEventListener('change',()=>{selected=sessionSelect.value;refresh().catch(e=>setStatus(e.message));});
   q('[data-refresh]').addEventListener('click',()=>refresh().catch(e=>setStatus(e.message)));

@@ -19,3 +19,13 @@ test('mission public worker routes onsite presence while preserving private robo
 });
 
 test('mission hidden resolution form cannot leak through CSS',()=>{assert.match(read('../space/ekodimission-presence.css'),/\.ekodi-presence \[hidden\]\{display:none!important\}/);});
+
+test('로그인 버튼은 권한 확인 뒤 숨고, 모임이 없으면 다음 토요모임을 채워만 둔다',async()=>{
+  const fs=await import('node:fs/promises'),read=p=>fs.readFile(new URL('../'+p,import.meta.url),'utf8');
+  assert.match(await read('space/ekodimission-presence.css'),/(^|\n)\[hidden\]\{display:none!important\}/);
+  const operator=await read('space/ekodimission-presence-operator.js');
+  assert.equal(operator,await read('presence/operator.js'));
+  const suggest=operator.slice(operator.indexOf('async function suggest('),operator.indexOf('async function refresh('));
+  assert.doesNotMatch(suggest,/call\(|mutate\(/,'자동으로 개설하지 않는다');
+  assert.match(await read('space/ekodimission-presence.js'),/suggestSession:nextSaturday/);
+});

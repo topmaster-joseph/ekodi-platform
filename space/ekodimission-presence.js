@@ -69,6 +69,12 @@ async function consumeHandoff(){
   // Fresh EKODI login replaces the entire previous principal, not just the legacy mission token.
   saveCentralSession(s,s);
 }
+// 다음 토요모임의 제목과 시각(공개 일정)만 읽는다.
+async function nextSaturday(){
+  const response=await fetch('/ekodimission/board/api/saturday',{headers:{accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(6000)});
+  const meeting=response.ok?(await response.json())?.meeting:null;
+  return meeting?.status==='scheduled'?{title:'토요모임 · '+meeting.title,startsAt:meeting.date+'T'+meeting.time}:null;
+}
 async function connect(){
   const target=$('#operator'),access=$('#access'),login=$('#login');
   await consumeHandoff();
@@ -83,6 +89,6 @@ async function connect(){
   if(!response.ok){access.textContent='출결 데이터 연결을 확인하는 중입니다. (HTTP '+response.status+')';return;}
   access.textContent='관리자 권한 확인 완료';
   target.hidden=false;
-  mountPresenceOperator(target,{tenant:'ekodimission',getToken:currentToken,apiUrl:API});
+  mountPresenceOperator(target,{tenant:'ekodimission',getToken:currentToken,apiUrl:API,suggestSession:nextSaturday});
 }
 connect().catch(()=>{$('#access').textContent='출결 관리 화면을 불러오지 못했습니다.';});
