@@ -27,6 +27,7 @@ on:
       - 'owned-tenant-autopost-loop.js'
       - 'mall-official-promotion-board.js'
       - 'mall-promotion-automation.js'
+      - 'expert-council-catalog.js'
       - 'mall-sales-intelligence.js'
       - 'wrangler.marketing-growth.toml'
       - 'migrations/0028_marketing_growth_connectors.sql'

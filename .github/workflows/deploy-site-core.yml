@@ -386,6 +386,8 @@ on:
       - 'author-billing-admin.js'
       - 'author-billing-admin.css'
       - 'ai-ops-admin.js'
+      - 'expert-council-admin.js'
+      - 'expert-council-admin.css'
       - 'ai-management-admin.js'
       - 'ai-management-admin.css'
       - 'user-ai-tier-panel.js'
