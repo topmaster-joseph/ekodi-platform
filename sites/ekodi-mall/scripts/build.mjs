@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderMallHeader } from '../../../mall-shared-header.js';
 import { trackedAgodaPartnerSearch } from '../assets/affiliate-share.js';
-import { loadDigitalProducts, DIGITAL_POLICY_PATH, REFUND_POLICY_URL, SELLER } from './digital-products.mjs';
+import { loadDigitalProducts, subscriptionMallProducts, DIGITAL_POLICY_PATH, REFUND_POLICY_URL, SELLER } from './digital-products.mjs';
 import { loadBookstoreProducts, mergeBookstoreProducts } from './bookstore-products.mjs';
 import { isPublicStaticSale, isPublicBookInformation, isPublicIndexableProduct } from '../api/public-sale-visibility.js';
 
@@ -35,6 +35,7 @@ const saleTypeLabels = {
   publisher: '에코디서점 발행 도서',
   local: '지역상생 기획',
   content: '콘텐츠 상품',
+  subscription: '에코디비즈 직접판매 · 월 구독',
   curation: '큐레이션 준비'
 };
 
@@ -58,7 +59,9 @@ const stores = storesRaw.filter((store) => store.published);
 const storeMap = new Map(stores.map((store) => [store.id, store]));
 const publishedStoreIds = new Set(stores.map((store) => store.id));
 const bookstoreMirror = await loadBookstoreProducts(root);
-const products = mergeBookstoreProducts(productsRaw, bookstoreMirror).filter((product) => product.published && publishedStoreIds.has(product.storeId));
+// MALL-SUBSCRIPTION-LISTING-001: 홈페이지 구독도 도서처럼 정본에서 매장 카테고리로 입점한다.
+const subscriptionListing = subscriptionMallProducts({ listed: site.digitalGoods?.subscriptionsListed === true });
+const products = [...mergeBookstoreProducts(productsRaw, bookstoreMirror), ...subscriptionListing].filter((product) => product.published && publishedStoreIds.has(product.storeId));
 const saleProducts = products.filter(isPublicStaticSale);
 // Public, owner-authorized book metadata is stable; only each Buy CTA is live-verified.
 const catalogProducts = products.filter(product => isPublicStaticSale(product) || isPublicBookInformation(product));
@@ -82,6 +85,8 @@ export function shortSummary(text, max = 46) {
   return first.length > max ? `${first.slice(0, max - 1).trimEnd()}…` : first;
 }
 
+const subscriptionPrice = (product) => `${product.priceUnit} ${formatPrice(product.price)}`;
+
 function productCard(product, options = {}) {
   const href = `/products/${product.slug}/`;
   const store = storeMap.get(product.storeId);
@@ -104,6 +109,7 @@ function productCard(product, options = {}) {
   const bookPrice = Number.isSafeInteger(Number(product.price)) && Number(product.price) > 0
     ? `정가 ${formatPrice(Number(product.price))}` : '도서 가격 확인';
   const status = isBookInfo ? `${bookPrice} · 에코디서점 발행`
+    : product.saleType === 'subscription' ? `${subscriptionPrice(product)} · ${product.displayStatus}`
     : `${product.category === 'book' && Number(product.price) > 0 ? formatPrice(Number(product.price)) + ' · ' : ''}${product.status}`;
   const buyButton = activeBookCard
     ? '<a class="smallbtn mall-book-buy" data-bookstore-buy aria-disabled="true" tabindex="-1">구매 상태 확인 중</a>' : '';
@@ -111,6 +117,16 @@ function productCard(product, options = {}) {
 }
 
 function productDetailSections(product, store, requiresLiveQuote) {
+  if (product.saleType === 'subscription') {
+    return [
+      ['INCLUDED', '무엇이 포함되나요', product.description],
+      ['PRICE', '요금', `월납 ${formatPrice(product.price)} / 월, 연납 ${formatPrice(product.annual)} / 12개월(2개월분 할인). 부가세 포함이며 제작비는 없습니다.`],
+      ['DELIVERY', '어떻게 받나요', product.terms.delivery],
+      ['PERIOD', '이용 기간', product.terms.period],
+      ['REFUND', '취소·환불', product.terms.refund],
+      ['SELLER', '판매자', SELLER]
+    ].map(([label, title, body]) => `<article class="product-info-block"><small>${label}</small><h3>${title}</h3><p>${esc(body)}</p></article>`).join('');
+  }
   const saleLabel = saleTypeLabels[product.saleType] || product.saleType || '준비 중';
   const statusText = requiresLiveQuote ? '에코디서점에서 판매 상태를 확인할 수 있습니다.' : `${product.status}. ${store.name}에서 운영·검토하는 상품입니다.`;
   const transactionText = product.saleType === 'publisher'
@@ -244,6 +260,7 @@ for (const product of products) {
   const store = storeMap.get(product.storeId);
   const isAffiliate = product.saleType === 'affiliate';
   const isBookstoreBook = product.source?.system === 'ekodi-bookstore';
+  const isSubscription = product.saleType === 'subscription';
   const isPublisherSale = product.saleType === 'publisher' && product.action?.type === 'external';
   const isDirectPublisherSale = isPublisherSale && /^https:\/\/ekodi\.kr\/(?:ekodimall\/checkout\/book|books\/buy)\//.test(product.action?.url || '');
   const requiresLiveQuote = isBookstoreBook && (!isPublisherSale || isDirectPublisherSale);
@@ -253,10 +270,14 @@ for (const product of products) {
     .slice(0, 3)
     .map((item) => productCard(item, { withData: false, withHeart: false }))
     .join('');
-  const basketAction = site.commerce?.inquiryBasketEnabled && !isAffiliate && product.saleType !== 'publisher'
+  const basketAction = isSubscription
+    ? `<a class="btn ghost" href="${esc(product.cartPath)}">장바구니 담기</a>`
+    : site.commerce?.inquiryBasketEnabled && !isAffiliate && product.saleType !== 'publisher'
     ? `<button class="btn primary" type="button" data-add-basket data-product-id="${esc(product.id)}" data-product-name="${esc(product.name)}" data-store-name="${esc(store.name)}" data-product-status="${esc(product.status)}" data-product-href="/products/${esc(product.slug)}/">${site.commerce.paymentsEnabled && Number.isFinite(product.price) ? '구매목록에 담기' : '상담목록에 담기'}</button>`
     : '';
-  const transactionNote = requiresLiveQuote
+  const transactionNote = isSubscription
+    ? '「구독 신청하기」에서 신청을 접수합니다. 장바구니의 카드 정기결제는 토스페이먼츠 심사 중이라 테스트 결제창으로만 열리며 실제 청구되지 않습니다.'
+    : requiresLiveQuote
     ? '에코디서점(출처)이 출판한 전자책을 에코디몰에서 바로 구매합니다. 구매한 전자책은 로그인 후 내 서재의 온라인 리더에서 열람합니다.'
     : product.saleType === 'publisher'
     ? (isDirectPublisherSale ? '에코디서점(출처)이 출판한 전자책을 에코디몰에서 바로 구매합니다. 구매한 전자책은 로그인 후 내 서재의 온라인 리더에서 열람합니다.' : isPublisherSale ? '에코디서점 발행 도서입니다. 외부 공식 판매처를 이용하는 경우 결제와 다운로드는 그 판매처에서 처리합니다.' : '에코디서점이 발행한 도서입니다. 판매 준비가 완료되면 구매 버튼이 열립니다. 도서 정보를 먼저 확인할 수 있습니다.')
@@ -284,15 +305,15 @@ for (const product of products) {
     BOOKSTORE_LIVE_SCRIPT: isBookstoreBook ? '<script src="/assets/bookstore-live.js" defer></script>' : '',
     PRODUCT_CATEGORY: esc(product.category),
     PRODUCT_BADGE: esc(product.badge),
-    PRODUCT_STATUS: esc(requiresLiveQuote ? '판매 상태 확인 필요' : product.status),
+    PRODUCT_STATUS: esc(requiresLiveQuote ? '판매 상태 확인 필요' : product.displayStatus || product.status),
     SALE_TYPE_LABEL: esc(saleTypeLabels[product.saleType] || product.saleType || '준비 중'),
-    PRICE_LABEL: esc(requiresLiveQuote ? '가격 확인 필요' : formatPrice(product.price)),
+    PRICE_LABEL: esc(requiresLiveQuote ? '가격 확인 필요' : isSubscription ? `${subscriptionPrice(product)} (부가세 포함 · 연납 ${formatPrice(product.annual)})` : formatPrice(product.price)),
     ACTION_LABEL: esc(requiresLiveQuote ? '에코디서점에서 상태 확인' : product.action?.label || (isAffiliate ? '외부 판매처에서 구매' : '문의하기')),
     ACTION_URL: esc(requiresLiveQuote ? `https://ekodi.kr/books/book/?id=${encodeURIComponent(product.source.bookId)}` : product.action?.url || site.links.inquiry),
-    ACTION_CLASS: !requiresLiveQuote && (isAffiliate || isPublisherSale) ? 'primary' : 'ghost',
+    ACTION_CLASS: !requiresLiveQuote && (isAffiliate || isPublisherSale || isSubscription) ? 'primary' : 'ghost',
     DETAIL_ART_CLASS: product.image ? ' has-image' : '',
-    DETAIL_ART_IMAGE: product.image ? `<img src="${esc(product.image)}" alt="${esc(product.name)} 표지" loading="eager" decoding="async">` : '',
-    ACTION_REL: product.saleType === 'publisher' ? 'noopener' : 'noopener sponsored',
+    DETAIL_ART_IMAGE: product.image ? `<img src="${esc(product.image)}" alt="${esc(product.name)} ${isSubscription ? '대표 이미지' : '표지'}" loading="eager" decoding="async">` : '',
+    ACTION_REL: product.saleType === 'publisher' || isSubscription ? 'noopener' : 'noopener sponsored',
     TRANSACTION_NOTE: esc(transactionNote),
     STORE_NAME: esc(store.name),
     STORE_OPERATOR: esc(store.operator),

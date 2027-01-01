@@ -2,15 +2,10 @@
 // EKODI card. Sources: the service manifest, the public discovery routes and the tenant space list;
 // with live=true also the production public registry (spaces that exist only in the database).
 import { readFileSync } from 'node:fs';
-import { linkPreviewSiteForPath } from '../link-preview-sites.js';
+import { LINK_PREVIEW_PLATFORM_ROOTS, linkPreviewSiteForPath } from '../link-preview-sites.js';
 import { isFooterTrafficPublicPath } from '../footer-traffic-guarantee.js';
 import { EKODI_SERVICE_MANIFEST } from '../ekodi-service-manifest.js';
 import { DISCOVERY_PUBLIC_ROUTES } from '../discovery-layer.js';
-
-// Not a site of their own: the platform home and its shared pages, signed-in tools, and internal space records.
-export const LINK_PREVIEW_PLATFORM_ROOTS = Object.freeze(new Set([
-  '', 'privacy', 'terms', 'space', 'preview', 'ekodi', 'business-coop', 'cg',
-]));
 
 const WORK_ROOT = 'work'; // /work is a public service home although its inner pages are not public surfaces.
 
