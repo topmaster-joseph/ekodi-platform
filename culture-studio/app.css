@@ -84,8 +84,8 @@ button:focus-visible,a:focus-visible{outline:3px solid #bd8d3f;outline-offset:2p
 .brand{flex:none}
 /* 나눔 (CINEMA-TALK-001) */
 .cinema .talk-name{display:flex;align-items:center;gap:10px;font-size:.92rem;white-space:nowrap}
-.talk-name input{max-width:220px;font-weight:400}
-.cinema .panel .talk-notice{margin:6px 0 0;font-size:.84rem}
+.talk-name input{flex:1;min-width:0;max-width:320px;font-weight:400}
+.talk-name input[aria-invalid=true]{border:2px solid #a12a1c}
 .talk{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
 .panel .talk h2{font-size:1.08rem;line-height:1.4}
 .talk h2 small{display:block;font-size:.84rem;color:#7a5418}
@@ -105,3 +105,5 @@ button:focus-visible,a:focus-visible{outline:3px solid #bd8d3f;outline-offset:2p
 .talk-actions button{border:0;min-height:40px;padding:0 8px;font-size:.86rem;color:#4b4e46}
 .talk-actions button[aria-pressed=true]{color:#a3281c;font-weight:700}
 .film-more summary{cursor:pointer;padding:8px 0 8px 32px;font-size:.88rem}
+/* 휴대폰: 오른쪽 「도움」 단추가 나누기를 가리지 않게 왼쪽 아래에 둔다 */
+@media(max-width:760px){.cinema .talk form{flex-direction:column;align-items:stretch}.cinema .talk form .primary{align-self:flex-start;min-height:44px;min-width:120px}}

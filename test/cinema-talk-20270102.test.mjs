@@ -66,4 +66,5 @@ test('머리글: MY EKODI 없이 공통 로그인 표시가 오른쪽 자리에 
     assert.ok(html.includes('src="/shell/unified-user-auth.js"'));
   }
   assert.doesNotMatch(text('culture-studio/cinema/talk.js'),/innerHTML/);
+  assert.match(text('culture-studio/cinema/index.html'),/<input id="talk-name" required aria-required="true"/);
 });

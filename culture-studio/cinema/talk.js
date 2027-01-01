@@ -75,7 +75,8 @@
     form.addEventListener('submit',async event=>{
       event.preventDefault();
       const error=card.querySelector('.talk-error'),nickname=nameBox.value.trim(),message=box.value.trim();
-      if(!nickname){error.textContent='위에 이름 또는 별명을 적어 주세요.';nameBox.focus();return}
+      if(!nickname){error.textContent='맨 위에 이름이나 별명을 먼저 적어 주세요.';nameBox.setAttribute('aria-invalid','true');nameBox.focus();return}
+      nameBox.removeAttribute('aria-invalid');
       if(!message){box.focus();return}
       write(NAME,nickname);
       if(await act(card,button,()=>call('POST',{body:{question:card.dataset.question,nickname,message}}))){box.value='';card.querySelector('.talk-list').scrollTop=0}
