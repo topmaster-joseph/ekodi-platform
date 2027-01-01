@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadBookstoreProducts, mergeBookstoreProducts } from './bookstore-products.mjs';
+import { subscriptionMallProducts } from './digital-products.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const load = async (name) => JSON.parse(await readFile(path.join(root, 'content', name), 'utf8'));
@@ -14,7 +15,7 @@ const [site, ownProducts, pages, stores, regionsConfig, affiliateHubs] = await P
   load('affiliate-hubs.json')
 ]);
 
-const products = mergeBookstoreProducts(ownProducts, await loadBookstoreProducts(root));
+const products = [...mergeBookstoreProducts(ownProducts, await loadBookstoreProducts(root)), ...subscriptionMallProducts({ listed: site.digitalGoods?.subscriptionsListed === true })];
 if (!products.some((product) => product.saleType === 'publisher')) throw new Error('MALL-BOOKSTORE-BRIDGE-001: bookstore titles must appear in the 책·배움 corner');
 
 const wrangler = await readFile(path.join(root, 'api', 'wrangler.toml'), 'utf8');

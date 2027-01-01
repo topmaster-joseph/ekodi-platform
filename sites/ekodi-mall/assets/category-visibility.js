@@ -5,7 +5,7 @@
   'use strict';
   const grid=document.querySelector('#grid');
   const filters=document.querySelector('#filters');
-  const categories=['general','living','book','gift'];
+  const categories=['general','living','book','digital','gift'];
   const buttons=filters?[...filters.querySelectorAll('[data-filter]')]:[];
   const shortcuts=[...document.querySelectorAll('.mall-category-shortcuts [data-filter-target],.mall-primary-nav [data-filter-target]')];
   if(!grid&&!shortcuts.length)return;
@@ -42,6 +42,8 @@
   };
   const probe=async category=>{
     if(hasCategory(category))return true;
+    // 디지털·구독은 정본에서 빌드된 상품만 있다(판매자 API에 없는 분류) — 빌드 목록이 근거다.
+    if(category==='digital')return false;
     try{
       const url='/ekodimall/api/api/public/products?limit=1&category='+encodeURIComponent(category);
       const response=await fetch(url,{method:'GET',cache:'no-store',credentials:'omit',

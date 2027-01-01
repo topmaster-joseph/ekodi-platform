@@ -36,7 +36,7 @@
   // The Mall is one page with two explicit detail views: catalog and AI recommendations.
   // A single canonical #grid is retained: no cloned cards, duplicate hearts or overlay panels.
   const nav = document.querySelector('.mall-primary-nav');
-  const allTypes = new Set(['all','general','living','book','gift','local']);
+  const allTypes = new Set(['all','general','living','book','digital','gift','local']);
   const filterButtons = [...document.querySelectorAll('#filters button[data-filter]')];
   let applyingRoute = false;
   const aiForm = document.getElementById('mallRecommendSearchForm');
@@ -47,7 +47,7 @@
     if (current.hash === '#shop' || current.searchParams.has('category') || current.searchParams.has('q')) return 'catalog';
     return 'home';
   };
-  const catalogHeadings = {all:['ALL MARKET','전체상품','에코디몰의 상품을 한눈에 살펴보세요.'],local:['LOCAL MARKET','로컬·특산물','지역의 가치와 이야기를 담은 상품을 만나보세요.'],general:['FOOD & WELLNESS','식품·건강','먹거리와 건강한 일상을 위한 상품을 살펴보세요.'],living:['LIVING & TECH','생활·가전','일상의 편리함을 더하는 상품을 만나보세요.'],book:['BOOKS & LEARNING','책·배움','읽고 배우며 성장하는 상품을 살펴보세요.'],gift:['GIFTS','선물·기념품','마음을 전하는 선물과 기념품을 만나보세요.']};
+  const catalogHeadings = {all:['ALL MARKET','전체상품','에코디몰의 상품을 한눈에 살펴보세요.'],local:['LOCAL MARKET','로컬·특산물','지역의 가치와 이야기를 담은 상품을 만나보세요.'],general:['FOOD & WELLNESS','식품·건강','먹거리와 건강한 일상을 위한 상품을 살펴보세요.'],living:['LIVING & TECH','생활·가전','일상의 편리함을 더하는 상품을 만나보세요.'],book:['BOOKS & LEARNING','책·배움','읽고 배우며 성장하는 상품을 살펴보세요.'],digital:['DIGITAL & SUBSCRIPTION','디지털·구독','배송 없이 온라인으로 이용하는 홈페이지 구독 상품입니다. 필요한 기능에 맞춰 고르세요.'],gift:['GIFTS','선물·기념품','마음을 전하는 선물과 기념품을 만나보세요.']};
   const categoryFromUrl = () => {
     const value = new URLSearchParams(window.location.search).get('category') || 'all';
     return allTypes.has(value) ? value : 'all';
@@ -56,6 +56,7 @@
     const mode = viewFromUrl();
     document.body.dataset.mallView = mode;
     const category = categoryFromUrl();
+    document.body.dataset.mallCategory = category;
     const term = new URLSearchParams(window.location.search).get('q')?.trim().slice(0,120) || '';
     document.body.dataset.mallSearch = mode === 'catalog' && term ? 'true' : 'false';
     const heading = shop?.querySelector('.heading');
@@ -130,6 +131,7 @@
     if(query) query.value='';
     if(search) {search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));}
     document.body.dataset.mallSearch='false';
+    document.body.dataset.mallCategory=button.dataset.filter;
     window.dispatchEvent(new CustomEvent('ekodi:mall-route-change',{detail:{mode:'catalog',category:button.dataset.filter,q:''}}));
   }));
   aiForm?.addEventListener('submit', event => {
@@ -158,7 +160,7 @@
   const headings = new Map([
     ['coupang','쿠팡제휴몰'], ['travel','여행·레저'], ['book','책·배움'],
     ['local','로컬·특산물'], ['general','식품·건강'],
-    ['living','생활·가전'], ['gift','선물·기념품'], ['other','기타 제휴상품']
+    ['living','생활·가전'], ['digital','디지털·구독'], ['gift','선물·기념품'], ['other','기타 제휴상품']
   ]);
   const clean = value => String(value ?? '').replace(/\s+/g,' ').trim();
   const safeUrl = (value, sameOrigin = false) => {
@@ -198,7 +200,7 @@
       const href = mallDetailHref(card.dataset.href || card.querySelector('h3 a')?.href);
       const category = bucketOf(card.dataset);
       const summary = clean(card.querySelector('.card-summary')?.textContent);
-      const displayedPrice = clean(card.querySelector('.meta .status')?.textContent).match(/\d[\d,]*원/)?.[0] || '';
+      const displayedPrice = clean(card.querySelector('.meta .status')?.textContent).match(/(?:월 )?\d[\d,]*원/)?.[0] || '';
       if (!name || !href) return null;
       return {key:'mall:'+href,category,name,summary,href,
         image:safeUrl(card.querySelector('.thumb img')?.src),
