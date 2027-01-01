@@ -84,4 +84,34 @@ export async function loadDigitalProducts(mallRoot, { subscriptionsListed = fals
   return [...ebookItems(catalog, commerce), ...(subscriptionsListed ? homepageItems() : [])];
 }
 
+// MALL-SUBSCRIPTION-LISTING-001: 홈페이지 구독을 매장 본 목록의 「디지털·구독」 카테고리에 입점시킨다.
+// 서점 도서(bookstore-products.mjs)와 같은 방식 — 가격·범위는 HOMEPAGE_PRICING 정본에서만 가져온다.
+export const HOMEPAGE_STORE_ID = 'store-ekodi-homepage';
+export function subscriptionMallProducts({ listed = false } = {}) {
+  if (!listed) return [];
+  return homepageItems().map(item => ({
+    id: item.id,
+    slug: `homepage-subscription-${item.sourceId.toLowerCase()}`,
+    storeId: HOMEPAGE_STORE_ID,
+    name: item.name,
+    category: DIGITAL_CATEGORY,
+    badge: '월 구독',
+    description: item.summary,
+    status: '판매 중',
+    displayStatus: '구독 신청 가능',
+    saleType: 'subscription',
+    published: true,
+    featured: true,
+    price: item.price,
+    priceUnit: item.priceUnit,
+    annual: item.annual,
+    image: item.image,
+    source: { system: 'ekodi-homepage', planId: item.sourceId },
+    cartPath: item.checkoutPath,
+    terms: { delivery: item.delivery, period: item.period, refund: item.refund },
+    // 실제 접수는 홈페이지 구독 신청 화면에서 받는다. 몰 장바구니의 카드 정기결제는 토스 심사 중(테스트 모드)이다.
+    action: { type: 'external', label: '구독 신청하기', url: item.detailUrl },
+  }));
+}
+
 export { ebookItems, homepageItems };

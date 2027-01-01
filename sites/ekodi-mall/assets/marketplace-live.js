@@ -72,7 +72,7 @@
   grid.after(footer);
   function selectedCategory() {
     const value = document.querySelector('#filters [data-filter].active')?.dataset.filter || 'all';
-    return ['general','living','book','gift'].includes(value) ? value : 'all';
+    return ['general','living','book','digital','gift'].includes(value) ? value : 'all';
   }
   function updateMore() {
     more.hidden = complete;
@@ -80,6 +80,8 @@
     more.textContent = loading ? '상품 불러오는 중' : '상품 더 보기';
   }
   async function loadPage() {
+    // 디지털·구독은 빌드된 정본 상품만 있어 판매자 상품을 불러오지 않는다.
+    if (currentCategory === 'digital') { complete = true; updateMore(); return; }
     if (loading || complete) return;
     loading = true;
     const requestGeneration = generation;
@@ -107,7 +109,7 @@
     }
   }
   function chooseCategory(value) {
-    const next = ['general','living','book','gift'].includes(value) ? value : 'all';
+    const next = ['general','living','book','digital','gift'].includes(value) ? value : 'all';
     if (next === currentCategory) return;
     currentCategory = next;
     offset = 0; complete = false; generation += 1; loading = false;

@@ -134,6 +134,17 @@ for (const [file, marker] of [['checkout/book/index.html','data-book-checkout-mo
   for (const word of ['이용 기간', '취소·환불', '213-13-01959', '부가세 포함', 'data-ebook-cart-link']) if (!html.includes(word)) errors.push('Mall digital goods page missing: ' + word);
   for (const f of ['digital/cart/index.html','digital/order/index.html','digital/pay/success/index.html']) { const h = await readFile(path.join(dist, ...f.split('/')), 'utf8').catch(() => ''); if (!h.includes('digital-buy.js') || !h.includes('전자책 청약철회')) errors.push('Mall ebook checkout page incomplete: ' + f); }
 }
+// MALL-SUBSCRIPTION-LISTING-001: 구독상품은 매장 카테고리·스토어·상세에 같은 정본 값으로 나온다.
+if (site.digitalGoods?.subscriptionsListed === true) {
+  const shelf = await readFile(path.join(dist, 'stores', 'ekodi-homepage', 'index.html'), 'utf8').catch(() => '');
+  if (!homepage.includes('data-filter="digital"')) errors.push('Mall digital category filter missing');
+  for (const id of ['s1', 's2', 's3', 's4']) {
+    if (!homepage.includes(`data-product="digital-homepage-${id}" data-category="digital"`)) errors.push('Homepage subscription card missing from Mall grid: ' + id);
+    if (!shelf.includes(`/products/homepage-subscription-${id}/`)) errors.push('Homepage subscription store card missing: ' + id);
+    const detail = await readFile(path.join(dist, 'products', `homepage-subscription-${id}`, 'index.html'), 'utf8').catch(() => '');
+    for (const word of [`https://ekodi.kr/homepage?plan=${id.toUpperCase()}`, '취소·환불', '213-13-01959', '실제 청구되지 않습니다']) if (!detail.includes(word)) errors.push(`Homepage subscription detail ${id} missing: ${word}`);
+  }
+}
 const booksStore = await readFile(path.join(dist, 'stores', 'ekodi-books', 'index.html'), 'utf8');
 for (const marker of ['data-bookstore-store="true"','data-bookstore-store-grid','data-bookstore-public-count','src="/assets/bookstore-live.js"']) {
   if (!booksStore.includes(marker)) errors.push('Bookstore live storefront is missing ' + marker);
