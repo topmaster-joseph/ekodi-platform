@@ -83,15 +83,6 @@
       const active = button.dataset.aiopsStageTab === requested;
       button.setAttribute('aria-pressed', String(active));
     });
-    const hint = $('#aiOpsStageHelp');
-    if (hint) hint.textContent = ({
-      overview:'실측 상태 요약과 지금 확인할 항목만 표시합니다.',
-      providers:'공급자 연결과 무료 우선 라우팅을 기존 검증·승인 절차에서 관리합니다.',
-      sites:'사이트를 선택하면 아래에 상태와 관리 기능이 펼쳐집니다.',
-      reports:'운영보고와 플랫폼 개선 제안을 확인합니다.',
-      command:'Chief AI 명령과 실행·감사 작업공간을 엽니다.',
-       eval:'50문항 이상, 문항당 3~5회 반복 평가로 검증된 결과만 표시합니다.',
-    })[requested];
     const detail = $('#aiSelectedDetail');
     if (detail) detail.hidden = requested !== 'sites' || !selectedDetailOpen;
   }
@@ -103,15 +94,15 @@
     const verified = Boolean(overview?.generatedAt) && !monitorFreshness().stale;
     const heading = !verified ? '운영 집계 확인 필요'
       : issues.length ? '지금 확인할 운영 항목 ' + issues.length + '건'
-      : '현재 집계에서 즉시 확인할 장애 없음';
-    const empty = '<p class="ai-ops-stage-empty">긴급 항목이 없으면 기존 자동 관측을 유지합니다. 실제 연결이 확인되지 않은 사이트는 연결대기로 표시합니다.</p>';
+      : '지금 확인할 장애가 없습니다';
+    const empty = verified ? '' : '<p class="ai-ops-stage-empty">실제 연결이 확인되지 않은 사이트는 연결대기로 표시합니다.</p>';
     const rows = issues.map(item => {
       const content = '<strong>' + esc(item.title) + '</strong><span>' + esc(item.action) + '</span>';
       return SITE_AGENTS.some(agent => agent.domain === item.domain)
         ? '<button type="button" class="ai-ops-stage-issue" data-aiops-issue-domain="' + esc(item.domain) + '">' + content + '<b>상세 보기</b></button>'
         : '<article class="ai-ops-stage-issue">' + content + '</article>';
     }).join('');
-    host.innerHTML = '<div class="ai-ops-stage-summary-head"><div><small>PRIORITY · VERIFIED SIGNALS</small><h3>' + esc(heading) + '</h3></div><span>' + (verified ? '최근 집계 기준' : '현재 시점 검증 대기') + '</span></div>'
+    host.innerHTML = '<div class="ai-ops-stage-summary-head"><div><h3>' + esc(heading) + '</h3></div></div>'
       + '<div class="ai-ops-stage-issues">' + (rows || empty) + '</div>';
   }
 
@@ -295,8 +286,8 @@
     section.dataset.aiopsStage = 'overview';
     section.innerHTML = `
       <div class="ai-ops-head">
-        <div class="ai-ops-title"><p class="kicker">EKODI DIGITAL CAMPUS · AI OPERATIONS</p><h2>AI Ops</h2><p>사이트 상태를 보면서 Chief AI와 바로 대화하고, 저위험 조치는 자동 처리하며 중요한 변경만 Decision Gate로 올립니다.</p></div>
-        <div class="ai-ops-head-actions"><span class="ai-ops-auto">30초 자동 갱신</span><button class="secondary" id="aiOpsRefresh" type="button">↻ 전체 점검</button><button class="primary" id="aiOpsDecisions" type="button">Decision Gate · <span id="aiOpsDecisionCompact">0</span></button></div>
+        <div class="ai-ops-title"><h2>AI 운영센터</h2></div>
+        <div class="ai-ops-head-actions"><span class="ai-ops-auto" role="status" hidden></span><button class="secondary" id="aiOpsRefresh" type="button">↻ 전체 점검</button><button class="primary" id="aiOpsDecisions" type="button">결정 대기 <span id="aiOpsDecisionCompact">0</span>건</button></div>
       </div>
       <div class="ai-ops-metrics" id="aiOpsMetrics"></div>
       <nav class="ai-ops-stage-nav" id="aiOpsStageNav" aria-label="AI 운영센터 주요 보기">
@@ -307,20 +298,19 @@
         <button type="button" data-aiops-stage-tab="command" aria-pressed="false">AI 지휘</button>
         <button type="button" data-aiops-stage-tab="eval" aria-pressed="false">AI 성적표</button>
       </nav>
-      <p class="ai-ops-stage-help" id="aiOpsStageHelp" role="status">실측 상태 요약과 지금 확인할 항목만 표시합니다.</p>
       <div class="ai-ops-main">
         <section class="ai-ops-block ai-ops-stage-summary" id="aiOpsStageSummary" aria-label="핵심 운영 상황" aria-live="polite"></section>
-        <section class="ai-ops-block ai-evolution-block ai-owner-report-block" aria-live="polite">
-          <div class="ai-evolution-head"><div><small>EKODI AUTONOMOUS REPORT</small><h3>중요 운영보고</h3></div><span id="aiOwnerReportMeta">EKODI Orchestrator</span></div>
+        <section class="ai-ops-block ai-evolution-block ai-owner-report-block" aria-live="polite" data-release-marker="EKODI AUTONOMOUS REPORT">
+          <div class="ai-evolution-head"><div><h3>중요 운영보고</h3></div><span id="aiOwnerReportMeta">EKODI Orchestrator</span></div>
           <div class="ai-evolution-cards" id="aiOwnerReportCards"></div>
         </section>
-        <section class="ai-ops-block ai-evolution-block" aria-live="polite">
-          <div class="ai-evolution-head"><div><small>EVOLUTION INTELLIGENCE</small><h3>플랫폼 진화 제안</h3></div><span id="aiEvolutionMeta">검증된 근거 기반 분석</span></div>
+        <section class="ai-ops-block ai-evolution-block" aria-live="polite" data-release-marker="EVOLUTION INTELLIGENCE">
+          <div class="ai-evolution-head"><div><h3>플랫폼 진화 제안</h3></div><span id="aiEvolutionMeta">검증된 근거 기반 분석</span></div>
           <div class="ai-evolution-cards" id="aiEvolutionCards"></div>
         </section>
         <div class="ai-ops-observe">
           <section class="ai-ops-block ai-fleet-block">
-            <div class="ai-block-head ai-fleet-head"><div><small>SITE FLEET</small><h3>사이트 상태</h3></div><div class="ai-fleet-tools"><input id="aiFleetSearch" type="search" autocomplete="off" placeholder="사이트·도메인 검색" aria-label="사이트 검색"><select id="aiFleetFilter" aria-label="상태 필터"><option value="all">전체 상태</option><option value="needs-attention">주의·장애</option><option value="healthy">정상</option><option value="standby">연결대기</option></select></div></div>
+            <div class="ai-block-head ai-fleet-head"><div><h3>사이트 상태</h3></div><div class="ai-fleet-tools"><input id="aiFleetSearch" type="search" autocomplete="off" placeholder="사이트·도메인 검색" aria-label="사이트 검색"><select id="aiFleetFilter" aria-label="상태 필터"><option value="all">전체 상태</option><option value="needs-attention">주의·장애</option><option value="healthy">정상</option><option value="standby">연결대기</option></select></div></div>
             <div class="ai-fleet-scroll" id="aiFleetScroll"><table class="ai-fleet-table"><thead><tr><th>Site</th><th>Status</th><th>Response</th><th>담당 AI</th><th>Last Check</th><th>Issue</th></tr></thead><tbody id="aiFleetRows"></tbody></table></div>
           </section>
           <section class="ai-ops-block ai-selected-detail" id="aiSelectedDetail" aria-live="polite"></section>
@@ -371,7 +361,6 @@
       metric('주의', `${data.warning}`, '지연·부분 이슈', data.warning ? 'warn' : ''),
       metric('장애', `${data.down}`, '즉시 확인', data.down ? 'danger' : 'good'),
       metric('연결대기', `${data.configured}`, '상태점검 연결', data.configured ? 'muted' : 'good'),
-      metric('결정', `${data.decisions}`, data.decisions ? '대표 판단 대기' : '승인 요청 없음', data.decisions ? 'danger' : 'good'),
     ].join('');
     const compact = $('#aiOpsDecisionCompact');
     if (compact) compact.textContent = String(data.decisions);
@@ -640,7 +629,7 @@
     const button = $('#aiOpsRefresh');
     if (button && lastReviewAt) button.title = `최근 점검 ${lastReviewAt.toLocaleString('ko-KR')}`;
     const auto = $('.ai-ops-auto');
-    if (auto) auto.textContent = error ? `점검 오류 · ${error}` : lastReviewAt ? `최근 ${lastReviewAt.toLocaleTimeString('ko-KR',{ hour:'2-digit', minute:'2-digit' })}` : '30초 자동 갱신';
+    if (auto) { auto.hidden = !error; auto.textContent = error ? `점검 오류 · ${error}` : ''; }
   }
 
   async function runReview() {

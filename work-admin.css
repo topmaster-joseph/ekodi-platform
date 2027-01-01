@@ -255,4 +255,4 @@ body.admin-compact .work-admin .work-admin-rail-button strong{margin:0!important
 body.admin-compact .work-admin .work-admin-rail-button:hover{background:#e8eef7!important}
 body.admin-compact .work-admin .work-admin-rail-button.active{background:#0f172a!important;color:#fff!important}
 body.admin-compact .work-admin .work-admin-rail-footer{margin:0 0 0 auto!important;padding:0!important;border:0!important;display:flex!important;align-items:center!important;gap:6px!important;white-space:nowrap!important}
-@media(max-width:760px){body.admin-compact .work-admin .work-admin-rail{flex-wrap:wrap!important}body.admin-compact .work-admin .work-admin-rail-nav{flex-wrap:nowrap!important;overflow-x:auto!important}}
+@media(max-width:760px){body.admin-compact .work-admin .work-admin-rail{flex-wrap:wrap!important}body.admin-compact .work-admin .work-admin-rail-nav{flex-wrap:wrap!important}}

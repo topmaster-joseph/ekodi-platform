@@ -9,7 +9,7 @@ export function tenantAdminMetricsTabsMarkupFor(metricsId = 'summaryCards', work
 export const tenantAdminMetricsTabsMarkup = tenantAdminMetricsTabsMarkupFor();
 
 export const tenantAdminMetricsTabsCss = `
-.admin-view-tabs{display:flex;align-items:center;gap:6px;min-height:42px;margin:0 0 10px;padding:0 0 8px;border-bottom:1px solid #dfe5ec;overflow-x:auto;max-width:100%;scrollbar-width:thin}
+.admin-view-tabs{display:flex;align-items:center;gap:6px;min-height:42px;margin:0 0 10px;padding:0 0 8px;border-bottom:1px solid #dfe5ec;flex-wrap:wrap;max-width:100%}
 .admin-view-tabs[hidden],.admin-view-tabs [hidden]{display:none!important}
 .admin-view-tabs button{flex:0 0 auto;min-height:38px;padding:7px 15px;border:1px solid #d6e0ea;border-radius:9px;background:#fff;color:#475569;font:inherit;font-size:13px;font-weight:700;cursor:pointer;word-break:keep-all}
 .admin-view-tabs button:hover{background:#f1f6ff;border-color:#a5bee0}

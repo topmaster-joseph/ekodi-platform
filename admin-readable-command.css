@@ -264,11 +264,10 @@ body.admin-compact #aiOpsPanel .ekodi-ai-center-content{
 }
 @media(max-width:760px){
   body.admin-compact #aiOpsPanel .ekodi-ai-center-tabs{
-    display:flex!important;gap:5px!important;overflow-x:auto!important;
-    scroll-snap-type:x proximity;scrollbar-width:thin;padding-bottom:8px!important;
+    display:grid!important;grid-template-columns:repeat(auto-fit,minmax(104px,1fr))!important;gap:5px!important;padding-bottom:8px!important;
   }
   body.admin-compact #aiOpsPanel .ekodi-ai-center-tabs button{
-    flex:0 0 auto!important;min-width:126px!important;scroll-snap-align:start;
+    min-width:0!important;
   }
   body.admin-compact #aiOpsPanel .ekodi-ai-readiness-row{
     grid-template-columns:minmax(0,1fr) auto!important;
@@ -283,10 +282,16 @@ body.admin-compact #aiOpsPanel[data-aiops-stage] {
   width:100%!important;max-width:none!important;min-width:0!important;
   align-items:stretch!important;gap:10px!important;
 }
-body.admin-compact #aiOpsPanel[data-aiops-stage] > .ai-ops-head {order:0}
-body.admin-compact #aiOpsPanel[data-aiops-stage] > .ai-ops-metrics {order:1}
-body.admin-compact #aiOpsPanel[data-aiops-stage] > .ai-ops-stage-nav {order:2}
-body.admin-compact #aiOpsPanel[data-aiops-stage] > .ai-ops-stage-help {order:3}
+/* 탭이 맨 위, 그 아래 누른 탭의 내용만. 제목은 상단 머리글에 이미 있으므로 화면에는 다시 쓰지 않는다. */
+body.admin-compact #aiOpsPanel[data-aiops-stage] > .ai-ops-stage-nav {order:0}
+body.admin-compact #aiOpsPanel[data-aiops-stage] > .ai-ops-head {order:1;min-height:0!important;display:flex!important;justify-content:flex-end!important}
+body.admin-compact #aiOpsPanel[data-aiops-stage] > .ai-ops-metrics {order:2}
+body.admin-compact #aiOpsPanel .ai-ops-title {position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+body.admin-compact #aiOpsPanel [data-chief-chat-focus] {display:none!important} /* 「AI 지휘」 탭과 같은 기능 */
+body.admin-compact #aiOpsPanel .ai-ops-head-actions {flex-wrap:wrap!important;justify-content:flex-end}
+body.admin-compact #aiOpsPanel .ai-ops-head-actions > button:not([hidden],[data-chief-chat-focus]) {display:inline-flex!important;align-items:center;gap:4px;min-height:40px!important;font-size:13px!important}
+body.admin-compact #aiOpsPanel[data-aiops-stage] > [data-ekodi-provider-card] {order:5}
+body.admin-compact #aiOpsPanel[data-aiops-stage]:not([data-aiops-stage="providers"]) > [data-ekodi-provider-card] {display:none!important}
 body.admin-compact #aiOpsPanel[data-aiops-stage] > :is(.ai-ops-main,[data-ekodi-ai-provider-center],#aiOperationsCenter) {order:4}
 body.admin-compact #aiOpsPanel[data-aiops-stage] > .ai-ops-side {display:none!important}
 body.admin-compact #aiOpsPanel[data-aiops-stage] > [data-ekodi-ai-provider-center],
@@ -310,7 +315,7 @@ body.admin-compact #aiOpsPanel[data-aiops-stage="reports"] > .ai-ops-metrics,
 body.admin-compact #aiOpsPanel[data-aiops-stage="sites"] > .ai-ops-metrics,
 body.admin-compact #aiOpsPanel[data-aiops-stage="eval"] > .ai-ops-metrics {display:none!important}
 body.admin-compact #aiOpsPanel .ai-ops-stage-nav {
-  display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;
+  display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;
   gap:6px!important;margin:0!important;padding:5px!important;
   border:1px solid #d5d5d5;border-radius:12px;background:#f6f6f6;
 }
@@ -335,9 +340,6 @@ body.admin-compact #aiOpsPanel .ai-eval-scroll table {width:100%;min-width:720px
 body.admin-compact #aiOpsPanel .ai-eval-scroll :is(th,td) {padding:10px;vertical-align:top;word-break:keep-all}
 body.admin-compact #aiOpsPanel .ai-eval-empty,body.admin-compact #aiOpsPanel .ai-eval-meta {font-size:13px;line-height:1.6;word-break:keep-all}
 
-body.admin-compact #aiOpsPanel .ai-ops-stage-help {
-  display:block!important;margin:-2px 2px 3px!important;color:#555!important;font-size:13px!important;line-height:1.5!important;
-}
 body.admin-compact #aiOpsPanel .ai-ops-stage-summary {padding:16px!important}
 body.admin-compact #aiOpsPanel .ai-ops-stage-summary-head {display:flex;justify-content:space-between;gap:12px;align-items:center}
 body.admin-compact #aiOpsPanel .ai-ops-stage-summary-head small {font-size:11px!important;color:#666!important;letter-spacing:.04em}
@@ -393,18 +395,19 @@ body.admin-compact #aiOpsPanel[data-aiops-stage="sites"] .ai-selected-detail :is
   body.admin-compact #aiOpsPanel[data-aiops-stage="sites"] .ai-fleet-row td:nth-child(6) {padding-top:4px!important;border-top:1px solid #eee!important}
 }
 @media(max-width:760px){
-  body.admin-compact #aiOpsPanel .ai-ops-stage-nav {display:flex!important;overflow-x:auto!important;scroll-snap-type:x proximity}
-  body.admin-compact #aiOpsPanel .ai-ops-stage-nav button {flex:0 0 auto;min-width:108px;scroll-snap-align:start;font-size:13px!important}
+  body.admin-compact #aiOpsPanel .ai-ops-stage-nav {grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  body.admin-compact #aiOpsPanel .ai-ops-stage-nav button {min-width:0;padding:8px 4px!important;font-size:13px!important}
   body.admin-compact #aiOpsPanel .ai-ops-stage-summary-head {align-items:flex-start;flex-direction:column}
   body.admin-compact #aiOpsPanel .ai-ops-stage-issue {grid-template-columns:1fr!important}
   body.admin-compact #aiOpsPanel .ai-ops-stage-issue b {justify-self:start}
 }
 
-/* Preserve all six genuine overview metrics, including owner decisions, which
-   legacy flat layout previously hid after the fourth card. */
+/* Five genuine overview metrics; the owner-decision count lives on the 「결정 대기」 button. The
+   legacy flat layout hid every card after the fourth. */
 body.admin-compact #aiOpsPanel[data-aiops-stage="overview"] .ai-ops-metrics {
-  display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:8px!important;
+  display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:8px!important;
 }
+body.admin-compact #aiOpsPanel[data-aiops-stage="overview"] .ai-ops-metrics article span {display:none!important}
 body.admin-compact #aiOpsPanel[data-aiops-stage="overview"] .ai-ops-metrics article:nth-child(n+5) {display:block!important}
 body.admin-compact #aiOpsPanel[data-aiops-stage="overview"] .ai-ops-metrics article {padding:12px!important}
 body.admin-compact #aiOpsPanel[data-aiops-stage="overview"] .ai-ops-metrics article small {font-size:12px!important}
@@ -416,5 +419,20 @@ body.admin-compact #aiOpsPanel[data-aiops-stage="providers"] .ekodi-ai-center-ta
  body.admin-compact #aiOpsPanel[data-aiops-stage="overview"] .ai-ops-metrics {grid-template-columns:repeat(3,minmax(0,1fr))!important}
 }
 @media(max-width:600px){
- body.admin-compact #aiOpsPanel[data-aiops-stage="overview"] .ai-ops-metrics {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ body.admin-compact #aiOpsPanel[data-aiops-stage="overview"] .ai-ops-metrics {grid-template-columns:repeat(3,minmax(0,1fr))!important}
 }
+
+/* ADMIN-TABS-VISIBLE-001 (2027-01-02 소유자 지시): 관리자 탭은 옆으로 밀지 않아도 모두 보인다.
+   새 화면이 가로 스크롤 탭을 만들어도 여기서 줄바꿈된다. 표·긴 목록의 가로 스크롤은 건드리지 않는다. */
+body.admin-compact .content :is(#ekodi-never,[role="tablist"],[class$="-tabs"],[class*="-tabs "],[class$="-subtabs"]):not(table) {
+  flex-wrap:wrap!important;overflow-x:visible!important;overflow-y:visible!important;
+}
+body.admin-compact .content .admin-title-repeat {position:absolute!important;width:1px!important;height:1px!important;margin:0!important;overflow:hidden!important;clip-path:inset(50%)}
+/* 단색 화면 규칙이 선택 표시까지 지우던 문제: 지금 열린 탭은 언제나 진하게 구분한다. */
+body.admin-compact .content :is(#ekodi-never,[role="tablist"],[class$="-tabs"],[class*="-tabs "]) :is(#ekodi-never,[role="tab"][aria-selected="true"],button.active,button.is-active) {
+  background:#1f2f46!important;color:#fff!important;border-color:#1f2f46!important;
+}
+body.admin-compact .content :is(#ekodi-never,[role="tablist"],[class$="-tabs"],[class*="-tabs "]) :is(#ekodi-never,[role="tab"][aria-selected="true"],button.active,button.is-active) * {color:inherit!important}
+body.admin-compact #aiOpsPanel #aiOpsStageNav button[aria-pressed="true"] {background:#1f2f46!important;color:#fff!important;border-color:#1f2f46!important}
+/* 제목 위의 영문 꼬리표는 상단 제목과 겹치므로 관리자 화면에서는 표시하지 않는다. */
+body.admin-compact :is(.topbar,.content) :is(#ekodi-never,.kicker,.eyebrow,.aic-kicker) {display:none!important}
