@@ -24,7 +24,7 @@ function simulateTabs(html,prefix,initialHash='',expectedCount=4){
   });
   const tablist={querySelectorAll(selector){assert.equal(selector,'[role="tab"]');return tabs}};
   const document={
-    querySelectorAll(selector){assert.equal(selector,'[data-region-tablist]');return [tablist]},
+    querySelectorAll(selector){if(selector==='[data-region-subtabs]')return [];assert.equal(selector,'[data-region-tablist]');return [tablist]},
     getElementById(id){return panelById.get(id)||null},
   };
   const window={
@@ -97,4 +97,19 @@ test('regional tabs script is served as same-origin JavaScript for CSP compatibi
   assert.match(response.headers.get('content-type'),/text\/javascript/);
   assert.equal(response.headers.get('x-content-type-options'),'nosniff');
   assert.match(await response.text(),/ArrowRight/);
+});
+
+test('Cheonggye service shortcuts split into sub-tabs that list real homepages and pages (2027-01-01)',async()=>{
+  const html=await localRegionPublicPage(region).text();
+  assert.equal((html.match(/data-region-subtabs/g)||[]).length,4);
+  for(const label of ['행정기관','대학','마을·주민','상권·단체','할인·적립','가게 바로가기','소상공인 지원','일자리','창업·지원사업','의견·제안','지역 단체'])
+    assert.ok(html.includes('>'+label+' <span>'),label);
+  for(const href of ['https://www.muan.go.kr/','https://www.mokpo.ac.kr/','https://www.jeonnam.go.kr/','https://www.work24.go.kr/','/bbqcg','/pizzamaru','/cgmurrc','/village'])
+    assert.ok(html.includes('href="'+href+'"'),href);
+  assert.match(html,/href="https:\/\/www\.muan\.go\.kr\/" target="_blank" rel="noopener"/);
+  assert.match(html,/<small>↗ muan\.go\.kr<\/small>/);
+  // 첫 세부 분류만 보이고 나머지는 숨김
+  assert.match(html,/data-pane="life-gov">/);
+  assert.match(html,/data-pane="life-campus" hidden>/);
+  assert.doesNotMatch(html,/국민의숲|\/cheonggye\/forest/);
 });
