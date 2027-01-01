@@ -12,6 +12,8 @@
 .my-tabs button[hidden]{display:none!important}
 .my-tabs button small{font-size:.6rem;font-weight:800;letter-spacing:.08em;color:var(--muted)}
 .my-tabs button strong{font-size:.86rem}
+/* 2027-01-02 소유자 지시(중복 정리): 공지·묵상·일정·활동은 머리글 메뉴에서 열므로 가운데에는 머리글에 없는 메뉴만 둔다. */
+.my-tabs button[data-my-in-header]{display:none}
 .my-tabs button:hover{border-color:var(--accent)}
 .my-tabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
 .my-tabs button[aria-selected="true"] small{color:rgba(255,255,255,.78)}
@@ -108,3 +110,5 @@ html[data-my-opening] .my-wrap>*{visibility:hidden!important;height:0!important;
 .post-share-status{flex:1 0 100%;margin:0;color:#64776c;font-size:.8rem;overflow-wrap:anywhere}
 .post-share-status:empty{display:none}
 .my-notice-edit{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-size:.88rem;font-weight:800}
+
+.mission-site-header a[data-my-current]{color:var(--accent);font-weight:900;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
