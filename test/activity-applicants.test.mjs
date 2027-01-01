@@ -21,7 +21,7 @@ test('ACTIVITY-APPLICANTS-001: every activity application page shows the status 
 });
 test('the shared projection never carries a raw value',()=>{
   const out=activityApplicants([{name:'홍길동',phone:'010-1234-5678',noticed:true},{name:'김철수',phone:'010-1111-2222',noticed:false},{name:'정민',phone:'+81 90 1234',noticed:true}]);
-  assert.deepEqual(out,{total:3,unnamed:1,rows:[{no:1,name:'홍○동',phone:'010-****-5678'},{no:2,name:'정○',phone:''}]});
+  assert.deepEqual(out,{total:3,unnamed:1,rows:[{no:1,name:'홍○동',phone:'010-****-***8'},{no:2,name:'정○',phone:'***-****-****'}]});
 });
 test('volunteer campaign relays only the masked database result',async()=>{
   const original=globalThis.fetch,calls=[];
