@@ -12,7 +12,7 @@ import { homepageFollowupStage } from './homepage-followup-alert.js';
 import { EXPERT_COUNCIL_POLICY, HOMEPAGE_CHOICES, HOMEPAGE_LANE, homepageChoice } from './expert-council-catalog.js';
 
 const DAY = 86400_000;
-export const COUNCIL_LIMITS = Object.freeze({ meetingHourKst: 8, maxAiCalls: 8, quorum: 2, measureDays: 14, retryDays: 60, minVisits14: 100, callTimeoutMs: 45_000 });
+export const COUNCIL_LIMITS = Object.freeze({ meetingHourKst: 8, maxAiCalls: 8, maxTriesPerDay: 3, retryAfterMs: 30 * 60_000, quorum: 2, measureDays: 14, retryDays: 60, minVisits14: 100, callTimeoutMs: 45_000 });
 export const COUNCIL_EXPERTS = Object.freeze([
   { id: 'marketing', focus: '노출: 어느 대상에게 먼저 알려야 방문이 늘어나는가' },
   { id: 'commerce', focus: '영업: 어느 대상이 실제 상담 신청으로 이어지기 쉬운가' },
@@ -91,23 +91,31 @@ export function parseOpinion(text, allowed) {
   if (!data || typeof data !== 'object') return null;
   const reason = clean(data.reason, 160);
   if (!reason || PII.test(reason)) return null;
-  if (!allowed) return typeof data.veto === 'boolean' ? { veto: data.veto, reason } : null;
-  return allowed.includes(data.choice) ? { choice: data.choice, reason } : null;
+  if (!allowed) {
+    const veto = { true: true, false: false }[String(data.veto).trim().toLowerCase()];
+    return typeof veto === 'boolean' ? { veto, reason } : null;
+  }
+  // 작은 무료 모델은 id 대신 "- id: 이름" 전체를 돌려주기도 한다. 목록의 안 하나만 가리킬 때만 받는다.
+  const raw = clean(data.choice, 200), hits = allowed.filter(id => raw === id || raw.includes(id) || raw === homepageChoice(id)?.label);
+  return hits.length === 1 ? { choice: hits[0], reason } : null;
 }
 function withTimeout(promise, ms) {
   let timer;
   return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('AI_TIMEOUT')), ms); })]).finally(() => clearTimeout(timer));
 }
-async function ask(env, providers, offset, prompt, allowed, budget) {
+async function ask(env, providers, offset, prompt, allowed, budget, seen) {
   for (let i = 0; i < providers.length; i += 1) {
+    const provider = providers[(offset + i) % providers.length];
+    if (seen[provider.id]?.down) continue; // 이번 회의에서 이미 응답하지 못한 곳은 다시 부르지 않는다
     if (budget.left <= 0) return null;
     budget.left -= 1;
-    const provider = providers[(offset + i) % providers.length];
+    const record = seen[provider.id] ||= { ok: 0, unusable: 0, down: '' };
     try {
       const result = await withTimeout(provider.invoke({ taskName: 'ekodi-expert-council', prompt, context: { message: prompt }, maxOutputTokens: 600 }), COUNCIL_LIMITS.callTimeoutMs);
       const opinion = parseOpinion(result?.text, allowed);
-      if (opinion) return { ...opinion, provider: provider.id };
-    } catch (error) { console.warn('expert council provider failed', provider.id, clean(error?.message || error, 80)); }
+      if (opinion) { record.ok += 1; return { ...opinion, provider: provider.id }; }
+      record.unusable += 1;
+    } catch (error) { record.down = clean(error?.message || 'failed', 80); console.warn('expert council provider failed', provider.id, clean(error?.message || error, 80)); }
   }
   return null;
 }
@@ -115,33 +123,35 @@ const numbers = o => `최근 14일 방문 ${o.visits14}, 30일 방문 ${o.visits
 const list = choices => choices.map(c => `- ${c.id}: ${c.label} / 대상 ${c.audience} / 문구 "${c.title} — ${clean(c.caption, 200)}"`).join('\n');
 
 export async function deliberate(env, { observation, choices, scores, providers }) {
-  const budget = { left: COUNCIL_LIMITS.maxAiCalls }, ids = choices.map(c => c.id);
+  const seen = {}, ids = choices.map(c => c.id);
   const weight = Object.fromEntries(scores.map(s => [s.agent, s.weight]));
-  if (!providers.length) return { ok: false, code: 'no_free_provider', votes: [], calls: 0 };
+  if (!providers.length) return { ok: false, code: 'no_free_provider', votes: [], calls: 0, seen };
   // 마지막 2회는 보안 검토 몫으로 남긴다.
-  const expertBudget = { left: budget.left - 2 };
+  const expertBudget = { left: COUNCIL_LIMITS.maxAiCalls - 2 };
   const opinions = await Promise.all(COUNCIL_EXPERTS.map((expert, index) => ask(env, providers, index, [
     `당신은 에코디의 ${governance.agents[expert.id].name}입니다. 사명: ${governance.agents[expert.id].mission}`,
     `맡은 관점: ${expert.focus}`, `홈페이지 구독의 실제 숫자: ${numbers(observation)}`, `고를 수 있는 안:\n${list(choices)}`,
     '숫자를 지어내지 말고, 위 안에서 하나만 고르세요. 한국어 한 문장으로 이유를 쓰세요.',
-    'JSON만 답하세요: {"choice":"안의 id","reason":"이유"}'].join('\n'), ids, expertBudget)));
+    'JSON만 답하세요: {"choice":"안의 id","reason":"이유"}'].join('\n'), ids, expertBudget, seen)));
   const votes = opinions.map((o, i) => ({ agent: COUNCIL_EXPERTS[i].id, provider: o?.provider || '', choice: o?.choice || '', reason: o?.reason || '', valid: Boolean(o), veto: false }));
   const valid = votes.filter(v => v.valid), used = () => COUNCIL_LIMITS.maxAiCalls - 2 - expertBudget.left;
-  if (valid.length < COUNCIL_LIMITS.quorum) return { ok: false, code: 'no_quorum', votes, calls: used() };
+  if (valid.length < COUNCIL_LIMITS.quorum) return { ok: false, code: 'no_quorum', votes, calls: used(), seen };
   const tally = ids.map(id => ({ id, score: valid.filter(v => v.choice === id).reduce((sum, v) => sum + (weight[v.agent] || 1), 0) })).sort((a, b) => b.score - a.score || ids.indexOf(a.id) - ids.indexOf(b.id));
   const choice = tally[0].id, picked = choices.find(c => c.id === choice), reviewBudget = { left: 2 };
   // 결정된 안에 투표한 공급자와 다른 곳이 먼저 검토한다.
   const voters = new Set(valid.filter(v => v.choice === choice).map(v => v.provider));
-  const reviewers = [...providers.filter(p => !voters.has(p.id)), ...providers.filter(p => voters.has(p.id))];
+  // 응답이 확인된 곳 가운데 다른 공급자를 먼저 쓰고, 없으면 같은 공급자에게 반대 입장으로 다시 묻는다.
+  const rank = p => (seen[p.id]?.ok ? 0 : 1) * 2 + (voters.has(p.id) ? 1 : 0);
+  const reviewers = [...providers].sort((a, b) => rank(a) - rank(b));
   const review = await ask(env, reviewers, 0, [
     `당신은 에코디의 ${governance.agents[REVIEWER].name}입니다. 사명: ${governance.agents[REVIEWER].mission}`,
     `다른 전문가들이 고른 안을 반대 입장에서 검토하세요: ${list([picked])}`,
     '사실과 다른 과장, 개인정보 수집, 수신 동의 없는 연락, 특정인을 겨냥한 압박 가운데 하나라도 있으면 veto를 true로 하세요. 없으면 false로 하고 가장 큰 우려 한 가지를 쓰세요.',
-    'JSON만 답하세요: {"veto":false,"reason":"우려 또는 거부 이유"}'].join('\n'), null, reviewBudget);
+    'JSON만 답하세요: {"veto":false,"reason":"우려 또는 거부 이유"}'].join('\n'), null, reviewBudget, seen);
   votes.push({ agent: REVIEWER, provider: review?.provider || '', choice, reason: review?.reason || '', valid: Boolean(review), veto: review?.veto === true });
   const calls = used() + (2 - reviewBudget.left);
-  if (!review) return { ok: false, code: 'no_review', votes, calls };
-  return review.veto ? { ok: false, code: 'vetoed', choice, votes, calls } : { ok: true, choice, votes, calls };
+  if (!review) return { ok: false, code: 'no_review', votes, calls, seen };
+  return review.veto ? { ok: false, code: 'vetoed', choice, votes, calls, seen } : { ok: true, choice, votes, calls, seen };
 }
 
 // ── 실행 기록 ───────────────────────────────────────────────────────────
@@ -161,15 +171,21 @@ async function executed(db, choice, startedAt) {
 }
 export const judge = (before, after) => (after - before >= 10 && after >= before * 1.3 ? 'improved' : 'not_improved');
 const LINK = 'https://ekodi.kr/admin#ai-ops';
+const UNFINISHED = new Set(['observe_failed', 'no_quorum', 'no_review', 'no_free_provider']);
 
 export async function runExpertCouncil(env = {}, { now = Date.now(), transport = fetch, notify, providers } = {}) {
   if (String(env.EXPERT_COUNCIL_ENABLED ?? 'true').toLowerCase() === 'false') return { ok: true, skipped: 'disabled' };
   if (!env.DB?.prepare) return { ok: false, code: 'NOT_CONFIGURED' };
-  const db = env.DB, lane = HOMEPAGE_LANE, { date, hour } = kst(now), id = `${lane}:${date}`;
+  const db = env.DB, lane = HOMEPAGE_LANE, { date, hour } = kst(now);
   await ensureCouncilSchema(db);
   await db.prepare('INSERT OR IGNORE INTO expert_council_state(lane,updated_at) VALUES(?,?)').bind(lane, iso(now)).run();
-  const any = await db.prepare('SELECT id FROM expert_council_meetings WHERE lane=? LIMIT 1').bind(lane).first();
-  if (any && hour !== COUNCIL_LIMITS.meetingHourKst) return { ok: true, skipped: 'not-meeting-hour' }; // 첫 회의만 배포 직후 바로 연다
+  // 첫 회의는 배포 직후, 그 뒤로는 08시. 외부 AI·자료 장애로 결론을 못 낸 날만 30분 뒤 다시 열되 하루 3번까지.
+  const last = await db.prepare('SELECT held_on,outcome,updated_at FROM expert_council_meetings WHERE lane=? ORDER BY created_at DESC LIMIT 1').bind(lane).first();
+  const today = n((await db.prepare('SELECT COUNT(*) AS c FROM expert_council_meetings WHERE lane=? AND held_on=?').bind(lane, date).first())?.c);
+  const retry = last?.held_on === date && UNFINISHED.has(last.outcome) && today < COUNCIL_LIMITS.maxTriesPerDay && Number(now) - Date.parse(last.updated_at) >= COUNCIL_LIMITS.retryAfterMs;
+  if (!retry && today > 0) return { ok: true, skipped: 'already-held' };
+  if (!retry && last && hour !== COUNCIL_LIMITS.meetingHourKst) return { ok: true, skipped: 'not-meeting-hour' };
+  const id = retry ? `${lane}:${date}:${today + 1}` : `${lane}:${date}`;
   const current = await state(db, lane);
   if (Number(current?.paused) === 1) return { ok: true, skipped: 'paused' };
   const claim = await db.prepare("INSERT OR IGNORE INTO expert_council_meetings(id,lane,held_on,kind,outcome,created_at,updated_at) VALUES(?,?,?,'observe','started',?,?)").bind(id, lane, date, iso(now), iso(now)).run();
@@ -207,7 +223,7 @@ export async function runExpertCouncil(env = {}, { now = Date.now(), transport =
   const result = await deliberate(env, { observation, choices, scores: await expertScores(db, lane), providers: providers || freeProviders(env) });
   if (result.votes.length) await db.batch(result.votes.map(v => db.prepare('INSERT OR REPLACE INTO expert_council_votes(meeting_id,agent,provider,choice,reason,valid,veto,created_at) VALUES(?,?,?,?,?,?,?,?)')
     .bind(id, v.agent, v.provider, v.choice, v.reason, v.valid ? 1 : 0, v.veto ? 1 : 0, iso(now))));
-  await finish(db, id, { kind: 'council', ai_calls: result.calls, choice: result.choice || '', outcome: result.ok ? 'proposed' : result.code }, now);
+  await finish(db, id, { kind: 'council', ai_calls: result.calls, choice: result.choice || '', outcome: result.ok ? 'proposed' : result.code, observation_json: JSON.stringify({ ...observation, providers: result.seen }) }, now);
   if (!result.ok) return { ok: result.code === 'vetoed', code: result.code, calls: result.calls };
   const choice = homepageChoice(result.choice);
   await setState(db, lane, { phase: 'proposed', meeting_id: id, choice: choice.id, baseline: null, started_at: null, due_at: iso(Number(now) + COUNCIL_LIMITS.measureDays * DAY) }, now);
@@ -246,7 +262,7 @@ export async function readCouncil(env) {
   const db = env.DB, lane = HOMEPAGE_LANE;
   await ensureCouncilSchema(db);
   const current = await state(db, lane);
-  const meetings = (await db.prepare('SELECT id,held_on,kind,bottleneck,choice,outcome,ai_calls,summary FROM expert_council_meetings WHERE lane=? ORDER BY held_on DESC LIMIT 14').bind(lane).all()).results || [];
+  const meetings = (await db.prepare('SELECT id,held_on,kind,bottleneck,choice,outcome,ai_calls,summary,observation_json FROM expert_council_meetings WHERE lane=? ORDER BY created_at DESC LIMIT 14').bind(lane).all()).results || [];
   const votes = current?.meeting_id ? (await db.prepare('SELECT agent,provider,choice,reason,valid,veto FROM expert_council_votes WHERE meeting_id=?').bind(current.meeting_id).all()).results || [] : [];
   const choice = homepageChoice(current?.choice);
   const label = id => homepageChoice(id)?.label || '';
@@ -254,7 +270,7 @@ export async function readCouncil(env) {
     dueAt: current?.due_at || null, baseline: current?.baseline ?? null,
     proposal: choice ? { id: choice.id, kind: choice.kind, label: choice.label, audience: choice.audience, title: choice.title, caption: choice.caption } : null,
     votes: votes.map(v => ({ ...v, name: NAME_KO[v.agent] || v.agent, label: label(v.choice) })),
-    scores: await expertScores(db, lane), meetings: meetings.map(m => ({ ...m, label: label(m.choice) })) };
+    scores: await expertScores(db, lane), meetings: meetings.map(({ observation_json: raw, ...m }) => ({ ...m, label: label(m.choice), providers: parse(raw).providers || null })) };
 }
 
 /** 로그인 없이 보이는 가동 확인. 숫자·문구·의견은 넣지 않는다. */
@@ -262,8 +278,9 @@ export async function handleCouncilHeartbeat(request, env = {}) {
   const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=60', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex' } });
   if (request.method !== 'GET') return reply({ ok: false }, 405);
   try {
-    const row = await env.DB.prepare(`SELECT m.held_on,m.outcome,m.ai_calls,(SELECT COUNT(*) FROM expert_council_votes v WHERE v.meeting_id=m.id AND v.valid=1) AS opinions
-      FROM expert_council_meetings m WHERE m.lane=? ORDER BY m.held_on DESC LIMIT 1`).bind(HOMEPAGE_LANE).first();
-    return reply(row ? { ok: true, lastMeetingOn: row.held_on, outcome: row.outcome, aiCalls: n(row.ai_calls), opinions: n(row.opinions) } : { ok: true, lastMeetingOn: null });
+    const row = await env.DB.prepare(`SELECT m.held_on,m.outcome,m.ai_calls,m.observation_json,(SELECT COUNT(*) FROM expert_council_votes v WHERE v.meeting_id=m.id AND v.valid=1) AS opinions
+      FROM expert_council_meetings m WHERE m.lane=? ORDER BY m.created_at DESC LIMIT 1`).bind(HOMEPAGE_LANE).first();
+    const seen = Object.values(parse(row?.observation_json).providers || {});
+    return reply(row ? { ok: true, lastMeetingOn: row.held_on, outcome: row.outcome, aiCalls: n(row.ai_calls), opinions: n(row.opinions), aiDown: seen.filter(p => p.down).length, aiUnusable: seen.reduce((sum, p) => sum + n(p.unusable), 0) } : { ok: true, lastMeetingOn: null });
   } catch { return reply({ ok: true, lastMeetingOn: null }); }
 }

@@ -37,7 +37,7 @@
     const scores=add(body,'p','','ai-council-scores');
     scores.textContent=(data.scores||[]).map(s=>`${s.name} 제안 ${s.proposals} · 채택 ${s.adopted} · 효과 ${s.improved}`).join(' / ');
     const log=add(body,'details');add(log,'summary','최근 회의');
-    for(const m of data.meetings||[])add(log,'p',`${m.held_on} · ${OUTCOME[m.outcome]||m.outcome}${m.label?` · ${m.label}`:''} · ${m.summary}`);
+    for(const m of data.meetings||[]){const down=Object.entries(m.providers||{}).filter(([,p])=>p.down).map(([id])=>id).join(', ');add(log,'p',`${m.held_on} · ${OUTCOME[m.outcome]||m.outcome}${m.label?` · ${m.label}`:''} · ${m.summary}${down?` · 응답 없던 AI: ${down}`:''}`)}
     const foot=add(body,'div','','ai-council-actions');button(foot,data.paused?'회의 다시 시작':'회의 일시정지',{action:data.paused?'resume':'pause'});
   }
   async function load(){
