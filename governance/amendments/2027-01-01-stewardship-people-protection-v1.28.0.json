@@ -1,18 +1,18 @@
 {
   "amendmentId": "STEWARDSHIP-PEOPLE-PROTECTION-20270101",
   "constitutionVersion": "1.28.0",
-  "approvedAt": null,
-  "approvedBy": null,
-  "status": "proposed",
+  "approvedAt": "2027-01-01",
+  "approvedBy": "topmaster-joseph",
+  "status": "approved",
   "changeClass": "C2",
   "taskId": "constitution-stewardship-20270101",
   "summary": "청지기 승계(14), 개인정보 유출 대응(15), 아동·청소년 보호(16), 이의 제기와 사람의 재검토(17)를 신설한다.",
-  "draftBasis": "Owner reply 2027-01-01 01:21 KST in chat: '네', answering whether to upload a v1.28.0 draft with the proposed succession outline plus breach, child and appeal articles. This authorizes the draft only, not adoption. Until the owner approves, status stays proposed and validate:constitution fails on purpose.",
+  "approvalBasis": "Draft requested by the owner 2027-01-01 01:21 KST ('네'). Owner approval 2027-01-01 20:42 KST in chat: '네', answering whether to approve amendment v1.28.0 (#14118) now and have Claude apply the constitution-approved label for this PR only and release it. Claude had stated that legal review was not confirmed and recommended it first.",
   "approvalScope": "Text of Sections 14-17, version bump and their plain-language display on ekodi.kr/constitution. No person is designated, no system permission granted, no data, billing, login or release-gate change.",
   "openReview": [
-    "legal review of Sections 14-16 before adoption is recommended",
-    "owner designates the three emergency stewards privately",
-    "written breach procedure"
+    "legal review of Sections 14-16 was recommended and is not confirmed",
+    "owner said the emergency stewards are decided (names not recorded here); signed designation and sealed handover method are not confirmed, so Section 14 stays designation_pending",
+    "written breach procedure is drafted and not adopted, so Section 15 stays procedure_pending"
   ],
   "rollback": "Revert the amendment PR and restore constitution v1.27.15; no data migration included."
 }
