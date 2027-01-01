@@ -300,11 +300,11 @@
       </nav>
       <div class="ai-ops-main">
         <section class="ai-ops-block ai-ops-stage-summary" id="aiOpsStageSummary" aria-label="핵심 운영 상황" aria-live="polite"></section>
-        <section class="ai-ops-block ai-evolution-block ai-owner-report-block" aria-live="polite">
+        <section class="ai-ops-block ai-evolution-block ai-owner-report-block" aria-live="polite" data-release-marker="EKODI AUTONOMOUS REPORT">
           <div class="ai-evolution-head"><div><h3>중요 운영보고</h3></div><span id="aiOwnerReportMeta">EKODI Orchestrator</span></div>
           <div class="ai-evolution-cards" id="aiOwnerReportCards"></div>
         </section>
-        <section class="ai-ops-block ai-evolution-block" aria-live="polite">
+        <section class="ai-ops-block ai-evolution-block" aria-live="polite" data-release-marker="EVOLUTION INTELLIGENCE">
           <div class="ai-evolution-head"><div><h3>플랫폼 진화 제안</h3></div><span id="aiEvolutionMeta">검증된 근거 기반 분석</span></div>
           <div class="ai-evolution-cards" id="aiEvolutionCards"></div>
         </section>
