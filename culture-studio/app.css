@@ -11,7 +11,7 @@ header{background:#fffdf8;border-bottom:1px solid var(--line)}
 .brand small{display:block;font-size:.56rem;letter-spacing:.16em;margin-top:5px;color:var(--muted)}
 .brand-mark{display:grid;place-items:center;font-size:1.2rem;width:35px;height:35px;border:1px solid var(--accent);border-radius:50%;font-family:Georgia,serif;color:var(--accent)}
 .account{font-size:.75rem;letter-spacing:.02em;border:1px solid var(--line);border-radius:7px;padding:8px 10px;min-height:36px;display:flex;align-items:center}
-nav{gap:5px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+nav{gap:5px;display:grid;grid-template-columns:repeat(8,minmax(0,1fr))}
 nav a{justify-content:center;min-width:0;padding:9px 4px;font-size:.9rem;border-radius:7px;white-space:nowrap}
 nav a[aria-current=page]{background:var(--accent);color:white;border-color:var(--accent);font-weight:700}
 .hero{position:relative;min-height:clamp(220px,27vw,324px);padding:30px;display:flex;align-items:center;border-radius:16px;isolation:isolate;background:#25251e;box-shadow:0 9px 24px #30291d16}
@@ -107,3 +107,25 @@ button:focus-visible,a:focus-visible{outline:3px solid #bd8d3f;outline-offset:2p
 .film-more summary{cursor:pointer;padding:8px 0 8px 32px;font-size:.88rem}
 /* 휴대폰: 오른쪽 「도움」 단추가 나누기를 가리지 않게 왼쪽 아래에 둔다 */
 @media(max-width:760px){.cinema .talk form{flex-direction:column;align-items:stretch}.cinema .talk form .primary{align-self:flex-start;min-height:44px;min-width:120px}}
+
+/* 에코디독서 (READING-HOME-001): 모임·나눔 모양은 에코디영화와 같고 색과 진행 도구만 다르다 */
+.reading{--accent:#2f5440}
+.reading .hero-image{object-position:60% 45%}
+.book-head{display:flex;gap:16px;align-items:flex-start}
+.book-head img{width:104px;height:auto;border-radius:6px;box-shadow:0 4px 12px #0003;flex:none}
+.book-head h2{font-size:1.45rem;line-height:1.25}
+.reading .panel .book-state{display:inline-block;background:#f3dfac;color:var(--ink);border-radius:99px;padding:3px 11px;margin:0 0 8px;font-size:.86rem;font-weight:700}
+.book-links{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.book-links a{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:7px;background:white}
+.book-links a.primary{background:var(--accent);color:white;margin:0}
+.reading .panel a:not(.primary){color:var(--accent);font-weight:650}
+.tool-stages{list-style:none;padding:0;margin:12px 0;display:grid;gap:6px}
+.tool-stages button{width:100%;display:flex;justify-content:space-between;gap:10px;text-align:left;background:white}
+.tool-stages button[aria-current=step]{border-color:var(--accent);box-shadow:inset 4px 0 var(--accent);font-weight:700}
+.tool-clock{font-size:2.5rem;font-weight:750;font-variant-numeric:tabular-nums;line-height:1.2}
+.tool-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+.reading .panel .primary{margin-top:0}
+.reading .panel .tool-question{font-size:1.14rem;font-weight:650;color:var(--ink);line-height:1.5}
+.reading #tool-status:empty{display:none}
+.reading #tool-title{margin-top:12px}
+@media(max-width:760px){.reading .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.reading .tabs button{min-width:0;padding:7px 2px}}

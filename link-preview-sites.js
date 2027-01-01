@@ -90,6 +90,7 @@ export const LINK_PREVIEW_SITES = Object.freeze([
   { key: 'travel', name: '에코디여행', paths: ['/travel'], shareNoindex: 'all' },
   { key: 'video', name: '에코디 영상서재', paths: ['/video'] },
   { key: 'cinema', name: '에코디영화', paths: ['/cinema', '/film'], shareNoindex: 'home' },
+  { key: 'reading', name: '에코디독서', paths: ['/reading'] },
   { key: 'music', name: '에코디뮤직', paths: ['/music'], shareNoindex: 'home' },
   { key: 'photos', name: '에코디사진', paths: ['/photos'], shareNoindex: 'home' },
   { key: 'mokpo-presbytery', name: '목포노회', paths: ['/mokpo-presbytery', '/mokpo-mission'] },

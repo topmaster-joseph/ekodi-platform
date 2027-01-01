@@ -58,8 +58,16 @@ test('연락처·링크·빈 글·다른 출처·도배를 막는다',async()=>{
   for(let i=0;i<12;i++)assert.equal((await call('POST',{code:A,body:say('글 '+i)})).status,201);
   assert.equal((await call('POST',{code:A,body:say('글 13')})).status,429);
 });
+test('영화 나눔과 책 나눔은 서로 섞이지 않는다',async()=>{
+  const {env,call}=world();await call('POST',{code:A,body:say('영화 이야기')});
+  const book=(method,body)=>handleSiteBoardRequest(new Request('https://ekodi.kr/mission/board/api/film-talk?film=book-ai-progress-poverty',{method,headers:{origin:'https://ekodi.kr','x-ekodi-talk-code':B,'content-type':'application/json'},body:body&&JSON.stringify(body)}),env);
+  assert.deepEqual((await (await book('GET')).json()).items,[]);
+  assert.equal((await book('POST',{question:'memory',nickname:'하늘',message:'책'})).status,400);
+  assert.equal((await book('POST',{question:'share',nickname:'하늘',message:'책 이야기'})).status,201);
+  assert.deepEqual((await call('GET',{code:A})).data.items.map(i=>i.message),['영화 이야기']);
+});
 test('머리글: MY EKODI 없이 공통 로그인 표시가 오른쪽 자리에 들어간다',()=>{
-  for(const id of ['culture','art','photo','cinema','stage']){
+  for(const id of ['culture','art','photo','cinema','reading','stage']){
     const html=text('culture-studio/'+id+'/index.html');
     assert.doesNotMatch(html,/MY EKODI/);
     assert.match(html,/<header data-ekodi-auth-header="native">.*<div class="account" data-ekodi-header-actions><\/div><\/div><nav/);

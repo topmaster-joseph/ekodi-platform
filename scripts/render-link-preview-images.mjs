@@ -92,6 +92,7 @@ const DESIGN = {
   travel: ['함께 떠나고 함께 맞이하는 여행', '#0f4f66', '#ffd9a0'],
   video: ['흩어진 영상을 한 서재에', '#2b2233', '#f2b8a0'],
   cinema: ['영화 한 편, 밥 한 끼, 이야기 하나', '#333642', '#f0d69e', 'culture-studio/images/cinema.webp', 'band'],
+  reading: ['한 권을 읽고, 서로의 이야기를 듣다', '#2f4a3a', '#f0d69e', 'culture-studio/images/reading.webp', 'band'],
   music: ['음악을 만들고 함께 나누는 공간', '#4b1f3a', '#ffd0b0'],
   photos: ['사진을 모으고 함께 나누는 공간', '#234a55', '#ffe0a8'],
   'mokpo-presbytery': ['노회와 선교부 소식', '#3a2c4a', '#e8d2a0'],
