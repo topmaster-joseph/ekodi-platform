@@ -9,6 +9,7 @@
   const hasPrimaryLogin=Boolean(root.closest('[data-mission-saturday]')?.querySelector('[data-mission-saturday-login]'));
   const status=root.querySelector('[data-mission-participation-status]');
   const recurring=root.querySelector('[data-mission-recurring]');
+  const listButton=root.querySelector('[data-mission-recurring-listed]');
   const buttons=[...root.querySelectorAll('[data-mission-rsvp]')];
   const manager=root.querySelector('[data-mission-private-manager]');
   const plannedCount=root.querySelector('[data-mission-planned-count]');
@@ -21,6 +22,7 @@
     controls.hidden=false;login.hidden=true;
     recurring.checked=data.recurring===true;
     recurring.disabled=busy;
+    if(listButton){listButton.hidden=!(data.recurring===true&&data.listed===false);listButton.disabled=busy}
     const count=data?.managerSummary?.privatePlannedJoin;
     const canView=typeof count==='number'&&Number.isSafeInteger(count)&&count>=0;
     manager.hidden=!canView;
@@ -81,7 +83,8 @@
       if(failure)message(failure,true);
     }
   }
-  recurring.addEventListener('change',()=>{void save({kind:'recurring',enabled:recurring.checked})});
+  recurring.addEventListener('change',()=>{void save({kind:'recurring',enabled:recurring.checked,listNotice:true})});
+  listButton?.addEventListener('click',()=>{void save({kind:'recurring',enabled:true,listNotice:true})});
   buttons.forEach(button=>button.addEventListener('click',()=>{void save({
     kind:'meeting',meetingDate:current?.meeting?.date,attendance:button.dataset.missionRsvp
   })}));

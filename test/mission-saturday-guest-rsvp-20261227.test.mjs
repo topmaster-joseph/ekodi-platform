@@ -80,7 +80,7 @@ test('참여 명단: 인원은 참여 신청 수와 같고, 안내를 보고 낸
   assert.equal(seen.summary.plannedJoin,3);
   assert.deepEqual(seen.roster,{join:{total:3,unnamed:2,rows:[{name:'이○원',phone:'010-****-8888'}]},cancel:{total:1,unnamed:1,rows:[]}});
   assert.doesNotMatch(JSON.stringify(seen),/홍길동|홍○동|이회원|김불참|김○참|5678|9999/);
-  assert.deepEqual((await view('boss')).roster.join,{total:3,unnamed:1,rows:[{name:'홍○동',phone:'010-****-5678',operatorOnly:true},{name:'이○원',phone:'010-****-8888'}]});
+  assert.deepEqual((await view('boss')).roster.join,{total:3,unnamed:0,rows:[{name:'홍○동',phone:'010-****-5678',operatorOnly:true},{name:'이○원',phone:'010-****-8888'},{name:'이름 미등록',operatorOnly:true}]});
   assert.equal((await call('GET',{path:''})).data.roster,undefined,'로그인 전에는 명단도 인원도 주지 않는다');
   // 공개 답글을 함께 남긴 사람은 한 번만 나온다.
   await call('POST',{path:'',as:'member',body:{meetingDate:DATE,displayName:'회원이',attendance:'join',body:'',publicConsent:true}});
@@ -93,6 +93,30 @@ test('참여 명단: 인원은 참여 신청 수와 같고, 안내를 보고 낸
   // 안내를 보고 다시 저장하면 그때부터 가려서 나온다.
   await call('POST',{code:CODE,body:form({listNotice:true})});
   assert.deepEqual((await view('other')).roster.join.rows,[{name:'홍○동',phone:'010-****-5678'}]);
+});
+
+test('정기참여: 운영자는 전원을 가려서 보고, 다른 회원은 안내를 보고 저장한 사람만 본다',async t=>{
+  const {raw,call}=world(t);
+  const set=(extra={})=>call('POST',{path:'/participation',as:'member',body:{kind:'recurring',enabled:true,...extra}});
+  const join=async as=>(await call('GET',{path:'',as})).data.roster.join;
+  // 정기참여는 등록회원만 켤 수 있으므로 먼저 회원으로 등록한다.
+  await call('POST',{as:'member',body:form({name:'박정기',phone:'010-7777-6666'})});
+  const person=raw.prepare('SELECT board_id,person_id FROM ekodi_mission_saturday_event_rsvps').get();
+  await call('DELETE',{as:'member'});
+  raw.prepare("INSERT INTO ekodi_board_memberships(board_id,person_id,role,status,created_at,updated_at) VALUES(?,?,'member','active','2026-12-28','2026-12-28')").run(person.board_id,person.person_id);
+  assert.equal((await set()).data.listed,false);
+  raw.prepare('INSERT INTO ekodi_board_display_names(board_id,person_id,display_name,updated_at) VALUES(?,?,?,?)').run(person.board_id,person.person_id,'박정기','2026-12-28');
+  assert.deepEqual(await join('other'),{total:1,unnamed:1,rows:[]});
+  assert.deepEqual(await join('boss'),{total:1,unnamed:0,rows:[{name:'박○기',operatorOnly:true}]});
+  assert.equal((await set({listNotice:true})).data.listed,true);
+  assert.deepEqual(await join('other'),{total:1,unnamed:0,rows:[{name:'박○기'}]});
+  // 신청서를 함께 내도 한 번만 나오고, 불참이면 빠지며, 정기참여를 끄면 안내 확인도 지운다.
+  await call('POST',{as:'member',body:form({name:'박정기',phone:'010-7777-6666',listNotice:true})});
+  assert.deepEqual(await join('boss'),{total:1,unnamed:0,rows:[{name:'박○기',phone:'010-****-6666'}]});
+  await call('POST',{as:'member',body:form({name:'박정기',phone:'010-7777-6666',attendance:'cancel',listNotice:true})});
+  assert.deepEqual(await join('boss'),{total:0,unnamed:0,rows:[]});
+  await set({enabled:false});
+  assert.equal(raw.prepare('SELECT COUNT(*) n FROM ekodi_mission_recurring_list_notice').get().n,0);
 });
 
 test('로그인하면 다음 모임에 본인의 지난 이름·연락처만 자동 입력용으로 돌아온다',async t=>{

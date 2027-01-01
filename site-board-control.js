@@ -303,6 +303,13 @@ async function ensureSchemaBatch(env){
       updated_at TEXT NOT NULL,
       PRIMARY KEY(board_id,person_id)
     )`),
+    // 「참여 명단에 가려서 표시」 안내를 보고 정기참여를 저장한 회원. 행이 없으면 다른 회원에게는 인원수로만 센다.
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS ekodi_mission_recurring_list_notice (
+      board_id TEXT NOT NULL,
+      person_id TEXT NOT NULL,
+      noticed_at TEXT NOT NULL,
+      PRIMARY KEY(board_id,person_id)
+    )`),
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS ekodi_mission_saturday_private_rsvp (
       board_id TEXT NOT NULL,
       meeting_date TEXT NOT NULL,
@@ -678,6 +685,10 @@ async function missionSaturdayParticipation(request,env,instance,who,method){
         VALUES (?,?,?,?,?) ON CONFLICT(board_id,person_id)
         DO UPDATE SET enabled=excluded.enabled,updated_at=excluded.updated_at`)
         .bind(instance.board_id,who.personId,body.enabled?1:0,stamp,stamp).run();
+      if(!body.enabled)await env.DB.prepare('DELETE FROM ekodi_mission_recurring_list_notice WHERE board_id=? AND person_id=?')
+        .bind(instance.board_id,who.personId).run();
+      else if(body.listNotice===true)await env.DB.prepare('INSERT OR IGNORE INTO ekodi_mission_recurring_list_notice (board_id,person_id,noticed_at) VALUES (?,?,?)')
+        .bind(instance.board_id,who.personId,stamp).run();
       await audit(env,instance,who,body.enabled?'saturday.recurring.opt_in':'saturday.recurring.opt_out','recurring','saturday',{enabled:body.enabled});
     }else if(body.kind==='meeting'){
       if(body.meetingDate!==date)return boardJson(instance,{error:'meeting_date_changed',meetingDate:date},409);
@@ -703,9 +714,11 @@ async function missionSaturdayParticipation(request,env,instance,who,method){
     WHERE board_id=? AND meeting_date=? AND person_id=? LIMIT 1`)
     .bind(instance.board_id,date,who.personId).first();
   const enabled=Number(recurring?.enabled||0)===1;
+  const listed=enabled?await env.DB.prepare('SELECT 1 AS ok FROM ekodi_mission_recurring_list_notice WHERE board_id=? AND person_id=? LIMIT 1')
+    .bind(instance.board_id,who.personId).first():null;
   const response={
     ok:true,meeting:{date:meeting.meeting_date,time:meeting.starts_at,status:meeting.status},
-    recurring:enabled,override:override?.attendance||null,
+    recurring:enabled,listed:Boolean(listed),override:override?.attendance||null,
     planned:missionEffectiveRsvp(enabled,override?.attendance,meeting.status),
     actualAttendance:'not_verified',
     note:'참여 예정 정보이며 실제 출석이나 포인트 지급을 의미하지 않습니다.'
