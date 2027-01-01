@@ -35,13 +35,13 @@
 
   function classify(text = '') {
     const value = String(text).toLowerCase();
-    if (/(dns|domain|route|worker|cloudflare|gateway|emergency|failover)/.test(value)) return 'Infrastructure';
-    if (/(security|auth|permission|credential|token|login)/.test(value)) return 'Security';
-    if (/(migration|database|d1|supabase|schema|sql)/.test(value)) return 'Data';
-    if (/(deploy|release|production|staging|rollback)/.test(value)) return 'Deployment';
-    if (/(fix|bug|repair|hotfix)/.test(value)) return 'Fix';
-    if (/(feat|feature|add|ui|screen|admin)/.test(value)) return 'Feature';
-    return 'Change';
+    if (/(dns|domain|route|worker|cloudflare|gateway|emergency|failover)/.test(value)) return '인프라';
+    if (/(security|auth|permission|credential|token|login)/.test(value)) return '보안';
+    if (/(migration|database|d1|supabase|schema|sql)/.test(value)) return '데이터';
+    if (/(deploy|release|production|staging|rollback)/.test(value)) return '배포';
+    if (/(fix|bug|repair|hotfix)/.test(value)) return '수정';
+    if (/(feat|feature|add|ui|screen|admin)/.test(value)) return '기능';
+    return '변경';
   }
 
   function summary(text = '') {
@@ -55,7 +55,7 @@
       key:`commit-${commit.sha}`,
       at:commit.commit?.committer?.date || commit.commit?.author?.date,
       kind:classify(message),
-      source:'GitHub Commit',
+      source:'코드 반영',
       title:summary(message),
       detail:`${shortSha(commit.sha)} · ${commit.commit?.committer?.name || commit.commit?.author?.name || 'unknown'}`,
       status:'Recorded',
@@ -69,9 +69,9 @@
       key:`run-${run.id}`,
       at:run.updated_at || run.created_at,
       kind:classify(text),
-      source:'GitHub Actions',
+      source:'자동 작업',
       title:summary(run.display_title || run.name || 'Workflow run'),
-      detail:`${run.name || 'Workflow'} #${run.run_number || '—'} · ${shortSha(run.head_sha)}`,
+      detail:`${run.display_title && run.display_title !== run.name ? `${run.name || '작업'} ` : ''}#${run.run_number || '—'} · ${shortSha(run.head_sha)}`,
       status:run.status === 'completed' ? (run.conclusion || 'completed') : (run.status || 'running'),
       url:run.html_url,
     };
@@ -82,7 +82,7 @@
       key:`pr-${pr.id}`,
       at:pr.merged_at || pr.closed_at || pr.updated_at || pr.created_at,
       kind:classify(pr.title),
-      source:'Pull Request',
+      source:'변경 제안',
       title:summary(pr.title),
       detail:`PR #${pr.number} · ${pr.merged_at ? 'merged' : pr.state}${pr.draft ? ' · draft' : ''}`,
       status:pr.merged_at ? 'Merged' : (pr.draft ? 'Draft' : pr.state),
@@ -112,6 +112,8 @@
     return cache;
   }
 
+  const STATUS_LABEL = Object.freeze({ success:'성공', failure:'실패', cancelled:'취소', skipped:'건너뜀', timed_out:'시간 초과', action_required:'확인 필요', completed:'완료', queued:'대기', waiting:'대기', requested:'대기', pending:'대기', in_progress:'진행 중', running:'진행 중', merged:'병합', draft:'초안', open:'열림', closed:'닫힘', recorded:'기록' });
+  const statusLabel = value => STATUS_LABEL[String(value || '').toLowerCase()] || String(value || '—');
   function statusClass(value = '') {
     const v = String(value).toLowerCase();
     if (/(success|merged|recorded|completed)/.test(v)) return 'ok';
@@ -125,16 +127,15 @@
     cards.replaceChildren();
     const current = data.current;
     const lkg = data.lastKnownGood;
-    const last = data.lastChange;
+    const at = commit => when(commit?.commit?.committer?.date || commit?.commit?.author?.date);
     const items = [
-      ['Current Version', shortSha(current?.sha), summary(current?.commit?.message), current?.html_url],
-      ['Last Known Good', lkg ? shortSha(lkg.head_sha) : '—', lkg ? `${lkg.name} #${lkg.run_number} · ${when(lkg.updated_at)}` : 'Verified production deployment not found', lkg?.html_url],
-      ['Last Change', last ? when(last.commit?.committer?.date || last.commit?.author?.date) : '—', last ? summary(last.commit?.message) : 'No commit record', last?.html_url],
+      ['현재 버전', summary(current?.commit?.message), `${at(current)} · ${shortSha(current?.sha)}`, current?.html_url],
+      ['마지막 정상 배포', lkg ? lkg.name : '—', lkg ? `${when(lkg.updated_at)} · #${lkg.run_number} · ${shortSha(lkg.head_sha)}` : '확인된 정상 배포가 없습니다', lkg?.html_url],
     ];
     for (const [label, value, detail, url] of items) {
       const card = el('article', '', 'system-timeline-card');
       card.append(el('small', label), el('strong', value), el('span', detail || '—'));
-      if (url) { const link = el('a', 'Open ↗'); link.href = url; link.target = '_blank'; link.rel = 'noopener'; card.append(link); }
+      if (url) { const link = el('a', '열기 ↗'); link.href = url; link.target = '_blank'; link.rel = 'noopener'; card.append(link); }
       cards.append(card);
     }
   }
@@ -150,7 +151,7 @@
       const top = el('div', '', 'system-timeline-top');
       top.append(el('span', event.kind, 'system-timeline-kind'), el('span', event.source, 'system-timeline-source'));
       body.append(top, el('strong', event.title), el('small', event.detail));
-      const state = el('span', event.status, `system-timeline-state ${statusClass(event.status)}`);
+      const state = el('span', statusLabel(event.status), `system-timeline-state ${statusClass(event.status)}`);
       if (event.url) {
         const link = el('a', '↗', 'system-timeline-link'); link.href = event.url; link.target = '_blank'; link.rel = 'noopener';
         row.append(time, body, state, link);
@@ -161,14 +162,14 @@
 
   async function refresh(root, force = false) {
     const state = root.querySelector('[data-system-timeline-state]');
-    state.textContent = 'GitHub 운영 원장을 불러오는 중…';
+    state.textContent = '변경 이력을 불러오는 중…';
     try {
       const data = await load(force);
       renderCards(root, data);
       renderEvents(root, data.events);
-      state.textContent = `GitHub 원본 · ${when(data.generatedAt)} 갱신 · 읽기 전용`;
+      state.textContent = `${when(data.generatedAt)} 갱신`;
     } catch (error) {
-      state.textContent = `System Timeline 조회 실패: ${error.message}`;
+      state.textContent = `변경 이력을 불러오지 못했습니다: ${error.message}`;
     }
   }
 
@@ -179,21 +180,15 @@
     installing = true;
     const root = el('section', '', 'system-timeline');
     root.id = 'systemTimeline';
-    const head = el('div', '', 'system-timeline-head');
-    const copy = el('div');
-    copy.append(el('p', 'OPERATIONS BLACK BOX', 'kicker'), el('h3', 'System Timeline'));
-    copy.append(el('p', 'GitHub PR·commit·배포 기록을 하나의 운영 변경 원장으로 읽어옵니다. 별도 수기 이력 DB를 만들지 않습니다.', 'operations-copy'));
-    const refreshButton = el('button', '↻ Refresh', 'secondary');
-    refreshButton.type = 'button';
-    head.append(copy, refreshButton);
+    // OPERATIONS BLACK BOX: 제목·새로고침은 배포 화면 머리말 하나만 쓴다.
+    root.setAttribute('aria-label', '변경 이력');
     const cards = el('div', '', 'system-timeline-cards'); cards.dataset.systemTimelineCards = 'true';
     const state = el('div', '', 'system-timeline-meta'); state.dataset.systemTimelineState = 'true';
     const list = el('div', '', 'system-timeline-list'); list.dataset.systemTimelineList = 'true';
-    root.append(head, cards, state, list);
+    root.append(cards, state, list);
 
-    const recentTitle = Array.from(release.querySelectorAll('h3')).find(node => /recent deployments/i.test(node.textContent || ''));
-    if (recentTitle) release.insertBefore(root, recentTitle); else release.append(root);
-    refreshButton.addEventListener('click', () => refresh(root, true));
+    release.append(root);
+    window.addEventListener('ekodi-deployments-refresh', () => refresh(root, true));
     refresh(root);
     installing = false;
   }

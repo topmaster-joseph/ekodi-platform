@@ -169,7 +169,7 @@
     <div class="system-map-groups" data-system-map-groups><p class="operations-loading">플랫폼 경계를 읽는 중입니다.</p></div>
     <div class="system-map-foot"><span data-system-map-updated>—</span><span>읽기 전용 · 비밀키/개인정보는 표시하지 않음</span></div>`;
 
-  if (architectureHost) architectureHost.append(panel);
+  if (architectureHost) (architectureHost.querySelector('.ekodi-structure-overview') || architectureHost).append(panel);
   else {
     const divider = [...healthHost.querySelectorAll('.system-health-divider')].find(node => node.textContent.includes('SYSTEM MAP'));
     const existingMap = divider?.nextElementSibling;

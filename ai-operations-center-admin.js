@@ -8,8 +8,6 @@
   const TABS = [
     ['overview', '개요'],
     ['agents', '에이전트'],
-    ['providers', '공급자·모델'],
-    ['routing', '협업·라우팅'],
     ['audit', '승인·감사'],
     ['tools', 'AI 도구'],
     ['workflows', '업무 흐름'],
@@ -84,6 +82,10 @@
   }
 
   function setActive(tab) {
+    // 공급자·라우팅 설정은 「AI 공급자」 탭 한 곳에서만 다룬다(같은 원장을 고치는 중복 화면 제거).
+    const ownerView = { providers:'connections', routing:'routing' }[tab];
+    const ownerTab = ownerView && document.querySelector('[data-aiops-stage-tab="providers"]');
+    if (ownerTab) { ownerTab.click(); document.querySelector(`#ekodi-ai-tab-${ownerView}`)?.click(); return; }
     if (!TABS.some(([id]) => id === tab)) return;
     state.active = tab;
     const root = document.querySelector(`#${ROOT_ID}`);
@@ -99,10 +101,10 @@
     const healthy = providers.filter(item => item.health === 'healthy').length;
     return `
       <div class="aic-grid">
-        <article class="aic-card"><small>AGENTS</small><strong>${agents.length || 0}개</strong><span>헌법·미션 거버넌스에 등록된 전문 에이전트</span></article>
-        <article class="aic-card"><small>PROVIDERS</small><strong>${providers.length || 0}개 · 정상 ${healthy}</strong><span>OpenAI 포함 교체 가능한 AI 공급자</span></article>
-        <article class="aic-card"><small>CAPABILITY ROUTES</small><strong>${routes.length || 0}개</strong><span>업무별 Primary + Fallback 라우팅</span></article>
-        <article class="aic-card"><small>HUMAN GATE</small><strong>${awaiting}건 대기</strong><span>사람의 결정 없이는 진행하지 않는 고영향 작업</span></article>
+        <article class="aic-card"><small>에이전트</small><strong>${agents.length || 0}개</strong><span>헌법·미션 거버넌스에 등록된 전문 에이전트</span></article>
+        <article class="aic-card"><small>AI 공급자</small><strong>${providers.length || 0}개 · 정상 ${healthy}</strong><span>OpenAI 포함 교체 가능한 AI 공급자</span></article>
+        <article class="aic-card"><small>업무 연결</small><strong>${routes.length || 0}개</strong><span>업무별 Primary + Fallback 라우팅</span></article>
+        <article class="aic-card"><small>승인 대기</small><strong>${awaiting}건 대기</strong><span>사람의 결정 없이는 진행하지 않는 고영향 작업</span></article>
       </div>`;
   }
 
@@ -114,8 +116,8 @@
         <div class="aic-policy">${tiers.map(item => `<span class="aic-pill">${esc(item)}</span>`).join('') || '<span class="aic-pill">거버넌스 로딩 중</span>'}</div>
       </section>
       <div class="aic-split">
-        <section class="aic-section aic-card"><small>PROVIDER CONTROL</small><strong>${provider?.control?.runtimeSyncReady ? '런타임 동기화 준비됨' : '런타임 동기화 점검 필요'}</strong><span>모델·우선순위·활성화 변경은 서버측 런타임과 동기화되며 감사기록을 남깁니다.</span></section>
-        <section class="aic-section aic-card"><small>SECRET BOUNDARY</small><strong>Secret value 반환 금지</strong><span>키는 연결 시에만 서버로 전달하고 화면에는 다시 표시하지 않습니다.</span></section>
+        <section class="aic-section aic-card"><small>공급자 설정</small><strong>${provider?.control?.runtimeSyncReady ? '런타임 동기화 준비됨' : '런타임 동기화 점검 필요'}</strong><span>모델·우선순위·활성화 변경은 서버측 런타임과 동기화되며 감사기록을 남깁니다.</span></section>
+        <section class="aic-section aic-card"><small>키 보호</small><strong>키 값은 다시 표시하지 않음</strong><span>키는 연결 시에만 서버로 전달하고 화면에는 다시 표시하지 않습니다.</span></section>
       </div>`;
   }
 
@@ -338,8 +340,7 @@
     root.id = ROOT_ID;
     root.innerHTML = `
       <div class="aic-head">
-        <div><span class="aic-kicker">EKODI AI CONTROL PLANE</span><h3>AI 운영센터</h3><p>에코디가 통제권을 유지한 채 전문 에이전트, Cloudflare·Gemini·OpenRouter·Groq·Cerebras·Qwen·DeepSeek·Hugging Face·OpenAI·Claude, 모델·Fallback, Human Gate와 운영기록을 한곳에서 관리합니다.</p></div>
-        <div class="aic-head-actions"><button class="aic-btn" type="button" data-aic-jump="health">상태·관측</button><button class="aic-btn" type="button" data-aic-jump="api-cost">API·비용</button><button class="aic-btn" type="button" data-aic-jump="openai">OpenAI 작업공간</button><button class="aic-btn primary" type="button" data-aic-refresh>↻ 동기화</button></div>
+        <h3 class="sr-only">에이전트 운영</h3><div class="aic-head-actions"><button class="aic-btn primary" type="button" data-aic-refresh>↻ 동기화</button></div>
       </div>
       <nav class="aic-tabs" aria-label="AI 운영센터 세부메뉴">${TABS.map(([id, label], index) => `<button class="aic-tab ${index === 0 ? 'is-active' : ''}" type="button" data-aic-tab="${id}">${label}</button>`).join('')}</nav>
       <div class="aic-body"><p class="aic-message">운영 데이터를 불러오는 중입니다.</p></div>`;

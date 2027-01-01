@@ -10,4 +10,6 @@
 @media(max-width:1100px){.ct-statusbar{grid-template-columns:repeat(3,minmax(0,1fr))}.ct-link-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){#ekodi-control-tower{padding:12px;margin-bottom:12px}.ct-head{flex-direction:column}.ct-head-actions{width:100%;justify-content:space-between}.ct-statusbar,.ct-inline-summary,.ct-exceptions{grid-template-columns:repeat(2,minmax(0,1fr))}.ct-link-grid{grid-template-columns:1fr}.ct-row{grid-template-columns:1fr}.ct-row>span:last-child{text-align:left;justify-items:start}.admin-command-home.admin-command-active .ct-command-dock{top:auto;right:10px;left:10px;bottom:72px;max-width:none;overflow-x:auto}.ct-command-dock .ct-metric{min-width:76px}.ct-dock-title{position:sticky;left:0;background:#fff}}
 
-.ct-overview-mode > .ct-health-detail{display:none!important}
+/* 상세 블록은 공통 탭(admin-sidebar.js health 프리셋)이 나눠 보인다. 탭이 꺼진 동안만 기존처럼 숨긴다. */
+.ct-overview-mode:not([data-ekodi-tabbed]) > .ct-health-detail{display:none!important}
+#ekodiSystemHealth[data-ekodi-tabbed]>:is(.system-health-divider,.system-health-local-nav){display:none!important}

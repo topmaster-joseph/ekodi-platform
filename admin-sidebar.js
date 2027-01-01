@@ -870,7 +870,7 @@ const PANEL_TAB_MAX_TABS = 8;
 const PANEL_OWN_TABS_SELECTOR = 'nav,[role="tablist"]:not(.admin-panel-tabs),[role="tab"]:not(.admin-panel-tabs [role="tab"]),[data-aiops-stage-tab]';
 const PANEL_TAB_SKIP = 'style,script,template,dialog,link,meta,summary,.admin-panel-tabs,iframe';
 // [data-ekodi-tab-pin]: 모듈이 '항상 위에 고정할 머리말·요약'을 직접 표시한다(제목만 있는 첫 탭 방지).
-const PANEL_TAB_PINNED = '[data-ekodi-tab-pin],.device-panel-head,.admin-panel-head,.section-head:first-child,.hero,.device-metrics';
+const PANEL_TAB_PINNED = '[data-ekodi-tab-pin],.device-panel-head,.admin-panel-head,.section-head:first-child,.admin-panel-tabs+.section-head,.hero,.device-metrics,.finance-status,.finance-note,.release-head,.release-state,.api-cost-banner,.api-cost-summary,.api-cost-meter,.structure-overview-head,.structure-section-nav';
 export const ADMIN_PANEL_TAB_PRESETS = Object.freeze({
   devices: Object.freeze([
     { id: 'status', label: '기기 현황', match: '.device-status-tools,.admin-browser-diagnostic', default: true },
@@ -878,6 +878,38 @@ export const ADMIN_PANEL_TAB_PRESETS = Object.freeze({
     { id: 'power', label: '원격 전원', match: '.device-wake-control,.remote-power-card,[data-ekodi-remote-power]' },
     { id: 'tools', label: '전용 도구', match: '.device-performance-entry,.tapo-camera-panel,[data-tapo-camera-panel]' },
     { id: 'history', label: '변경 이력', match: '.admin-risk-history' },
+  ]),
+  // ADMIN-ONE-GLANCE-001 (2027-01-02 소유자 지시): 길게 이어지던 화면을 탭으로 나눠 누른 내용만 보인다.
+  health: Object.freeze([
+    { id: 'now', label: '종합', match: '#ekodi-control-tower', default: true },
+    { id: 'core', label: '핵심 상태', match: '[class*="core-health"]' },
+    { id: 'guard', label: '보호·복구', match: '#ekodiAutonomousHealthPanel' },
+    { id: 'flow', label: '연결 흐름', match: '.health-diagram-grid' },
+    { id: 'code', label: '코드', match: '[class*="code-health"]' },
+    { id: 'traffic', label: '방문·트래픽', match: '.system-health-head,.system-health-local-nav,.system-health-divider,[class*="traffic"],.system-health-overall,.system-health-metrics,.system-health-chart-card,.admin-risk-history' },
+    { id: 'capacity', label: '접속 용량', match: '#ekodiCapacityEvidence' },
+  ]),
+  finance: Object.freeze([
+    { id: 'payments', label: '최근 결제', match: '[data-finance-tab="payments"]', default: true },
+    { id: 'accounting', label: '사업부별 회계', match: '[data-finance-tab="accounting"]' },
+    { id: 'structure', label: '조직 구조', match: '[data-finance-tab="structure"]' },
+  ]),
+  'api-cost': Object.freeze([
+    { id: 'services', label: '서비스별', match: '.api-cost-grid,.api-cost-footnote,.admin-risk-history', default: true },
+    { id: 'daily', label: '일별 기록', match: '.api-cost-history' },
+  ]),
+  deployments: Object.freeze([
+    { id: 'timeline', label: '변경 이력', match: '#systemTimeline', default: true },
+    { id: 'units', label: '배포 대상', match: '.release-units' },
+    { id: 'runs', label: '최근 배포', match: '.release-runs' },
+    { id: 'policy', label: '안전 규칙', match: '.release-policy,.release-note,.admin-risk-history' },
+  ]),
+  structure: Object.freeze([
+    { id: 'flow', label: '핵심 흐름', match: '#structureFlow,.structure-principles,.structure-vision', default: true },
+    { id: 'layers', label: '공통 계층', match: '#structureLayers' },
+    { id: 'views', label: '공간 구분', match: '.structure-columns' },
+    { id: 'services', label: '서비스 공간', match: '#structureServiceRegistry' },
+    { id: 'live', label: '실제 운영 구조', match: '#ekodiArchitectureMap' },
   ]),
   // 기기 현황 안쪽 세부 탭: 핵심 지표는 위에 고정하고, 세부 내용은 지표 바로 아래에서 전환한다.
   'device-status': Object.freeze([
@@ -888,7 +920,7 @@ export const ADMIN_PANEL_TAB_PRESETS = Object.freeze({
   ]),
 });
 // 패널 안쪽 묶음에 세부 탭을 적용한다(선택자 → 프리셋).
-const ADMIN_SUBTAB_HOSTS = Object.freeze([{ selector: '.device-status-tools', preset: 'device-status' }]);
+const ADMIN_SUBTAB_HOSTS = Object.freeze([{ selector: '.device-status-tools', preset: 'device-status' }, { selector: '.ekodi-structure-overview', preset: 'structure' }]);
 function subtabHostPreset(node) {
   return ADMIN_SUBTAB_HOSTS.find(host => node.matches?.(host.selector))?.preset || '';
 }
@@ -897,7 +929,7 @@ function ensurePanelTabStyle(doc = document) {
   if (doc.getElementById(PANEL_TAB_STYLE_ID)) return;
   const style = doc.createElement('style');
   style.id = PANEL_TAB_STYLE_ID;
-  style.textContent = `[data-ekodi-tab-hidden="true"]{display:none!important}
+  style.textContent = `[data-ekodi-tab-hidden="true"]:is(#ekodi-never #ekodi-never,*){display:none!important}
 [data-ekodi-tabbed="true"]:not(.hidden-panel):not([hidden]){display:flex;flex-direction:column;align-items:stretch}
 [data-ekodi-tabbed="true"]>*{min-width:0;order:1}
 [data-ekodi-tabbed="true"]>[data-ekodi-tab-pinned="true"]{order:-2}
@@ -942,8 +974,8 @@ function planPanelTabs(panel, blocks) {
     const preset = ADMIN_PANEL_TAB_PRESETS[key];
     for (const tab of preset) plan.set(tab.id, { id: tab.id, label: tab.label, nodes: [], default: Boolean(tab.default) });
     for (const node of blocks) {
-      if (node.matches(PANEL_TAB_PINNED)) { pinned.add(node); continue; }
       const tab = preset.find(item => node.matches(item.match));
+      if (!tab && node.matches(PANEL_TAB_PINNED)) { pinned.add(node); continue; }
       const id = tab ? tab.id : 'other';
       if (!plan.has(id)) plan.set(id, { id, label: '기타', nodes: [] });
       plan.get(id).nodes.push(node);
@@ -1014,8 +1046,11 @@ function applyPanelTabs(panel, doc = document) {
   if (panel.dataset.ekodiTabbed !== tabbedValue) panel.dataset.ekodiTabbed = tabbedValue;
   ensurePanelTabStyle(doc);
   const stored = (() => { try { return sessionStorage.getItem(panelTabStorageKey(panel)) || ''; } catch { return ''; } })();
-  const requested = panel.dataset.ekodiActiveTab || stored;
+  // 기본 탭이 늦게 준비되는 화면도 사용자가 고르기 전에는 기본 탭으로 돌아온다.
+  const requested = (panel.dataset.ekodiTabAuto === 'true' && !panel.dataset.ekodiTabUserClick ? '' : panel.dataset.ekodiActiveTab) || stored;
   const active = plan.visible.find(tab => tab.id === requested) || plan.visible.find(tab => tab.default) || plan.visible[0];
+  const auto = String(!requested);
+  if (panel.dataset.ekodiTabAuto !== auto) panel.dataset.ekodiTabAuto = auto;
   panel.dataset.ekodiActiveTab = active.id;
   if (!strip) {
     strip = doc.createElement('div');
