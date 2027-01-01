@@ -164,6 +164,7 @@ export { OperatorNotifier } from './operator-notify.js';
 import { sendOperatorNotice } from './operator-notify.js';
 import { runHomepageFollowupAlerts } from './homepage-followup-alert.js';
 import { runHomepageWeeklyReport } from './homepage-insights.js';
+import { handleCouncilHeartbeat, runExpertCouncil } from './expert-council-loop.js';
 import { runMailPushWatch } from './mail-push-watch.js';
 import { runOnlineApplicationPushWatch } from './online-application-push-watch.js';
 
@@ -485,6 +486,9 @@ export default {
       catch (error) { console.error('Device Control error', error); return errorResponse('Device Control 처리 중 오류가 발생했습니다.', 'DEVICE_CONTROL_ERROR'); }
     }
 
+    // EKODI-EXPERT-COUNCIL-001: 로그인 없는 가동 확인(날짜·결과·호출 수만).
+    if (path === '/api/expert-council/heartbeat') return applyApiSecurityHeaders(await handleCouncilHeartbeat(request, env));
+
     if (path === '/api/control/ai/eval/summary') {
       try { const response = await handleAiEvalSummary(request, env); if (response) return applyApiSecurityHeaders(response); }
       catch (error) { console.error('EKODI Eval Lab route error', error?.name); return errorResponse('AI 성적표 데이터를 조회하지 못했습니다.', 'EVAL_LAB_ROUTE_ERROR'); }
@@ -542,6 +546,12 @@ export default {
         .catch(error => console.error('homepage weekly report failed', error?.message));
       if (ctx?.waitUntil) ctx.waitUntil(weekly); else await weekly;
     }
+
+    // EKODI-EXPERT-COUNCIL-001: 매일 08시(KST) 전문가 회의 1회. 무료 AI만, 하루 1회는 D1로 보장한다.
+    const council = runExpertCouncil(env, { now: followupTick.getTime(), notify: sendOperatorNotice })
+      .then(r => { if (!r?.skipped) console.log('expert council', JSON.stringify(r)); })
+      .catch(error => console.error('expert council failed', error?.message));
+    if (ctx?.waitUntil) ctx.waitUntil(council); else await council;
 
     const customerSchedule = typeof customerEntryWorker.scheduled === 'function'
       ? await customerEntryWorker.scheduled(controller, env, ctx)

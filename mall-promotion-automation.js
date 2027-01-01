@@ -1,5 +1,6 @@
 import { createOpenAiProvider } from './openai-provider-adapter.js';
 import { d1SchemaReady } from './d1-schema-readiness.js';
+import { approvedHomepagePost } from './expert-council-catalog.js';
 import { ensureWeeklyPromotionBoard, getWeeklyPromotionBoardStatus } from './mall-official-promotion-board.js';
 
 const SUBJECT_TYPE = 'tenant';
@@ -76,6 +77,7 @@ export function bookCandidatesFromCatalog(catalog) {
     }));
 }
 export function directContent(product, provider, runDate) {
+  if (product?.kind === 'homepage') return homepageContent(product, provider, runDate);
   if (product?.kind === 'book') return bookContent(product, provider, runDate);
   const name = clean(product?.name, 90);
   const line = clean(product?.oneLine, 160);
@@ -85,6 +87,20 @@ export function directContent(product, provider, runDate) {
   const link = new URL(product.publicUrl);
   link.searchParams.set('utm_source', provider); link.searchParams.set('utm_medium', 'social'); link.searchParams.set('utm_campaign', `direct-${String(runDate).replaceAll('-', '')}`);
   return { title: hooks[provider] || hooks.facebook, caption: `${body}\n\n#에코디몰 #EKODI`, imageUrl: product.imageUrl, linkUrl: link.href, mode: 'rules' };
+}
+// EKODI-EXPERT-COUNCIL-001: 최고관리자가 승인한 홈페이지 구독 문구를 그대로 쓴다(AI 재작성 없음).
+export function homepageContent(product, provider, runDate) {
+  const link = new URL(product.publicUrl);
+  link.searchParams.set('utm_source', provider); link.searchParams.set('utm_medium', 'social'); link.searchParams.set('utm_campaign', `${product.shareCode}-${String(runDate).replaceAll('-', '')}`);
+  return { title: product.title, caption: `${product.title}\n\n${product.caption}\n\n#에코디 #홈페이지제작`, imageUrl: product.imageUrl, linkUrl: link.href, mode: 'rules' };
+}
+/** 승인된 안을 이 채널에 아직 올리지 않았을 때만 준다. 승인 한 번에 채널마다 한 번. */
+async function pickApprovedHomepage(env, provider) {
+  const post = await approvedHomepagePost(env);
+  if (!post) return null;
+  const since = new Date(Date.now() - DIRECT_REPEAT_DAYS * 864e5).toISOString().slice(0, 10);
+  const done = await env.DB.prepare('SELECT 1 AS hit FROM mall_direct_promotion_runs WHERE share_code=? AND provider=? AND run_date>=? LIMIT 1').bind(post.shareCode, provider, since).first().catch(() => ({ hit: 1 }));
+  return done ? null : post;
 }
 export function bookContent(product, provider, runDate) {
   const name = clean(product?.name, 90);
@@ -390,9 +406,10 @@ export async function runMallPromotionAutomation(env,{reason='cron',force=false}
   for(const {connection,learning} of selected){
     const slotMinute=irregularSlotMinute(kst.date,connection.provider);
     if(!force&&kst.minute<slotMinute){ deferred.push({provider:connection.provider,slotKst:`${String(Math.floor(slotMinute/60)).padStart(2,'0')}:${String(slotMinute%60).padStart(2,'0')}`}); continue; }
-    if(directReady&&promotionLane(kst.date,connection.provider)==='direct'){
-      if(directCandidates===null) directCandidates=[...await fetchDirectCandidates(env), ...await fetchBookCandidates(env)];
-      const direct=await pickDirectProduct(env,directCandidates,kst.date,connection.provider);
+    const homepagePost=directReady?await pickApprovedHomepage(env,connection.provider):null;
+    if(homepagePost||(directReady&&promotionLane(kst.date,connection.provider)==='direct')){
+      if(!homepagePost&&directCandidates===null) directCandidates=[...await fetchDirectCandidates(env), ...await fetchBookCandidates(env)];
+      const direct=homepagePost||await pickDirectProduct(env,directCandidates,kst.date,connection.provider);
       if(direct){
         const dKey=`mall-direct-${String(kst.date).replaceAll('-','')}-${slug(connection.provider)}-${slug(direct.shareCode)}`;
         const dContent={...directContent(direct,connection.provider,kst.date),campaignKey:dKey};

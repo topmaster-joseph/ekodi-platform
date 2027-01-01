@@ -1,0 +1,7 @@
+#aiOpsPanel:not([data-aiops-stage="overview"]) .ai-council-block{display:none!important}
+#aiOpsPanel[data-aiops-stage="overview"] .ai-ops-main>.ai-council-block,body.admin-compact #aiOpsPanel[data-aiops-stage="overview"] .ai-ops-main > .ai-council-block{display:block!important;min-width:0}
+.ai-council-block p{margin:4px 0;font-size:13px;line-height:1.5;word-break:keep-all;overflow-wrap:break-word}
+.ai-council-phase{font-weight:700}.ai-council-caption{white-space:pre-line}
+.ai-council-proposal{border:1px solid #ccc;border-radius:8px;padding:10px 12px;margin:8px 0}
+.ai-council-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;font-size:13px}
+.ai-council-actions button{min-height:44px;padding:8px 14px;border:1px solid #999;border-radius:8px;background:#fff;color:#111;font-weight:700;cursor:pointer}

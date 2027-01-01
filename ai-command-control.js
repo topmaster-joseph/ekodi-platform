@@ -6,6 +6,7 @@ import { isSameOriginAdminMutation, prepareAdminOrchestratorSubmission, evaluate
 import { getCoreAiGatewayStatus } from './core-ai-gateway.js';
 import { previewSiteAiMicroIntent } from './ekodi-site-ai-intent-preview.js';
 import { readSiteAiFleet } from './ekodi-site-ai-fleet-readonly.js';
+import { decideCouncil, readCouncil } from './expert-council-loop.js';
 import { readSiteAiDeskOverview, setSiteAiSitePolicy } from './site-ai-desk.js';
 import siteAiCapabilityRegistry from './config/capability-registry.json' with { type: 'json' };
 import siteAiLifecycleRegistry from './config/site-lifecycle-registry.json' with { type: 'json' };
@@ -178,6 +179,16 @@ export async function handleEkodiV8CommandControl(request, env) {
       return json(request, env, { ok:false,code:'SITE_AI_FLEET_READ_ONLY' }, 405);
     const snapshot = await readSiteAiFleet(env, siteAiLifecycleRegistry);
     return json(request, env, { ok:true, ...snapshot });
+  }
+
+  // EKODI-EXPERT-COUNCIL-001: 전문가 회의 기록 조회와 승인·거절·중단·일시정지.
+  if (url.pathname === `${PREFIX}/council`) {
+    const denied = requirePlatformSuperAdmin(request.method === 'GET' ? 'ai:read' : 'ai:operate'); if (denied) return denied;
+    if (request.method === 'GET') return json(request, env, await readCouncil(env));
+    if (request.method !== 'POST') return json(request, env, { ok:false, code:'COUNCIL_METHOD_NOT_ALLOWED' }, 405);
+    if (!isSameOriginAdminMutation(request)) return json(request, env, { ok:false, code:'COUNCIL_SAME_ORIGIN_REQUIRED' }, 403);
+    const decided = await decideCouncil(env, (await readJson(request)) || {}, auth.session.email || 'super_admin');
+    return json(request, env, decided, decided.ok ? 200 : 409);
   }
 
   // Central EKODI view of the Site AI Desk: per-site outcomes, escalations and
