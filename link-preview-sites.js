@@ -78,7 +78,7 @@ export const LINK_PREVIEW_SITES = Object.freeze([
   { key: 'work', name: 'EKODI Work', paths: ['/work'] },
   { key: 'social', name: 'EKODI Social', paths: ['/social'] },
   { key: 'energy', name: 'Energy AI', paths: ['/energy'] },
-  { key: 'shop', name: '에코디 쇼핑플랫폼', paths: ['/shop'] },
+  { key: 'shop', name: '쇼핑플랫폼', paths: ['/shop'] },
   { key: 'money', name: 'EKODI Money', paths: ['/money'] },
   { key: 'media', name: '에코디미디어', paths: ['/media'] },
   { key: 'hub', name: 'EKODI Hub', paths: ['/cloud', '/hub'] },
