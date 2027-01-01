@@ -31,14 +31,6 @@
   for (const li of document.querySelectorAll('.sb-steps li')) {
     const order = ['cart', 'login', 'order', 'card'];
     const current = mode === 'cart' ? 'cart' : mode === 'order' ? 'order' : 'card';
-    // MALL-SUB-MANAGE-002: 토스 카드사 코드("91 94411604****741*")를 읽기 쉬운 표시로 바꾼다.
-  const ISSUERS = { '3K': '기업BC', '46': '광주', '71': '롯데', '30': 'KDB산업', '31': 'BC', '51': '삼성', '38': '새마을', '41': '신한', '62': '신협', '36': '씨티', '33': '우리', 'W1': '우리', '37': '우체국', '39': '저축은행', '35': '전북', '42': '제주', '15': '카카오뱅크', '3A': '케이뱅크', '24': '토스뱅크', '21': '하나', '61': '현대', '11': 'KB국민', '91': 'NH농협', '34': 'Sh수협' };
-  const cardText = raw => {
-    const m = String(raw || '').trim().match(/^([0-9A-Z]{2})\s+([0-9*]{8,19})$/);
-    if (!m) return raw || '-';
-    const digits = m[2].replace(/(.{4})(?=.)/g, '$1-');
-    return `${ISSUERS[m[1]] ? ISSUERS[m[1]] + '카드' : '카드'} · ${digits}`;
-  };
   if (mode === 'manage') { document.querySelector('.sb-steps')?.setAttribute('hidden', ''); break; }
     if (order.indexOf(li.dataset.step) <= order.indexOf(current)) li.classList.add('on');
   }
@@ -141,6 +133,14 @@
     return;
   }
 
+  // MALL-SUB-MANAGE-002: 토스 카드사 코드("91 94411604****741*")를 읽기 쉬운 표시로 바꾼다.
+  const ISSUERS = { '3K': '기업BC', '46': '광주', '71': '롯데', '30': 'KDB산업', '31': 'BC', '51': '삼성', '38': '새마을', '41': '신한', '62': '신협', '36': '씨티', '33': '우리', 'W1': '우리', '37': '우체국', '39': '저축은행', '35': '전북', '42': '제주', '15': '카카오뱅크', '3A': '케이뱅크', '24': '토스뱅크', '21': '하나', '61': '현대', '11': 'KB국민', '91': 'NH농협', '34': 'Sh수협' };
+  const cardText = raw => {
+    const m = String(raw || '').trim().match(/^([0-9A-Z]{2})\s+([0-9*]{8,19})$/);
+    if (!m) return raw || '-';
+    const digits = m[2].replace(/(.{4})(?=.)/g, '$1-');
+    return `${ISSUERS[m[1]] ? ISSUERS[m[1]] + '카드' : '카드'} · ${digits}`;
+  };
   if (mode === 'manage') {
     const token = new URLSearchParams(location.search).get('token') || '';
     const box = $('sbManageBox');
