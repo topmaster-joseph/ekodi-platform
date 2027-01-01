@@ -1227,7 +1227,7 @@ document.getElementById('liveShareSend')?.addEventListener('click',()=>{const ti
       current=options.find(row=>row.activity===want)||options[0];if(title)current.title=title;paintOptions();apply();void loadSaved();return;
     }
     links();
-    const asked=NAMES[params.get('activity')]?params.get('activity'):MAIN,title=String(params.get('title')||'').slice(0,80),fixed=Boolean(title||params.get('date')||params.get('studioTab')||asked!==MAIN);
+    const asked=NAMES[params.get('activity')]?params.get('activity'):MAIN,title=String(params.get('title')||'').slice(0,80),fixed=Boolean(title||params.get('date')||params.get('studioTab')||NAMES[params.get('activity')]||asked!==MAIN);
     current=options.find(row=>row.activity===asked)||options.at(-1);if(title)current.title=title;paintOptions();apply();void loadSaved();
     // 일정 응답은 몇 초 걸린다: 지난번 일정을 먼저 보여 주고 새 일정으로 바꾼다. 그 사이 직접 고른 방송은 덮어쓰지 않는다.
     const use=items=>{

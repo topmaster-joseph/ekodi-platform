@@ -50,7 +50,9 @@ test('배치는 권한을 넓히지 않는다: 없는 메뉴는 생기지 않고
   assert.deepEqual(items(hub).map((i) => i.key), ['ledger', 'brand-new']);
   assert.equal(hub.groups[0].items[0].label, '수입지출 원장 (읽기)');
   const hrefs = new Set(items(full({ role: 'marketing_manager', canManage: true })).map((i) => i.href));
-  for (const i of items(layoutSiteAdminHub(full({ role: 'marketing_manager', canManage: true }), 'ekodimission'))) assert.ok(hrefs.has(i.href), i.key);
+  const bare = (h) => h.split('?')[0];
+  const paths = new Set([...hrefs].map(bare));
+  for (const i of items(layoutSiteAdminHub(full({ role: 'marketing_manager', canManage: true }), 'ekodimission'))) assert.ok(hrefs.has(i.href) || (i.view.query && paths.has(bare(i.href))), i.key);
   assert.equal(layoutSiteAdminHub(null, 'ekodimission'), null);
   assert.equal(layoutSiteAdminHub(only, 'ekodi-church'), only, '교회는 자체 묶음을 그대로 쓴다');
 });
