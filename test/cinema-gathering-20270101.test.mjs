@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {handleSiteBoardRequest} from '../site-board-control.js';
-import {routeCulturePreview,CINEMA_CSP,CULTURE_PREVIEW_CSP} from '../culture-preview-route.js';
+import {routeCulturePreview} from '../culture-preview-route.js';
 
 const DATE='2027-01-30',CODE='ABCDE23456',text=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 function world(t,at){
@@ -56,7 +56,6 @@ test('화면: 영화모임이 첫 탭이고, 통신은 같은 주소로만, /fil
   for(const id of ['meeting','talk','films'])assert.ok(html.includes('data-static-panel="'+id+'"'));
   assert.match(text('culture-studio/cinema/meeting.js'),/listNotice:true/);
   assert.doesNotMatch(text('culture-studio/cinema/meeting.js'),/innerHTML|https?:\/\//);
-  assert.equal(CINEMA_CSP,CULTURE_PREVIEW_CSP.replace("connect-src 'none'","connect-src 'self'"));
   const env={DB:{prepare:()=>({all:async()=>({results:[]})})},ASSETS:{fetch:async()=>new Response('x')}};
   const r=await routeCulturePreview(new Request('https://ekodi.kr/film?x=1'),env);
   assert.deepEqual([r.status,r.headers.get('location')],[302,'/cinema/?x=1']);

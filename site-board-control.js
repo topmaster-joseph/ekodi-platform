@@ -1,4 +1,5 @@
 import { principalFromSupabaseRequest } from './ekodi-principal.js';
+import { isFilmTalkPath, handleFilmTalk } from './cinema-talk.js';
 import { isChristmasMessagePath, handleChristmasMessages } from './christmas-2026-message-board.js';
 import { syncApprovedChurchWeeklyNotices } from './church-monthly-official-news.js';
 import { mergeBulletinSchedule, readBulletinWeeks } from './church-bulletin-schedule.js';
@@ -1145,6 +1146,11 @@ export async function handleSiteBoardRequest(request,env){
   const instance=await ensureInstance(env,route);
   if(!instance)return new Response('Board unavailable',{status:503,headers:{'cache-control':'no-store'}});
   const method=request.method.toUpperCase(),sub=route.subPath.replace(/\/+$/,'')||'/';
+  // 에코디영화 나눔(CINEMA-TALK-001): 여럿이 몇 초마다 읽으므로 로그인 확인은 필요할 때만 한다.
+  if(route.siteId==='ekodimission'&&isFilmTalkPath(sub)){
+    let who;const actorOnce=async()=>who??=await actor(request,env,instance);
+    return handleFilmTalk(request,env,{actor:actorOnce,audit:async(action,target,detail)=>audit(env,instance,await actorOnce(),action,'film-talk',target,detail)});
+  }
   // Reviewed Mission notices are stored before the login gate; reading them still needs a login.
   // A failed sync must never take the board down.
   if(isShareableSite(route.siteId)&&method==='GET'&&(sub==='/'||sub==='/api/posts'||sub.startsWith('/share/'))){

@@ -74,3 +74,34 @@ button:focus-visible,a:focus-visible{outline:3px solid #bd8d3f;outline-offset:2p
 .cinema .fields input,.cinema .fields select{font-weight:400}
 .cinema #film-form [type=submit]{min-width:140px;font-weight:700}
 @media(min-width:761px){.cinema .tabs button{min-width:0;flex:1 1 0}}
+
+/* 로그인 이름·로그아웃: 머리글 오른쪽 위, 두 링크가 나란히 */
+.account{border:0;padding:0;min-width:0;margin-left:auto;font-size:.86rem}
+.ekodi-unified-auth{display:flex;align-items:center;min-width:0;gap:2px}
+.ekodi-unified-auth a{display:inline-flex;align-items:center;min-height:44px;padding:0 8px;white-space:nowrap}
+.ekodi-unified-auth .ekodi-unified-auth__name{display:block;line-height:44px;max-width:11em;overflow:hidden;text-overflow:ellipsis;font-weight:700}
+.top{flex-wrap:nowrap}
+.brand{flex:none}
+/* 나눔 (CINEMA-TALK-001) */
+.cinema .talk-name{display:flex;align-items:center;gap:10px;font-size:.92rem;white-space:nowrap}
+.talk-name input{max-width:220px;font-weight:400}
+.cinema .panel .talk-notice{margin:6px 0 0;font-size:.84rem}
+.talk{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+.panel .talk h2{font-size:1.08rem;line-height:1.4}
+.talk h2 small{display:block;font-size:.84rem;color:#7a5418}
+.talk form{display:flex;gap:8px;align-items:flex-end;margin:8px 0 0}
+.talk textarea{min-height:58px;flex:1;resize:vertical}
+.cinema .talk form .primary{margin:0;min-height:58px;padding:0 16px;font-weight:700;flex:none}
+.cinema .panel .talk-error{color:#a12a1c;margin:4px 0 0;font-size:.9rem}
+.talk-error:empty{display:none}
+.talk-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px;max-height:420px;overflow-y:auto}
+.talk-list:empty{display:none}
+.talk-list li{background:#f1ede3;border-radius:10px;padding:9px 12px}
+.talk-list li.mine{background:#e5e8f1}
+.talk-head{display:flex;gap:8px;align-items:baseline;font-size:.86rem}
+.talk-head time{color:#5b5e55}
+.cinema .talk-list p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.talk-actions{display:flex;gap:4px;margin:0 0 -6px -8px}
+.talk-actions button{border:0;min-height:40px;padding:0 8px;font-size:.86rem;color:#4b4e46}
+.talk-actions button[aria-pressed=true]{color:#a3281c;font-weight:700}
+.film-more summary{cursor:pointer;padding:8px 0 8px 32px;font-size:.88rem}
