@@ -46,3 +46,12 @@ test('긴 관리자 화면은 탭 프리셋으로 나누고, 공급자·라우�
   assert.match(read('admin-readable-command.css'), /ADMIN-LIGHT-SURFACE-001/);
   assert.match(read('system-timeline-admin.js'), /변경 이력을 불러오지 못했습니다/);
 });
+
+// ADMIN-PROPOSAL-LIST-001 (2027-01-02 소유자 질문: "24건 세부 사항은 어떻게 봐?")
+test('개선 제안은 단추 숫자와 같은 수를 모두 보여주고, 실제 장애 결정과 섞어 세지 않는다', () => {
+  const js = read('ai-ops-admin.js');
+  assert.match(js, /addEventListener\('click', openProposals\)/);
+  assert.match(js, /compact\.textContent = String\(evolutionRecommendations\(\)\.length\)/);
+  assert.doesNotMatch(js, /items\.slice\(0, 3\)|data\.decisions \+=/);
+  assert.match(js, /function openProposals\(\) \{\s+setStage\('reports'\)/);
+});

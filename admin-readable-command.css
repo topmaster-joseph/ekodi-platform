@@ -477,3 +477,15 @@ body:has(#aiOpsPanel[data-aiops-stage="command"]:not(.hidden-panel):not([hidden]
 body.admin-compact #aiOpsPanel[data-aiops-stage="command"] > #aiOperationsCenter {order:5!important}
 body.admin-compact .content :is(#ekodi-never,.ct-row) {grid-template-columns:minmax(0,1fr) auto!important}
 body.admin-compact .content :is(#ekodi-never,.site-health-admin) .bad :is(small,strong,span,b) {color:#fff!important}
+/* ADMIN-PROPOSAL-LIST-001: 개선 제안은 서비스별로 접어 두고 누르면 근거가 열린다. */
+body.admin-compact #aiEvolutionCards {display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important}
+body.admin-compact .ai-proposal {min-width:0;margin:0!important;overflow:hidden;border:1px solid #dfe5ed!important;border-radius:11px;background:#fff}
+body.admin-compact .ai-proposal>summary {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;min-height:48px;padding:8px 12px;border:0!important;border-radius:0!important;cursor:pointer;list-style:none}
+body.admin-compact .ai-proposal>summary::-webkit-details-marker {display:none}
+body.admin-compact .ai-proposal>summary strong::before {content:"▸ ";color:#4a5a6e}
+body.admin-compact .ai-proposal[open]>summary strong::before {content:"▾ "}
+body.admin-compact .ai-proposal>summary span {display:inline-flex;gap:5px}
+body.admin-compact .ai-proposal>summary b {padding:3px 9px;border-radius:999px;background:#fff3d6;color:#7a4b00;font-size:12px}
+body.admin-compact .ai-proposal-row {padding:10px 12px;border-top:1px solid #edf1f5}
+body.admin-compact .ai-proposal-row :is(p,small) {display:block!important;margin:4px 0 0;color:#4a5a6e;font-size:13px;line-height:1.5}
+body.admin-compact .ai-proposal-row>strong {font-size:14px;color:#172033}

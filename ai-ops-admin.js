@@ -287,7 +287,7 @@
     section.innerHTML = `
       <div class="ai-ops-head">
         <div class="ai-ops-title"><h2>AI 운영센터</h2></div>
-        <div class="ai-ops-head-actions"><span class="ai-ops-auto" role="status" hidden></span><button class="secondary" id="aiOpsRefresh" type="button">↻ 전체 점검</button><button class="primary" id="aiOpsDecisions" type="button">결정 대기 <span id="aiOpsDecisionCompact">0</span>건</button></div>
+        <div class="ai-ops-head-actions"><span class="ai-ops-auto" role="status" hidden></span><button class="secondary" id="aiOpsRefresh" type="button">↻ 전체 점검</button><button class="primary" id="aiOpsDecisions" type="button">개선 제안 <span id="aiOpsDecisionCompact">0</span>건</button></div>
       </div>
       <div class="ai-ops-metrics" id="aiOpsMetrics"></div>
       <nav class="ai-ops-stage-nav" id="aiOpsStageNav" aria-label="AI 운영센터 주요 보기">
@@ -305,7 +305,7 @@
           <div class="ai-evolution-cards" id="aiOwnerReportCards"></div>
         </section>
         <section class="ai-ops-block ai-evolution-block" aria-live="polite" data-release-marker="EVOLUTION INTELLIGENCE">
-          <div class="ai-evolution-head"><div><h3>플랫폼 진화 제안</h3></div><span id="aiEvolutionMeta">검증된 근거 기반 분석</span></div>
+          <div class="ai-evolution-head"><div><h3>개선 제안</h3></div><span id="aiEvolutionMeta">검증된 근거 기반 분석</span></div>
           <div class="ai-evolution-cards" id="aiEvolutionCards"></div>
         </section>
         <div class="ai-ops-observe">
@@ -321,7 +321,7 @@
     content.prepend(section);
 
     $('#aiOpsRefresh')?.addEventListener('click', runReview);
-    $('#aiOpsDecisions')?.addEventListener('click', () => { setStage('command'); promptChat('결정 대기사항 보여줘'); });
+    $('#aiOpsDecisions')?.addEventListener('click', openProposals);
     const stageNav = $('#aiOpsStageNav');
     stageNav?.addEventListener('click', event => {
       const button = event.target.closest('[data-aiops-stage-tab]');
@@ -363,7 +363,7 @@
       metric('연결대기', `${data.configured}`, '상태점검 연결', data.configured ? 'muted' : 'good'),
     ].join('');
     const compact = $('#aiOpsDecisionCompact');
-    if (compact) compact.textContent = String(data.decisions);
+    if (compact) compact.textContent = String(evolutionRecommendations().length);
     panel()?.setAttribute('data-decision-count', String(data.decisions));
   }
 
@@ -393,6 +393,13 @@
       if (meta) meta.textContent = 'EKODI Orchestrator · 중요 변화만 보고';
       return;
     }
+    // 이 범주는 승인 단추가 있는 결정이 아니라 자동 분석이 남긴 개선 제안이다. 없는 결정 화면으로 안내하지 않는다.
+    if (report.category === 'owner-decision-required') {
+      host.innerHTML = `<article class="ai-evolution-card normal"><div class="ai-evolution-card-top"><strong>개선 제안이 있습니다</strong><b>확인</b></div>
+        <p>운영 중인 서비스를 바꾸는 일이라 에코디가 스스로 실행하지 않고 제안으로만 남겼습니다. 아래 목록에서 서비스별로 볼 수 있습니다.</p></article>`;
+      if (meta) meta.textContent = `${report.reportAuthor || 'EKODI Orchestrator'} · ${report.generatedAt ? new Date(report.generatedAt).toLocaleString('ko-KR') : '시간 확인 필요'}`;
+      return;
+    }
     const tone = report.category === 'owner-decision-required' ? 'gate'
       : report.category === 'attention-required' ? 'high'
       : 'normal';
@@ -401,7 +408,7 @@
       ? `<div class="ai-evolution-card-foot"><span>필요 조치 · ${esc(report.requiredAction)}</span></div>`
       : '<div class="ai-evolution-card-foot"><span>대표 조치 없음</span></div>';
     host.innerHTML = `<article class="ai-evolution-card ${tone}">
-      <div class="ai-evolution-card-top"><strong>${esc(report.title || 'EKODI 운영보고')}</strong><b>${esc(report.importance || 'info')}</b></div>
+      <div class="ai-evolution-card-top"><strong>${esc(report.title || 'EKODI 운영보고')}</strong><b>${esc(({ critical:'매우 중요', high:'중요', medium:'보통', info:'참고' })[report.importance] || '참고')}</b></div>
       <p>${esc(report.summary || '')}</p>
       ${action}
     </article>`;
@@ -418,20 +425,51 @@
       return;
     }
     const items = evolutionRecommendations();
-    const approvals = items.filter(item => item?.approval?.required).length;
-    if (meta) meta.textContent = `${items.length}개 제안 · 승인 필요 ${approvals} · ${evolution?.store?.lastSeenAt ? '근거원장 저장됨' : '실시간 분석'}`;
+    if (meta) meta.textContent = `${items.length}건 · ${evolution?.store?.lastSeenAt ? '근거원장 저장됨' : '실시간 분석'}`;
     if (!items.length) {
       host.innerHTML = '<div class="ai-evolution-empty">현재 우선 개선 제안 없음 · 운영지표와 기술 변화를 계속 관찰합니다.</div>';
       return;
     }
-    host.innerHTML = items.slice(0, 3).map(item => {
-      const tone = item?.approval?.required ? 'gate' : Number(item?.score || 0) >= 85 ? 'high' : 'normal';
-      return `<article class="ai-evolution-card ${tone}">
-        <div class="ai-evolution-card-top"><strong>${esc(item.title)}</strong><b>${esc(Math.round(Number(item.score || 0)))}점</b></div>
-        <p>${esc(item.summary || item.reason || '검증된 운영·기술 근거를 기반으로 제안')}</p>
-        <div class="ai-evolution-card-foot"><span>근거 ${esc(item.evidenceGrade || 'C')} · 신뢰 ${esc(Math.round(Number(item.confidence || 0)))}%</span><span class="ai-evidence-links">${evidenceLinks(item)}</span></div>
-      </article>`;
-    }).join('');
+    // ADMIN-PROPOSAL-LIST-001 (2027-01-02 소유자 질문): 3건만 보여 주던 제안을 서비스별로 묶어 전부 보여준다.
+    const groups = new Map();
+    for (const item of items) {
+      const title = String(item.title || '제안');
+      const kind = title.match(/ (응답성|안정성) 개선$/)?.[1] || '';
+      const key = kind ? String(item.target || title) : String(item.id || title);
+      if (!groups.has(key)) groups.set(key, { name:kind ? title.replace(/ (응답성|안정성) 개선$/, '') : title, rows:[] });
+      groups.get(key).rows.push({ item, kind });
+    }
+    host.innerHTML = [...groups.values()].map(group => `<details class="ai-proposal">
+      <summary><strong>${esc(group.name)}</strong><span>${group.rows.map(row => `<b>${esc(PROPOSAL_KIND[row.kind] || '개선')}</b>`).join('')}</span></summary>
+      ${group.rows.map(({ item, kind }) => `<div class="ai-proposal-row">
+        <strong>${esc(PROPOSAL_KIND[kind] || '개선 제안')}${proposalFacts(item) ? ` · ${esc(proposalFacts(item))}` : ''}</strong>
+        <p>${esc(proposalSteps(item) || item.reason || item.summary || '')}</p>
+        ${(item.references || []).some(source => source?.url && !/\/admin(?:[/?#]|$)/.test(source.url)) ? `<div class="ai-evidence-links">${evidenceLinks(item)}</div>` : ''}
+      </div>`).join('')}
+    </details>`).join('');
+  }
+  const PROPOSAL_KIND = Object.freeze({ 응답성:'느린 응답', 안정성:'불안정' });
+  const PROPOSAL_STEP = Object.freeze({
+    request_path_profile:'느린 구간 찾기', cache:'저장된 응답 활용', query_tuning:'자료 조회 줄이기', async_work:'무거운 일 나중에 처리', scale_after_evidence:'근거 확인 후 증설',
+    dependency_isolation:'외부 장애 분리', timeout_retry_review:'대기·재시도 점검', circuit_breaker:'장애 번짐 차단', release_correlation:'최근 배포와 비교',
+  });
+  function proposalFacts(item) {
+    const metrics = item?.metrics || {};
+    const facts = [];
+    if (Number(metrics.averageResponseMs)) facts.push(`평균 ${Math.round(Number(metrics.averageResponseMs)).toLocaleString('ko-KR')}ms`);
+    if (Number(metrics.maxResponseMs)) facts.push(`가장 느릴 때 ${Math.round(Number(metrics.maxResponseMs)).toLocaleString('ko-KR')}ms`);
+    if (metrics.availabilityPercent !== undefined) facts.push(`24시간 정상 ${metrics.availabilityPercent}%`);
+    if (Number(metrics.offlineChecks)) facts.push(`끊김 ${metrics.offlineChecks}회`);
+    if (Number(metrics.degradedChecks)) facts.push(`지연 ${metrics.degradedChecks}회`);
+    return facts.join(' · ');
+  }
+  function proposalSteps(item) {
+    const steps = (item?.alternatives || []).map(step => PROPOSAL_STEP[step]).filter(Boolean);
+    return steps.length ? `검토 방법: ${steps.join(', ')}` : '';
+  }
+  function openProposals() {
+    setStage('reports');
+    requestAnimationFrame(() => $('#aiEvolutionCards')?.scrollIntoView({ behavior:'smooth', block:'start' }));
   }
 
   function severity(state) {
@@ -557,18 +595,6 @@
     select.dispatchEvent(new Event('change', { bubbles:true }));
   }
 
-  function promptChat(text) {
-    const attempt = () => {
-      const input = $('#aiChiefChatInput');
-      const form = $('#aiChiefChatForm');
-      if (!input || !form) return false;
-      input.value = text;
-      form.requestSubmit();
-      return true;
-    };
-    if (!attempt()) setTimeout(attempt, 450);
-  }
-
   function focusFleetRow(domain) {
     const row = document.querySelector(`[data-ai-agent-domain="${CSS.escape(domain)}"]`);
     if (!row) return;
@@ -619,7 +645,6 @@
   function render(error = '') {
     if (!panel()) return;
     const data = summary();
-    data.decisions += evolutionRecommendations().filter(item => item?.approval?.required).length;
     renderMetrics(data);
     renderStageSummary(data);
     renderOwnerReport();
