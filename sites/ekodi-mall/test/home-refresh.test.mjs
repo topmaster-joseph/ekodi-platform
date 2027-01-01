@@ -318,3 +318,11 @@ test('public four-stage search is shopper-facing and remains separated from oper
   assert.doesNotMatch(js,/window\.location\.href\s*=\s*['"]\/ekodimall\/supplier-(ops|connectors)/);
   assert.match(js,/purchaseMode==='external-reference-only'/);
 });
+
+test('shared shell home-focus never hides the Mall catalog or recommendation view', () => {
+  assert.match(css, /\[data-mall-view="catalog"\] #shop\[data-ekodi-progressive-hidden\]\{display:block!important\}/);
+  assert.match(css, /\[data-mall-view="recommend"\] #recommend\[data-ekodi-progressive-hidden\]\{display:block!important\}/);
+  // 셸이 숨김 표시에 쓰는 속성 이름이 바뀌면 이 보호가 풀리므로 함께 확인한다.
+  const shell = readFileSync(new URL('../../../shell/shell.js', import.meta.url), 'utf8');
+  assert.match(shell, /dataset\.ekodiProgressiveHidden='1'/);
+});
