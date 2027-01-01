@@ -79,15 +79,17 @@ test('참여 명단: 로그인한 사람은 누구나 참여자 전원을 가려
   const view=async as=>(await call('GET',{path:'',as})).data;
   const seen=await view('other');
   const two=[{name:'홍○동',phone:'010-****-5678'},{name:'이○원',phone:'010-****-8888'}];
-  assert.equal(seen.summary.plannedJoin,3);
-  assert.deepEqual(seen.roster,{join:{total:3,unnamed:0,rows:[...two,{name:'이름 미등록'}]},cancel:{total:1,unnamed:1,rows:[]}});
+  assert.equal(seen.summary.plannedJoin,2,'이름 없는 정기참여 회원은 명단과 인원에서 뺀다');
+  assert.equal(raw.prepare('SELECT enabled FROM ekodi_mission_recurring_participation').get().enabled,1,'정기참여 기록은 남는다');
+  assert.deepEqual(seen.roster,{join:{total:2,unnamed:0,rows:two},cancel:{total:1,unnamed:1,rows:[]}});
   assert.deepEqual((await view('boss')).roster,seen.roster,'운영자와 회원이 같은 명단을 본다');
   assert.doesNotMatch(JSON.stringify(seen),/홍길동|이회원|김불참|김○참|1234|9999|operatorOnly/);
   assert.equal((await call('GET',{path:''})).data.roster,undefined,'로그인 전에는 명단도 인원도 주지 않는다');
   // 정기참여자의 이름은 표시 이름에서 가져오고, 없으면 지난 공개 답글 이름을 쓴다.
   const boss=raw.prepare('SELECT board_id,person_id FROM ekodi_mission_recurring_participation').get();
   raw.prepare("INSERT INTO ekodi_mission_saturday_replies(board_id,meeting_date,author_person_id,display_name,body,attendance,status,created_at,updated_at) VALUES(?,'2026-12-19',?,'최지난','','join','published','2026-12-18','2026-12-18')").run(boss.board_id,boss.person_id);
-  assert.deepEqual((await view('other')).roster.join.rows[2],{name:'최○난'});
+  const back=await view('other');
+  assert.deepEqual([back.summary.plannedJoin,back.roster.join.rows[2]],[3,{name:'최○난'}]);
   assert.equal((await call('GET',{path:'/participation',as:'boss'})).data.named,true);
   raw.prepare('INSERT INTO ekodi_board_display_names(board_id,person_id,display_name,updated_at) VALUES(?,?,?,?)').run(boss.board_id,boss.person_id,'박정기','2026-12-28');
   assert.deepEqual((await view('other')).roster.join.rows[2],{name:'박○기'});

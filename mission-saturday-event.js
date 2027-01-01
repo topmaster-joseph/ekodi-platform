@@ -168,6 +168,7 @@ export async function missionSaturdayGuestJoin(env,boardId,date){
 }
 // SATURDAY-ROSTER-001 (2027-01-01): 「참여 신청(n)」과 「참여 명단」의 숫자를 같은 기준으로 맞춘다.
 // 2027-01-01 대표 결정: 로그인한 사람은 누구나 참여자 전원(안내 전 신청·정기참여 포함)을 가린 이름·연락처로 본다.
+// 이름을 한 번도 적지 않은 정기참여 회원은 명단과 참여 인원에서 뺀다(같은 날 대표 지시). 정기참여 기록은 지우지 않는다.
 // 원본 이름·연락처는 누구에게도 이 응답으로 주지 않는다. 로그인 전에는 명단이 없고, 불참은 인원만 센다.
 export async function missionSaturdayRoster(env,boardId,date,{plannedJoin=0}={}){
   const all=(sql,...args)=>env.DB.prepare(sql).bind(...args).all().then(r=>r?.results||[]).catch(()=>[]);
@@ -199,18 +200,20 @@ export async function missionSaturdayRoster(env,boardId,date,{plannedJoin=0}={})
     LEFT JOIN ekodi_board_member_requests m ON m.board_id=? AND m.person_id=c.person_id
     WHERE COALESCE(o.attendance,CASE WHEN p.attendance='cancel' THEN 'cancel' ELSE 'join' END)='join'
     ORDER BY c.person_id LIMIT 200`,boardId,boardId,boardId,date,boardId,date,boardId,date,boardId,boardId)).filter(row=>!shown.has(row.person));
+  let nameless=0;
   if(regulars.length){
     const contacts=new Map((await all(`SELECT person_id AS person,name,phone FROM ekodi_mission_saturday_event_rsvps
       WHERE board_id=? AND person_id IS NOT NULL ORDER BY updated_at,id`,boardId)).map(row=>[row.person,row]));
     for(const row of regulars){
-      const last=contacts.get(row.person),phone=maskPhone(last?.phone);
-      join.push({name:maskName(row.name||last?.name)||'이름 미등록',...(phone?{phone}:{})});
+      const last=contacts.get(row.person),name=maskName(row.name||last?.name),phone=maskPhone(last?.phone);
+      if(!name){nameless++;continue;}
+      join.push({name,...(phone?{phone}:{})});
     }
   }
   const cancel=open('cancel').map(row=>({name:row.name}));
   const cancelTotal=Number(members[0]?.n||0)+forms.filter(row=>!row.person&&row.attendance==='cancel').length+replies.filter(row=>row.said==='cancel'&&!row.chosen).length;
   const side=(rows,total)=>({total:Math.max(total,rows.length),unnamed:Math.max(0,total-rows.length),rows});
-  return {join:side(join,plannedJoin),cancel:side(cancel,cancelTotal)};
+  return {join:side(join,Math.max(0,plannedJoin-nameless)),cancel:side(cancel,cancelTotal)};
 }
 const ownView=row=>row?{name:row.name,phone:row.phone||'',attendance:row.attendance,companions:Number(row.companions||0),mealNote:row.meal_note||'',linked:Boolean(row.person_id),updatedAt:row.updated_at}:null;
 const rowBy=(env,boardId,date,column,value)=>value?env.DB.prepare(`SELECT * FROM ekodi_mission_saturday_event_rsvps WHERE board_id=? AND meeting_date=? AND ${column}=? LIMIT 1`).bind(boardId,date,value).first():null;
