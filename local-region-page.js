@@ -198,7 +198,7 @@ main{color:var(--ink)}a{color:inherit}
 
 // 2027-01-01 회장 요청: 청계잇다 푸터는 EKODIBIZ 표기만 남기고, 사이트와 직접 관계없는 문구(공통 우선 적용 안내·환불정책)는 뺀다.
 // 사업자 정보·개인정보처리방침·이용약관·문의는 법적 고지라 유지한다.
-const CGCONNECT_FOOTER=Object.freeze({...EKODI_USER_FOOTER,brand:'EKODIBIZ',copyright:'© 2027 EKODIBIZ. All rights reserved.',precedenceNotice:'',ariaLabel:'EKODIBIZ 운영 및 법적 고지',legalLinks:EKODI_USER_FOOTER.legalLinks.filter(item=>item.i18n!=='refund')});
+const CGCONNECT_FOOTER=Object.freeze({...EKODI_USER_FOOTER,brand:'EKODIBIZ',precedenceNotice:'',ariaLabel:'EKODIBIZ 운영 및 법적 고지',legalLinks:EKODI_USER_FOOTER.legalLinks.filter(item=>item.i18n!=='refund')});
 
 function publicHeader(path){
   return cheonggyeStyle+cheonggyeHeader('connect',path);

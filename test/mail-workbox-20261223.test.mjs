@@ -77,7 +77,7 @@ test('메일 관리(PC)는 안쪽 스크롤 대신 페이지 스크롤 — 아�
 
 test('EKODI-MAIL-HUB-FRAME-001: 세 화면의 머리글·바닥글이 같고 한 화면 틀을 쓴다', async () => {
   const foot = mailHubFooter();
-  for (const word of ['개인정보처리방침', '이용약관', '환불정책', '문의', 'EKODI (에코디)']) assert.ok(foot.includes(word));
+  for (const word of ['개인정보처리방침', '이용약관', '환불정책', '문의', 'EKODIBIZ']) assert.ok(foot.includes(word));
   const contacts = read('my/contacts/index.html');
   const plain = (h) => h.replace(/© \d{4}/g, '©');
   for (const html of [await mailUserPage().text(), await mailAdminPage().text(), contacts]) {

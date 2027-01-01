@@ -119,7 +119,7 @@ export function renderStoreOrderLayout(groups, summaryOptions, emptyHtml = '') {
 // Same footer as the store's home page (phone · address · legal · copyright). Marked as the service's own
 // footer so the platform does not append its generic "Space" footer (owner request 2026-12-28).
 export function renderStoreOrderFooter(store, phone = '', phoneText = '') {
-  return `<footer class="qo-foot" data-ekodi-service-footer="true"><strong>${esc(store.name)}</strong>${phone ? `<a class="qo-foot-tel" href="${esc(phone)}" aria-label="매장 전화 ${esc(phoneText)}">${esc(phoneText)}</a>` : ''}${store.address ? `<address>${esc(store.address)}</address>` : ''}<nav aria-label="법적 고지"><a href="https://ekodi.kr/privacy">개인정보처리방침</a><a href="https://ekodi.kr/terms">이용약관</a></nav><small>© ${new Date().getUTCFullYear()} EKODI (에코디). All rights reserved.</small></footer>`;
+  return `<footer class="qo-foot" data-ekodi-service-footer="true"><strong>${esc(store.name)}</strong>${phone ? `<a class="qo-foot-tel" href="${esc(phone)}" aria-label="매장 전화 ${esc(phoneText)}">${esc(phoneText)}</a>` : ''}${store.address ? `<address>${esc(store.address)}</address>` : ''}<nav aria-label="법적 고지"><a href="https://ekodi.kr/privacy">개인정보처리방침</a><a href="https://ekodi.kr/terms">이용약관</a></nav><small>© ${new Date().getUTCFullYear()} EKODIBIZ. All rights reserved.</small></footer>`;
 }
 
 export async function renderStoreQrOrderPage(request, env = {}, slug, fetchImpl = fetch) {
