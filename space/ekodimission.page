@@ -42,7 +42,7 @@
           <label><input type="radio" name="attendance" value="join" checked><span>참석</span></label>
           <label><input type="radio" name="attendance" value="maybe"><span>미정</span></label>
           <label><input type="radio" name="attendance" value="cancel"><span>불참</span></label></fieldset>
-        <label class="mission-rsvp-consent"><input type="checkbox" name="privacyConsent" required><span>개인정보 수집·이용에 동의합니다. <small>목적: 토요모임 준비와 연락 · 항목: 이름, 연락처, 참석 여부 · 보유: 모임 뒤 30일</small></span></label>
+        <label class="mission-rsvp-consent"><input type="checkbox" name="privacyConsent" required><span>개인정보 수집·이용에 동의합니다. <small>목적: 토요모임 준비와 연락 · 항목: 이름, 연락처, 참석 여부 · 보유: 모임 뒤 30일 · 신청자는 만 14세 이상이거나 보호자입니다. 만 14세 미만은 보호자가 대신 신청해 주세요.</small></span></label>
         <label class="mission-rsvp-trap" aria-hidden="true">웹사이트<input name="website" tabindex="-1" autocomplete="off"></label>
         <p class="mission-rsvp-error" data-mission-rsvp-error role="alert"></p>
         <button type="submit" class="button primary">참석 신청하기</button>

@@ -816,7 +816,7 @@ export function renderOrderPage(data, { org = '', scriptNonce = '' } = {}) {
       <label class="f" id="departmentRow" hidden><span id="departmentLabel">소속 교회·단체 이름(필수)</span><input id="department" maxlength="80" placeholder="예: ○○교회 청년부, 개인"></label>
     </div>
     <label class="f" style="margin-top:14px">요청사항(선택)<textarea id="memo" rows="2" maxlength="300"></textarea></label>
-    <label class="consent"><input type="checkbox" id="consent"><span>[필수] 신청·결제·수령 안내를 위해 로그인 계정 이메일(회원 신청 시), 이름, 휴대전화, 이메일, 신청 구분, 배송지(택배 선택 시)를 수집·이용하는 데 동의합니다. 보관기간: 신청일로부터 약 1년(이후 자동 비식별 처리). 결제·구매대행: EKODIBIZ.</span></label>
+    <label class="consent"><input type="checkbox" id="consent"><span>[필수] 신청·결제·수령 안내를 위해 로그인 계정 이메일(회원 신청 시), 이름, 휴대전화, 이메일, 신청 구분, 배송지(택배 선택 시)를 수집·이용하는 데 동의합니다. 신청자는 만 14세 이상이거나 보호자입니다. 만 14세 미만은 보호자가 대신 신청해 주세요. 보관기간: 신청일로부터 약 1년(이후 자동 비식별 처리). 결제·구매대행: EKODIBIZ.</span></label>
     ${paymentNote}
   </section>
   <section class="panel" id="reviewPanel" aria-labelledby="reviewTitle"><h2 id="reviewTitle">주문 내역 확인</h2><div id="reviewBody"></div><p class="note">내용이 맞으면 아래 결제 버튼을 눌러 주세요. 고칠 곳이 있으면 위의 「도서 선택」·「배송 선택」을 누르면 됩니다.</p></section>

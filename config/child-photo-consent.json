@@ -1,0 +1,88 @@
+{
+  "id": "CHILD-PHOTO-CONSENT-001",
+  "purpose": "아이가 나온 공개 사진은 보호자 동의를 확인한 뒤에만 올린다. 이름이나 연락처는 적지 않는다.",
+  "howToAdd": "동의를 확인한 뒤 파일·확인일·확인한 사람을 한 줄 추가한다.",
+  "howToWithdraw": "보호자나 아이가 내려 달라고 하면 status를 withdrawn으로 바꾸고 화면과 파일에서 함께 뺀다. 빠지지 않으면 자동 검사가 멈춘다.",
+  "entries": [
+    {
+      "file": "/mission/assets/christmas-2026-prep-14.jpg",
+      "page": "/ekodimission/christmas/2026",
+      "status": "confirmed",
+      "confirmedAt": "2027-01-01",
+      "confirmedBy": "ekodi_platform_super_administrator",
+      "basis": "최고관리자가 보호자 동의를 모두 확인했다고 알림"
+    },
+    {
+      "file": "/mission/assets/christmas-2026-prep-26.jpg",
+      "page": "/ekodimission/christmas/2026",
+      "status": "confirmed",
+      "confirmedAt": "2027-01-01",
+      "confirmedBy": "ekodi_platform_super_administrator",
+      "basis": "최고관리자가 보호자 동의를 모두 확인했다고 알림"
+    },
+    {
+      "file": "/mission/assets/christmas-2026-prep-27.jpg",
+      "page": "/ekodimission/christmas/2026",
+      "status": "confirmed",
+      "confirmedAt": "2027-01-01",
+      "confirmedBy": "ekodi_platform_super_administrator",
+      "basis": "최고관리자가 보호자 동의를 모두 확인했다고 알림"
+    },
+    {
+      "file": "/mission/assets/christmas-2026-prep-28.jpg",
+      "page": "/ekodimission/christmas/2026",
+      "status": "confirmed",
+      "confirmedAt": "2027-01-01",
+      "confirmedBy": "ekodi_platform_super_administrator",
+      "basis": "최고관리자가 보호자 동의를 모두 확인했다고 알림"
+    },
+    {
+      "file": "/mission/assets/christmas-2026-prep-32.jpg",
+      "page": "/ekodimission/christmas/2026",
+      "status": "confirmed",
+      "confirmedAt": "2027-01-01",
+      "confirmedBy": "ekodi_platform_super_administrator",
+      "basis": "최고관리자가 보호자 동의를 모두 확인했다고 알림"
+    },
+    {
+      "file": "/mission/assets/christmas-2026-prep-33.jpg",
+      "page": "/ekodimission/christmas/2026",
+      "status": "confirmed",
+      "confirmedAt": "2027-01-01",
+      "confirmedBy": "ekodi_platform_super_administrator",
+      "basis": "최고관리자가 보호자 동의를 모두 확인했다고 알림"
+    },
+    {
+      "file": "/mission/assets/christmas-2026-prep-35.jpg",
+      "page": "/ekodimission/christmas/2026",
+      "status": "confirmed",
+      "confirmedAt": "2027-01-01",
+      "confirmedBy": "ekodi_platform_super_administrator",
+      "basis": "최고관리자가 보호자 동의를 모두 확인했다고 알림"
+    },
+    {
+      "file": "/mission/assets/christmas-2026-prep-meeting.mp4",
+      "page": "/ekodimission/christmas/2026",
+      "status": "confirmed",
+      "confirmedAt": "2027-01-01",
+      "confirmedBy": "ekodi_platform_super_administrator",
+      "basis": "최고관리자가 보호자 동의를 모두 확인했다고 알림"
+    },
+    {
+      "file": "/mission/assets/christmas-2026-prep-meeting-poster.jpg",
+      "page": "/ekodimission/christmas/2026",
+      "status": "confirmed",
+      "confirmedAt": "2027-01-01",
+      "confirmedBy": "ekodi_platform_super_administrator",
+      "basis": "최고관리자가 보호자 동의를 모두 확인했다고 알림"
+    },
+    {
+      "file": "/ekodichurch/church-group-photo.jpg",
+      "page": "/ekodichurch/",
+      "status": "confirmed",
+      "confirmedAt": "2027-01-01",
+      "confirmedBy": "ekodi_platform_super_administrator",
+      "basis": "최고관리자가 보호자 동의를 모두 확인했다고 알림"
+    }
+  ]
+}
