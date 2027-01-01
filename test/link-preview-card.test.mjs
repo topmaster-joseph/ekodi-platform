@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
-import { cardName, linkPreviewCardResponse, publicPageName, renderLinkPreviewCard } from '../link-preview-card.js';
+import { cardName, handleLinkPreviewCard, linkPreviewCardResponse, publicPageName, renderLinkPreviewCard } from '../link-preview-card.js';
 import { LINK_PREVIEW_DEFAULT_IMAGE, linkPreviewTags, replacementPreviewImage, shouldGuaranteeLinkPreview } from '../link-preview-guarantee.js';
 
 const readAsset = async path => {
@@ -33,18 +33,17 @@ test('a public space gets its own card the moment it is public; until then the p
   assert.ok(pixels.filter(v => v !== 0).length > 5000, 'letters are drawn');
   for (const page of [html('비공개', { header: 'noindex, nofollow' }), html('비공개', { robots: 'noindex' }), html('없음', { status: 404 })]) {
     const held = await card('new-space', page);
-    assert.equal(held.headers.get('x-ekodi-link-preview-card'), 'platform');
+    assert.match(held.headers.get('x-ekodi-link-preview-card'), /^platform; page-not-public-/);
     assert.equal(held.headers.get('cache-control'), 'public, max-age=60', 'publication must show at once');
   }
 });
 
-test('the image URL cannot put text on the card, and a drawn site is never redrawn', async () => {
+test('the image URL cannot put text on the card, and shared platform pages get none', async () => {
   let asked = '';
   const response = await linkPreviewCardResponse(new Request('https://ekodi.kr/shell/assets/og/auto/abc.png?name=hello'), { fetchPage: async r => { asked = r.url; return html('이름'); }, readAsset });
   assert.equal(asked, 'https://ekodi.kr/abc');
   assert.equal(response.headers.get('x-ekodi-link-preview-card'), 'drawn');
-  assert.match((await card('cgpass', html('x'))).headers.get('location'), /sites\/cgpass\.jpg/);
-  for (const key of ['privacy', 'ekodi', '..%2fadmin']) assert.equal((await card(key, html('x'))).headers.get('x-ekodi-link-preview-card'), 'platform', key);
+  for (const key of ['privacy', 'ekodi', '..%2fadmin']) assert.equal((await card(key, html('x'))).headers.get('x-ekodi-link-preview-card'), 'platform; no-site', key);
 });
 
 test('long and unsupported names', async () => {
@@ -63,4 +62,14 @@ test('pages of an unregistered space point at the automatic card', () => {
   assert.equal(ok('/work/', 'index, follow'), true, 'a registered home is tagged once it is public');
   assert.equal(ok('/work/', 'noindex'), false);
   assert.equal(ok('/work/team', 'index, follow'), false);
+});
+
+test('an asset-first page is read from Static Assets when no Worker route answers it', async () => {
+  const env = {
+    SHELL: { fetch: async r => { const body = await readAsset(new URL(r.url).pathname); return new Response(body, { status: body ? 200 : 404 }); } },
+    ASSETS: { fetch: async r => new URL(r.url).pathname.endsWith('/') ? html('에코디 | 구독·알림') : new Response(null, { status: 307, headers: { location: '/notices/' } }) },
+  };
+  const ask = path => handleLinkPreviewCard(new Request('https://ekodi.kr' + path), env, {}, async () => new Response('', { status: 404 }));
+  assert.equal((await ask('/shell/assets/og/auto/notices.png')).headers.get('x-ekodi-link-preview-card'), 'drawn');
+  assert.equal(await ask('/notices'), null);
 });
