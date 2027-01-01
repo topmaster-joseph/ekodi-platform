@@ -26,7 +26,7 @@ function fixture(){
     const r=await handleSiteBoardRequest(new Request('https://ekodi.kr/'+site+'/board'+path,{headers:token?{authorization:'Bearer '+token}:{}}),env);
     return{status:r.status,text:await r.text()};
   };
-  const rows=()=>sql.prepare("SELECT p.*,c.category_id FROM ekodi_board_posts p LEFT JOIN ekodi_board_post_categories c ON c.board_id=p.board_id AND c.post_id=p.id WHERE p.author_person_id LIKE 'system:mission-official-notice:%'").all();
+  const rows=()=>sql.prepare("SELECT p.*,c.category_id FROM ekodi_board_posts p LEFT JOIN ekodi_board_post_categories c ON c.board_id=p.board_id AND c.post_id=p.id WHERE p.author_person_id='system:mission-official-notice:prayer-letter-2027-01-02'").all();
   return{sql,env,call,rows};
 }
 
@@ -42,7 +42,7 @@ test('the prayer letter is stored once as a Mission notice and only logged-in re
   assert.equal(items[0].body,LETTER.body);
   assert.equal(f.rows().length,1);
   assert.equal(f.rows()[0].category_id,'mission-notice');
-  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM ekodi_board_audit WHERE action='post.auto.create'").get().n,1);
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM ekodi_board_audit WHERE action='post.auto.create' AND actor_person_id LIKE '%:prayer-letter-2027-01-02'").get().n,1);
 });
 
 test('a manager deletion or edit is never reversed, even by a fresh isolate',async()=>{
@@ -182,4 +182,18 @@ test('the already published supporter letter loses only its accounting line',asy
   await syncMissionOfficialNotices({DB:database(f.sql)},instance,at,[{...letter,corrections:[],body:letter.body+fix.from}]);
   await syncMissionOfficialNotices({DB:database(f.sql)},instance,at);
   assert.equal(f.sql.prepare("SELECT body FROM ekodi_board_posts WHERE author_person_id LIKE 'system:church-official-letter:%'").get().body,letter.body);
+});
+
+test('both 2027 new-year messages publish in one isolate, each on its own board and link',async()=>{
+  const f=fixture();
+  assert.equal(new Set(MISSION_OFFICIAL_NOTICES.map(item=>item.key)).size,MISSION_OFFICIAL_NOTICES.length,'keys are remembered per database, so they must be unique across sites');
+  const open=async(site,path)=>{
+    const r=await handleSiteBoardRequest(new Request('https://ekodi.kr/'+site+'/board'+path),{...f.env,CHURCH_BULLETIN_AUTO:'off'});
+    return{status:r.status,text:await r.text()};
+  };
+  const church=await open('ekodichurch','/share/new-year-2027-church'),mission=await open('ekodimission','/share/new-year-2027-mission');
+  assert.equal(church.status,200);assert.match(church.text,/작심삼일이면/);assert.match(church.text,/에코디교회 정찬균 목사 드림/);
+  assert.equal(mission.status,200);assert.match(mission.text,/여권보다 먼저/);assert.match(mission.text,/에코디선교회 정찬균 목사 드림/);
+  assert.equal((await open('ekodimission','/share/new-year-2027-church')).status,404);
+  assert.equal((await open('ekodichurch','/share/new-year-2027-mission')).status,404);
 });
