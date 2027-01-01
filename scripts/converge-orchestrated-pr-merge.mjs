@@ -912,6 +912,9 @@ const sharedSiteTouched=changedFiles.some(file=>
   // `npm run build` post-steps rewrite dist/ (footer, page CSP, link previews): a fix there must ship.
   file==='scripts/footer-traffic-postbuild.mjs'||
   file==='scripts/link-preview-postbuild.mjs'||
+  // The shared-link image table runs inside the Shared Site worker (EKODI-LINK-PREVIEW-003).
+  file==='link-preview-sites.js'||
+  file==='link-preview-guarantee.js'||
   file==='scripts/finalize-seonammedi-release.mjs'||
   file==='scripts/verify-seonammedi-release-live.mjs'||
   // Board live verifier is an authoritative post-promotion Site Core gate.
