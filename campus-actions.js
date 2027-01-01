@@ -162,8 +162,9 @@
     button.dataset.campusTarget = action === 'status' ? 'health' : site.section;
     button.dataset.campusFallback = site.fallback || '';
     if (action === 'manage' && site.group === 'core') button.dataset.section = 'campus';
-    button.textContent = label;
-    button.setAttribute('aria-label', `${site.name} ${label}`);
+    const text = { Manage:'관리', Status:'상태' }[label] || label;
+    button.textContent = text;
+    button.setAttribute('aria-label', `${site.name} ${text}`);
     return button;
   }
 
@@ -182,7 +183,7 @@
     link.href = surfaceInfo(site).url;
     link.target = '_blank';
     link.rel = 'noopener';
-    link.textContent = 'Open ↗';
+    link.textContent = '열기 ↗';
     link.setAttribute('aria-label', `${site.name} 바로가기`);
     return link;
   }

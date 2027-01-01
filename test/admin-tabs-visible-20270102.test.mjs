@@ -30,3 +30,19 @@ test('상단 제목과 같은 첫 제목만 숨기고 다른 제목은 그대로
   assert.equal(run('결제·정산', '이번 달 결제'), false);
   assert.equal(run('', ''), false);
 });
+
+// ADMIN-ONE-GLANCE-001 (2027-01-02 소유자 지시)
+test('긴 관리자 화면은 탭 프리셋으로 나누고, 공급자·라우팅 편집은 한 곳에만 둔다', async () => {
+  const { ADMIN_PANEL_TAB_PRESETS: presets } = await import('../admin-sidebar.js');
+  for (const key of ['health','finance','api-cost','deployments','structure']) {
+    assert.ok(presets[key].length >= 2, key);
+    assert.equal(presets[key].filter(tab => tab.default).length, 1, key);
+  }
+  const center = read('ai-operations-center-admin.js');
+  assert.doesNotMatch(center, /\['providers', |\['routing', |data-aic-jump="/);
+  assert.match(center, /data-aiops-stage-tab="providers"/);
+  const shell = read('admin-shell.html');
+  for (const key of ['payments','accounting','structure']) assert.ok(shell.includes(`data-finance-tab="${key}"`), key);
+  assert.match(read('admin-readable-command.css'), /ADMIN-LIGHT-SURFACE-001/);
+  assert.match(read('system-timeline-admin.js'), /변경 이력을 불러오지 못했습니다/);
+});

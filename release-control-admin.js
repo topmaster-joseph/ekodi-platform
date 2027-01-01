@@ -215,7 +215,7 @@
       navButton.dataset.section = DEPLOYMENTS_SECTION;
       navButton.dataset.adminAccess = 'super-admin';
       navButton.title = '배포 상태와 운영 반영 이력';
-      navButton.append(document.createTextNode('↑ '), el('span', 'Deployments'));
+      navButton.append(document.createTextNode('↑ '), el('span', '배포·변경 이력'));
       nav.append(navButton);
     }
 
@@ -228,7 +228,7 @@
 
     const head = el('div', '', 'release-head');
     const heading = el('div');
-    heading.append(el('p', 'SYSTEM DEPLOYMENTS', 'kicker'), el('h2', 'Deployments'));
+    heading.append(el('h2', '배포·변경 이력'));
     heading.append(el('p', '새 기능이 검증을 거쳐 실제 운영 사이트에 반영된 상태와 최근 배포 이력을 확인합니다. 평소 관리 화면에서는 숨겨집니다.', 'operations-copy'));
     const refresh = el('button', '↻ 새로고침', 'secondary release-refresh');
     refresh.type = 'button';
@@ -238,18 +238,17 @@
     const note = el('div', '배포 경로는 검증 절차로 보호되며 DNS·라우팅 같은 네트워크 구조 변경은 일반 배포와 분리해 관리합니다.', 'release-note');
     const stateMessage = el('div', '', 'release-state');
     const units = el('div', '', 'release-units');
-    const title = el('h3', 'Recent Deployments');
     const runs = el('div', '', 'release-runs');
-    section.append(head, policy, note, stateMessage, units, title, runs);
+    section.append(head, policy, note, stateMessage, units, runs);
     content.append(section);
 
     function renderPolicy(data) {
       policy.replaceChildren();
       const cards = [
-        ['Source of truth', 'GitHub Actions', data.policy?.sourceOfTruth || 'guarded workflows'],
-        ['Production bypass', data.policy?.automaticProductionBypass === false ? 'Blocked' : 'Check', 'CI policy audit'],
-        ['Topology', data.policy?.topologyMutation === 'manual-only' ? 'Manual only' : 'Check', 'DNS · routes · custom domains'],
-        ['Credential split', data.policy?.cloudflareCredentialIsolation === 'prepared-for-split-token' ? 'Prepared' : 'Check', 'Deploy token / Topology token'],
+        ['배포 기준', 'GitHub 자동 배포', '검증을 통과한 작업만 반영'],
+        ['검증 건너뛰기', data.policy?.automaticProductionBypass === false ? '차단됨' : '확인 필요', '정책 자동 점검'],
+        ['주소·연결 구조 변경', data.policy?.topologyMutation === 'manual-only' ? '직접 승인만 가능' : '확인 필요', 'DNS · 경로 · 도메인'],
+        ['배포 권한 분리', data.policy?.cloudflareCredentialIsolation === 'prepared-for-split-token' ? '준비됨' : '확인 필요', '배포용 · 구조 변경용'],
       ];
       for (const [label, value, detail] of cards) {
         const card = el('article'); card.append(el('small', label), el('strong', value), el('span', detail)); policy.append(card);
@@ -325,14 +324,14 @@
       });
       document.querySelectorAll('.sidebar .nav[data-section]').forEach(item => item.classList.toggle('active', item.dataset.section === DEPLOYMENTS_SECTION));
       const pageTitle = document.querySelector('#pageTitle');
-      if (pageTitle) pageTitle.textContent = 'Deployments';
+      if (pageTitle) pageTitle.textContent = '배포·변경 이력';
       document.querySelector('.sidebar')?.classList.remove('open');
       if (location.hash !== '#deployments') history.replaceState(null, '', '#deployments');
       await load();
     }
 
     navButton.addEventListener('click', activate);
-    refresh.addEventListener('click', () => load(true));
+    refresh.addEventListener('click', () => { load(true); window.dispatchEvent(new CustomEvent('ekodi-deployments-refresh')); });
     if (location.hash === '#release') history.replaceState(null, '', '#deployments');
     if (location.hash === '#deployments') queueMicrotask(activate);
     window.dispatchEvent(new CustomEvent('ekodi-feature-installed',{detail:{section:DEPLOYMENTS_SECTION}}));

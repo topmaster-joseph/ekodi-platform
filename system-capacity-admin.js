@@ -39,7 +39,7 @@
 
   const divider = document.createElement('div');
   divider.className = 'system-health-divider';
-  divider.innerHTML = '<span>CAPACITY EVIDENCE</span>';
+  divider.innerHTML = '<span>접속 용량 검증</span>'; // CAPACITY EVIDENCE
 
   const panel = document.createElement('section');
   panel.id = MODULE_ID;
@@ -48,7 +48,6 @@
   panel.innerHTML = `
     <div class="health-capacity-head">
       <div>
-        <small>BOUNDED LOAD TEST</small>
         <strong>멀티접속 검증 용량</strong>
         <p>동시 사용자 수의 추정치가 아니라 실제 운영 URL에 동시에 보낸 HTTP 요청 기준입니다.</p>
       </div>
@@ -61,7 +60,7 @@
     <div class="health-capacity-summary">
       <article><small>현재 검증 완료</small><strong>${EVIDENCE.maxVerifiedConcurrency}</strong><span>동시 HTTP 요청</span></article>
       <article><small>검증 대상</small><strong>${EVIDENCE.passedTargets}/${EVIDENCE.totalTargets}</strong><span>운영 서비스 통과</span></article>
-      <article><small>최악 p95</small><strong>${EVIDENCE.peakP95Ms} ms</strong><span>경고 ${format.format(EVIDENCE.p95TargetMs)} ms</span></article>
+      <article><small>가장 느린 응답(p95)</small><strong>${EVIDENCE.peakP95Ms} ms</strong><span>경고 ${format.format(EVIDENCE.p95TargetMs)} ms</span></article>
       <article><small>오류율</small><strong>${EVIDENCE.peakErrorPct.toFixed(2)}%</strong><span>허용 ${EVIDENCE.errorBudgetPct.toFixed(2)}%</span></article>
     </div>
 
@@ -80,7 +79,7 @@
 
     <div class="health-capacity-table-wrap">
       <table class="health-capacity-table">
-        <thead><tr><th>대상</th><th>동시요청</th><th>처리량</th><th>p95</th><th>오류</th></tr></thead>
+        <thead><tr><th>대상 (검증 당시 주소)</th><th>동시요청</th><th>처리량</th><th>p95</th><th>오류</th></tr></thead>
         <tbody>
           ${EVIDENCE.targets.map(row => `<tr><td><strong>${row.name}</strong><small>${row.host}</small></td><td>${EVIDENCE.maxVerifiedConcurrency}</td><td>${format.format(row.rps)} req/s</td><td>${format.format(row.p95)} ms</td><td>${row.error.toFixed(2)}%</td></tr>`).join('')}
         </tbody>
@@ -89,8 +88,8 @@
 
     <div class="health-capacity-proof">
       <div><small>마지막 검증</small><strong>${verified}</strong></div>
-      <div><small>시험 방식</small><strong>${EVIDENCE.method} · ${EVIDENCE.requestsPerStage} requests/stage</strong></div>
-      <div><small>판정 기준</small><strong>p95 ${format.format(EVIDENCE.p95TargetMs)} ms · incident ${format.format(EVIDENCE.incidentMs)} ms · error ${EVIDENCE.errorBudgetPct.toFixed(2)}%</strong></div>
+      <div><small>시험 방식</small><strong>읽기 전용 · 단계당 ${EVIDENCE.requestsPerStage}회 요청</strong></div>
+      <div><small>판정 기준</small><strong>응답 ${format.format(EVIDENCE.p95TargetMs)} ms 주의 · ${format.format(EVIDENCE.incidentMs)} ms 장애 · 오류율 ${EVIDENCE.errorBudgetPct.toFixed(2)}%</strong></div>
     </div>
     <p class="health-capacity-note">※ “20 동시 요청 검증 완료”는 최대 20명이라는 뜻이 아닙니다. 실제 사용자 한 명은 여러 요청을 만들 수 있고, 정적·API·DB·AI 작업별 병목도 서로 다릅니다.</p>`;
 
