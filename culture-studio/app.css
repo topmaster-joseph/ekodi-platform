@@ -46,3 +46,31 @@ button:focus-visible,a:focus-visible{outline:3px solid #bd8d3f;outline-offset:2p
 [hidden]{display:none!important}
 @media(max-width:760px){.wrap{padding:9px 10px}.header-wrap{padding-block:7px}.top{margin-bottom:6px}.brand{font-size:1rem}.brand-mark{width:30px;height:30px}.brand small{font-size:.53rem}.account{font-size:.68rem;min-height:33px;padding:5px 8px}nav{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}nav a{font-size:.81rem;min-height:34px;padding:6px 3px}.hero{min-height:205px;padding:17px;border-radius:13px}.hero-copy{max-width:76%}.hero h1{font-size:clamp(1.75rem,6.8vw,2.5rem)}.hero-image{object-position:71% center}.hero:after{background:linear-gradient(90deg,#11120fdc,#14150f8f 60%,#11120f20)}.hero .eyebrow{font-size:.66rem}.tabs{margin:10px 0 8px;gap:4px}.tabs button{font-size:.85rem;min-height:43px;padding:7px 3px}.culture .tabs button{font-size:.79rem}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.tile .body{padding:9px 23px 9px 9px}.tile h2{font-size:1rem}.tile p{font-size:.73rem}.tile-arrow{right:7px;top:9px}.tile img.mark{aspect-ratio:1.65}.panel{padding:12px;min-height:110px}.panel p{font-size:.87rem}.note{margin-top:9px;padding-top:9px}}
 @media(prefers-reduced-motion:reduce){.tile{transition:none}}
+
+/* 에코디영화 모임 (CINEMA-GATHERING-001) */
+.cinema .tabs{display:flex;flex-wrap:wrap}
+.cinema .tabs button{flex:1 1 auto;min-width:30%;padding:8px 10px}
+.cinema .panel p,.cinema .panel dd{color:#4b4e46}
+.cinema h3{font-size:1.1rem;margin:20px 0 4px}
+.film-head{display:flex;align-items:center;gap:14px}
+.film-head h2{font-size:1.55rem}
+.film-head p{margin:0}
+.cinema .film-date{flex:none;display:grid;text-align:center;line-height:1.15;width:70px;padding:8px 0;border-radius:9px;background:#f3dfac;color:var(--ink);font-size:.85rem}
+.film-date b{font-size:1.75rem}
+.film-order{display:grid;grid-template-columns:62px minmax(0,1fr);gap:4px 8px;margin:12px 0}
+.film-order dt{font-weight:700}
+.film-order dd{margin:0}
+.film-consent{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:.88rem;margin:4px 0}
+.film-consent input{width:22px;height:22px;flex:none;margin:1px 0 0}
+.film-trap{position:absolute;left:-9999px;width:1px;height:1px}
+.cinema .panel #film-error{color:#a12a1c;margin:4px 0}
+.cinema .panel #film-state[data-state=done]{color:#1d5b3c;font-weight:700}
+.cinema .panel #film-state[data-state=error]{color:#a12a1c}
+.film-tel{text-decoration:underline}
+.film-talk{list-style:none;padding:0;margin:10px 0;display:grid;gap:8px}
+.film-talk li{border:1px solid var(--line);border-radius:9px;padding:11px 13px;background:white}
+.film-talk b{display:block}
+.cinema main{word-break:keep-all;overflow-wrap:anywhere}
+.cinema .fields input,.cinema .fields select{font-weight:400}
+.cinema #film-form [type=submit]{min-width:140px;font-weight:700}
+@media(min-width:761px){.cinema .tabs button{min-width:0;flex:1 1 0}}
