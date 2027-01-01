@@ -50,29 +50,10 @@ test('Cheonggye exposes each registered public module and no dangling homepage a
   assert.ok(html.includes('href="/cgconnect/directory"'));
   assert.doesNotMatch(html,/href="#(?:proposal|commerce|events|jobs|neighborhood)"/);
   assert.doesNotMatch(html,/directory#campus/);
-  assert.equal((html.match(/class="region-panel" role="tabpanel"/g)||[]).length,4);
   assert.match(html,/max-width:680px/);
   assert.match(html,/max-width:390px/);
-  assert.equal((html.match(/data-region-subnav/g)||[]).length,4);
+  assert.equal((html.match(/data-region-subnav/g)||[]).length,1);
   assert.match(html,/class="region-subnav__link"/);
-});
-
-test('Cheonggye tabs activate requested deep link and support arrow-key navigation',async()=>{
-  const html=await localRegionPublicPage(region).text();
-  const {tabs,panelById,window}=simulateTabs(html,'region','#region-tab-shops');
-  assert.equal(tabs[1].attrs['aria-selected'],'true');
-  assert.equal(panelById.get('region-panel-life').hidden,true);
-  assert.equal(panelById.get('region-panel-shops').hidden,false);
-  let prevented=false;
-  tabs[1].handlers.keydown({key:'ArrowRight',preventDefault(){prevented=true}});
-  assert.equal(prevented,true);
-  assert.equal(tabs[2].attrs['aria-selected'],'true');
-  assert.equal(tabs[2].focused,true);
-  assert.equal(window.location.hash,'#region-tab-events');
-  assert.equal(panelById.get('region-panel-shops').hidden,true);
-  tabs[3].handlers.click();
-  assert.equal(tabs[3].attrs['aria-selected'],'true');
-  assert.equal(panelById.get('region-panel-connect').hidden,false);
 });
 
 test('CGPASS public tabs keep unlaunched benefits honest, and link to real regional pages',async()=>{
@@ -99,17 +80,28 @@ test('regional tabs script is served as same-origin JavaScript for CSP compatibi
   assert.match(await response.text(),/ArrowRight/);
 });
 
-test('Cheonggye service shortcuts split into sub-tabs that list real homepages and pages (2027-01-01)',async()=>{
+test('Cheonggye website shortcuts: one row of fine topic tabs listing site names and addresses (2027-01-01 2차)',async()=>{
   const html=await localRegionPublicPage(region).text();
-  assert.equal((html.match(/data-region-subtabs/g)||[]).length,4);
-  for(const label of ['행정기관','대학','마을·주민','상권·단체','할인·적립','가게 바로가기','소상공인 지원','일자리','창업·지원사업','의견·제안','지역 단체'])
+  assert.match(html,/<h2>웹사이트 바로가기<\/h2>/);
+  assert.doesNotMatch(html,/서비스 바로가기|data-region-tablist|class="region-tab"/);
+  assert.equal((html.match(/data-region-subtabs/g)||[]).length,1);
+  for(const label of ['군청·행정','전남·목포','대학','입학·장학·배움','문화·관광','교통','소상공인','창업·지원사업','일자리','청계잇다 서비스'])
     assert.ok(html.includes('>'+label+' <span>'),label);
-  for(const href of ['https://www.muan.go.kr/','https://www.mokpo.ac.kr/','https://www.jeonnam.go.kr/','https://www.work24.go.kr/','/bbqcg','/pizzamaru','/cgmurrc','/village'])
+  for(const href of ['https://www.muan.go.kr/','https://www.mokpo.ac.kr/','https://tour.muan.go.kr/tour/','https://www.airport.co.kr/muan/main.do','https://www.work24.go.kr/','/cgma','/cgmurrc','/village'])
     assert.ok(html.includes('href="'+href+'"'),href);
-  assert.match(html,/href="https:\/\/www\.muan\.go\.kr\/" target="_blank" rel="noopener"/);
-  assert.match(html,/<small>↗ muan\.go\.kr<\/small>/);
-  // 첫 세부 분류만 보이고 나머지는 숨김
-  assert.match(html,/data-pane="life-gov">/);
-  assert.match(html,/data-pane="life-campus" hidden>/);
+  assert.match(html,/href="https:\/\/www\.muan\.go\.kr\/" target="_blank" rel="noopener"[^>]*><b>무안군청<\/b><small>↗ www\.muan\.go\.kr<\/small>/);
+  assert.match(html,/<small>↗ www\.muan\.go\.kr\/www\/openmuan<\/small>/);
+  assert.match(html,/<b>청계면상인회<\/b><small>ekodi\.kr\/cgma<\/small>/);
+  assert.match(html,/data-pane="site-gov">/);
+  assert.match(html,/data-pane="site-univ" hidden>/);
   assert.doesNotMatch(html,/국민의숲|\/cheonggye\/forest/);
+});
+
+test('Cheonggye footer keeps only the EKODIBIZ mark and drops unrelated notices (2027-01-01)',async()=>{
+  const html=await localRegionPublicPage(region).text();
+  const footer=html.slice(html.indexOf('<footer class="ekodi-user-ui-footer"'));
+  assert.match(footer,/<strong class="ekodi-user-ui-footer__brand">EKODIBIZ<\/strong>/);
+  assert.match(footer,/© 2027 EKODIBIZ\. All rights reserved\./);
+  assert.doesNotMatch(footer,/>EKODI<|EKODI ·|독립 사업자|환불정책/);
+  for(const keep of ['213-13-01959','개인정보처리방침','이용약관','ekodibiz@gmail.com'])assert.ok(footer.includes(keep),keep);
 });

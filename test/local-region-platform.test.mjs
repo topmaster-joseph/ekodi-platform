@@ -89,13 +89,8 @@ test('Cheonggye public experience is compact, accessible and information-first',
   assert.match(html,/연출 이미지/);
   assert.match(html,/지역정보/);
   assert.match(html,/role="tablist"/);
-  assert.equal((html.match(/class="region-tab" type="button" role="tab"/g)||[]).length,4);
-  assert.equal((html.match(/class="region-panel" role="tabpanel"/g)||[]).length,4);
-  for(const id of ['life','shops','events','connect']){
-    assert.match(html,new RegExp('id="region-tab-'+id+'" aria-controls="region-panel-'+id+'"'));
-  }
-  assert.match(html,/id="region-panel-life"/);
-  assert.match(html,/id="region-panel-shops"[^>]+ hidden/);
+  assert.match(html,/웹사이트 바로가기/);
+  assert.match(html,/data-region-subtabs/);
   assert.match(html,/href="\/cgma"/);
   assert.match(html,/href="\/cgpass"/);
   assert.match(html,/href="\/cgconnect\/proposals"/);
@@ -105,7 +100,6 @@ test('Cheonggye public experience is compact, accessible and information-first',
   assert.doesNotMatch(html,/내 에코디/);
   assert.match(html,/data-ekodi-personalization="progressive-consent"/);
   assert.match(html,/data-audiences=/);
-  assert.match(html,/\.region-panel \[hidden\]|\.region-panel\[hidden\]/);
   assert.match(html,/grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
   assert.doesNotMatch(html,/>Space</);
 });
