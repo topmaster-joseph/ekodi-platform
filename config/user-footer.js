@@ -25,9 +25,9 @@ export const EKODI_USER_FOOTER=Object.freeze({
     link('환불정책','https://ekodi.kr/ekodibiz/refund','refund'),
     link('문의','mailto:ekodibiz@gmail.com','contact'),
   ]),
-  copyright:'© 2026 EKODI · EKODIBIZ. All rights reserved.',
+  copyright:`© ${new Date().getFullYear()} EKODIBIZ. All rights reserved.`,
   precedenceNotice:'독립 사업자 또는 개별 서비스에 별도 정책이 표시된 경우 해당 정책이 우선 적용됩니다.',
-  ariaLabel:'EKODI 운영 및 법적 고지',
+  ariaLabel:'EKODIBIZ 운영 및 법적 고지',
 });
 
 const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));

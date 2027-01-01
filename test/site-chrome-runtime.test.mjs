@@ -44,7 +44,7 @@ test('public site chrome omits administrator identity and legacy domain metadata
   assert.equal(body.footer.operator.name,'청계면상인회');
   assert.equal(body.footer.operator.businessRegistrationNumber,'');
   assert.equal(body.footer.contact.address,'');
-  assert.match(body.footer.copyright,/EKODI \(에코디\)/);
+  assert.match(body.footer.copyright,/EKODIBIZ/);
 });
 
 test('private site chrome endpoint requires authentication',async()=>{
@@ -89,7 +89,7 @@ test('site identity defaults do not impersonate another operating entity',()=>{
   assert.equal(church.footer.operator.name,'에코디교회');
   assert.equal(church.footer.operator.businessRegistrationNumber,'');
   assert.equal(church.footer.contact.email,'');
-  assert.match(church.footer.copyright,/EKODI \(에코디\)/);
+  assert.match(church.footer.copyright,/EKODIBIZ/);
   const biz=siteChromeDefaults('에코디비즈','https://ekodi.kr/ekodibiz');
   assert.equal(biz.footer.operator.name,'에코디비즈');
   assert.equal(biz.footer.operator.businessRegistrationNumber,'213-13-01959');

@@ -12,7 +12,7 @@ const LIVE_FOOTER_INFO=Object.freeze({
 function liveFooter(tenant){
   const info=LIVE_FOOTER_INFO[tenant.id]||{},name=esc(tenant.name),home=esc(tenant.home);
   const contact=[info.email?`<a href="mailto:${esc(info.email)}">${esc(info.email)}</a>`:'',info.phone?`<a href="tel:${esc(info.phone.replace(/[^+\d]/g,''))}">${esc(info.phone)}</a>`:''].filter(Boolean).join('');
-  return `<footer class="live-footer" data-ekodi-service-footer><div class="live-footer-inner"><a class="live-footer-brand" href="${home}">${name}</a>${info.tagline?`<p>${esc(info.tagline)}</p>`:''}${info.address?`<address>${esc(info.address)}</address>`:''}${contact?`<div class="live-footer-contact">${contact}</div>`:''}<nav aria-label="바닥글 메뉴"><a href="${home}">홈페이지</a><a href="/privacy">개인정보처리방침</a><a href="/terms">이용약관</a></nav><small>© ${new Date().getFullYear()} ${name} · EKODI</small></div></footer>`;
+  return `<footer class="live-footer" data-ekodi-service-footer><div class="live-footer-inner"><a class="live-footer-brand" href="${home}">${name}</a>${info.tagline?`<p>${esc(info.tagline)}</p>`:''}${info.address?`<address>${esc(info.address)}</address>`:''}${contact?`<div class="live-footer-contact">${contact}</div>`:''}<nav aria-label="바닥글 메뉴"><a href="${home}">홈페이지</a><a href="/privacy">개인정보처리방침</a><a href="/terms">이용약관</a></nav><small>© ${new Date().getFullYear()} ${name} · EKODIBIZ</small></div></footer>`;
 }
 
 export function tenantLivePage(tenant){

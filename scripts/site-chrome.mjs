@@ -129,7 +129,7 @@ export function footer(siteId) {
     + `<section><h2>출판 생태계</h2>${list(network)}</section>`
     + `<section><h2>${esc(s.infoTitle)}</h2><ul class="ekc-info">${s.info.map(t => `<li>${esc(t)}</li>`).join('')}</ul></section>`
     + `</div>`
-    + `<div class="ekc-foot-base"><p>© <span id="year">${YEAR}</span> ${esc(s.name)} · EKODI</p><p><a href="${ORIGIN}/privacy">개인정보처리방침</a><a href="${ORIGIN}/terms">이용약관</a></p></div>`
+    + `<div class="ekc-foot-base"><p>© <span id="year">${YEAR}</span> ${esc(s.name)} · EKODIBIZ</p><p><a href="${ORIGIN}/privacy">개인정보처리방침</a><a href="${ORIGIN}/terms">이용약관</a></p></div>`
     + `</div></footer>`;
 }
 
