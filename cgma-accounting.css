@@ -34,7 +34,7 @@
 .cgma-acc-empty{padding:16px;border:1px dashed var(--acc-teal);border-radius:14px;background:#f3f8f5;display:flex;flex-direction:column;gap:10px}.cgma-acc-empty p{margin:0}
 
 /* 탭: 스크롤해도 상단 고정 */
-.cgma-acc-tabs{position:relative;display:flex;gap:4px;overflow-x:auto;background:#fff;border-bottom:1px solid var(--acc-line);padding-top:4px}
+.cgma-acc-tabs{position:relative;display:flex;gap:4px;flex-wrap:wrap;background:#fff;border-bottom:1px solid var(--acc-line);padding-top:4px}
 .cgma-acc-tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;min-height:40px;color:var(--acc-muted)}
 .cgma-acc-tabs button[aria-selected="true"]{border-bottom-color:var(--acc-teal);color:var(--acc-ink);font-weight:800}
 

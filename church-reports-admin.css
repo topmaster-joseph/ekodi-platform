@@ -94,7 +94,7 @@ html[data-ekodi-church-unified-admin="true"] #sectionNav{margin-top:0}
 .church-doc-form input,.church-doc-form select{min-height:36px;padding:6px 8px;border:1px solid #d0d5dd;border-radius:8px;font:inherit;width:100%;box-sizing:border-box}
 .church-issued-in-tab{padding:0!important;border:0!important;background:none!important}
 @media (max-width:900px){
-  .church-doc-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .church-doc-tabs{flex-wrap:wrap}
   .church-doc-tabs::-webkit-scrollbar{display:none}
   .church-doc-tab{flex:0 0 auto}
   .church-doc-tab span{max-width:14rem}

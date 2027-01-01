@@ -182,7 +182,9 @@ function applyServiceContext(footer){
   const subSite=Boolean(label&&!/^ekodi$/i.test(label))||!/^(?:www\.)?ekodi\.kr$/i.test(location.hostname);
   if(brandNode&&subSite&&/^\s*EKODI\s*$/.test(brandNode.textContent||''))brandNode.textContent='EKODIBIZ';
   let context=footer.querySelector('.ekodi-user-ui-footer__service');
-  if(!label||/^ekodi$/i.test(label)){if(context)context.remove();return;}
+  // 바로 위 브랜드 이름을 다시 포함하는 줄(예: 「거래업무 · 에코디비즈」)은 같은 이름의 반복이므로 쓰지 않는다.
+  const brandName=String(footer.querySelector('.ekodi-user-ui-footer__brand')?.textContent||'').trim().toLowerCase();
+  if(!label||/^ekodi$/i.test(label)||(brandName&&label.toLowerCase().includes(brandName))){if(context)context.remove();return;}
   if(!context){
     context=document.createElement('div');
     context.className='ekodi-user-ui-footer__service';

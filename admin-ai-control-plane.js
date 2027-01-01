@@ -127,7 +127,7 @@
     const cfWarnings=(cf.warnings||[]).length;
     const repos=gh.repositories||[];
     const stateClass=providerState.status==='ok'?(cfWarnings?'warn':''):(providerState.status==='loading'?'loading':providerState.status==='warn'?'warn':'error');
-    node.innerHTML=`<h3>Infrastructure & Development Control Plane</h3><div class="ekodi-provider-grid">
+    node.innerHTML=`<h3>서버 · 저장소 연결</h3><div class="ekodi-provider-grid">
       <div class="ekodi-provider-tile"><strong><span class="ekodi-provider-dot ${stateClass}" aria-hidden="true"></span>Cloudflare · ${esc(cf.account?.name||'연결 확인')}</strong><small>${esc((cf.zones||[]).length)} Zones · ${esc((cf.workers||[]).length)} Workers${cfWarnings?' · 일부 읽기권한 제한':''}</small></div>
       <div class="ekodi-provider-tile"><strong><span class="ekodi-provider-dot ${gh.warning?'warn':''}" aria-hidden="true"></span>GitHub · ${esc(gh.owner||'EKODI')}</strong><small>${repos.length} repositories · ${esc(gh.mode||'inventory')} · 변경은 GitOps/Actions 가드 사용</small></div>
       ${diagnosticMarkup()}

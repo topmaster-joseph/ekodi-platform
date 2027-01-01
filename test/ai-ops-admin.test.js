@@ -7,7 +7,7 @@ const read = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 test('AI Ops exposes site fleet, Chief AI context and human decision gate', async () => {
   const source = await read('ai-ops-admin.js');
   assert.match(source, /SITE_AGENTS/);
-  assert.match(source, /SITE FLEET/);
+  assert.match(source, /사이트 상태/);
   assert.match(source, /사이트 상태/);
   assert.match(source, /SELECTED SITE DETAIL/);
   assert.match(source, /Decision Gate/);

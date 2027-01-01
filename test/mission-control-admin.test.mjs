@@ -63,7 +63,7 @@ test('System timeline remains available inside the separate Deployments technica
 test('Flat AI Ops keeps decision safety while current conversation owns normal requests',async()=>{
   const [aiOps,lazy,patch]=await Promise.all([read('ai-ops-admin.js'),read('admin-lazy-features.js'),read('admin-readable-command.js')]);
   assert.match(aiOps,/Decision Gate/);
-  assert.match(aiOps,/SITE FLEET/);
+  assert.match(aiOps,/사이트 상태/);
   assert.match(lazy,/CHIEF AI CONVERSATION/);
   assert.match(lazy,/installChiefChat/);
   assert.match(patch,/ROLE_HANDOFF_RE/);

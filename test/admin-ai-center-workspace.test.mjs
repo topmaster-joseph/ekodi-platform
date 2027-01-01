@@ -24,9 +24,10 @@ test('AI operations center exposes five accessible tabs without duplicate servic
 test('AI center width and tabs are scoped to visible AI Ops; mobile remains usable', () => {
   assert.match(css, /AI-CENTER-WIDE-TABBED-WORKSPACE-20261023/);
   assert.match(css, /\.content:has\(#aiOpsPanel:not\(\.hidden-panel\)\)/);
-  assert.match(css, /grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
+  assert.match(css, /grid-template-columns:repeat\(6,minmax\(0,1fr\)\)/);
   assert.match(css, /@media\(max-width:760px\)/);
-  assert.match(css, /overflow-x:auto!important/);
+  assert.match(css, /ADMIN-TABS-VISIBLE-001/);
+  assert.doesNotMatch(css, /(?:stage-nav|center-tabs) ?\{[^}]*overflow-x:auto/);
   assert.match(css, /grid-template-columns:1fr!important/);
 });
 

@@ -53,7 +53,7 @@ test('document cases show before rules and unsafe issuance keeps approval gates'
 
 test('mail admin tabs remain keyboard accessible and fit small mobile screens', async () => {
   const html=await mailAdminPage().text();
-  assert.match(html,/\.ma \.tabs\{[^}]*overflow-x:auto/);
+  assert.match(html,/\.ma \.tabs\{[^}]*flex-wrap:wrap/);
   assert.match(html,/@media\(max-width:780px\)[^\n]*\.ma \.tabs button\{flex:1 1 0;min-width:0/);
   for(const key of ['ArrowRight','ArrowLeft','Home','End'])assert.match(html,new RegExp(key));
   assert.match(html,/\['accounts','docs','setup'\]\.forEach/);

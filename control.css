@@ -432,7 +432,7 @@ html[data-ekodi-control-embedded="admin"] .control-embedded-toolbar .rail-nav{
   min-width:0;
   align-items:center;
   gap:3px;
-  overflow-x:auto;
+  flex-wrap:wrap;
   scrollbar-width:thin;
 }
 html[data-ekodi-control-embedded="admin"] .control-embedded-toolbar .nav-item{
@@ -538,7 +538,7 @@ html[data-ekodi-control] .agent-tab-count:empty{display:none}
 html[data-ekodi-control] .agent-tab-count{font-size:11px;min-width:18px;padding:1px 6px;border-radius:999px;background:#eef1f4;color:#101820;text-align:center}
 html[data-ekodi-control] .agent-tab.active .agent-tab-count{background:rgba(255,255,255,.2);color:#fff}
 html[data-ekodi-control] .agent-group[hidden]{display:none!important}
-@media(max-width:760px){html[data-ekodi-control] .agent-tabs{padding:10px 16px 4px;top:56px;flex-wrap:nowrap;overflow-x:auto}html[data-ekodi-control] .agent-tab{white-space:nowrap}}
+@media(max-width:760px){html[data-ekodi-control] .agent-tabs{padding:10px 16px 4px;top:56px;flex-wrap:wrap}html[data-ekodi-control] .agent-tab{white-space:nowrap}}
 /* Signed-out header action: a real login button instead of inert status text. */
 html[data-ekodi-control="v2"][data-ekodi-control-design="premium"] .status-dot:has(a)::before{display:none!important}
 html[data-ekodi-control="v2"][data-ekodi-control-design="premium"] .status-dot a{
