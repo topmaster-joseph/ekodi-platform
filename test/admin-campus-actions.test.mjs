@@ -21,7 +21,7 @@ test('Campus first screen renders the full site catalog with direct operational 
   assert.match(js, /요거트퍼플 목포대점/);
   assert.match(js, /makeButton\('Manage'/);
   assert.match(js, /makeButton\('Status'/);
-  assert.match(js, /link\.textContent = 'Open ↗'/);
+  assert.match(js, /link\.textContent = '열기 ↗'/);
 });
 
 test('Campus always keeps pre-open platforms visible and prevents dead planned links', () => {

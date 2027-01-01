@@ -107,6 +107,18 @@ button:focus-visible,a:focus-visible{outline:3px solid #bd8d3f;outline-offset:2p
 .film-more summary{cursor:pointer;padding:8px 0 8px 32px;font-size:.88rem}
 /* 휴대폰: 오른쪽 「도움」 단추가 나누기를 가리지 않게 왼쪽 아래에 둔다 */
 @media(max-width:760px){.cinema .talk form{flex-direction:column;align-items:stretch}.cinema .talk form .primary{align-self:flex-start;min-height:44px;min-width:120px}}
+/* 초안 (CULTURE-STUDIO-002) */
+.panel textarea::placeholder{font-weight:400}
+.fields input,.fields select,.fields textarea{font-weight:400}
+.draft-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.panel .draft-actions button,.panel .draft-actions .primary{min-height:44px;min-width:72px;margin:0}
+.draft-status:empty{display:none}
+.panel .draft-status{color:#1d5b3c;font-weight:600}
+.draft h3{margin:8px 0 0}
+.draft .draft-meta{margin:2px 0;font-size:.86rem}
+.draft .draft-text{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.draft-photo .media,.draft .media{display:block;width:auto;max-width:100%;max-height:320px;border-radius:9px}
+.draft-photo button{margin-top:8px}
 
 /* 에코디독서 (READING-HOME-001): 모임·나눔 모양은 에코디영화와 같고 색과 진행 도구만 다르다 */
 .reading{--accent:#2f5440}

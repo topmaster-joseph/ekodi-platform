@@ -289,7 +289,7 @@ async function loadFinance(force = false) {
   } finally {
     financeLoading = false;
     financePanel?.removeAttribute('aria-busy');
-    if (financeRefresh) { financeRefresh.disabled = false; financeRefresh.textContent = '↻ 결제 · 회계 새로고침'; }
+    if (financeRefresh) { financeRefresh.disabled = false; financeRefresh.textContent = '↻ 새로고침'; }
   }
 }
 

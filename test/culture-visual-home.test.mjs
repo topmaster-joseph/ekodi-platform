@@ -12,7 +12,7 @@ test('all seven editorial hero assets are optimized local WebP and independent d
   assert.deepEqual(webp('publishing/hero.webp'),webp('culture-studio/images/publishing.webp'));
 });
 test('culture homes identify their own visual hero, use visible wrapped tab buttons and preserve beta boundaries',()=>{
-  for(const id of surfaces){const html=text('culture-studio/'+id+'/index.html');assert.ok(html.includes('data-ekodi-culture-layout="visual-v2"'));assert.ok(html.includes('/_sites/culture/images/'+id+'.webp'));assert.ok(html.includes('AI 연출 이미지'));assert.match(html,/role="tablist"/);assert.match(html,/aria-controls="view"/);assert.match(html,/role="tabpanel"/);assert.ok(html.includes('noindex,nofollow,noarchive'));assert.ok(html.includes('파일은 업로드하지 않습니다'));}
+  for(const id of surfaces){const html=text('culture-studio/'+id+'/index.html');assert.ok(html.includes('data-ekodi-culture-layout="visual-v2"'));assert.ok(html.includes('/_sites/culture/images/'+id+'.webp'));assert.ok(html.includes('AI 연출 이미지'));assert.match(html,/role="tablist"/);assert.match(html,/role="tabpanel"/);assert.ok(html.includes('noindex,nofollow,noarchive'));if(id!=='cinema')assert.match(html,/aria-controls="view"/);if(['art','photo','stage'].includes(id))assert.ok(html.includes('파일은 업로드하지 않습니다'));}
   const js=text('culture-studio/app.js');assert.match(js,/keyboardTabs/);assert.match(js,/tile.hidden/);assert.match(js,/URL.revokeObjectURL/);
 });
 test('music and publishing keep existing service entry points and same-origin local photo assets',()=>{

@@ -311,7 +311,7 @@
         <div class="ai-ops-observe">
           <section class="ai-ops-block ai-fleet-block">
             <div class="ai-block-head ai-fleet-head"><div><h3>사이트 상태</h3></div><div class="ai-fleet-tools"><input id="aiFleetSearch" type="search" autocomplete="off" placeholder="사이트·도메인 검색" aria-label="사이트 검색"><select id="aiFleetFilter" aria-label="상태 필터"><option value="all">전체 상태</option><option value="needs-attention">주의·장애</option><option value="healthy">정상</option><option value="standby">연결대기</option></select></div></div>
-            <div class="ai-fleet-scroll" id="aiFleetScroll"><table class="ai-fleet-table"><thead><tr><th>Site</th><th>Status</th><th>Response</th><th>담당 AI</th><th>Last Check</th><th>Issue</th></tr></thead><tbody id="aiFleetRows"></tbody></table></div>
+            <div class="ai-fleet-scroll" id="aiFleetScroll"><table class="ai-fleet-table"><thead><tr><th>사이트</th><th>상태</th><th>응답</th><th>담당 AI</th><th>최근 점검</th><th>문제</th></tr></thead><tbody id="aiFleetRows"></tbody></table></div>
           </section>
           <section class="ai-ops-block ai-selected-detail" id="aiSelectedDetail" aria-live="polite"></section>
         </div>
@@ -511,7 +511,7 @@
   }
 
   function detailActions(agent) {
-    return `<div class="ai-detail-actions"><button class="secondary" type="button" id="aiSelectedManage">Manage</button><a class="primary" href="${esc(publicAddress(agent.domain, agent.url || ''))}" target="_blank" rel="noopener">Open ↗</a></div>`;
+    return `<div class="ai-detail-actions"><button class="secondary" type="button" id="aiSelectedManage">관리</button><a class="primary" href="${esc(publicAddress(agent.domain, agent.url || ''))}" target="_blank" rel="noopener">열기 ↗</a></div>`;
   }
 
   function aiActionText(agent, state) {

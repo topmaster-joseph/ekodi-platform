@@ -44,11 +44,11 @@
   section.hidden = true;
   section.innerHTML = `
     <div class="section-head api-cost-head">
-      <div><p class="kicker">API & COST CONTROL</p><h2>API · 비용 관리</h2><p>외부 API 사용량과 EKODI 지원 AI 비용을 한곳에서 확인하고, 한도 도달 시 Core는 유지하면서 유료 AI만 자동 차단합니다.</p></div>
+      <div><h2>사용량·비용</h2><p>외부 API 사용량과 EKODI 지원 AI 비용을 한곳에서 확인하고, 한도 도달 시 Core는 유지하면서 유료 AI만 자동 차단합니다.</p></div>
       <button class="secondary compact" type="button" data-api-cost-refresh>↻ 새로고침</button>
     </div>
     <div class="api-cost-banner" data-api-cost-banner data-state="unknown">
-      <span class="api-cost-dot"></span><div><small>EKODI-SPONSORED AI</small><strong data-api-cost-status>확인 전</strong><span data-api-cost-note>메뉴를 열면 실측 원장을 확인합니다.</span></div>
+      <span class="api-cost-dot"></span><div><strong data-api-cost-status>확인 전</strong><span data-api-cost-note>메뉴를 열면 실측 원장을 확인합니다.</span></div>
     </div>
     <div class="api-cost-summary">
       <article><small>오늘 AI 호출</small><strong data-api-cost-day>—</strong><span data-api-cost-day-limit>—</span></article>
@@ -59,7 +59,7 @@
     <div class="api-cost-meter"><span data-api-cost-meter style="width:0%"></span></div>
     <div class="api-cost-grid" data-api-cost-grid><p class="operations-loading">API 사용량을 불러오는 중입니다.</p></div>
     <div class="api-cost-history">
-      <div class="api-cost-history-head"><div><small>30-DAY AI LEDGER</small><strong>일별 EKODI 지원 AI</strong></div><span data-api-cost-updated>—</span></div>
+      <div class="api-cost-history-head"><div><strong>최근 30일 AI 사용</strong></div><span data-api-cost-updated>—</span></div>
       <div class="api-cost-table-wrap"><table><thead><tr><th>일자</th><th>호출</th><th>입력</th><th>캐시 입력</th><th>출력</th><th>추정 비용</th></tr></thead><tbody data-api-cost-series></tbody></table></div>
     </div>
     <p class="api-cost-footnote">정확한 외부 계정 telemetry가 없는 서비스는 임의 숫자를 만들지 않고 “연결 필요”로 표시합니다. API 키·토큰·비밀정보는 화면과 원장에 저장하지 않습니다.</p>`;

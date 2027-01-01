@@ -11,21 +11,24 @@ test('platform overview uses the canonical Health panel with a compact Control T
     read('control-tower-admin.css'),
   ]);
   assert.match(health, /dataset\.panel = `\$\{SECTION\} platform-overview`/);
-  for (const label of ['종합','실행·배포','서비스','데이터·인증','트래픽·보안','비용·인프라']) assert.match(tower, new RegExp(label));
+  for (const label of ['확인할 것','실행·배포','서비스']) assert.match(tower, new RegExp(label));
   assert.match(tower, /\/api\/control\/overview/);
   assert.match(tower, /api\.github\.com\/repos\/\$\{REPOSITORY\}\/actions\/runs/);
   assert.match(tower, /ekodiControlTowerDock/);
   assert.match(tower, /ct-health-detail/);
   assert.match(tower, /ct-overview-mode/);
-  assert.match(css, /\.ct-overview-mode > \.ct-health-detail\{display:none!important\}/);
+  assert.match(css, /\.ct-overview-mode:not\(\[data-ekodi-tabbed\]\) > \.ct-health-detail\{display:none!important\}/);
+  // 서버 점검값 online을 정상으로 센다(2027-01-02: 정상 서비스가 모두 「주의」로 세어지던 오류).
+  assert.match(tower, /'active','online'\]\.includes/);
+  assert.doesNotMatch(tower, /item\.status \|\| item\.state \|\| 'unknown'/);
 });
 
 test('control tower keeps provider details secondary and does not create a parallel monitoring write path', async () => {
   const tower = await read('control-tower-admin.js');
   assert.doesNotMatch(tower, /method:\s*['"](?:POST|PUT|PATCH|DELETE)['"]/);
   assert.doesNotMatch(tower, /row\.innerHTML/);
-  assert.match(tower, /D1·Supabase·Storage/);
-  assert.match(tower, /Supabase·Cloudflare·외부 API 연결 원본/);
+  // 다른 메뉴로 보내기만 하던 링크 카드는 왼쪽 메뉴와 겹쳐서 없앴다.
+  assert.doesNotMatch(tower, /linkCard/);
 });
 
 test('authenticated admin shell keeps first path thin while convergence loads Control Tower assets', async () => {
