@@ -1,6 +1,6 @@
-# EKODI Platform Constitution v1.27.15
+# EKODI Platform Constitution v1.28.0
 
-Effective: 2026-12-31
+Effective: 2027-01-01
 
 This constitution is the highest architecture and operations rule for EKODI Platform. Existing validators remain authoritative implementation guards; this document unifies their intent and governs future changes.
 
@@ -374,6 +374,53 @@ Machine-readable sustainable evolution authority: `governance/architecture/ekodi
 - Future-generation promotion requires an explicit C2/C3 constitutional amendment, EKODI Platform Super Administrator confirmation, repository validation, guarded merge, and production verification whenever runtime behavior changes.
 - Machine-readable generation definitions, scale tiers, forward-evolution gates and boundary rules are maintained in `governance/architecture/ekodi-evolution-model.json` and enforced by repository validators.
 
+## 14. Stewardship Succession Constitution (v1.28.0, 청지기 승계)
+- The Preamble says the steward may change while the promise continues. This section states how. It binds the EKODI Platform Super Administrator role only; it does not transfer property, business registration, bank accounts, domains or contracts, which follow the law and their own documents.
+- **Three emergency stewards (비상 청지기):** the Super Administrator designates three trusted people in writing and may change them at any time. At least one is not a family member of the Super Administrator. Their names and contacts are kept in a private record, never in this repository, a public page or an AI conversation.
+- **Temporary absence:** the Super Administrator names one of the three as deputy. The deputy acts when the Super Administrator asks, or when two of the three confirm in writing that the Super Administrator cannot act. The deputy only keeps services safe and running, and may not amend this constitution, expand permissions, make new financial commitments, delete data or close a service. The deputy period is at most 90 days and may be renewed only by two of the three in writing. It ends as soon as the Super Administrator returns.
+- **Permanent vacancy:** death, written resignation or lasting inability to serve. Succession starts only when at least two of the three confirm it in writing with supporting documents. No single person can start it or take the role alone.
+- **Choosing the successor:** the three recommend one person. EKODI Church and EKODI Mission each confirm the person by their own procedure. If either does not confirm, the three recommend again. The successor accepts in writing the Preamble and its four pillars before receiving authority.
+- **If fewer than two of the three can serve,** EKODI Church and EKODI Mission together fill the empty places first, and then the same steps apply.
+- **While the role is vacant:** the deputy limits above apply, constitutional amendments stop, and people keep access to their own accounts and data.
+- **AI is never a steward, deputy or successor.** It may not confirm an absence, start succession, choose a person or grant authority.
+- Access is handed over through a sealed emergency method kept outside EKODI chat, code and AI memory. Every use, confirmation and handover is recorded, and shared credentials are replaced afterwards.
+- This section grants no permission by itself. Until the three are designated and the handover method is prepared, its status is `designation_pending`; giving anyone system access remains a separate permission change that needs explicit approval.
+- Machine-readable authority: `governance/constitution/constitution.json` -> `stewardshipSuccessionPolicy`.
+
+## 15. Personal Data Breach Response Constitution (v1.28.0, 개인정보 유출 대응)
+- A breach means loss, theft, leakage, forgery, alteration or damage of personal data. **People are told the truth, quickly and in plain words.** A breach is never hidden, minimized or delayed to protect reputation.
+- **Clock:** the time EKODI first knew of a breach, or of a possible breach, is recorded at once. Notice to affected people, and the report to the authority where the law requires it, are made without delay and within 72 hours, unless the law allows or requires otherwise.
+- **Possible breach:** where the law requires notice at the stage of possibility, people are told without waiting for certainty. They are told again once a breach is confirmed or ruled out.
+- **Order of work:** contain, preserve evidence, find who and what is affected, notify and report, restore, prevent recurrence. Containment and preparing the notice proceed together.
+- **The notice states** which items were affected, when and how, what the person can do now, what EKODI is doing, their rights and how to use them, and a contact answered by a person.
+- **Responsibility:** the privacy officer named in the privacy policy leads. Each independent operator is responsible for its own members' data; EKODI informs that operator without delay when a shared system is involved, and does not use the separation of operators as a reason for silence.
+- AI may detect, contain within already delegated limits and draft. A person decides whether a breach occurred, whether to notify and what is said. AI may not decide that no notice is needed.
+- Every case is recorded, including cases judged not to need notice and the reason. The procedure is rehearsed at least once a year. Until a written procedure is adopted its status is `procedure_pending`.
+- If the law is stricter than this section, the law prevails.
+- Machine-readable authority: `governance/constitution/constitution.json` -> `personalDataBreachPolicy`.
+
+## 16. Protection of Children and Youth Constitution (v1.28.0, 아동·청소년 보호)
+- A child's safety and dignity come before convenience, growth and revenue.
+- **Under 14:** EKODI does not collect a child's personal data on the basis of consent without the consent of a legal guardian, verified in a way the law accepts. Where no such procedure exists, sign-up stays closed. Only the minimum guardian contact needed to ask for consent may be requested from the child.
+- Guests of any age may still read public pages. Age is asked only where it is needed.
+- **Photos, video and names** of a child under 14 that can identify the child are published only with the guardian's consent, and are taken down promptly when the guardian or the child asks.
+- Words for children are written so that a child can understand them. A guardian can view, correct, delete and withdraw as easily as consent was given.
+- **Youth aged 14 to 18:** the most private setting is the default, and only necessary data is requested.
+- Data of anyone known to be under 19 is not used for targeted advertising, sold, or used to profile the person for marketing. Adult-only services keep their own adult verification.
+- When EKODI learns that a child's data was collected without valid consent, it stops using the data and deletes it, except what the law requires it to keep.
+- If the law is stricter than this section, the law prevails.
+- Machine-readable authority: `governance/constitution/constitution.json` -> `childYouthProtectionPolicy`.
+
+## 17. Appeal and Human Review Constitution (v1.28.0, 이의 제기)
+- Anyone affected by a decision of EKODI, a site operator or AI may ask why it was made and ask for it to be reviewed. This includes account limits, removed content, refused applications and membership grades.
+- **A person reviews every appeal.** AI may organize the material but may not make the final decision. Where possible the reviewer is not the person who made the first decision.
+- An appeal needs no fee and no login. Only the information needed to answer is requested. No one is treated worse for appealing.
+- The result and its reason are given in plain words within 30 days. If more time is truly needed, the person is told why and by when.
+- When a fully automated decision seriously affects a person's rights or duties, the person may refuse it, ask for an explanation or ask for a human decision, as the law provides.
+- Each site answers for its own decisions. Where a site has no channel of its own, the contact in the EKODI privacy policy receives the appeal and passes it on. Urgent safety measures may stay in place during review.
+- A person may use outside bodies, such as personal data dispute mediation, at any time. An internal appeal is never a precondition.
+- Appeals about the Super Administrator's own decision are recorded with the result and reviewed together with one of the emergency stewards in Section 14 once they are designated.
+- Machine-readable authority: `governance/constitution/constitution.json` -> `appealHumanReviewPolicy`.
 
 ## EKODI Church unified Git source and independent deployment — v1.27.7 (2026-11-03)
 
