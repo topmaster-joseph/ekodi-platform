@@ -160,3 +160,23 @@ a.cgma-edoc-btn{display:inline-flex;align-items:center;text-decoration:none;box-
 
 .cgma-edoc-signers-edit .cgma-edoc-email{grid-column:1/-1}
 .cgma-edoc-signers-edit .cgma-edoc-email[hidden]{display:none}
+/* ---- 목록: 연번·문서명·상태·문서일자·관리 (2027-01-01) ---- */
+.cgma-edoc-list .cgma-edoc-name{white-space:normal;min-width:0;width:100%;font-weight:600;overflow-wrap:anywhere}
+.cgma-edoc-list td:nth-child(3){min-width:0;white-space:nowrap}
+.cgma-edoc-row-actions{display:flex;gap:6px}
+.cgma-edoc-row-actions .cgma-edoc-btn{min-height:36px;padding:4px 12px;font-size:13px}
+.cgma-edoc-row:focus-visible{outline:2px solid #0f5f5c;outline-offset:-2px}
+.cgma-edoc-badge[data-status="removed"]{background:#f6e6e4;color:#a3312a}
+.cgma-edoc-edit input,.cgma-edoc-edit select{font:inherit;padding:8px 10px;border:1px solid #d6e0de;border-radius:8px;min-height:40px;background:#fff;width:100%;box-sizing:border-box;min-width:0}
+.cgma-edoc-edit input:disabled{background:#f1f4f3;color:#5b6b69}
+@media (max-width:640px){
+  .cgma-edoc-list,.cgma-edoc-list tbody{display:block}
+  .cgma-edoc-list thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .cgma-edoc-list .cgma-edoc-row{display:grid;grid-template-columns:2em auto minmax(0,1fr) auto;gap:6px 8px;align-items:center;padding:12px 2px;border-bottom:1px solid #e3eae8}
+  .cgma-edoc-list .cgma-edoc-row td{border:0;padding:0;width:auto}
+  .cgma-edoc-list .cgma-edoc-name{grid-column:2/-1;line-height:1.45}
+  .cgma-edoc-list .cgma-edoc-state{grid-column:2}
+  .cgma-edoc-list .cgma-edoc-date{font-size:13px;color:#5b6b69}
+  .cgma-edoc-list .cgma-edoc-row-actions .cgma-edoc-btn{min-height:40px}
+  .cgma-edoc-list tr:not(.cgma-edoc-row),.cgma-edoc-list .empty{display:block}
+}
