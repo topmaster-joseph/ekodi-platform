@@ -58,7 +58,7 @@ function scheduleChoices(rows,english=false){
     (out.length?'<details class="christmas-day-picker"><summary>거리 홍보활동 일정 선택 <small>12월 18~24일</small></summary>'+days.map(day=>'<div class="christmas-day-row"><strong>'+(english?'Dec '+escapeHtml(day):'12월 '+escapeHtml(day)+'일')+'</strong><div>'+out.filter(a=>a.activity_key.slice(4,6)===day).map(a=>label(a,true)).join('')+'</div></div>').join('')+'</details>':'')+'</fieldset>';
 }
 const guestIdentity='<div class="field-grid"><label>이름<input name="guestName" autocomplete="name" maxlength="80" required></label><label>이메일 (나중에 로그인할 계정)<input name="email" type="email" autocomplete="email" maxlength="254" required></label><label>연락처 (선택)<input name="phone" type="tel" autocomplete="tel" maxlength="40"></label><label class="christmas-honeypot" aria-hidden="true">웹사이트<input name="website" tabindex="-1" autocomplete="off"></label></div>';
-const guestConsent='<label class="check-row"><input type="checkbox" name="consent" required><span>행사 접수·연락 및 추후 본인 확인을 위한 개인정보 수집·이용에 동의합니다.</span></label><p class="christmas-privacy-note">수집 항목: 이름, 이메일, 선택 연락처, 신청 정보. 행사 운영 및 본인 신청 연결에 사용합니다. 접수번호를 보관해 주세요.</p>';
+const guestConsent='<label class="check-row"><input type="checkbox" name="consent" required><span>행사 접수·연락 및 추후 본인 확인을 위한 개인정보 수집·이용에 동의합니다. 신청자는 만 14세 이상이거나 보호자입니다. 만 14세 미만은 보호자가 대신 신청해 주세요.</span></label><p class="christmas-privacy-note">수집 항목: 이름, 이메일, 선택 연락처, 신청 정보. 행사 운영 및 본인 신청 연결에 사용합니다. 접수번호를 보관해 주세요.</p>';
 
 
 export function renderMissionChristmas2026(catalog,{lang='ko',site='mission',orderSheets}={}){

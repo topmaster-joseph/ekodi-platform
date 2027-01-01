@@ -11,6 +11,11 @@ export const FIELD_LABEL={name:'이름',phone:'휴대폰',birth_date:'생년월�
 export const SITE_NAME={mnubiz:'국립목포대학교 경영동문회'};
 export const SITE_LINK={mnubiz:'/mnubiz/members'};
 const ERR={PHONE_INVALID:'휴대폰 번호를 확인해 주세요 (010으로 시작하는 번호).',PERSON_REQUIRED:'에코디 ID 연결을 확인하지 못했습니다. 다시 로그인해 주세요.',LOGIN_REQUIRED:'로그인이 필요합니다.'};
+// 만 14세 미만의 생년월일은 보호자 동의 절차가 마련될 때까지 저장하지 않는다(가입 화면과 같은 기준).
+export function under14(birth,now=new Date()){
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(birth||'');
+  return Boolean(m)&&new Date(Date.UTC(+m[1]+14,+m[2]-1,+m[3]))>now;
+}
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const message=e=>{const m=String(e?.message||e||'');return ERR[m]||m||'처리하지 못했습니다.'};
 function status(text,kind=''){const el=$('spStatus');el.textContent=text;el.className='sp-status'+(kind?' '+kind:'')}
@@ -56,6 +61,7 @@ async function boot(){
     await load();status('공통 프로필을 불러왔습니다.');
     $('spForm').addEventListener('submit',async ev=>{ev.preventDefault();const f=ev.currentTarget;const btn=f.querySelector('button[type=submit]');btn.disabled=true;
       const p={};for(const k of PROFILE_FIELDS)p[k]=f.elements[k].value;
+      if(under14(p.birth_date)){status('만 14세 미만은 보호자 동의 절차가 준비된 뒤 이용할 수 있습니다. 생년월일을 확인해 주세요.','err');btn.disabled=false;f.elements.birth_date.focus();return}
       try{const r=await rpc('ekodi_profile_save',{p});fill(r.profile);status('저장했습니다. 동의한 사이트에는 동의한 항목만 반영됩니다.','ok')}
       catch(e){status('저장하지 못했습니다: '+message(e),'err')}finally{btn.disabled=false}});
   }catch(e){console.error('shared profile',e);status('불러오지 못했습니다: '+message(e),'err')}
