@@ -25,23 +25,22 @@ export default {
     const url=new URL(request.url);
     if(url.pathname==='/health')return new Response(JSON.stringify({ok:true,service:'ekodi-community',socialRegistry:true,ekodiShell:true,contextModel:'person-space-role'}),{headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...SECURITY_HEADERS}});
     if(url.pathname==='/admin'||url.pathname==='/admin/')return Response.redirect('https://ekodi.kr/admin/community',307);
-    // The public canonical entry is /community/reading; the Community asset root is /reading.
-    const readingPath=url.pathname.replace(/^\/community(?=\/)/,'');
-    if(/^\/villages\/dorim3\/operation-status\/?$/.test(readingPath))return withHeaders(villageOperationStatusResponse(request));
-    if(readingPath==='/villages'||readingPath.startsWith('/villages/')){
+    const subPath=url.pathname.replace(/^\/community(?=\/)/,'');
+    if(/^\/villages\/dorim3\/operation-status\/?$/.test(subPath))return withHeaders(villageOperationStatusResponse(request));
+    if(subPath==='/villages'||subPath.startsWith('/villages/')){
       if(!['GET','HEAD'].includes(request.method))return withHeaders(new Response(null,{status:405,headers:{allow:'GET, HEAD','cache-control':'no-store'}}));
-      const page=readingPath==='/villages'||readingPath==='/villages/';
-      const spacePath=/^\/villages\/([a-z][a-z0-9-]{1,38}[a-z0-9])(\/my)?\/?$/.exec(readingPath);
+      const page=subPath==='/villages'||subPath==='/villages/';
+      const spacePath=/^\/villages\/([a-z][a-z0-9-]{1,38}[a-z0-9])(\/my)?\/?$/.exec(subPath);
       const slug=spacePath?.[1]||'';
       const detail=Boolean(spacePath)&&!spacePath[2];
       const my=Boolean(spacePath?.[2]);
-      const admin=/^\/villages\/dorim3\/admin\/?$/.test(readingPath);
-      const asset=/^\/villages\/(?:app\.js|my\.js|live\.js|manage\.js|styles\.css)$/.test(readingPath);
+      const admin=/^\/villages\/dorim3\/admin\/?$/.test(subPath);
+      const asset=/^\/villages\/(?:app\.js|my\.js|live\.js|manage\.js|styles\.css)$/.test(subPath);
       if(!page&&!detail&&!admin&&!my&&!asset)return withHeaders(new Response(null,{status:404,headers:{'cache-control':'no-store'}}));
       // 백련동마을은 확인된 공개자료를 담은 자체 화면을 쓰고, 그 밖의 마을은 등록이 확인될 때만 공통 화면을 연다.
       const space=slug==='dorim3'?VILLAGE_DORIM3:slug?await registeredVillage(env,slug):null;
       if(slug&&!space)return withHeaders(new Response(null,{status:404,headers:{'cache-control':'no-store'}}));
-      const target=new URL(page?'/villages/':detail?(slug==='dorim3'?'/villages/dorim3/':'/villages/space/'):admin?'/villages/dorim3/admin/':my?'/villages/dorim3/my/':readingPath,url);
+      const target=new URL(page?'/villages/':detail?(slug==='dorim3'?'/villages/dorim3/':'/villages/space/'):admin?'/villages/dorim3/admin/':my?'/villages/dorim3/my/':subPath,url);
       target.search=url.search;
       const response=withHeaders(await env.ASSETS.fetch(new Request(target,request)));
       if(request.method==='HEAD'){const h=new Headers(response.headers);if(admin||my){h.set('x-robots-tag','noindex, nofollow');h.set('cache-control','no-store')}return new Response(null,{status:response.status,headers:h})}
@@ -50,19 +49,8 @@ export default {
       if(admin){const h=new Headers(response.headers);h.set('x-robots-tag','noindex, nofollow');h.set('cache-control','no-store');h.set('x-ekodi-village-admin','preparation-only');return injectEkodiShell(new Response(response.body,{status:response.status,headers:h}),'community')}
       return page?injectEkodiShell(response,'community'):response;
     }
-    if(readingPath==='/reading'||readingPath==='/reading/'){
-      // Cloudflare static assets canonicalize an explicit index.html to /reading/, even
-      // when invoked through ASSETS.fetch; fetching the directory URL avoids a
-      // 307 Location: /reading/ that would escape the public /community mount.
-      const assetRequest=new Request(new URL('/reading/',url),request);
-      return injectEkodiShell(withHeaders(await env.ASSETS.fetch(assetRequest)),'community');
-    }
-    if(/^\/reading\/(?:app\.js|topics\.js|styles\.css)$/.test(readingPath)){
-      const assetUrl=new URL(readingPath,url);
-      assetUrl.search=url.search;
-      const assetRequest=new Request(assetUrl,request);
-      return withHeaders(await env.ASSETS.fetch(assetRequest));
-    }
+    // READING-HOME-001: 함께읽기는 에코디독서(ekodi.kr/reading)로 옮겼다. 공유된 옛 링크의 주제(topic)는 그대로 넘긴다.
+    if(subPath==='/reading'||subPath.startsWith('/reading/'))return new Response(null,{status:301,headers:{location:'https://ekodi.kr/reading/'+url.search,'cache-control':'no-store'}});
     return injectEkodiShell(withHeaders(await env.ASSETS.fetch(request)),'community');
   }
 };
