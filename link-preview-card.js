@@ -169,7 +169,7 @@ export async function handleLinkPreviewCard(request, env, ctx, fetchPage) {
   const cache = typeof caches === 'undefined' ? null : caches.default;
   const cacheKey = new Request(`${url.origin}${url.pathname}`);
   const hit = request.method === 'GET' && await cache?.match(cacheKey).catch(() => null);
-  if (hit) return hit;
+  if (hit) return new Response(hit.body, hit);
   const response = await linkPreviewCardResponse(request, {
     fetchPage,
     readAsset: async path => {
