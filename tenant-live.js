@@ -785,7 +785,7 @@ function missionGuidePacket(row){
   'use strict';
   // LIVE-GUIDE-MISSION-001 (2026-12-24 소유자 지시): 에코디선교회 토요모임도 같은 안내(순서지·PPT·나눔원고, 진행자 따라가기).
   const TENANT=document.body?.dataset.tenant||'';
-  const MISSION=TENANT==='ekodimission'&&/^\/(?:ekodimission\/live\/?|mission\/live\/)$/.test(location.pathname);
+  const MISSION=TENANT==='ekodimission'&&/^\/(?:ekodi)?mission\/live\/?$/.test(location.pathname);
   if(!MISSION&&(TENANT!=='ekodichurch'||location.pathname!=='/live/church/'))return;
   const KICKER=MISSION?'EKODI MISSION':'EKODI CHURCH';
   // 공개 승인 확인(익명·읽기 전용). 이 값들은 위 방송 모듈 안쪽 상수라 여기서 다시 둔다(없으면 ReferenceError 로 안내가 늘 '확인 불가'였다).
