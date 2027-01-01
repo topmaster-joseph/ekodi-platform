@@ -33,7 +33,7 @@ test('low traffic opens the first council at once, then asks the owner and never
   assert.deepEqual([r.phase, r.choice, r.calls], ['proposed', 'social:store', 4]);
   assert.equal(await approvedHomepagePost(env(db)), null, 'nothing is published before approval');
   assert.match(notices[0].subject, /승인 요청/);
-  assert.equal((await run(db, T0 + 600_000, [a])).skipped, 'not-meeting-hour');
+  assert.equal((await run(db, T0 + 600_000, [a])).skipped, 'already-held');
   const view = await readCouncil(env(db));
   assert.equal(view.votes.length, 4); assert.equal(view.proposal.title, HOMEPAGE_CHOICES[0].title);
   // 승인 대기 중에는 AI 를 더 부르지 않는다.
@@ -89,7 +89,10 @@ test('diagnosis, judging and opinion parsing are strict', () => {
   assert.equal(diagnose({ visits14: 200, visits30: 400, requests30: 20 }), 'healthy');
   assert.equal(judge(16, 20), 'not_improved'); assert.equal(judge(16, 30), 'improved'); assert.equal(judge(100, 112), 'not_improved');
   assert.equal(parseOpinion('{"choice":"social:store","reason":"010-1234-5678로 연락"}', ['social:store']), null);
-  assert.equal(parseOpinion('{"veto":"false","reason":"x"}', null), null);
+  assert.deepEqual(parseOpinion('{"veto":"false","reason":"x"}', null), { veto: false, reason: 'x' });
+  assert.equal(parseOpinion('{"veto":"maybe","reason":"x"}', null), null); assert.equal(parseOpinion('{"reason":"x"}', null), null);
+  assert.equal(parseOpinion('{"choice":"- social:store: 매장 대상","reason":"x"}', ['social:store', 'social:church']).choice, 'social:store');
+  assert.equal(parseOpinion('{"choice":"social:store 또는 social:church","reason":"x"}', ['social:store', 'social:church']), null);
 });
 
 test('only zero-cost providers can sit in the council', () => {
@@ -112,7 +115,7 @@ test('posts state only current price facts, keep the approved words, and survive
 test('heartbeat is public but carries no numbers, wording or opinions', async () => {
   const db = d1(); await run(db, T0, ['a', 'b', 'c'].map(id => fake(id, 'social:store')));
   const body = await (await handleCouncilHeartbeat(new Request('https://ekodi.kr/api/expert-council/heartbeat'), env(db))).json();
-  assert.deepEqual(body, { ok: true, lastMeetingOn: '2027-01-01', outcome: 'proposed', aiCalls: 4, opinions: 4 });
+  assert.deepEqual(body, { ok: true, lastMeetingOn: '2027-01-01', outcome: 'proposed', aiCalls: 4, opinions: 4, aiDown: 0, aiUnusable: 0 });
   assert.deepEqual(await (await handleCouncilHeartbeat(new Request('https://ekodi.kr/x'), { DB: d1() })).json(), { ok: true, lastMeetingOn: null });
 });
 
@@ -124,4 +127,24 @@ test('council is wired to the schedule, the super-admin gate and every deploymen
   assert.equal(read('.github/workflows/deploy-control-api.yml').split("- 'expert-council-loop.js'").length - 1, 2);
   assert.match(read('.github/workflows/deploy-marketing-growth.yml'), /expert-council-catalog\.js/);
   assert.match(read('scripts/build.mjs'), /expert-council-admin\.js/);
+});
+
+test('a dead provider is asked once and never blocks the review (2027-01-01 first production meeting)', async () => {
+  const db = d1(); const dead = id => ({ id, calls: 0, async invoke() { this.calls += 1; throw new Error('down_429'); } });
+  const g = dead('gemini'), o = dead('openrouter-free'), q = fake('groq-free', 'social:store'), w = { id: 'cf', async invoke() { return { text: '모르겠습니다' }; } };
+  const r = await run(db, T0, [g, q, o, w]);
+  assert.equal(r.phase, 'proposed'); assert.ok(g.calls <= 2 && o.calls <= 2, 'parallel first calls only'); assert.ok(r.calls <= COUNCIL_LIMITS.maxAiCalls);
+  const view = await readCouncil(env(db)); assert.equal(view.meetings[0].providers.gemini.down, 'down_429');
+});
+
+test('an unfinished day retries after 30 minutes, at most three times, and a finished day does not', async () => {
+  const S = T0 - 6 * 3_600_000, db = d1(), up = ['a', 'b', 'c'].map(id => fake(id, 'social:store'));
+  assert.equal((await run(db, S, [])).code, 'no_free_provider');
+  assert.equal((await run(db, S + 600_000, up)).skipped, 'already-held');
+  assert.equal((await run(db, S + 1_800_000, [])).code, 'no_free_provider');
+  const r = await run(db, S + 3_600_000, up); assert.equal(r.phase, 'proposed');
+  assert.equal((await run(db, S + 3_600_000 + 2_000_000, up)).skipped, 'already-held');
+  const db2 = d1(); for (let i = 0; i < 3; i += 1) await run(db2, S + i * 1_800_000, []);
+  assert.equal((await run(db2, S + 3 * 3_600_000, up)).skipped, 'already-held');
+  assert.equal((await run(db2, S + 12 * 3_600_000, up)).skipped, 'not-meeting-hour');
 });
