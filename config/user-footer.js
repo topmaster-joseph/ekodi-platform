@@ -25,7 +25,8 @@ export const EKODI_USER_FOOTER=Object.freeze({
     link('환불정책','https://ekodi.kr/ekodibiz/refund','refund'),
     link('문의','mailto:ekodibiz@gmail.com','contact'),
   ]),
-  copyright:`© ${new Date().getFullYear()} EKODIBIZ. All rights reserved.`,
+  // Workers는 전역(모듈 로드) 시점 시계가 0(1970)이라 연도는 고정값으로 둔다.
+  copyright:'© 2027 EKODIBIZ. All rights reserved.',
   precedenceNotice:'독립 사업자 또는 개별 서비스에 별도 정책이 표시된 경우 해당 정책이 우선 적용됩니다.',
   ariaLabel:'EKODIBIZ 운영 및 법적 고지',
 });
