@@ -18,6 +18,7 @@ function d1() {
   sqlite.exec(MIGRATION);
   sqlite.exec(MIGRATION_ARCHIVE);
   sqlite.exec(MIGRATION_SOURCE_URL);
+  sqlite.exec(fs.readFileSync(new URL('../migrations/202701011700_cgma_edoc_shelf.sql', import.meta.url), 'utf8'));
   const statement = (sql, params = []) => ({
     bind(...values) { return statement(sql, values); },
     async first() { return sqlite.prepare(sql).get(...params) || null; },

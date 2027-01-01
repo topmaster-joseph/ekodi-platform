@@ -19,7 +19,7 @@ if (!pdfPath) { console.error('usage: node scripts/workspace-edoc-native-proof.m
 await fs.mkdir(outDir, { recursive: true });
 const read = rel => fs.readFile(REPO + rel);
 const sqlite = new DatabaseSync(':memory:');
-for (const m of ['202610250500_cgma_edocs.sql','202610280400_cgma_edocs_archive.sql','202610280600_cgma_edocs_source_url.sql']) sqlite.exec(await fs.readFile(REPO + 'migrations/' + m, 'utf8'));
+for (const m of ['202610250500_cgma_edocs.sql','202610280400_cgma_edocs_archive.sql','202610280600_cgma_edocs_source_url.sql','202701011700_cgma_edoc_shelf.sql']) sqlite.exec(await fs.readFile(REPO + 'migrations/' + m, 'utf8'));
 const stmt = (sql, params = []) => ({ bind: (...v) => stmt(sql, v), first: async () => sqlite.prepare(sql).get(...params) || null,
   all: async () => ({ results: sqlite.prepare(sql).all(...params) }), run: async () => ({ meta: { changes: Number(sqlite.prepare(sql).run(...params).changes) } }) });
 let chain = Promise.resolve();

@@ -18,6 +18,8 @@
 //   POST /api/cgma/edocs/{id}/cancel              취소(사유 기록, 물리 삭제 없음)
 //   POST /api/cgma/edocs/{id}/import              링크(구글 문서·드라이브·웹 파일)에서 원본 사본 가져오기 — 초안에서만
 //                                                 (보관 문서는 {link_only:true}로 링크 자체를 기록할 수 있음)
+//   PUT  /api/cgma/edocs/{id}/details             문서명·분류·문서일자·요약 수정
+//   POST /api/cgma/edocs/{id}/keep|remove|restore  보관으로 옮기기 · 목록에서 삭제(원본·이력 보존) · 되살리기
 //   POST /api/cgma/edocs/{id}/signers/{seq}/reissue  해당 서명자 링크 재발급
 // Signer endpoints (possession of the signing link; header x-ekodi-sign-token):
 //   GET  /api/cgma/edocs/sign                     내 서명 화면 정보
@@ -337,13 +339,16 @@ async function loadSigners(env,docId){
   return result?.results||[];
 }
 const parseStrokes=value=>{try{const v=JSON.parse(value||'[]');return Array.isArray(v)?v:[]}catch{return []}};
+// 서명·검토를 요청한 문서의 제목은 서명자가 확인한 내용이므로 바꾸지 않는다.
+const titleLocked=doc=>(doc.mode||'sign')!=='archive'&&Boolean(doc.started_at);
 function publicDocument(doc){
   return {id:doc.id,doc_no:doc.doc_no,title:doc.title,category:doc.category,summary:doc.summary,content_kind:doc.content_kind,
     body_text:doc.content_kind==='text'?doc.body_text:'',file_name:doc.file_name,file_mime:doc.file_mime,file_size:Number(doc.file_size||0),
     content_sha256:doc.content_sha256,status:doc.status,current_seq:Number(doc.current_seq||0),signer_count:Number(doc.signer_count||0),
     created_at:doc.created_at,started_at:doc.started_at,completed_at:doc.completed_at,cancelled_at:doc.cancelled_at,cancel_reason:doc.cancel_reason,
     mode:doc.mode||'sign',doc_date:doc.doc_date||'',source_note:doc.source_note||'',source_url:doc.source_url||'',serial_no:doc.serial_no==null?null:Number(doc.serial_no),
-    archived:(doc.mode||'sign')==='archive'&&doc.status==='completed'};
+    archived:doc.shelf==='kept'||((doc.mode||'sign')==='archive'&&doc.status==='completed'),removed:doc.shelf==='removed',
+    shelf_at:doc.shelf_at||'',shelf_by:doc.shelf_by||'',title_locked:titleLocked(doc)};
 }
 function publicSigner(s,{withLink=false,doc=null,now=Date.now()}={}){
   const out={seq:Number(s.seq),role_title:s.role_title,signer_name:s.signer_name,status:s.status,signed_at:s.signed_at,
@@ -364,7 +369,7 @@ async function nextDocNo(env,now,ws){
 // ---------- administrator ----------
 async function requireAdmin(request,env,resolveAuthority,ws){
   const authority=await resolveAuthority(request,env,{tenantSlug:ws.tenant,accessItem:'edocs',
-    accessAction:/\/(?:cancel|archive)\/?$/.test(new URL(request.url).pathname)?'delete':undefined});
+    accessAction:/\/(?:cancel|archive|keep|remove|restore)\/?$/.test(new URL(request.url).pathname)?'delete':undefined});
   if(!authority?.ok){
     const status=authority?.status===401?401:403;
     return {response:fail(status===401?'ADMIN_LOGIN_REQUIRED':'ADMIN_FORBIDDEN',
@@ -374,27 +379,27 @@ async function requireAdmin(request,env,resolveAuthority,ws){
   return {authority,actor:'admin:'+String(authority.email||'').toLowerCase()};
 }
 
+const LIST_BUCKET="CASE WHEN shelf='kept' OR (status='completed' AND mode='archive') THEN 'archived' ELSE status END";
 async function listDocuments(request,env,ws,now){
   const url=new URL(request.url);
   const status=url.searchParams.get('status')||'';
   const q=clean(url.searchParams.get('q')||'').slice(0,60);
   const year=/^\d{4}$/.test(url.searchParams.get('year')||'')?url.searchParams.get('year'):'';
   const where=['1=1'],binds=[ws.tenant];
-  if(status==='archived'){where.push("status='completed' AND mode='archive'");}
-  else if(status==='completed'){where.push("status='completed' AND mode<>'archive'");}
-  else if(['draft','in_progress','cancelled'].includes(status)){where.push('status=?');binds.push(status);}
+  where.push(status==='removed'?"shelf='removed'":"shelf<>'removed'");
+  if(['draft','in_progress','completed','archived','cancelled'].includes(status)){where.push(`(${LIST_BUCKET})=?`);binds.push(status);}
   if(year){where.push('doc_no LIKE ?');binds.push(`${ws.code}-${year}-%`);}
   if(q){where.push('(title LIKE ? OR doc_no LIKE ? OR category LIKE ? OR summary LIKE ? OR source_url LIKE ?)');const like=`%${q.replace(/[%_]/g,'')}%`;binds.push(like,like,like,like,like);}
   // 연번: a stable serial number in registration order across the whole register (filters do not renumber).
   const result=await env.DB.prepare(`SELECT * FROM (SELECT d.*,ROW_NUMBER() OVER (ORDER BY d.created_at,d.id) AS serial_no
       FROM cgma_edoc_documents d WHERE d.workspace_id=?) WHERE ${where.join(' AND ')} ORDER BY serial_no DESC LIMIT 300`).bind(...binds).all();
   const docs=(result?.results||[]).map(publicDocument);
-  const counts=await env.DB.prepare("SELECT CASE WHEN status='completed' AND mode='archive' THEN 'archived' ELSE status END AS bucket,COUNT(*) AS n FROM cgma_edoc_documents WHERE workspace_id=? GROUP BY bucket").bind(ws.tenant).all();
-  const summary={draft:0,in_progress:0,completed:0,archived:0,cancelled:0};
+  const counts=await env.DB.prepare("SELECT CASE WHEN shelf='removed' THEN 'removed' ELSE "+LIST_BUCKET+" END AS bucket,COUNT(*) AS n FROM cgma_edoc_documents WHERE workspace_id=? GROUP BY bucket").bind(ws.tenant).all();
+  const summary={draft:0,in_progress:0,completed:0,archived:0,cancelled:0,removed:0};
   for(const row of counts?.results||[])summary[row.bucket]=Number(row.n||0);
   // 꼭 필요한 문서: this calendar year's (KST) finished documents per required category.
   const thisYear=new Date(now+9*3600*1000).getUTCFullYear();
-  const done=await env.DB.prepare("SELECT category,COUNT(*) AS n FROM cgma_edoc_documents WHERE workspace_id=? AND status='completed' AND doc_no LIKE ? GROUP BY category").bind(ws.tenant,`${ws.code}-${thisYear}-%`).all();
+  const done=await env.DB.prepare("SELECT category,COUNT(*) AS n FROM cgma_edoc_documents WHERE workspace_id=? AND status='completed' AND shelf<>'removed' AND doc_no LIKE ? GROUP BY category").bind(ws.tenant,`${ws.code}-${thisYear}-%`).all();
   const doneBy=new Map((done?.results||[]).map(row=>[row.category,Number(row.n||0)]));
   const required=ws.required.map(item=>({...item,year:thisYear,completed:doneBy.get(item.category)||0}));
   return json({ok:true,documents:docs,summary,categories:ws.categories,default_roles:ws.roles,required,plan:ws.planView,
@@ -635,6 +640,56 @@ async function updateSigners(request,env,{doc,actor,now}){
   return json({ok:true,signer_count:signers.length});
 }
 
+// 문서명·분류·문서일자·요약 수정. 원본과 서명은 바뀌지 않으며, 바꾸기 전 값은 이력에 남는다.
+async function updateDetails(request,env,{doc,actor,now,ws}){
+  const parsed=await readJson(request);
+  if(parsed.invalidType)return fail('CONTENT_TYPE_INVALID','JSON 요청만 허용됩니다.',415);
+  const v=parsed.value&&typeof parsed.value==='object'?parsed.value:{};
+  const next={title:clean(v.title),category:clean(v.category),doc_date:clean(v.doc_date),summary:clean(v.summary)};
+  if(!within(next.title,120))return fail('TITLE_INVALID','문서명을 120자 안으로 입력해 주세요.');
+  if(!ws.categories.includes(next.category)&&next.category!==doc.category)return fail('CATEGORY_INVALID','분류를 골라 주세요.');
+  if(next.doc_date&&!(/^\d{4}-\d{2}-\d{2}$/.test(next.doc_date)&&Number.isFinite(Date.parse(next.doc_date))&&new Date(next.doc_date).toISOString().slice(0,10)===next.doc_date))return fail('DOC_DATE_INVALID','문서일자를 확인해 주세요.');
+  if([...next.summary].length>500)return fail('SUMMARY_TOO_LONG','요약은 500자까지 적을 수 있습니다.');
+  if(next.title!==doc.title&&titleLocked(doc))return fail('TITLE_LOCKED','서명이나 검토를 요청한 문서의 문서명은 바꿀 수 없습니다.',409);
+  const changed=Object.keys(next).filter(k=>next[k]!==(doc[k]||''));
+  if(!changed.length)return json({ok:true,changed});
+  const stamp=new Date(now).toISOString(),nonce=crypto.randomUUID();
+  const results=await chainedBatch(env,doc.id,async prevHash=>{
+    const {statement:event}=await eventStatement(env,{docId:doc.id,action:'details_updated',actor,createdAt:stamp,prevHash,guard:nonceGuard(doc.id,nonce),
+      detail:{before:Object.fromEntries(changed.map(k=>[k,doc[k]||''])),after:Object.fromEntries(changed.map(k=>[k,next[k]]))}});
+    return [
+      env.DB.prepare(`UPDATE cgma_edoc_documents SET title=?,category=?,doc_date=?,summary=?,op_nonce=?,updated_at=? WHERE id=? AND status=? AND updated_at=?`)
+        .bind(next.title,next.category,next.doc_date,next.summary,nonce,stamp,doc.id,doc.status,doc.updated_at),
+      event,
+    ];
+  });
+  if(Number(results?.[0]?.meta?.changes||0)!==1)return fail('DOCUMENT_CHANGED','그사이 문서가 바뀌었습니다. 다시 열어 확인해 주세요.',409);
+  return json({ok:true,changed});
+}
+
+// 보관으로 옮기기 · 목록에서 삭제 · 되살리기. 원본·서명·이력은 지우지 않는다.
+async function shelveDocument(env,{doc,actor,now,action}){
+  const from=doc.shelf||'';
+  if(action==='keep'){
+    if(from==='kept'||(doc.mode==='archive'&&doc.status==='completed'))return fail('ALREADY_KEPT','이미 보관된 문서입니다.',409);
+    if(doc.status==='in_progress')return fail('IN_PROGRESS','서명이나 검토가 진행 중입니다. 먼저 문서를 취소한 뒤 보관해 주세요.',409);
+  }
+  const to=action==='keep'?'kept':action==='remove'?'removed':(from==='removed'?doc.shelf_prev||'':'');
+  if(action==='restore'&&!from)return fail('NOT_SHELVED','되살릴 문서가 아닙니다.',409);
+  const stamp=new Date(now).toISOString(),nonce=crypto.randomUUID();
+  const results=await chainedBatch(env,doc.id,async prevHash=>{
+    const {statement:event}=await eventStatement(env,{docId:doc.id,action:{keep:'kept',remove:'removed',restore:'restored'}[action],actor,createdAt:stamp,prevHash,guard:nonceGuard(doc.id,nonce),
+      detail:{from:from||doc.status,to:to||doc.status}});
+    return [
+      env.DB.prepare(`UPDATE cgma_edoc_documents SET shelf=?,shelf_prev=?,shelf_at=?,shelf_by=?,op_nonce=?,updated_at=? WHERE id=? AND shelf=? AND status=?`)
+        .bind(to,to==='removed'?from:'',stamp,actor.replace(/^admin:/,''),nonce,stamp,doc.id,from,doc.status),
+      event,
+    ];
+  });
+  if(Number(results?.[0]?.meta?.changes||0)!==1)return fail('DOCUMENT_CHANGED','그사이 문서가 바뀌었습니다. 다시 열어 확인해 주세요.',409);
+  return json({ok:true,shelf:to});
+}
+
 async function documentDetail(env,{doc,now}){
   const signers=await loadSigners(env,doc.id),accounts=isReview(doc)?await loadAccounts(env,doc.id):new Map();
   const events=await env.DB.prepare('SELECT action,actor,detail_json,prev_hash,event_hash,created_at FROM cgma_edoc_events WHERE doc_id=? ORDER BY rowid').bind(doc.id).all();
@@ -669,6 +724,7 @@ async function signerContext(request,env,now,tenant){
   if(!signer)return {response:fail('SIGN_LINK_INVALID','서명 링크가 올바르지 않거나 다시 발급되었습니다. 관리자에게 새 링크를 요청해 주세요.',401)};
   const doc=await loadSignerDocument(env,signer.doc_id,tenant);
   if(!doc)return {response:fail('SIGN_LINK_INVALID','서명 링크가 올바르지 않습니다.',tenant?401:404)};
+  if(doc.shelf==='removed'||(doc.shelf==='kept'&&doc.status==='in_progress'))return {response:fail('SIGN_LINK_CLOSED','관리자가 정리한 문서라 이 링크는 더 이상 쓸 수 없습니다.',410)};
   return {signer,doc,tokenHash:signer.token_hash,expired:Date.parse(signer.token_expires_at||0)<=now};
 }
 async function signerView(env,{signer,doc,expired}){
@@ -678,7 +734,8 @@ async function signerView(env,{signer,doc,expired}){
   const ws=edocWorkspace(doc.workspace_id||EDOC_TENANT);
   const hideOthers=isReview(doc)&&doc.status!=='completed';
   const account=isReview(doc)?(await loadAccounts(env,doc.id)).get(Number(signer.seq))||'':'';
-  return json({ok:true,document:publicDocument(doc),signers:signers.map(s=>hideOthers&&Number(s.seq)!==Number(signer.seq)?{...publicSigner(s),signature:[],signed_name:''}:publicSigner(s)),
+  const {shelf_by:_by,shelf_at:_at,...shown}=publicDocument(doc);
+  return json({ok:true,document:shown,signers:signers.map(s=>hideOthers&&Number(s.seq)!==Number(signer.seq)?{...publicSigner(s),signature:[],signed_name:''}:publicSigner(s)),
     review:isReview(doc)?await reviewView(env,doc,signers):undefined,workspace:{tenant:ws.tenant,label:ws.label},
     me:{seq:Number(signer.seq),role_title:signer.role_title,signer_name:signer.signer_name,status:signer.status,signed_at:signer.signed_at,...(account?{account:maskAccounts(account)}:{})},
     can_sign:canSign,link_expired:expired&&signer.status!=='signed',
@@ -726,7 +783,7 @@ async function submitSignature(request,env,{signer,doc,tokenHash,expired,now,res
   const statements=[
     env.DB.prepare(`UPDATE cgma_edoc_signers SET status='signed',signed_at=?,signed_name=?,signature_strokes=?,signed_content_sha256=?,signature_id=?,client_hash=?,user_agent=?,link_token='',updated_at=?
         WHERE doc_id=? AND seq=? AND status='active' AND token_hash=?
-        AND EXISTS (SELECT 1 FROM cgma_edoc_documents WHERE id=? AND status='in_progress' AND content_sha256=?)`)
+        AND EXISTS (SELECT 1 FROM cgma_edoc_documents WHERE id=? AND status='in_progress' AND shelf='' AND content_sha256=?)`)
       .bind(stamp,signedName,JSON.stringify(strokes),doc.content_sha256,signatureId,clientHash,ua,stamp,doc.id,seq,tokenHash,doc.id,doc.content_sha256),
     env.DB.prepare(`UPDATE cgma_edoc_signers SET status='active',updated_at=? WHERE doc_id=? AND seq=? AND status='waiting'
         AND EXISTS (SELECT 1 FROM cgma_edoc_signers WHERE doc_id=? AND seq=? AND signature_id=?)`)
@@ -795,8 +852,8 @@ async function edocOverview(env,now){
   const year=new Date(now+9*3600*1000).getUTCFullYear();
   const [tenants,counts,done,plans]=await Promise.all([
     all("SELECT slug,name FROM customer_tenants WHERE status='active' ORDER BY name"),
-    all("SELECT workspace_id,CASE WHEN status='completed' AND mode='archive' THEN 'archived' ELSE status END AS status,COUNT(*) AS n,MAX(COALESCE(NULLIF(doc_date,''),substr(created_at,1,10))) AS last FROM cgma_edoc_documents GROUP BY workspace_id,2"),
-    all("SELECT workspace_id,category,COUNT(*) AS n FROM cgma_edoc_documents WHERE status='completed' AND doc_no LIKE ? GROUP BY workspace_id,category",`%-${year}-%`),
+    all("SELECT workspace_id,"+LIST_BUCKET+" AS status,COUNT(*) AS n,MAX(COALESCE(NULLIF(doc_date,''),substr(created_at,1,10))) AS last FROM cgma_edoc_documents WHERE shelf<>'removed' GROUP BY workspace_id,2"),
+    all("SELECT workspace_id,category,COUNT(*) AS n FROM cgma_edoc_documents WHERE status='completed' AND shelf<>'removed' AND doc_no LIKE ? GROUP BY workspace_id,category",`%-${year}-%`),
     all('SELECT workspace_id,plan,source FROM site_subscription_plans'),
   ]);
   return json({ok:true,...buildEdocOverview({tenants,counts,done,plans,now})});
@@ -869,13 +926,18 @@ export async function handleWorkspaceEdocs(request,env,options={}){
       if(method==='POST')return createDocument(request,env,{actor,now,ws});
       return fail('METHOD_NOT_ALLOWED','허용되지 않은 요청입니다.',405);
     }
-    const match=sub.match(/^\/([0-9a-f-]{36})(\/file|\/import|\/start|\/cancel|\/archive|\/signers|\/signers\/(\d{1,2})\/reissue)?$/);
+    const match=sub.match(/^\/([0-9a-f-]{36})(\/file|\/import|\/start|\/cancel|\/archive|\/details|\/keep|\/remove|\/restore|\/signers|\/signers\/(\d{1,2})\/reissue)?$/);
     if(!match)return fail('NOT_FOUND','요청한 기능이 없습니다.',404);
     const doc=await loadDocument(env,match[1],ws.tenant);
     if(!doc)return fail('DOCUMENT_NOT_FOUND','문서를 찾을 수 없습니다.',404);
     const action=match[2]||'';
     if(!action&&method==='GET')return documentDetail(env,{doc,now});
     if(action==='/file'&&method==='GET')return streamFile(env,doc);
+    if(action==='/restore'&&method==='POST')return shelveDocument(env,{doc,actor,now,action:'restore'});
+    if(doc.shelf==='removed')return fail('DOCUMENT_REMOVED','삭제한 문서입니다. 먼저 되살려 주세요.',409);
+    if(action==='/details'&&method==='PUT')return updateDetails(request,env,{doc,actor,now,ws});
+    if((action==='/keep'||action==='/remove')&&method==='POST')return shelveDocument(env,{doc,actor,now,action:action.slice(1)});
+    if(doc.shelf==='kept')return fail('DOCUMENT_KEPT','보관한 문서입니다. 먼저 보관을 풀어 주세요.',409);
     if(action==='/file'&&method==='PUT')return uploadFile(request,env,{doc,actor,now});
     if(action==='/import'&&method==='POST')return importFromLink(request,env,{doc,actor,now,fetchImpl:options.fetch||fetch});
     // 새 서명 요청을 여는 동작만 막습니다. 이미 보낸 문서의 링크 재발급·서명은 등급이 바뀌어도 끝까지 진행됩니다.
