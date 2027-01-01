@@ -43,9 +43,8 @@
       const names=side.rows.filter(row=>typeof row?.name==='string'&&row.name.trim());
       const unnamed=Number.isSafeInteger(side.unnamed)&&side.unnamed>0?side.unnamed:0;
       if(countNode)countNode.textContent=String(names.length+unnamed);
-      const lines=names.map(row=>row.name.trim()+(row.phone?' · '+row.phone:'')+(row.operatorOnly?' *':''));
+      const lines=names.map(row=>row.name.trim()+(row.phone?' · '+row.phone:''));
       if(unnamed)lines.push((names.length?'이 밖에 ':'')+'이름 비공개 '+unnamed+'명');
-      if(names.some(row=>row.operatorOnly))lines.push('* 운영자에게만 보입니다');
       container.replaceChildren();
       for(const text of lines.length?lines:[emptyText]){
         const row=document.createElement('li');row.textContent=text;container.append(row);
