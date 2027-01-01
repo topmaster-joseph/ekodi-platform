@@ -92,7 +92,7 @@ export const LINK_PREVIEW_SITES = Object.freeze([
   { key: 'music', name: '에코디뮤직', paths: ['/music'], shareNoindex: 'home' },
   { key: 'photos', name: '에코디사진', paths: ['/photos'], shareNoindex: 'home' },
   { key: 'mokpo-presbytery', name: '목포노회', paths: ['/mokpo-presbytery', '/mokpo-mission'] },
-  { key: 'hammu', name: '함무', paths: ['/hammu'] },
+  { key: 'hammu', name: '함무시찰회', paths: ['/hammu'] },
 ]);
 
 // Independent domains that show an EKODI site: the whole host belongs to that site.
@@ -101,6 +101,11 @@ const HOST_ROOTS = Object.freeze({
   'seonammedi.kr': '/seonammedi', 'www.seonammedi.kr': '/seonammedi',
   'xn--3e0b8b58jw4co4mnpll3k.kr': '/seonammedi', 'www.xn--3e0b8b58jw4co4mnpll3k.kr': '/seonammedi',
 });
+
+// Not a site of their own: the platform home and its shared pages, and internal space records.
+export const LINK_PREVIEW_PLATFORM_ROOTS = Object.freeze(new Set([
+  '', 'privacy', 'terms', 'space', 'preview', 'ekodi', 'business-coop', 'cg',
+]));
 
 const BY_PATH = new Map(LINK_PREVIEW_SITES.flatMap(site => site.paths.map(path => [path, site])));
 
@@ -141,4 +146,23 @@ export function mayShareNoindex(pathname) {
   const site = linkPreviewSiteForPath(pathname);
   if (!site?.shareNoindex) return false;
   return site.shareNoindex === 'all' || site.paths.includes(normalize(pathname));
+}
+
+// EKODI-LINK-PREVIEW-004: a page of a space without an entry points at a card that is drawn from the live
+// page as soon as that page is public (link-preview-card.js). '' for the platform home and shared pages.
+export const LINK_PREVIEW_AUTO_BASE = `${ORIGIN}/shell/assets/og/auto/`;
+export function linkPreviewAutoKey(pathname) {
+  const root = normalize(pathname).split('/')[1] || '';
+  return /^[a-z0-9][a-z0-9-]{0,63}$/.test(root) && !LINK_PREVIEW_PLATFORM_ROOTS.has(root) ? root : '';
+}
+export function linkPreviewAutoImageForUrl(value) {
+  try {
+    const url = new URL(value), key = url.hostname === 'ekodi.kr' ? linkPreviewAutoKey(url.pathname) : '';
+    return key ? `${LINK_PREVIEW_AUTO_BASE}${key}.png?v=1` : '';
+  } catch { return ''; }
+}
+
+// A registered site's own home address, e.g. /work (its inner pages may still be private).
+export function isLinkPreviewSiteHome(pathname) {
+  return Boolean(BY_PATH.get(normalize(pathname)));
 }

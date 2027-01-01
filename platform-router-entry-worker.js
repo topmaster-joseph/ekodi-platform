@@ -124,6 +124,7 @@ import { principalFromSupabaseRequest } from './ekodi-principal.js';
 import { ensureFooterTraffic, withFooterTraffic } from './footer-traffic-guarantee.js';
 import { withSiteMyFooterStats } from './site-my-footer-stats.js';
 import { ensureLinkPreview, withLinkPreview } from './link-preview-guarantee.js';
+import { handleLinkPreviewCard } from './link-preview-card.js';
 import { withNewsletterLink } from './newsletter-link-guarantee.js';
 import { withSiteMemberMenu } from './site-member-menu-guarantee.js';
 import { withSiteMenuClose } from './site-menu-close-guarantee.js';
@@ -994,6 +995,9 @@ const ekodiSharedSiteEntry=withSiteMyFooterStats(withChapelLive({
     // SITE-CHROME-UNIFY-001 (2026-12-31): 관리 주소를 브라우저로 직접 열면 그 사이트 헤더·푸터가 있는 마이페이지 「사이트관리」 탭으로 옮긴다.
     const chromeHandoff=siteAdminChromeHandoff(request);
     if(chromeHandoff)return applyPlatformSecurityHeaders(chromeHandoff,request);
+    // EKODI-LINK-PREVIEW-004: the shared-link card of a space, drawn when its page is public.
+    const previewCard=await handleLinkPreviewCard(request,env,ctx,page=>ekodiSharedSiteEntry.fetch(page,env,ctx));
+    if(previewCard)return applyPlatformSecurityHeaders(previewCard,request);
     // EKODI-CONTENT-PROTECTION-001 / EKODI-MEDIA-SHIELD-001: guard assets, source-map refusal and the
     // self-hosted DRM API are answered before any tenant routing so no route can bypass them.
     const protectionAsset=contentProtectionAssetResponse(request)||mediaShieldPlayerResponse(request);
