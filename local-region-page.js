@@ -1,4 +1,4 @@
-import { renderEkodiUserFooter } from './config/user-footer.js';
+import { renderEkodiUserFooter, EKODI_USER_FOOTER } from './config/user-footer.js';
 import { cheonggyeHeader, cheonggyeHero, cheonggyeStyle } from './cheonggye-chrome.js';
 import { renderRegionTabsScript } from './region-tabs-ui.js';
 import { newsSection, newsAdminSection, newsCategoryForModule } from './local-news-ui.js';
@@ -24,76 +24,65 @@ const EXPERIENCE_LINKS=Object.freeze({
   campus:{id:'campus',name:'목포대 × 청계',tag:'대학',desc:'대학과 지역의 프로그램·상권·일자리 연결',audiences:'student resident merchant organization',href:'/cgconnect/news#news-campus'},
 });
 
-// 2027-01-01 회장 요청: 서비스 바로가기를 세부 탭으로 나누고, 누르면 실제 홈페이지·페이지 목록을 보여 준다.
-// 외부 주소는 공식 도메인(지역소식 수집 출처·에코디 정책 안내에 이미 쓰는 주소)만 쓴다. 'm:' 으로 시작하면 등록된 지역 서비스(모듈)다.
-const REGION_DIRECTORY=Object.freeze({
-  life:[
-    {id:'gov',label:'행정기관',items:[
-      {name:'무안군청',desc:'민원·복지·분야별 정보',href:'https://www.muan.go.kr/'},
-      {name:'무안군 공지사항',desc:'군정 알림과 공고',href:'https://www.muan.go.kr/www/openmuan/'},
-      {name:'전라남도청',desc:'도정 소식과 지원사업',href:'https://www.jeonnam.go.kr/'},
-      {name:'목포시청',desc:'이웃 도시 생활정보',href:'https://www.mokpo.go.kr/'},
-    ]},
-    {id:'campus',label:'대학',items:[
-      {name:'국립목포대학교',desc:'대학 대표 홈페이지',href:'https://www.mokpo.ac.kr/'},
-      {name:'목포대 일반공지',desc:'행사·모집·안내',href:'https://www.mokpo.ac.kr/www/308/subview.do'},
-      {name:'목포대 학사공지',desc:'수강·학사 일정',href:'https://www.mokpo.ac.kr/www/309/subview.do'},
-      {name:'목포대 대학 소식',desc:'대학 보도와 소식',href:'https://www.mokpo.ac.kr/www/395/subview.do'},
-      'm:campus',
-      {name:'에코디입시',desc:'성인·만학도·외국인 입학 길잡이',href:'/admission'},
-    ]},
-    {id:'village',label:'마을·주민',items:['m:neighborhood','m:directory',
-      {name:'청계면 도시재생 주민협의체',desc:'주민 참여와 협의체 소식',href:'/cgmurrc'},
-      {name:'백련동마을(도림3리)',desc:'마을공동체 시범 마을',href:'/village'},
-      {name:'서남권국립의대 소통센터',desc:'국립의대 유치 소식과 참여',href:'/seonammedi'},
-    ]},
-    {id:'culture',label:'문화',items:[
-      {name:'무안문화원',desc:'향토문화·교육 프로그램',href:'http://muan.kccf.or.kr'},
-      'm:broadcast',
-    ]},
-  ],
-  shops:[
-    {id:'district',label:'상권·단체',items:['m:commerce',
-      {name:'청계면상인회',desc:'상인회 공개 활동과 소식',href:'/cgma'},
-      {name:'목대후문 자율상권조합',desc:'조합원·상권 소통 채널',href:'/mokdaehumun'},
-    ]},
-    {id:'benefit',label:'할인·적립',items:['m:commerce-pass',
-      {name:'예산 참여 제안',desc:'할인과 행사에 예산을 보태는 방법',href:'/cgpass/sponsor'},
-    ]},
-    {id:'stores',label:'가게 바로가기',items:[
-      {name:'BBQ 무안청계점',desc:'메뉴와 주문 안내',href:'/bbqcg'},
-      {name:'피자마루 목포대점',desc:'메뉴와 주문 안내',href:'/pizzamaru'},
-    ]},
-    {id:'support',label:'소상공인 지원',items:[
-      {name:'소상공인시장진흥공단',desc:'소상공인 지원 제도',href:'https://www.semas.or.kr/'},
-      {name:'기업마당',desc:'정부 지원사업 통합 검색',href:'https://www.bizinfo.go.kr/'},
-      {name:'중소벤처기업부 사업공고',desc:'지원사업 공고 목록',href:'https://www.mss.go.kr/site/smba/ex/bbs/List.do?cbIdx=310'},
-    ]},
-  ],
-  events:[
-    {id:'event',label:'행사',items:['m:events']},
-    {id:'job',label:'일자리',items:['m:jobs',
-      {name:'목포대 취업공지',desc:'채용·인턴·설명회',href:'https://www.mokpo.ac.kr/www/312/subview.do'},
-      {name:'고용24',desc:'구인·구직과 고용 지원',href:'https://www.work24.go.kr/'},
-      {name:'나라일터',desc:'공공기관 채용 정보',href:'https://www.gojobs.go.kr/'},
-    ]},
-    {id:'startup',label:'창업·지원사업',items:[
-      {name:'K-Startup',desc:'창업 지원사업 공고',href:'https://www.k-startup.go.kr/'},
-      {name:'기업마당',desc:'정부 지원사업 통합 검색',href:'https://www.bizinfo.go.kr/'},
-    ]},
-  ],
-  connect:[
-    {id:'share',label:'나눔·방송',items:['m:sharing','m:broadcast']},
-    {id:'voice',label:'의견·제안',items:['m:proposals',
-      {name:'예산 참여 제안',desc:'할인과 행사에 예산을 보태는 방법',href:'/cgpass/sponsor'},
-    ]},
-    {id:'org',label:'지역 단체',items:[
-      {name:'청계면상인회',desc:'상인회 공개 활동과 소식',href:'/cgma'},
-      {name:'청계면 도시재생 주민협의체',desc:'주민 참여와 협의체 소식',href:'/cgmurrc'},
-      {name:'목대후문 자율상권조합',desc:'조합원·상권 소통 채널',href:'/mokdaehumun'},
-    ]},
-  ],
-});
+// 2027-01-01 회장 요청(2차): 「서비스 바로가기」를 「웹사이트 바로가기」로 바꾸고, 큰 분류 없이 세부 분야 탭만 한 줄로 둔다.
+// 분야를 누르면 지역과 관련된 공개 웹사이트의 이름과 주소가 보이고, 누르면 그 사이트로 간다.
+// 주소는 저장소에 이미 쓰는 공식 주소 또는 공식 문서·관광 DB로 확인한 주소만 넣는다(의회·교육지원청·보건소·농업기술센터 등은 확인필요로 보류).
+// 마지막 「청계잇다 서비스」 탭은 에코디 안의 지역 서비스 페이지다('m:' 은 등록된 지역 서비스 모듈).
+const WEBSITE_DIRECTORY=Object.freeze([
+  {id:'gov',label:'군청·행정',items:[
+    {name:'무안군청',href:'https://www.muan.go.kr/'},
+    {name:'무안군 공지사항',href:'https://www.muan.go.kr/www/openmuan/'},
+    {name:'정부24',href:'https://www.gov.kr/'},
+  ]},
+  {id:'near',label:'전남·목포',items:[
+    {name:'전라남도청',href:'https://www.jeonnam.go.kr/'},
+    {name:'목포시청',href:'https://www.mokpo.go.kr/'},
+  ]},
+  {id:'univ',label:'대학',items:[
+    {name:'국립목포대학교',href:'https://www.mokpo.ac.kr/'},
+    {name:'목포대 일반공지',href:'https://www.mokpo.ac.kr/www/308/subview.do'},
+    {name:'목포대 학사공지',href:'https://www.mokpo.ac.kr/www/309/subview.do'},
+    {name:'목포대 대학 소식',href:'https://www.mokpo.ac.kr/www/395/subview.do'},
+    {name:'초당대학교',href:'http://www.cdu.ac.kr/'},
+  ]},
+  {id:'learn',label:'입학·장학·배움',items:[
+    {name:'목포대 입학안내',href:'https://ipsi.mokpo.ac.kr/'},
+    {name:'목포대 장학',href:'https://scholarship.mokpo.ac.kr/'},
+    {name:'한국장학재단',href:'https://www.kosaf.go.kr/'},
+    {name:'목포시 평생학습포털',href:'https://lifelong.mokpo.go.kr/'},
+  ]},
+  {id:'tour',label:'문화·관광',items:[
+    {name:'무안 문화관광',href:'https://tour.muan.go.kr/tour/'},
+    {name:'무안연꽃축제(회산백련지)',href:'https://tour.muan.go.kr/tour/festival/lotus/introduce'},
+    {name:'무안문화원',href:'http://muan.kccf.or.kr/'},
+  ]},
+  {id:'move',label:'교통',items:[
+    {name:'무안국제공항',href:'https://www.airport.co.kr/muan/main.do'},
+    {name:'코레일',href:'https://www.korail.com/'},
+  ]},
+  {id:'biz',label:'소상공인',items:[
+    {name:'소상공인시장진흥공단',href:'https://www.semas.or.kr/'},
+    {name:'소상공인 정책자금',href:'https://ols.semas.or.kr/ols/man/'},
+    {name:'소상공인 상권정보',href:'https://sg.sbiz.or.kr/'},
+  ]},
+  {id:'startup',label:'창업·지원사업',items:[
+    {name:'기업마당',href:'https://www.bizinfo.go.kr/'},
+    {name:'중소벤처기업부 사업공고',href:'https://www.mss.go.kr/site/smba/ex/bbs/List.do?cbIdx=310'},
+    {name:'K-Startup',href:'https://www.k-startup.go.kr/'},
+  ]},
+  {id:'job',label:'일자리',items:[
+    {name:'고용24',href:'https://www.work24.go.kr/'},
+    {name:'나라일터',href:'https://www.gojobs.go.kr/'},
+    {name:'목포대 취업공지',href:'https://www.mokpo.ac.kr/www/312/subview.do'},
+  ]},
+  {id:'ekodi',label:'청계잇다 서비스',items:['m:neighborhood','m:directory','m:campus','m:commerce','m:commerce-pass','m:events','m:jobs','m:sharing','m:broadcast','m:proposals',
+    {name:'청계면상인회',href:'/cgma'},
+    {name:'청계면 도시재생 주민협의체',href:'/cgmurrc'},
+    {name:'목대후문 자율상권조합',href:'/mokdaehumun'},
+    {name:'백련동마을(도림3리)',href:'/village'},
+    {name:'예산 참여 제안',href:'/cgpass/sponsor'},
+  ]},
+]);
 
 function publicLinks(region){
   const modules=Object.fromEntries((region.modules||[]).map(module=>{
@@ -192,7 +181,9 @@ main{color:var(--ink)}a{color:inherit}
   .region-subtab[aria-selected="true"]{background:#e3efe7;border-color:#7faf95;color:#0f3a2b;box-shadow:inset 0 -2px 0 #2f6b52}
   .region-subtab:focus-visible{outline:3px solid #7aac93;outline-offset:2px}
   .region-subnav[hidden]{display:none!important}
-  .region-subnav__link small{margin-top:2px;font-size:11px;color:#8a7a5c;font-weight:700}
+  .region-subnav__link small{margin-top:2px;font-size:12px;color:#7a6a4a;font-weight:700;overflow-wrap:anywhere;word-break:break-all}
+  .region-sites .region-subnav__link{min-height:60px}
+  .region-sites__tabs{gap:7px}
   .region-subnav__link.is-external{background:#fffefa}
   .region-panel .region-subnav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
   .region-subnav__link{min-width:0;min-height:66px;display:flex;flex-direction:column;justify-content:center;gap:4px;border:1px solid #d4e1d8;border-radius:11px;padding:10px 12px;background:#fbfdfb;text-decoration:none;color:#164735}
@@ -204,6 +195,10 @@ main{color:var(--ink)}a{color:inherit}
   @media(max-width:390px){.region-tab{font-size:13px;min-height:44px}.region-panel .card{gap:8px}}
   </style>`;
 }
+
+// 2027-01-01 회장 요청: 청계잇다 푸터는 EKODIBIZ 표기만 남기고, 사이트와 직접 관계없는 문구(공통 우선 적용 안내·환불정책)는 뺀다.
+// 사업자 정보·개인정보처리방침·이용약관·문의는 법적 고지라 유지한다.
+const CGCONNECT_FOOTER=Object.freeze({...EKODI_USER_FOOTER,brand:'EKODIBIZ',copyright:'© 2027 EKODIBIZ. All rights reserved.',precedenceNotice:'',ariaLabel:'EKODIBIZ 운영 및 법적 고지',legalLinks:EKODI_USER_FOOTER.legalLinks.filter(item=>item.i18n!=='refund')});
 
 function publicHeader(path){
   return cheonggyeStyle+cheonggyeHeader('connect',path);
@@ -218,7 +213,7 @@ function document(region,title,body,admin=false,canonicalPath=null){
   const authAttrs=admin?' data-region-auth-pending="1"':'';
   const scripts=admin?'<script src="/cgconnect/local-region-admin-auth.js" defer></script>':'';
   const chrome=admin?adminHeader(region):publicHeader(canonicalPath||'');
-  const footer=admin?'':renderEkodiUserFooter();
+  const footer=admin?'':renderEkodiUserFooter(CGCONNECT_FOOTER);
   const path=admin?'':(canonicalPath===null?String(region.publicPath||''):String(canonicalPath||''));
   const canonical=path?`<link rel="canonical" href="https://ekodi.kr${esc(path)}"><meta property="og:url" content="https://ekodi.kr${esc(path)}">`:'';
   return `<!doctype html><html lang="ko" data-ekodi-site-subject="${esc(region.siteSubject)}" data-ekodi-local-region="${esc(region.id)}" data-ekodi-region-surface="${surface}" data-ekodi-site-experience="local-conversational-adaptive-v1" data-ekodi-personalization="progressive-consent"${authAttrs}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -235,35 +230,27 @@ function publicCard(item){
 
 function publicBody(region){
   const linkById=new Map(publicLinks(region).map(item=>[item.id,item]));
-  const groups=[
-    {id:'life',label:'동네·기관',desc:'생활소식, 지역 기관과 목포대 연계 정보를 살펴보세요.',ids:['neighborhood','directory','campus']},
-    {id:'shops',label:'상점·혜택',desc:'청계 상권과 청계패스의 공개 혜택 정보를 확인하세요.',ids:['commerce','commerce-pass']},
-    {id:'events',label:'행사·일자리',desc:'지역 행사와 구인구직 소식을 찾아보세요.',ids:['events','jobs','forest']},
-    {id:'connect',label:'참여·연결',desc:'나눔·지역방송·의견제안과 상인회 소식을 만나보세요.',ids:['sharing','broadcast','proposals']},
-  ];
-  // Every link is a real canonical route or an official external homepage, never a simulated detail panel.
+  // Every link is an official public website or a real canonical EKODI route, never a simulated detail panel.
   const AUD='resident student merchant organization';
   const resolve=x=>typeof x==='string'?linkById.get(x.slice(2)):x;
-  const subLink=item=>{
-    const ext=/^https?:\/\//.test(item.href);let host='청계잇다';
-    if(ext){try{host=new URL(item.href).hostname.replace(/^www\./,'')}catch{}}
-    return `<a class="region-subnav__link${ext?' is-external':''}" href="${esc(item.href)}"${ext?' target="_blank" rel="noopener"':''} data-audiences="${esc(item.audiences||AUD)}" aria-label="${esc(item.name)} ${ext?'홈페이지 새 창으로 열기':'페이지 열기'}"><b>${esc(item.name)}</b><span>${esc(item.desc)}</span><small>${ext?'↗ ':''}${esc(host)}</small></a>`;
+  // 주소는 사람이 읽는 형태로 보여 준다: 바깥 사이트는 「www.muan.go.kr/www/openmuan」, 에코디 안은 「ekodi.kr/cgma」.
+  const address=href=>{
+    if(/^https?:\/\//.test(href)){try{const u=new URL(href);return (u.hostname+u.pathname).replace(/\/$/,'')+(u.search?'…':'')}catch{return href}}
+    return 'ekodi.kr'+String(href).replace(/#.*$/,'');
   };
-  const subPanels=group=>{
-    const sections=(REGION_DIRECTORY[group.id]||[]).map(sec=>({...sec,links:sec.items.map(resolve).filter(item=>item&&item.href&&item.id!=='forest')})).filter(sec=>sec.links.length);
-    const bar=`<div class="region-subtabs" role="tablist" aria-label="${esc(group.label)} 세부 분류" data-region-subtabs>${sections.map((sec,i)=>`<button type="button" role="tab" class="region-subtab" data-pane="${group.id}-${sec.id}" aria-selected="${i===0}" tabindex="${i===0?0:-1}">${esc(sec.label)} <span>${sec.links.length}</span></button>`).join('')}</div>`;
-    const panes=sections.map((sec,i)=>`<div class="region-subnav" role="tabpanel" aria-label="${esc(sec.label)}" data-pane="${group.id}-${sec.id}"${i?' hidden':''}>${sec.links.map(subLink).join('')}</div>`).join('');
-    return bar+`<nav class="region-subpanes" aria-label="${esc(group.label)} 세부 메뉴" data-region-subnav>${panes}</nav>`;
+  const siteLink=item=>{
+    const ext=/^https?:\/\//.test(item.href);
+    return `<a class="region-subnav__link${ext?' is-external':''}" href="${esc(item.href)}"${ext?' target="_blank" rel="noopener"':''} data-audiences="${esc(item.audiences||AUD)}" aria-label="${esc(item.name)} ${ext?'웹사이트 새 창으로 열기':'페이지 열기'}"><b>${esc(item.name)}</b><small>${ext?'↗ ':''}${esc(address(item.href))}</small></a>`;
   };
+  const sections=WEBSITE_DIRECTORY.map(sec=>({...sec,links:sec.items.map(resolve).filter(item=>item&&item.href&&item.id!=='forest')})).filter(sec=>sec.links.length);
+  const bar=`<div class="region-subtabs region-sites__tabs" role="tablist" aria-label="웹사이트 분야" data-region-subtabs>${sections.map((sec,i)=>`<button type="button" role="tab" class="region-subtab" data-pane="site-${sec.id}" aria-selected="${i===0}" tabindex="${i===0?0:-1}">${esc(sec.label)} <span>${sec.links.length}</span></button>`).join('')}</div>`;
+  const panes=sections.map((sec,i)=>`<div class="region-subnav" role="tabpanel" aria-label="${esc(sec.label)}" data-pane="site-${sec.id}"${i?' hidden':''}>${sec.links.map(siteLink).join('')}</div>`).join('');
   return `<main class="local-page">
   ${cheonggyeHero('street','<h1>청계의 오늘을 한곳에서</h1><p>대학, 공공기관, 상가의 소식과 행사, 일자리, 할인을 모아 보여 드립니다.</p><div class="cg-hero__go"><a href="#news">지역소식 보기</a><a href="/cgpass">청계패스 할인</a></div>')}
   ${newsSection()}
-  <section class="region-browse" id="regional-tabs" aria-label="청계 지역정보">
-    <div class="region-browse__head"><h2>서비스 바로가기</h2><p>원하는 분야를 고르면 이용할 수 있는 서비스가 보입니다.</p></div>
-    <div class="region-tabs" role="tablist" aria-label="청계 지역정보 분류" data-region-tablist>
-      ${groups.map((group,index)=>`<button class="region-tab" type="button" role="tab" id="region-tab-${group.id}" aria-controls="region-panel-${group.id}" aria-selected="${index===0?'true':'false'}" tabindex="${index===0?'0':'-1'}">${esc(group.label)}</button>`).join('')}
-    </div>
-    ${groups.map((group,index)=>`<section class="region-panel" role="tabpanel" id="region-panel-${group.id}" aria-labelledby="region-tab-${group.id}"${index?' hidden':''}><p class="region-panel__intro">${esc(group.desc)}</p>${subPanels(group)}</section>`).join('')}
+  <section class="region-browse" id="regional-tabs" aria-label="청계 지역정보 · 웹사이트 바로가기">
+    <div class="region-browse__head"><h2>웹사이트 바로가기</h2><p>청계·무안과 관련된 공개 웹사이트를 분야별로 모았습니다. 분야를 누르면 사이트 이름과 주소가 보입니다.</p></div>
+    <section class="region-panel region-sites">${bar}<nav class="region-subpanes" aria-label="분야별 웹사이트" data-region-subnav>${panes}</nav></section>
   </section>
   </main>${renderRegionTabsScript()}`;
 }
