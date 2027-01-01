@@ -1,7 +1,7 @@
 // EKODI-EXPERT-COUNCIL-001 — 분야별 전문가 AI 회의 고리(첫 적용: 홈페이지 구독).
 //
 // 관측 → 병목 판단 → 전문가 3명 의견 → 보안 검토(거부권) → 최고관리자 승인 → 실행 → 14일 뒤 측정 → 전문가 성적 반영.
-//   · 매일 08시(KST) 한 번. 진행 중인 안이 있으면 AI 를 부르지 않고 숫자만 본다.
+//   · 매일 09시(KST) 한 번(무료 AI 사용량이 UTC 0시 = 09시에 새로 채워진다). 진행 중인 안이 있으면 AI 를 부르지 않고 숫자만 본다.
 //   · 무료 AI 만 쓴다. 선불 크레딧·유료 공급자는 후보에서 뺀다. 회의 한 번에 호출 상한이 있다.
 //   · 의견이 2명 미만이거나 보안 검토가 없으면 아무것도 하지 않는다.
 //   · 고객 이름·연락처는 읽지도 보내지도 않는다. 건수만 다룬다.
@@ -12,7 +12,7 @@ import { homepageFollowupStage } from './homepage-followup-alert.js';
 import { EXPERT_COUNCIL_POLICY, HOMEPAGE_CHOICES, HOMEPAGE_LANE, homepageChoice } from './expert-council-catalog.js';
 
 const DAY = 86400_000;
-export const COUNCIL_LIMITS = Object.freeze({ meetingHourKst: 8, maxAiCalls: 8, maxTriesPerDay: 3, retryAfterMs: 30 * 60_000, quorum: 2, measureDays: 14, retryDays: 60, minVisits14: 100, callTimeoutMs: 45_000 });
+export const COUNCIL_LIMITS = Object.freeze({ meetingHourKst: 9, maxAiCalls: 8, maxTriesPerDay: 3, retryAfterMs: 30 * 60_000, quorum: 2, measureDays: 14, retryDays: 60, minVisits14: 100, callTimeoutMs: 45_000 });
 export const COUNCIL_EXPERTS = Object.freeze([
   { id: 'marketing', focus: '노출: 어느 대상에게 먼저 알려야 방문이 늘어나는가' },
   { id: 'commerce', focus: '영업: 어느 대상이 실제 상담 신청으로 이어지기 쉬운가' },
@@ -179,7 +179,7 @@ export async function runExpertCouncil(env = {}, { now = Date.now(), transport =
   const db = env.DB, lane = HOMEPAGE_LANE, { date, hour } = kst(now);
   await ensureCouncilSchema(db);
   await db.prepare('INSERT OR IGNORE INTO expert_council_state(lane,updated_at) VALUES(?,?)').bind(lane, iso(now)).run();
-  // 첫 회의는 배포 직후, 그 뒤로는 08시. 외부 AI·자료 장애로 결론을 못 낸 날만 30분 뒤 다시 열되 하루 3번까지.
+  // 첫 회의는 배포 직후, 그 뒤로는 09시. 외부 AI·자료 장애로 결론을 못 낸 날만 30분 뒤 다시 열되 하루 3번까지.
   const last = await db.prepare('SELECT held_on,outcome,updated_at FROM expert_council_meetings WHERE lane=? ORDER BY created_at DESC LIMIT 1').bind(lane).first();
   const today = n((await db.prepare('SELECT COUNT(*) AS c FROM expert_council_meetings WHERE lane=? AND held_on=?').bind(lane, date).first())?.c);
   const retry = last?.held_on === date && UNFINISHED.has(last.outcome) && today < COUNCIL_LIMITS.maxTriesPerDay && Number(now) - Date.parse(last.updated_at) >= COUNCIL_LIMITS.retryAfterMs;
