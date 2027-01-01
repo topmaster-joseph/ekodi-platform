@@ -2,8 +2,10 @@
 (()=>{
   'use strict';
   async function send(title,url,say){
-    if(navigator.share){try{await navigator.share({title,url});say('');return}catch(e){if(e?.name==='AbortError')return}}
-    try{await navigator.clipboard.writeText(url);say('공유 링크를 복사했습니다. 카카오톡 등에 붙여 넣어 주세요.')}
+    // One text, no separate title/url (SITE-EVENT-SHARE-001): phones joined the two as "제목 - 주소" on one line.
+    const message=[String(title||'').trim(),url].filter(Boolean).join('\n');
+    if(navigator.share){try{await navigator.share({text:message});say('');return}catch(e){if(e?.name==='AbortError')return}}
+    try{await navigator.clipboard.writeText(message);say('제목과 공유 링크를 복사했습니다. 카카오톡 등에 붙여 넣어 주세요.')}
     catch{say('아래 링크를 길게 눌러 복사해 주세요: '+url)}
   }
   // post: {id,title,shareUrl,canShare}. Returns null when this reader has nothing to share.
