@@ -404,3 +404,9 @@ body[data-mall-search="true"] #shop #mallSearchResults{display:block!important}
   #mallSearchGroups .mall-search-stage-title{font-size:16px;min-height:32px;display:flex;align-items:center}
   #mallSearchGroups .mall-search-stage-note{clear:both}
 }
+
+/* MALL-SUBSCRIPTION-LISTING-001 */
+.mall-digital-note{display:none;margin:0 0 18px;font-size:14px}
+body[data-mall-view="catalog"][data-mall-category="digital"] .mall-digital-note{display:block}
+.mall-digital-note a{text-decoration:underline;text-underline-offset:3px}
+.mall-load-more button[hidden]{display:none}

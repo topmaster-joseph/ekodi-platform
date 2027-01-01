@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadDigitalProducts } from '../scripts/digital-products.mjs';
+import { loadDigitalProducts, subscriptionMallProducts } from '../scripts/digital-products.mjs';
+import { isPublicStaticSale } from '../api/public-sale-visibility.js';
 import { HOMEPAGE_PRICING } from '../../../ekodibiz-homepage-service-page.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -56,4 +57,22 @@ test('subscription billing flow only opens a Toss TEST billing window (never a l
   assert.match(client, /src = asset\(p\.image\)/);
   for (const page of ['subscribe/cart/index.html', 'subscribe/order/index.html', 'subscribe/billing/success/index.html']) assert.ok(builder.includes(page), page);
   assert.ok(builder.includes('비회원 구매'));
+});
+
+test('homepage subscriptions are shelved in the Mall digital category from the pricing source of truth', () => {
+  assert.deepEqual(subscriptionMallProducts(), []);
+  const items = subscriptionMallProducts({ listed: true });
+  const site = JSON.parse(readFileSync(path.join(root, 'content/site.json'), 'utf8'));
+  const stores = JSON.parse(readFileSync(path.join(root, 'content/stores.json'), 'utf8'));
+  assert.ok(site.categories.some(c => c.id === 'digital'));
+  assert.equal(items.length, Object.keys(HOMEPAGE_PRICING.plans).length);
+  for (const item of items) {
+    assert.equal(item.category, 'digital');
+    assert.equal(item.price, HOMEPAGE_PRICING.plans[item.source.planId].monthly);
+    assert.equal(item.action.url, `https://ekodi.kr/homepage?plan=${item.source.planId}`);
+    assert.ok(stores.some(s => s.id === item.storeId && s.published));
+    assert.equal(isPublicStaticSale(item), true);
+  }
+  // 판매자 API에는 없는 분류이므로 '전체' 판매자 상품으로 잘못 채우지 않는다.
+  assert.match(readFileSync(path.join(root, 'assets/marketplace-live.js'), 'utf8'), /currentCategory === 'digital'/);
 });

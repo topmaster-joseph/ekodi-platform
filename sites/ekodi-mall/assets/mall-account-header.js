@@ -97,7 +97,7 @@
     if (!nav?.children) return;
     const categories = {
       all:'전체상품', local:'로컬·특산물', general:'식품·건강',
-      living:'생활·가전', book:'책·배움', gift:'선물·기념품'
+      living:'생활·가전', book:'책·배움', digital:'디지털·구독', gift:'선물·기념품'
     };
     for (const item of [...nav.children]) {
       const label = String(item.textContent || '').trim();

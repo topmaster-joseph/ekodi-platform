@@ -24,5 +24,18 @@
     "published": true,
     "featured": true,
     "contactUrl": "https://ekodibiz.kr"
+  },
+  {
+    "id": "store-ekodi-homepage",
+    "slug": "ekodi-homepage",
+    "name": "EKODI Homepage",
+    "operator": "에코디비즈",
+    "kind": "brand",
+    "badge": "DIGITAL & SUBSCRIPTION",
+    "description": "가게·교회·단체의 홈페이지를 제작비 없이 월 구독으로 만들고 관리해 드리는 스토어입니다.",
+    "status": "구독 신청 접수 중",
+    "published": true,
+    "featured": true,
+    "contactUrl": "https://ekodi.kr/homepage"
   }
 ]
