@@ -441,6 +441,8 @@ const controlApiTouched=changedFiles.some(file=>
   'operator-notify.js',
   // SEARCH-EXPOSURE-FIX-20261128: 홈페이지 후속 기한 알림은 Mission Control cron 에 묶인다.
   'homepage-followup-alert.js',
+  // EKODI-EXPERT-COUNCIL-001: 전문가 회의는 Control API cron 과 관리자 API 에 묶인다.
+  'expert-council-loop.js','expert-council-catalog.js',
   'homepage-sales-automation.js',
   // Search Visibility evidence D1 API is part of Control API deployment ownership.
   'search-visibility-control.js',
@@ -505,6 +507,7 @@ const marketingGrowthTouched=changedFiles.some(file=>[
   'mall-growth-dashboard.js',
   'mall-sales-intelligence.js',
   'mall-promotion-automation.js',
+  'expert-council-catalog.js',
   'marketing-growth-worker.js',
   'marketing-growth-entry.js',
   // marketing-growth-worker.js imports these channel-*.js modules. They also match the
@@ -779,7 +782,7 @@ const sharedSiteTouched=changedFiles.some(file=>
   // AI Ops source and its shared readable-command stylesheet ship in Site Core.
   // A token-mediated protected merge does not trigger main push workflows.
   // Dispatch only the existing receipt-bound Site Core lane for these UI assets.
-  ['ai-ops-admin.js','admin-readable-command.css'].includes(file)||
+  ['ai-ops-admin.js','expert-council-admin.js','expert-council-admin.css','admin-readable-command.css'].includes(file)||
   // MarketingAI admin console assets are served only by Site Core (single production owner).
   // Token merges skip push workflows, so these must dispatch Site Core explicitly (2026-10-23).
   ['marketing-ai-admin.js','marketing-ai-admin.css','marketing-ai-admin-live-ops.js','marketing-ai-admin-live-ops.css','marketing-ai-admin-posting-status.js','marketing-ai-channel-manager.js','test/marketing-admin-site-core-dispatch-20261023.test.mjs'].includes(file)||

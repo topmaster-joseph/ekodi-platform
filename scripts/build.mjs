@@ -244,6 +244,8 @@ for (const asset of ['auth.css', 'auth.js', 'auth-bootstrap.js', 'inapp-browser.
 const [homepageServices, homepageStatusCounts] = await Promise.all([loadHomepageServices(), loadHomepageStatusCounts()]);
 await appendOutputSources('ai-ops-admin.js', ['ai-eval-admin.js']);
 await appendOutputSources('ai-ops-admin.css', ['ai-eval-admin-additions.css']);
+await appendOutputSources('ai-ops-admin.js', ['expert-council-admin.js']);
+await appendOutputSources('ai-ops-admin.css', ['expert-council-admin.css']);
 
 const homepageCards = renderServiceCards(homepageServices);
 const responsiveCss = await readFile(`${root}responsive.css`, 'utf8');
