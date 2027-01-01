@@ -547,7 +547,7 @@ export default {
       if (ctx?.waitUntil) ctx.waitUntil(weekly); else await weekly;
     }
 
-    // EKODI-EXPERT-COUNCIL-001: 매일 08시(KST) 전문가 회의 1회. 무료 AI만, 하루 1회는 D1로 보장한다.
+    // EKODI-EXPERT-COUNCIL-001: 매일 09시(KST) 전문가 회의 1회. 무료 AI만, 하루 1회는 D1로 보장한다.
     const council = runExpertCouncil(env, { now: followupTick.getTime(), notify: sendOperatorNotice })
       .then(r => { if (!r?.skipped) console.log('expert council', JSON.stringify(r)); })
       .catch(error => console.error('expert council failed', error?.message));
