@@ -159,3 +159,9 @@ test('the daily meeting opens right after the free AI allowance resets at 00:00 
   assert.equal((await run(db, Date.parse('2027-01-01T23:50:00Z'), up)).skipped, 'not-meeting-hour');
   assert.equal((await run(db, Date.parse('2027-01-02T00:00:00Z'), up)).phase, 'proposed');
 });
+
+test('the admin card says when nothing awaits approval, with the real meeting hour', () => {
+  const ui = readFileSync(new URL('../expert-council-admin.js', import.meta.url), 'utf8');
+  assert.match(ui, /if\(data\.phase!=='proposed'\)/); assert.match(ui, /지금 승인할 안이 없습니다/);
+  assert.ok(ui.includes(`다음 회의 오전 ${COUNCIL_LIMITS.meetingHourKst}시`));
+});

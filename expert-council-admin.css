@@ -5,3 +5,4 @@
 .ai-council-proposal{border:1px solid #ccc;border-radius:8px;padding:10px 12px;margin:8px 0}
 .ai-council-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;font-size:13px}
 .ai-council-actions button{min-height:44px;padding:8px 14px;border:1px solid #999;border-radius:8px;background:#fff;color:#111;font-weight:700;cursor:pointer}
+.ai-council-empty{padding:10px 12px;border-radius:8px;background:#f1f5f9;color:#111;font-weight:700}

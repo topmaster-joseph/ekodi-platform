@@ -34,6 +34,10 @@
         button(row,'거절',{action:'decline',meetingId:data.meetingId});
       }else if(data.phase==='running'){add(row,'span',`${day(data.dueAt)}에 결과를 평가합니다`);button(row,'중단',{action:'stop',meetingId:data.meetingId},'이 안을 중단할까요?')}
     }
+    if(data.phase!=='proposed'){
+      const next=data.paused?'회의가 일시정지되어 있습니다':'다음 회의 오전 9시';
+      add(body,'p',`지금 승인할 안이 없습니다 · ${next}`,'ai-council-empty');
+    }
     const scores=add(body,'p','','ai-council-scores');
     scores.textContent=(data.scores||[]).map(s=>`${s.name} 제안 ${s.proposals} · 채택 ${s.adopted} · 효과 ${s.improved}`).join(' / ');
     const log=add(body,'details');add(log,'summary','최근 회의');
