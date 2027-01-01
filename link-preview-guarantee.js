@@ -6,9 +6,10 @@
 // (the home page included). Pages keep every tag they already declare; only missing ones are
 // added, built from the page's own <title>, meta description and canonical link, with the
 // image of the site the page belongs to when a page has none (EKODI-LINK-PREVIEW-002,
-// link-preview-sites.js); only the platform home and shared pages use the EKODI default card.
+// link-preview-sites.js) or, for a new space, a card drawn when its page is public
+// (EKODI-LINK-PREVIEW-004, link-preview-card.js); only the platform home and shared pages use the EKODI card.
 import { isFooterTrafficPublicPath } from './footer-traffic-guarantee.js';
-import { linkPreviewSiteForUrl, linkPreviewSiteImage, mayShareNoindex } from './link-preview-sites.js';
+import { isLinkPreviewSiteHome, linkPreviewAutoImageForUrl, linkPreviewSiteForUrl, linkPreviewSiteImage, mayShareNoindex } from './link-preview-sites.js';
 
 export const LINK_PREVIEW_VERSION = 'EKODI-LINK-PREVIEW-001';
 export const LINK_PREVIEW_HEADER = 'x-ekodi-link-preview';
@@ -35,9 +36,10 @@ function isNoindexResponse(response) {
 // default: both are replaced by the site's own image. Any other declared image belongs to the page.
 export function replacementPreviewImage(declared, pageUrl) {
   const site = linkPreviewSiteForUrl(pageUrl);
-  if (!site) return '';
+  const own = site ? linkPreviewSiteImage(site) : linkPreviewAutoImageForUrl(pageUrl);
+  if (!own) return '';
   const value = String(declared || '').trim();
-  return value === LINK_PREVIEW_DEFAULT_IMAGE || /\.svg(?:[?#]|$)/i.test(value) ? linkPreviewSiteImage(site) : '';
+  return value === LINK_PREVIEW_DEFAULT_IMAGE || /\.svg(?:[?#]|$)/i.test(value) ? own : '';
 }
 
 export function shouldGuaranteeLinkPreview(response, request) {
@@ -52,7 +54,8 @@ export function shouldGuaranteeLinkPreview(response, request) {
   let url;
   try { url = new URL(request.url); } catch { return false; }
   if (isNoindexResponse(response) && !(url.hostname === 'ekodi.kr' && mayShareNoindex(url.pathname))) return false;
-  return isFooterTrafficPublicPath(url.pathname);
+  // A registered home such as /work is shared even though its inner pages are not public surfaces.
+  return isFooterTrafficPublicPath(url.pathname) || (url.hostname === 'ekodi.kr' && isLinkPreviewSiteHome(url.pathname));
 }
 
 // Builds the tags to add, given what the page already declares.
@@ -74,7 +77,7 @@ export function linkPreviewTags(found, pageUrl) {
   meta('property', 'og:title', title, 120);
   meta('property', 'og:description', description, 300);
   meta('property', 'og:url', url, 500);
-  meta('property', 'og:image', site ? linkPreviewSiteImage(site) : LINK_PREVIEW_DEFAULT_IMAGE, 500);
+  meta('property', 'og:image', site ? linkPreviewSiteImage(site) : linkPreviewAutoImageForUrl(pageUrl) || LINK_PREVIEW_DEFAULT_IMAGE, 500);
   if (!has.has('og:image')) {
     meta('property', 'og:image:width', '1200');
     meta('property', 'og:image:height', '630');

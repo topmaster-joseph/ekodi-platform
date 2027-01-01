@@ -915,6 +915,7 @@ const sharedSiteTouched=changedFiles.some(file=>
   // The shared-link image table runs inside the Shared Site worker (EKODI-LINK-PREVIEW-003).
   file==='link-preview-sites.js'||
   file==='link-preview-guarantee.js'||
+  file==='link-preview-card.js'||
   file==='scripts/finalize-seonammedi-release.mjs'||
   file==='scripts/verify-seonammedi-release-live.mjs'||
   // Board live verifier is an authoritative post-promotion Site Core gate.
