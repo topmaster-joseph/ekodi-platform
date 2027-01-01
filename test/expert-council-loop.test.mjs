@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { runExpertCouncil, decideCouncil, readCouncil, handleCouncilHeartbeat, diagnose, judge, parseOpinion, freeProviders, expertScores, COUNCIL_LIMITS } from '../expert-council-loop.js';
+import { failureClass, runExpertCouncil, decideCouncil, readCouncil, handleCouncilHeartbeat, diagnose, judge, parseOpinion, freeProviders, expertScores, COUNCIL_LIMITS } from '../expert-council-loop.js';
 import { HOMEPAGE_CHOICES, approvedHomepagePost } from '../expert-council-catalog.js';
 import { directContent } from '../mall-promotion-automation.js';
 import { HOMEPAGE_PRICING } from '../ekodibiz-homepage-service-page.js';
@@ -115,7 +115,7 @@ test('posts state only current price facts, keep the approved words, and survive
 test('heartbeat is public but carries no numbers, wording or opinions', async () => {
   const db = d1(); await run(db, T0, ['a', 'b', 'c'].map(id => fake(id, 'social:store')));
   const body = await (await handleCouncilHeartbeat(new Request('https://ekodi.kr/api/expert-council/heartbeat'), env(db))).json();
-  assert.deepEqual(body, { ok: true, lastMeetingOn: '2027-01-01', outcome: 'proposed', aiCalls: 4, opinions: 4, aiDown: 0, aiUnusable: 0 });
+  assert.deepEqual(body, { ok: true, lastMeetingOn: '2027-01-01', outcome: 'proposed', aiCalls: 4, opinions: 4, aiDown: 0, aiDownWhy: [], aiUnusable: 0 });
   assert.deepEqual(await (await handleCouncilHeartbeat(new Request('https://ekodi.kr/x'), { DB: d1() })).json(), { ok: true, lastMeetingOn: null });
 });
 
@@ -147,4 +147,9 @@ test('an unfinished day retries after 30 minutes, at most three times, and a fin
   const db2 = d1(); for (let i = 0; i < 3; i += 1) await run(db2, S + i * 1_800_000, []);
   assert.equal((await run(db2, S + 3 * 3_600_000, up)).skipped, 'already-held');
   assert.equal((await run(db2, S + 12 * 3_600_000, up)).skipped, 'not-meeting-hour');
+});
+
+test('public failure reasons are fixed words, never raw provider text', () => {
+  assert.deepEqual(['AI_TIMEOUT', 'groq_429_rate', 'WORKERS_AI_DAILY_NEURON_BUDGET', 'GEMINI_PROVIDER_400 User location is not supported', 'openrouter_502', 'GROQ key gsk_abc', 'FREE_QUOTA_DB_UNAVAILABLE'].map(failureClass),
+    ['timeout', 'quota', 'quota', 'region', 'http_502', 'other', 'quota']);
 });
