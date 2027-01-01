@@ -267,7 +267,7 @@ function singlesTermsPage(){
    '구독권과 청구서는 회사 지정 계좌로 계좌이체하며, 회사가 입금을 확인한 뒤 반영됩니다.',
    '입금 확인과 환불 송금은 권한을 가진 담당자가 하며, 담당자는 자신의 주문·청구서를 직접 처리할 수 없습니다.'])],
   ['제6조 (청약철회와 환불)',ol([
-   '구독권 청약철회: 입금 확인일로부터 7일 이내이고, 그 구독 기간에 구독 기능(요청 보내기·수락·거절·메시지·행사 신청)을 한 번도 이용하지 않았다면 “내 구독·청구서” 화면에서 직접 청약철회를 신청해 전액 환불받을 수 있습니다(전자상거래법상 청약철회). 신청하면 그 구독 기간은 바로 회수되며, 이어서 산 구독권이 있으면 가장 최근 것부터 철회할 수 있습니다.',
+   '구독권 청약철회: 입금 확인일로부터 7일 이내이고, 그 구독 기간에 구독 기능(요청 보내기·수락·거절·메시지·참가비가 있는 행사 신청)을 한 번도 이용하지 않았다면 “내 구독·청구서” 화면에서 직접 청약철회를 신청해 전액 환불받을 수 있습니다(전자상거래법상 청약철회). 참가비가 없는 행사·모임 신청은 이용으로 보지 않습니다. 신청하면 그 구독 기간은 바로 회수되며, 이어서 산 구독권이 있으면 가장 최근 것부터 철회할 수 있습니다.',
    '구독권 중도 해지: 구독 기능을 이용하기 시작한 뒤 중도에 해지하는 경우 남은 기간은 환불하지 않습니다. 이 내용은 결제 화면에도 미리 안내합니다.',
    '청구서: 연결이 성사된 청구서는 환불하지 않습니다. 상대의 미결제로 연결이 취소된 경우 먼저 결제한 금액을 전액 환불합니다.',
    '회사가 서비스를 종료하거나 오래 중단하면 남은 구독 기간과 성사되지 않은 청구서 금액을 환불합니다.',
@@ -295,7 +295,7 @@ function singlesTermsPage(){
    '운영자: EKODIBIZ(대표 정찬균) · 사업자등록번호 213-13-01959 · 통신판매업신고 2023-전남무안-0153 · 문의 <a href="mailto:ekodibiz@gmail.com">ekodibiz@gmail.com</a>'])]
  ];
  const parts=sections.map(([h,b])=>'<section class="singles-privacy-item"'+(h.startsWith('제6조')?' id="refund"':'')+'><h2>'+h+'</h2>'+b+'</section>').join('');
- return '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="description" content="에코디 동행 이용약관. 동행은 결혼 상대를 소개·알선하지 않는 교제·만남 공동체입니다."><title>동행 이용약관 · EKODI 동행</title><link rel="stylesheet" href="/singles/styles.css"></head><body class="romantic-inner"><a class="skip" href="#main">본문 바로가기</a><header class="mast"><div class="mast-inner"><a class="logo" href="/singles"><strong>EKODI</strong><span>동행</span></a><nav aria-label="주요 메뉴"><a href="/singles">처음으로</a><a href="/singles/privacy">동행 개인정보 안내</a></nav></div></header><main id="main" class="singles-privacy singles-terms"><p class="eyebrow">EKODI · TERMS</p><h1>동행 이용약관</h1><p class="singles-privacy-review" role="status">공개 운영 · 기준일 2026-11-06(2026-12-10 서비스 성격, 2027-01-01 무료 행사 신청 개정) · 법률 검토·무안군 회신 반영</p>'+parts+'<p class="singles-privacy-links"><a class="outline" href="/singles/privacy">동행 개인정보 안내</a><a class="primary" href="/singles">동행으로 돌아가기</a></p></main>'+singlesFooter()+'</body></html>';
+ return '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="description" content="에코디 동행 이용약관. 동행은 결혼 상대를 소개·알선하지 않는 교제·만남 공동체입니다."><title>동행 이용약관 · EKODI 동행</title><link rel="stylesheet" href="/singles/styles.css"></head><body class="romantic-inner"><a class="skip" href="#main">본문 바로가기</a><header class="mast"><div class="mast-inner"><a class="logo" href="/singles"><strong>EKODI</strong><span>동행</span></a><nav aria-label="주요 메뉴"><a href="/singles">처음으로</a><a href="/singles/privacy">동행 개인정보 안내</a></nav></div></header><main id="main" class="singles-privacy singles-terms"><p class="eyebrow">EKODI · TERMS</p><h1>동행 이용약관</h1><p class="singles-privacy-review" role="status">공개 운영 · 기준일 2026-11-06(2026-12-10 서비스 성격, 2027-01-01 무료 행사 신청·청약철회 기준 개정) · 법률 검토·무안군 회신 반영</p>'+parts+'<p class="singles-privacy-links"><a class="outline" href="/singles/privacy">동행 개인정보 안내</a><a class="primary" href="/singles">동행으로 돌아가기</a></p></main>'+singlesFooter()+'</body></html>';
 }
 
 function singlesMuanInquiryPage(){
