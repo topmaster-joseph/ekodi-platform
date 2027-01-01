@@ -20,9 +20,14 @@ const executionFabric = json('config/autonomous-execution-fabric-policy.json');
 const remoteComputer = json('config/remote-computer-execution-policy.json');
 const sitePublicationConfig = json('config/site-publication-policy.json');
 
-if (constitution.version !== '1.27.15') fail('constitution version must be 1.27.15 with the four-pillar preamble, unified-auth ID-only consent-based sharing (3A-3), the super administrator fast release lane (8D), the bounded attended operator browser (1D-1), multi-method login (3A-1), mandatory pre-login authentication return, apex-only web topology and previous security safeguards');
+if (constitution.version !== '1.28.0') fail('constitution version must be 1.28.0 with the four-pillar preamble, unified-auth ID-only consent-based sharing (3A-3), the super administrator fast release lane (8D), the bounded attended operator browser (1D-1), multi-method login (3A-1), mandatory pre-login authentication return, apex-only web topology and previous security safeguards');
 const siteRepair = constitution.siteRepairStandingDelegationPolicy || {};
 if (siteRepair.id !== 'SITE-REPAIR-STANDING-DELEGATION-001' || siteRepair.newAuthorityGranted !== false || siteRepair.aiWrittenCodeForbidden !== true || siteRepair.repositorySettingBypassForbidden !== true || siteRepair.wideningChangeClass !== 'C2') fail('site repair standing delegation must remain bounded and must not grant new authority');
+const succession = constitution.stewardshipSuccessionPolicy || {}, breach = constitution.personalDataBreachPolicy || {}, childYouth = constitution.childYouthProtectionPolicy || {}, appeal = constitution.appealHumanReviewPolicy || {};
+if (succession.id !== 'STEWARDSHIP-SUCCESSION-001' || succession.emergencyStewards !== 3 || succession.confirmationsRequired !== 2 || succession.namesInRepositoryForbidden !== true || succession.aiMayActAsOrSelectSteward !== false || succession.grantsSystemPermission !== false) fail('stewardship succession (14) must need two of three people, keep names private and never empower AI');
+if (breach.id !== 'PERSONAL-DATA-BREACH-001' || !(breach.noticeDeadlineHours <= 72) || breach.aiMayDecideNoNotice !== false) fail('personal data breach response (15) must keep the 72-hour notice and human decision');
+if (childYouth.id !== 'CHILD-YOUTH-PROTECTION-001' || !(childYouth.guardianConsentUnderAge >= 14) || childYouth.signupClosedWithoutGuardianProcedure !== true) fail('child and youth protection (16) must keep guardian consent under 14');
+if (appeal.id !== 'APPEAL-HUMAN-REVIEW-001' || appeal.humanFinalDecisionRequired !== true || appeal.loginRequired !== false || !(appeal.answerWithinDays <= 30)) fail('appeal and human review (17) must keep a human decision without login within 30 days');
 const preamble = constitution.preamble || {};
 if (preamble.id !== 'PREAMBLE-FOUR-PILLARS-001' || preamble.grantsAuthority !== false) fail('four-pillar preamble must remain bound and must not grant authority');
 const preambleText = fs.readFileSync(path.join(root, 'CONSTITUTION.md'), 'utf8').split('## Preamble')[1]?.split('\n## ')[0] || '';
