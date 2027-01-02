@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {handleSiteBoardRequest} from '../site-board-control.js';
+import {missionSaturdayGuestJoin} from '../mission-saturday-event.js';
 import {routeCulturePreview} from '../culture-preview-route.js';
 
 const DATE='2027-01-30',CODE='ABCDE23456',text=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
@@ -49,6 +50,29 @@ test('그 주에는 같은 명단으로 이어지고, 시작하면 마감되고,
   assert.equal((await call('POST',{code:CODE,body})).data.error,'registration_closed');
   t.mock.timers.setTime(Date.parse('2027-02-02T03:00:00Z'));
   assert.equal((await call()).status,404);
+});
+test('당일 모임이 시작된 뒤에도 영화 화면에서는 자정까지 신청할 수 있다',async t=>{
+  const {call}=world(t,'2027-01-30T04:30:00Z');
+  const now=(await call()).data.event;
+  assert.deepEqual([now.registrationOpen,now.screeningOpen],[false,true]);
+  assert.equal((await call('POST',{code:CODE,body})).data.error,'registration_closed');
+  assert.equal((await call('POST',{code:CODE,body:{...body,screening:true}})).status,201);
+  assert.equal((await call('GET',{code:CODE})).data.own.attendance,'join');
+  assert.equal((await call('POST',{code:'ABCDE23457',body:{...body,screening:true}})).data.error,'duplicate_application');
+  t.mock.timers.setTime(Date.parse('2027-01-30T15:00:01Z'));
+  assert.notEqual((await call('POST',{code:'ABCDE23458',body:{...body,name:'김하나',screening:true}})).status,201);
+});
+test('집에서 보는 신청은 온라인 관람으로 남고 참석 인원에 들지 않는다',async t=>{
+  const {raw,call}=world(t,'2027-01-02T04:30:00Z');
+  const made=await call('POST',{code:CODE,body:{...body,online:true,screening:true}});
+  assert.deepEqual([made.status,made.data.own.online,made.data.own.attendance,made.data.own.companions],[201,true,'maybe',0]);
+  const row=raw.prepare('SELECT board_id,meal_note FROM ekodi_mission_saturday_event_rsvps').get();
+  assert.equal(row.meal_note,'온라인 관람');
+  const env={DB:{prepare:sql=>({bind:(...a)=>({first:async()=>raw.prepare(sql).get(...a)??null})})}};
+  assert.equal(await missionSaturdayGuestJoin(env,row.board_id,DATE),0);
+  const back=await call('POST',{code:CODE,body:{...body,screening:true}});
+  assert.deepEqual([back.data.own.online,back.data.own.attendance,back.data.own.mealNote],[false,'join','']);
+  assert.equal(await missionSaturdayGuestJoin(env,row.board_id,DATE),1);
 });
 test('화면: 영화모임이 첫 탭이고, 통신은 같은 주소로만, /film 은 에코디영화로 간다',async()=>{
   const html=text('culture-studio/cinema/index.html');

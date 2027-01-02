@@ -150,3 +150,4 @@ button:focus-visible,a:focus-visible{outline:3px solid #bd8d3f;outline-offset:2p
 .screen p{margin:8px 0 0;font-size:.9rem}
 .screen #screen-note:empty{display:none}
 .screen a{color:#f3dfac;text-decoration:underline;display:inline-block;padding:8px 0}
+.screen .screen-box .primary[hidden],#film-companions[hidden],#film-screen[hidden]{display:none}
