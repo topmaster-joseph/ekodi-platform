@@ -153,3 +153,14 @@ button:focus-visible,a:focus-visible{outline:3px solid #bd8d3f;outline-offset:2p
 .screen .screen-box .primary[hidden],#film-companions[hidden],#film-screen[hidden]{display:none}
 .tabs:has(>:nth-child(5)){grid-template-columns:repeat(5,minmax(0,1fr))}
 @media(max-width:760px){.tabs:has(>:nth-child(5)) button{padding:7px 2px;font-size:.88rem;word-break:keep-all}.reading .tabs:has(>:nth-child(5)){grid-template-columns:repeat(5,minmax(0,1fr))}.cinema:not(.reading) .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.cinema:not(.reading) .tabs button{min-width:0;padding:7px 2px}}
+/* READING-SAMPLE-001: 첫 장 읽기·듣기 */
+.sample{scroll-margin-top:150px;border-bottom:1px solid var(--line);margin:0 0 20px;padding:14px 0}
+.sample-player{background:#fffdf8;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:14px 0}
+.sample-player audio{display:block;width:100%;height:44px}
+.sample-player .tool-row{margin:8px 0 4px}
+.sample-player button,.book-links button{min-height:44px;padding:6px 12px;margin:0;border:1px solid var(--line);border-radius:7px;background:white;color:inherit;font:inherit;font-size:.94rem}
+.sample-player button[aria-pressed=true]{background:#304c3c;border-color:#304c3c;color:white;font-weight:700}
+.sample-player p:empty{display:none}
+.sample-text{max-width:42rem;font-size:1.14rem;line-height:1.85}
+.reading .panel .sample-text p{font-size:1.14rem;line-height:1.8;margin:0 0 .5em;padding:2px 8px;border-radius:6px;color:inherit}
+.reading .panel .sample-text p[aria-current]{background:#f3dfac}
