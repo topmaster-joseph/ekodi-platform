@@ -64,12 +64,14 @@ const HINT={'노회·시찰':'예: ○○노회 ○○시찰','부목사 현황'
 const LABEL={사택전화:'사택 전화',담임연락처:'담임 휴대전화',담임구분:'담임 구분'};
 // 해가 바뀌어도 대개 그대로인 항목은 지난해 값을 미리 넣어 둔다(저장을 눌러야 원장에 기록된다).
 const STEADY=new Set(['교회명','노회·시찰','담임목사','교회주소','교회전화','지역구분','당회조직','자립구분','교회창립','이메일','홈페이지','사택전화','FAX','담임연락처','담임구분']);
+// 지난해 값도 없을 때 미리 넣는 값: 교회 누리집 바닥글에 이미 공개된 정보뿐이다. 저장을 눌러야 원장에 기록된다.
+const PUBLIC={교회명:'에코디교회','노회·시찰':'목포노회',담임목사:'정찬균',교회주소:'전남광주통합특별시 무안군 청계면 백련동1길 17-4, 1층',이메일:'ekodichurch@gmail.com',홈페이지:'https://ekodi.kr/ekodichurch/'};
 const touch=()=>{state.dirty=true;recalc()};
 // 직접 입력 칸 하나. detail이면 총회 서식의 세부 칸(이름 앞에 d:).
 function field(name,{detail=false,label=LABEL[name]||name,money=false,choices=null}={}){
   const D=state.data,isMoney=money||(!detail&&D.money.includes(name)),show=v=>isMoney?won(v):v;
   const saved=(detail?D.detail:D.input)?.[name]??'',before=(detail?D.previousDetail:D.previous)?.[name]||'';
-  const carried=!saved&&before&&STEADY.has(name)&&(!D.input?.최종수정||!Object.keys(D.detail||{}).length),v=saved||(carried?before:'');
+  const carried=!saved&&before&&STEADY.has(name)&&(!D.input?.최종수정||!Object.keys(D.detail||{}).length),known=!saved&&!before&&!D.input?.최종수정?PUBLIC[name]||'':'',v=saved||(carried?before:known);
   const long=!detail&&LONG.has(name),key=(detail?'d:':'')+name;
   const input=choices?el('select',{name:key},['',...choices].map(c=>el('option',{value:c,selected:c===v},c||'선택 안 함')))
     :long?el('textarea',{name:key,rows:'2',maxlength:'300',placeholder:HINT[name]},v):el('input',{name:key,value:show(v),inputmode:isMoney?'numeric':null,placeholder:HINT[name],autocomplete:'off'});
@@ -77,7 +79,7 @@ function field(name,{detail=false,label=LABEL[name]||name,money=false,choices=nu
   if(isMoney)input.addEventListener('blur',()=>{const d=input.value.replace(/[,\s원₩]/g,'');if(/^\d+$/.test(d))input.value=won(d)});
   const again=before&&!v&&!isMoney?el('button',{type:'button',class:'cst-prev',onclick:()=>{input.value=show(before);touch()}},'지난해 값 넣기'):null;
   return el('label',{class:'sla-field'+(long?' cst-wide':'')},el('span',{},label+(isMoney?' (원)':'')),input,
-    carried?el('small',{class:'cst-was'},'지난해 값을 넣어 두었습니다'):before&&isMoney?el('small',{class:'cst-was'},`지난해 ${won(before)}`):null,again);
+    known?el('small',{class:'cst-was'},'누리집 정보를 넣어 두었습니다'):carried?el('small',{class:'cst-was'},'지난해 값을 넣어 두었습니다'):before&&isMoney?el('small',{class:'cst-was'},`지난해 ${won(before)}`):null,again);
 }
 const fields=(...names)=>el('div',{class:'sla-grid'},names.map(n=>field(n)));
 const details=(names,opt={})=>el('div',{class:'sla-grid'},names.map(n=>field(n,{detail:true,...opt,choices:FORM.CHOICES[n]||null})));
@@ -90,7 +92,30 @@ function inputTable(title,rows,cols,unit=''){
       const input=c==='설치'?el('input',{type:'checkbox',name:`d:${name}`,value:'있음',checked:v==='있음','aria-label':`${label} ${head}`}):el('input',{name:`d:${name}`,value:v,inputmode:'decimal',placeholder:'0',autocomplete:'off','aria-label':`${label} ${head}`});
       input.addEventListener('input',touch);return el('td',{class:'num'},input)}),hasWas?el('td',{class:'num cst-was'},cols.map(([c])=>was[`${key}.${c}`]||(c==='설치'?'없음':'0')).join(' / ')+unit):null)))));
 }
-const section=(n,title,...kids)=>el('section',{class:'cst-section'},el('h2',{},n?`${n}. ${title}`:title),...kids);
+const section=(n,title,...kids)=>el('section',{class:'cst-section','data-n':String(n)},el('h2',{},n?`${n}. ${title}`:title),...kids);
+// 긴 서식을 한 번에 한 구역씩 본다. 가려진 구역의 입력값도 함께 저장되고, 인쇄할 때는 모두 나온다.
+const PARTS=[['기본정보',1],['교역자·제직',2],['교인수',3],['신급',4],['교인현황',5],['교회학교',6],['결산',7],['부동산·선교비',8,9,10],['메모',0]];
+function wireParts(form){
+  const sections=[...form.querySelectorAll('.cst-section')];
+  const bar=el('div',{class:'cst-tabs cst-noprint',role:'tablist','aria-label':'교세통계 구역'},PARTS.map(([name],i)=>el('button',{type:'button',role:'tab',onclick:()=>show(i)},name)));
+  const prev=el('button',{type:'button',onclick:()=>show(state.part-1,true)},'이전'),next=el('button',{type:'button',onclick:()=>show(state.part+1,true)},'다음');
+  function show(i,move){
+    state.part=Math.min(PARTS.length-1,Math.max(0,i));const on=PARTS[state.part].slice(1).map(String);
+    sections.forEach(s=>s.classList.toggle('off',!on.includes(s.dataset.n)));
+    [...bar.children].forEach((b,n)=>b.setAttribute('aria-selected',String(n===state.part)));
+    prev.disabled=state.part===0;next.disabled=state.part===PARTS.length-1;
+    if(move)bar.scrollIntoView({block:'start'});
+  }
+  form.prepend(bar);form.querySelector('.sla-actions').prepend(prev,next);show(state.part||0);
+}
+// 0명인 줄은 접어 두고 필요할 때 편다(인쇄·내려받기에는 모두 들어간다).
+function foldZero(box){
+  const rows=[...box.querySelectorAll('tbody tr')].filter(r=>[...r.querySelectorAll('td')].every(c=>!Number(c.textContent)));
+  if(rows.length<4)return box;
+  rows.forEach(r=>r.classList.add('zero'));box.classList.add('fold');
+  const b=el('button',{type:'button',class:'cst-prev cst-noprint',onclick:()=>{const f=box.classList.toggle('fold');b.textContent=f?text:'0명인 줄 접기'}},''),text=b.textContent=`0명인 ${rows.length}줄 보기`;
+  box.append(b);return box;
+}
 // 결산 소계·합계를 다시 더한다. 세부 칸을 하나라도 넣으면 총회가 해마다 받는 결산액 두 칸도 같이 맞춘다.
 let recalc=()=>{};
 function wireSums(form,sums){
@@ -127,9 +152,9 @@ function countTables(){
   const adult=add('',ages.slice(13)),all=add('전체 교인수 총계',ages);
   const faith=Object.keys(FORM.FAITH_ROWS).map(n=>[n,...three(`신급.${n}`)]);
   return{C,total:all[3],baptized:all[6],
-    officers:table('제직',['구분','남','여','계',...last],[...officers,add('제직 총계',officers)]),
-    ages:table('교인수와 신급현황(만 나이)',['구분','전체 남','전체 여','전체 계','세례 남','세례 여','세례 계','원입 남','원입 여','원입 계',...last],
-      [...part(0,7,'영유아 소계'),...part(7,13,'아동(초등) 소계'),...part(13,16,'중등 소계'),...part(16,19,'고등 소계'),...part(19,27,'청·장년·노년 소계'),['세례교인(중등 이상) 총계','','','',adult[4],adult[5],adult[6],'','','',...(C.was?['']:[])],all]),
+    officers:foldZero(table('제직',['구분','남','여','계',...last],[...officers,add('제직 총계',officers)])),
+    ages:foldZero(table('교인수와 신급현황(만 나이)',['구분','전체 남','전체 여','전체 계','세례 남','세례 여','세례 계','원입 남','원입 여','원입 계',...last],
+      [...part(0,7,'영유아 소계'),...part(7,13,'아동(초등) 소계'),...part(13,16,'중등 소계'),...part(16,19,'고등 소계'),...part(19,27,'청·장년·노년 소계'),['세례교인(중등 이상) 총계','','','',adult[4],adult[5],adult[6],'','','',...(C.was?['']:[])],all])),
     faith:table(`${year}년도 신급현황(한 해 세례·입교자만)`,['구분','남','여','계',...last],[...faith,add('합계',faith)])};
 }
 // ---- 총회 제출본(PDF) 불러오기 ----
@@ -152,7 +177,7 @@ function importCard(){
         r.warnings.length?el('ul',{class:'cst-warn'},r.warnings.map(w=>el('li',{},`${w} 저장한 뒤 PDF와 대조해 주세요.`))):el('p',{class:'sla-note'},'읽은 숫자의 합이 PDF에 인쇄된 총계와 맞습니다.'),save);
     }catch(e){out.replaceChildren(el('p',{class:'cst-warn'},e.message))}
   });
-  return el('details',{class:'sla-add cst-noprint',open:!state.data.submission&&!state.data.previousSubmission},el('summary',{},'총회에 낸 지난 교세통계 불러오기'),
+  return el('details',{class:'sla-add cst-noprint'},el('summary',{},'총회에 낸 지난 교세통계 불러오기'),
     el('p',{class:'sla-note'},'총회 홈페이지에 로그인해 지난 교세통계의 출력 화면을 PDF로 저장한 뒤 그 파일을 고르세요. 저장하면 관리자만 보는 원장 문서에 보관되고, 다음 해 화면에 나란히 표시됩니다. PDF 파일 자체는 올라가지 않습니다.'),pick,out);
 }
 async function storeSubmission(r,out){
@@ -170,9 +195,9 @@ function guideCard(g,R){
   if(!g)return null;
   const day=864e5,now=Date.parse(new Date(Date.now()+9*3600e3).toISOString().slice(0,10)),open=Date.parse(g.opens),close=Date.parse(g.closes);
   const state=now<open?`입력 시작까지 ${(open-now)/day}일`:now<=close?`마감까지 ${(close-now)/day}일`:'입력 기간이 지났습니다';
-  return el('div',{class:'sla-add cst-guide cst-noprint'},el('strong',{},`${R.year+1}년도 교세통계 입력 · ${state}`),
+  return el('details',{class:'sla-add cst-guide cst-noprint'},el('summary',{},`${R.year+1}년도 교세통계 입력 · ${state}`),
     el('p',{},`기준일 ${R.asOf} · 입력 기간 ${g.opens} ~ ${g.closes}(${g.presbytery} 마감 3월 말)`),
-    el('p',{class:'sla-note'},`근거: ${g.source} · 문의: ${g.contact}. 교회 접속코드는 비밀번호와 같으니 이 화면의 메모에도 적지 마세요.`));
+    el('p',{class:'sla-note'},`근거: ${g.source} · 문의: ${g.contact}. 교회 접속코드는 비밀번호와 같으니 이 화면의 메모에도 적지 마세요. 칸 이름과 순서는 총회 집계표(2025년 말 기준)와 같고, 일부 항목은 3년마다 입력해 올해 총회 화면에는 보이지 않을 수 있습니다.`));
 }
 function render(){
   const D=state.data,R=D.report,F=D.fields;tables=[];
@@ -188,7 +213,6 @@ function render(){
     section(2,'교역자와 제직',fields('담임목사'),details(['담임연락처','담임구분']),inputTable('교역자 수(담임교역자는 빼고 입력)',FORM.CLERGY.map(n=>[n,`교역자.${n}`]),SEXES,'명'),T.officers),
     section(3,'교인수와 신급현황',
       el('p',{class:'cst-ref'},T.C.own?`${D.submission.제출일||`${R.year+1}년`}에 총회에 제출한 숫자입니다.`:'교인명부에서 센 숫자입니다. 성별과 생년월일이 있는 교인만 나이 표에 들어갑니다.'),
-      el('dl',{class:'cst-kpi'},(T.C.own?[['전체 교인',`${T.total}명`],['세례교인 계',`${T.baptized}명`],['교인 세대',`${T.C.now('세대수')}세대`]]:[['전체 교인(재적)',`${R.total}명`],['세례교인 계',`${R.baptized}명`],['교인 세대',`${R.households}세대`],['휴면(재적에서 제외)',`${R.dormant}명`]]).map(([k,v])=>el('div',{},el('dt',{},k),el('dd',{},v)))),
       !T.C.own&&R.noHousehold?el('p',{class:'sla-note'},`세대주가 비어 있는 ${R.noHousehold}명은 세대 수에 들어 있지 않습니다.`):null,T.ages),
     section(4,`${R.year}년도 신급현황`,T.faith),
     section(5,`${R.year}년도 교인현황`,T.C.own?null:el('p',{class:'sla-note'},`교인명부의 ${R.year}년 등록일 기준 새 등록: 남 ${R.newly.등록.남}명, 여 ${R.newly.등록.여}명. 초신자와 타 교인을 나누어 입력하세요.`),inputTable('교인현황',FORM.PRESENCE.map(n=>[`${n} 수`,`현황.${n}`]),SEXES,'명'),el('div',{class:'sla-grid'},field('현황.평균출석',{detail:true,label:'주일장년예배 평균 출석 인원'}))),
@@ -204,19 +228,19 @@ function render(){
     section(10,'세계선교비 지원현황',fields('세계선교비 내역')),
     section(0,'메모(총회 서식에 없음)',fields('부목사 현황','교회학교 현황','메모')),
     el('div',{class:'sla-actions cst-noprint'},el('button',{type:'submit'},`${R.year}년 입력값 저장`)));
-  wireSums(form,sums);
+  wireSums(form,sums);wireParts(form);
   form.addEventListener('submit',async ev=>{ev.preventDefault();if(state.busy)return;state.busy=true;say('저장하는 중입니다.');
     try{const all=[...new FormData(form)];state.data=await saveInput(Object.fromEntries(all.filter(([k])=>!k.startsWith('d:'))),D.input,Object.fromEntries(all.filter(([k,v])=>k.startsWith('d:')&&v!=='').map(([k,v])=>[k.slice(2),v])));state.dirty=false;render();say('저장했습니다. 원장 문서의 「교세통계」 탭에 기록되었습니다.','ok')}
     catch(e){say(e.message,'error')}finally{state.busy=false}});
-  body.replaceChildren(
+  // 빈 안내(null)가 글자로 찍히지 않게 거른다.
+  body.replaceChildren(...[
     el('div',{class:'cst-bar cst-noprint'},year,el('button',{type:'button',onclick:()=>window.print()},'인쇄 · PDF'),el('button',{type:'button',onclick:()=>download(form)},'엑셀용 내려받기'),el('a',{href:PCK,target:'_blank',rel:'noopener'},'총회 교세통계 열기')),
     el('p',{class:'cst-printonly'},`에코디교회 교세통계 · ${R.asOf} 기준`),
-    need.length&&!D.submission?el('details',{class:'sla-add cst-need cst-noprint',open:true},el('summary',{},`명부에서 채울 교인 ${need.length}명`),el('p',{},'아래 항목이 비어 있으면 일부 표에서 빠집니다. 「교인명부」에서 입력하면 바로 반영됩니다.'),el('ul',{},need.map(p=>el('li',{},el('strong',{},p.이름),` ${p.항목.join(' · ')}`)))):null,
-    guideCard(D.guide,R),importCard(),
-    el('p',{class:'sla-note cst-noprint'},'칸 이름과 순서는 총회 집계표(2025년 말 기준)와 같습니다. 일부 항목은 3년마다 입력해 올해 총회 화면에는 보이지 않을 수 있습니다.'),
-    form,
+    el('dl',{class:'cst-kpi'},(T.C.own?[['전체 교인',`${T.total}명`],['세례교인 계',`${T.baptized}명`],['교인 세대',`${T.C.now('세대수')}세대`]]:[['전체 교인(재적)',`${R.total}명`],['세례교인 계',`${R.baptized}명`],['교인 세대',`${R.households}세대`],['휴면(재적에서 제외)',`${R.dormant}명`]]).map(([k,v])=>el('div',{},el('dt',{},k),el('dd',{},v)))),
+    need.length&&!D.submission?el('details',{class:'sla-add cst-need cst-noprint'},el('summary',{},`명부에서 채울 교인 ${need.length}명`),el('p',{},'아래 항목이 비어 있으면 일부 표에서 빠집니다. ',el('a',{href:'/ekodichurch/my/?tab=site&admin=roster',target:'_top'},'교인명부'),'에서 입력하면 바로 반영됩니다.'),el('ul',{},need.map(p=>el('li',{},el('strong',{},p.이름),` ${p.항목.join(' · ')}`)))):null,
+    guideCard(D.guide,R),form,importCard(),
     el('details',{class:'sla-add cst-noprint'},el('summary',{},'총회 입력 순서'),el('ol',{},['총회 홈페이지(pck.or.kr) → 「교세 통계 작성」','교회찾기로 교회를 고르고, 총회 우편물에 적힌 접속코드로 로그인','이 화면의 번호 순서대로 숫자를 옮겨 적기. 「다음」을 누르면 저장되고, 입력 기간 안에는 다시 고칠 수 있습니다','「최종 제출」을 누르면 더 고칠 수 없습니다. 누르기 전에 이 화면과 한 번 더 대조하고, 제출 뒤 수정은 소속 노회에 문의합니다'].map(t=>el('li',{},t)))),
-    el('p',{class:'sla-note cst-noprint'},'교인 수는 저장할 때가 아니라 볼 때마다 지금 명부로 다시 셉니다. 총회에 제출한 숫자는 인쇄하거나 내려받아 보관해 주세요.'));
+    el('p',{class:'sla-note cst-noprint'},'교인 수는 저장할 때가 아니라 볼 때마다 지금 명부로 다시 셉니다. 총회에 제출한 숫자는 인쇄하거나 내려받아 보관해 주세요.')].filter(Boolean));
 }
 function download(form){
   // 셀이 수식으로 실행되지 않게 앞에 작은따옴표를 붙인다.
@@ -229,7 +253,7 @@ function download(form){
   const a=el('a',{href:url,download:`에코디교회_교세통계_${D.report.year}.csv`});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
 }
 window.addEventListener('beforeunload',e=>{if(state.dirty)e.preventDefault()});
-const css=`.cst-was{color:#5b6875;font-size:.78rem}.cst-sum{margin:4px 0;font-size:.88rem;font-weight:700}.cst-table td input:not([type=checkbox]){font:inherit;width:100%;min-width:34px;box-sizing:border-box;padding:4px;border:1px solid #c9ced6;border-radius:5px;text-align:right;background:#fff}.cst-table td input[type=checkbox]{width:18px;height:18px}.cst-more summary{cursor:pointer;font-weight:600}.cst-import p{margin:4px 0;font-size:.9rem}.cst-warn{color:#b42318;font-size:.88rem}.cst-save{font:inherit;font-size:.9rem;padding:7px 14px;border:1px solid #1f4f8f;border-radius:8px;background:#1f4f8f;color:#fff;cursor:pointer}.sla-field select{font:inherit;width:100%;box-sizing:border-box;padding:6px 7px;border:1px solid #c9ced6;border-radius:6px;background:#fff}.sla-grid+.sla-grid{margin-top:8px}.sla-status{margin:4px 0;font-size:.9rem;color:#52606d}.sla-status[data-kind=error]{color:#b42318}.sla-status[data-kind=ok]{color:#1b7a3d}.sla-note{font-size:.84rem;color:#5b6875}.cst-bar{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.cst-bar select,.cst-bar button,.cst-bar a,.sla-actions button{font:inherit;font-size:.9rem;padding:6px 12px;border:1px solid #c9ced6;border-radius:8px;background:#fff;color:#1f2933;text-decoration:none;cursor:pointer}.sla-actions button[type=submit]{background:#1f4f8f;border-color:#1f4f8f;color:#fff}.sla-add{margin:8px 0;border:1px solid #e1e5ea;border-radius:10px;padding:6px 10px}.sla-add summary{cursor:pointer;font-weight:600}.cst-need{border-color:#efc98a;background:#fffaf0}.cst-need p{margin:4px 0;font-size:.88rem}.cst-need ul{margin:4px 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.88rem}.cst-section{border-top:2px solid #1d4d3c;padding:8px 0 12px;margin-top:12px}.cst-section h2{font-size:1.05rem;margin:0 0 6px}.sla-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px 10px}.sla-field{display:flex;flex-direction:column;gap:2px;font-size:.86rem;min-width:0}.sla-field input,.sla-field textarea{font:inherit;width:100%;box-sizing:border-box;padding:6px 7px;border:1px solid #c9ced6;border-radius:6px;background:#fff}.sla-field textarea{resize:vertical}.cst-wide{grid-column:1/-1}.cst-prev{align-self:flex-start;font:inherit;font-size:.78rem;border:0;background:none;color:#1f4f8f;padding:0;cursor:pointer;text-decoration:underline}.cst-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:4px 0}.cst-kpi div{border:1px solid #e1e5ea;border-radius:8px;padding:6px 8px;background:#fff}.cst-kpi dt{font-size:.8rem;color:#5b6875}.cst-kpi dd{margin:0;font-weight:700}.sla-sub{margin:8px 0 4px;font-size:.85rem;font-weight:700;color:#52606d}.cst-guide{border-color:#b9cdbd;background:#eef4f1}.cst-guide p{margin:3px 0;font-size:.88rem}.cst-ref{font-size:.88rem;margin:4px 0 8px}.cst-table{margin:8px 0}.cst-table table{width:100%;border-collapse:collapse;font-size:.86rem;font-variant-numeric:tabular-nums}.cst-table caption{text-align:left;font-weight:700;padding:4px 0}.cst-table th,.cst-table td{border:1px solid #dde2e8;padding:4px 6px;text-align:left;background:#fff;word-break:keep-all}.cst-table thead th{background:#eef4f1}.cst-table .num{text-align:right}.cst-table .total th,.cst-table .total td{font-weight:700;background:#f6f8fa}.cst-printonly{display:none}@media(max-width:640px){.cst-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}.sla-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cst-table table{font-size:.72rem}.cst-table th,.cst-table td{padding:3px 2px}}@media print{.cst-noprint,.sla-status,.cst-prev,.accounting-title-row p,header,footer{display:none!important}.cst-printonly{display:block;font-weight:700}.cst-section{margin-top:6px;padding:4px 0}.sla-field textarea{resize:none;height:1.9em}.cst-table table{font-size:.74rem}.cst-table th,.cst-table td{padding:2px 5px}.cst-table tr{break-inside:avoid}.sla-field input,.sla-field textarea{border:0;border-bottom:1px solid #999;border-radius:0}.sla-field ::placeholder{color:transparent}}`;
+const css=`.cst-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 10px;scroll-margin-top:8px}.cst-tabs button{font:inherit;font-size:.88rem;font-weight:700;padding:7px 13px;border:1px solid #cfd8d1;border-radius:999px;background:#fff;color:#33453b;cursor:pointer}.cst-tabs button[aria-selected=true]{background:#1d4d3c;border-color:#1d4d3c;color:#fff}@media screen{.cst-section.off,.cst-table.fold tr.zero{display:none}.cst-form .cst-section{border:1px solid #dfe6e0;border-radius:12px;background:#fff;padding:14px 16px;margin-top:10px}}.cst-form .sla-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.cst-form .sla-actions button:disabled{opacity:.4;cursor:default}.cst-form .sla-actions button[type=submit]{margin-left:auto;font-weight:700}.cst-was{color:#5b6875;font-size:.78rem}.cst-sum{margin:4px 0;font-size:.88rem;font-weight:700}.cst-table td input:not([type=checkbox]){font:inherit;width:100%;min-width:34px;box-sizing:border-box;padding:4px;border:1px solid #c9ced6;border-radius:5px;text-align:right;background:#fff}.cst-table td input[type=checkbox]{width:18px;height:18px}.cst-more summary{cursor:pointer;font-weight:600}.cst-import p{margin:4px 0;font-size:.9rem}.cst-warn{color:#b42318;font-size:.88rem}.cst-save{font:inherit;font-size:.9rem;padding:7px 14px;border:1px solid #1f4f8f;border-radius:8px;background:#1f4f8f;color:#fff;cursor:pointer}.sla-field select{font:inherit;width:100%;box-sizing:border-box;padding:6px 7px;border:1px solid #c9ced6;border-radius:6px;background:#fff}.sla-grid+.sla-grid{margin-top:8px}.sla-status{margin:4px 0;font-size:.9rem;color:#52606d}.sla-status[data-kind=error]{color:#b42318}.sla-status[data-kind=ok]{color:#1b7a3d}.sla-note{font-size:.84rem;color:#5b6875}.cst-bar{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.cst-bar select,.cst-bar button,.cst-bar a,.sla-actions button{font:inherit;font-size:.9rem;padding:6px 12px;border:1px solid #c9ced6;border-radius:8px;background:#fff;color:#1f2933;text-decoration:none;cursor:pointer}.sla-actions button[type=submit]{background:#1f4f8f;border-color:#1f4f8f;color:#fff}.sla-add{margin:8px 0;border:1px solid #e1e5ea;border-radius:10px;padding:6px 10px}.sla-add summary{cursor:pointer;font-weight:600}.cst-need{border-color:#efc98a;background:#fffaf0}.cst-need p{margin:4px 0;font-size:.88rem}.cst-need ul{margin:4px 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.88rem}.cst-section{border-top:2px solid #1d4d3c;padding:8px 0 12px;margin-top:12px}.cst-section h2{font-size:1.1rem;margin:0 0 10px}.sla-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}.sla-field{display:flex;flex-direction:column;gap:2px;font-size:.86rem;min-width:0}.sla-field input,.sla-field textarea{font:inherit;width:100%;box-sizing:border-box;padding:6px 7px;border:1px solid #c9ced6;border-radius:6px;background:#fff}.sla-field textarea{resize:vertical}.cst-wide{grid-column:1/-1}.cst-prev{align-self:flex-start;font:inherit;font-size:.78rem;border:0;background:none;color:#1f4f8f;padding:0;cursor:pointer;text-decoration:underline}.cst-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}.cst-kpi div{border:1px solid #dfe6e0;border-radius:12px;padding:10px 14px;background:#fff}.cst-kpi dt{font-size:.8rem;color:#5b6875}.cst-kpi dd{margin:0;font-size:1.35rem;font-weight:800;color:#1d4d3c}.sla-sub{margin:8px 0 4px;font-size:.85rem;font-weight:700;color:#52606d}.cst-guide{border-color:#b9cdbd;background:#eef4f1}.cst-guide p{margin:3px 0;font-size:.88rem}.cst-ref{font-size:.88rem;margin:4px 0 8px}.cst-table{margin:8px 0}.cst-table table{width:100%;border-collapse:collapse;font-size:.86rem;font-variant-numeric:tabular-nums}.cst-table caption{text-align:left;font-weight:700;padding:4px 0}.cst-table th,.cst-table td{border:1px solid #dde2e8;padding:4px 6px;text-align:left;background:#fff;word-break:keep-all}.cst-table thead th{background:#eef4f1}.cst-table .num{text-align:right}.cst-table .total th,.cst-table .total td{font-weight:700;background:#f6f8fa}.cst-printonly{display:none}@media(max-width:640px){.cst-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}.sla-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cst-table table{font-size:.72rem}.cst-table th,.cst-table td{padding:3px 2px}}@media print{.cst-noprint,.sla-status,.cst-prev,.accounting-title-row p,header,footer{display:none!important}.cst-printonly{display:block;font-weight:700}.cst-section{margin-top:6px;padding:4px 0}.sla-field textarea{resize:none;height:1.9em}.cst-table table{font-size:.74rem}.cst-table th,.cst-table td{padding:2px 5px}.cst-table tr{break-inside:avoid}.sla-field input,.sla-field textarea{border:0;border-bottom:1px solid #999;border-radius:0}.sla-field ::placeholder{color:transparent}}`;
 document.head.append(el('style',{'data-church-statistics-style':''},css));
 load();
 })();

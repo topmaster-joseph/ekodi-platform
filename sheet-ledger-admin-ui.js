@@ -18,7 +18,7 @@ function mount(root){
   const key=root.dataset.sheetLedgerAdmin;
   const optional=root.hasAttribute('data-sheet-ledger-optional');
   const loginUrl=`/auth/?return_to=${encodeURIComponent(location.href)}`;
-  let state={ledger:null,rows:[],editing:null,busy:false,filter:'',care:null,openRow:null,tab:'care',careEditing:'',view:'',evidence:null,evidenceRow:0};
+  let state={ledger:null,rows:[],editing:null,busy:false,filter:'',openRow:null,view:'',evidence:null,evidenceRow:0};
   let evidenceUi=null;
   const msg=el('p',{class:'sla-status',role:'status','aria-live':'polite'});
   const body=el('div',{class:'sla-body'});
@@ -64,7 +64,7 @@ function mount(root){
       onClose:()=>{state.evidenceRow=0;render()}}))).catch(()=>{cell.textContent='증빙 화면을 불러오지 못했습니다. 새로 고친 뒤 다시 시도해 주세요.'});
     return el('tr',{class:'sla-editing'},cell);
   }
-  function apply(d,quiet){state.ledger=d.ledger;state.evidence=d.evidence||null;state.evidenceRow=0;state.detailRow=0;state.rows=d.rows||[];state.care=d.care||null;state.careEditing='';state.editing=null;render();if(!quiet)say(`원장과 동기화됨 · ${new Date(d.syncedAt||Date.now()).toLocaleString('ko-KR')} · ${state.rows.length}건`,'ok')}
+  function apply(d,quiet){state.ledger=d.ledger;state.evidence=d.evidence||null;state.evidenceRow=0;state.detailRow=0;state.rows=d.rows||[];state.church=Boolean(d.care);state.editing=null;render();if(!quiet)say(`원장과 동기화됨 · ${new Date(d.syncedAt||Date.now()).toLocaleString('ko-KR')} · ${state.rows.length}건`,'ok')}
   async function load(){
     if(!token()){if(optional){root.hidden=true;return}body.replaceChildren(el('p',{},'이 원장은 사이트 관리자만 볼 수 있습니다. ',el('a',{href:loginUrl},'로그인')));say('');return}
     say('원장을 불러오는 중입니다.');
@@ -119,7 +119,7 @@ function mount(root){
   }
   function render(){
     const L=state.ledger;if(!L)return;
-    if(state.care||L.stats?.length)return renderChurch();
+    if(state.church||L.stats?.length)return renderChurch();
     const q=state.filter.trim();
     const rows=q?state.rows.filter(r=>Object.values(r.values).some(v=>String(v).includes(q))):state.rows;
     const head=el('div',{class:'sla-head'},el('h2',{},L.title),el('div',{class:'sla-links'},el('a',{href:L.sheetUrl,target:'_blank',rel:'noopener'},'원장 문서 열기'),el('button',{type:'button',onclick:load},'다시 불러오기')));
@@ -151,12 +151,9 @@ function mount(root){
     body.replaceChildren(head,el('details',{class:'sla-add'},el('summary',{},'+ 새 항목 등록'),form(null)),search,el('div',{class:'sla-table-wrap'},table),el('p',{class:'sla-note'},L.visibility==='public'?'이 원장은 회계공지에 공개됩니다(최대 1분 뒤 반영). 주민등록번호·계좌번호는 넣지 않습니다.'+(L.evidenceColumn?(state.evidence?' 증빙 이미지는 공개되지 않고 사이트 관리자만 봅니다.':' 증빙 저장소에 연결하지 못해 증빙 버튼을 잠시 숨겼습니다. 다시 불러오기를 눌러 주세요.'):''):'이 명부는 비공개입니다. 사이트 관리자만 볼 수 있으며 주민등록번호·계좌번호는 넣지 않습니다.'));
   }
   // ---------- 에코디교회 교인명부(CHURCH-ROSTER-CARE-001) ----------
-  // 명단에서 교인을 누르면 바로 아래에 「돌봄·후속 이력」과 「교인정보」가 열린다. 교세통계 항목은 모두 선택 입력이다.
-  const isOpen=r=>r.상태==='대기'||r.상태==='진행';
+  // 명단에서 교인을 누르면 바로 아래에 「교인정보」가 열린다(2027-01-03 소유자 지시: 돌봄·후속 이력은 화면에서 뺀다. 원장의 「돌봄이력」 탭은 그대로 둔다). 교세통계 항목은 모두 선택 입력이다.
   const today=()=>new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
   const phoneText=v=>{const s=String(v||'');return /^01\d{9}$/.test(s)?`${s.slice(0,3)}-${s.slice(3,7)}-${s.slice(7)}`:s};
-  const recordsOf=row=>{const id=row.values[state.ledger.idColumn];return id&&state.care?state.care.records.filter(r=>r.교인번호===id).sort((a,b)=>(b.일자+b.최종수정).localeCompare(a.일자+a.최종수정)):[]};
-  const memberRef=row=>({row:row.row,name:row.values.이름,id:row.values[state.ledger.idColumn]||''});
   const sameMember=(a,b)=>Boolean(a&&b)&&a.row===b.row&&a.values.이름===b.values.이름;
   async function save(path,method,payload,done){
     if(state.busy)return false;state.busy=true;say('원장에 저장하는 중입니다.');
@@ -190,41 +187,7 @@ function mount(root){
     if(!confirm(`${row.values.이름} 님을 교인명부에서 삭제합니다.\n원장 문서(구글시트)에서도 지워지며, 시트의 '버전 기록'에서 되돌릴 수 있습니다.\n\n이명·별세는 삭제하지 말고 상태를 바꾸면 기록이 남습니다.`))return;
     save(`/${key}/rows/${row.row}`,'DELETE',{expect:row.values},'삭제했습니다.');
   }
-  function careForm(row,rec){
-    const C=state.care,v=rec||{일자:today(),유형:'심방',상태:''};
-    const f=el('form',{class:'sla-form sla-care-form'},el('div',{class:'sla-grid'},
-      control('일자',v.일자,{date:true}),control('유형',v.유형,{choices:C.types,strict:true,required:true}),
-      control('내용',v.내용,{long:true,hint:'한 일·확인한 일을 짧게 (상담 전문·민감한 내용은 적지 않습니다)'}),
-      control('다음 행동',v['다음 행동'],{long:true,hint:'다음에 할 일'}),control('예정일',v.예정일,{date:true}),
-      rec?control('상태',v.상태,{choices:C.statuses,strict:true,required:true}):control('상태','',{choices:C.statuses,strict:true})),
-      rec?null:el('p',{class:'sla-note'},'상태를 고르지 않으면 다음 행동이나 예정일이 있을 때 「대기」, 없으면 「완료」로 기록합니다.'),
-      el('div',{class:'sla-actions'},el('button',{type:'submit'},rec?'이력 수정':'이력 등록'),rec?el('button',{type:'button',onclick:()=>{state.careEditing='';drawTable()}},'취소'):null));
-    f.addEventListener('submit',async ev=>{ev.preventDefault();const vals=Object.fromEntries(new FormData(f));
-      if(!vals.내용&&!vals['다음 행동']){say('내용이나 다음 행동 가운데 하나는 입력해 주세요.','error');return}
-      if(rec)await save(`/${key}/care/${rec.기록번호}`,'PUT',{values:vals,expect:rec},'이력을 수정했습니다.');
-      else await save(`/${key}/care`,'POST',{values:vals,member:memberRef(row)},`${row.values.이름} 님의 이력을 등록했습니다.`)});
-    return f;
-  }
-  function careHistory(row){
-    const list=recordsOf(row);
-    const item=r=>state.careEditing===r.기록번호?el('li',{},careForm(row,r)):el('li',{class:isOpen(r)?'open':null},
-      el('div',{class:'sla-care-top'},el('strong',{},`${r.일자} · ${r.유형}`),el('span',{class:'sla-badge','data-s':r.상태},r.상태)),
-      r.내용?el('p',{},r.내용):null,
-      r['다음 행동']||r.예정일?el('p',{class:'sla-next'},`다음 행동: ${r['다음 행동']||'-'}${r.예정일?` · 예정 ${r.예정일}`:''}`):null,
-      el('div',{class:'sla-row-actions'},isOpen(r)?el('button',{type:'button',onclick:()=>save(`/${key}/care/${r.기록번호}`,'PUT',{values:{상태:'완료'},expect:r},'완료로 기록했습니다.')},'완료 처리'):null,
-        el('button',{type:'button',onclick:()=>{state.careEditing=r.기록번호;drawTable()}},'수정'),
-        el('button',{type:'button',class:'danger',onclick:()=>{if(confirm(`${r.일자} ${r.유형} 이력을 삭제합니다. 원장 문서의 「돌봄이력」에서도 지워집니다.`))save(`/${key}/care/${r.기록번호}`,'DELETE',{expect:r},'이력을 삭제했습니다.')}},'삭제')),
-      el('details',{class:'sla-log'},el('summary',{},`변경 기록${r.완료일?` · 완료 ${r.완료일}`:''}`),el('pre',{},r.변경이력||'-')));
-    return el('div',{},el('details',{class:'sla-add',open:!list.length},el('summary',{},'+ 돌봄·후속 기록'),careForm(row,null)),
-      list.length?el('ol',{class:'sla-care-list'},...list.map(item)):el('p',{class:'sla-note'},'아직 돌봄 이력이 없습니다.'));
-  }
-  function detail(row){
-    const tabs=[state.care?['care','돌봄·후속 이력']:null,state.ledger.readOnly?null:['info','교인정보']].filter(Boolean);
-    if(!tabs.some(([k])=>k===state.tab))state.tab=tabs[0]?.[0]||'';
-    return el('div',{class:'sla-detail'},el('div',{class:'sla-tabs',role:'tablist'},...tabs.map(([k,label])=>el('button',{type:'button',role:'tab','aria-selected':String(k===state.tab),onclick:()=>{state.tab=k;state.careEditing='';drawTable()}},label))),
-      state.tab==='care'?careHistory(row):state.tab==='info'?memberForm(row):null);
-  }
-  function toggle(row){state.openRow=sameMember(state.openRow,row)?null:row;state.careEditing='';drawTable()}
+  function toggle(row){if(state.ledger.readOnly)return;state.openRow=sameMember(state.openRow,row)?null:row;drawTable()}
   let tableHost=null,uid=0;
   // 명단은 한 사람 한 줄(가로형)로 보인다. 긴 값은 줄여 쓰고 전체 값은 눌러서 여는 교인정보에서 본다.
   const shortDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')?v.slice(2).replace(/-/g,'.'):v||'';
@@ -233,43 +196,33 @@ function mount(root){
     const L=state.ledger,q=state.filter.trim(),digits=q.replace(/\D/g,'');
     const need=r=>['성별','생년월일','신급'].some(c=>!r.values[c]);
     const rows=state.rows.filter(r=>(!q||Object.entries(r.values).some(([c,v])=>c!==L.idColumn&&String(v).includes(q))||(digits.length>3&&String(r.values.연락처||'').includes(digits)))
-      &&(state.view==='open'?recordsOf(r).some(isOpen):state.view==='need'?need(r):true));
+      &&(state.view==='need'?need(r):true));
     const cols=L.readOnly?['구분','상태']:['연락처','구분','상태','직분·역할','신급','생년월일'];
-    const span=String(cols.length+1+(state.care?1:0));
+    const span=String(cols.length+1);
     const tb=el('tbody');
     if(!rows.length)tb.append(el('tr',{},el('td',{colspan:span,class:'empty'},'해당하는 교인이 없습니다.')));
     for(const r of rows){
-      const open=sameMember(state.openRow,r),list=recordsOf(r),waiting=list.filter(isOpen).length;
+      const open=!L.readOnly&&sameMember(state.openRow,r);
       tb.append(el('tr',{class:'sla-member'+(open?' on':''),onclick:e=>{if(!e.target.closest('button,a'))toggle(r)}},
-        el('td',{},el('button',{type:'button',class:'sla-name','aria-expanded':String(open),onclick:()=>toggle(r)},r.values.이름)),
-        ...cols.map(c=>el('td',{'data-c':c},cellShort(c,r.values[c]))),
-        state.care?el('td',{},waiting?el('span',{class:'sla-badge','data-s':'대기'},`후속 ${waiting}`):list.length?shortDate(list[0].일자):''):null));
-      if(open)tb.append(el('tr',{class:'sla-editing'},el('td',{colspan:span},detail(r))));
+        el('td',{},L.readOnly?r.values.이름:el('button',{type:'button',class:'sla-name','aria-expanded':String(open),onclick:()=>toggle(r)},r.values.이름)),
+        ...cols.map(c=>el('td',{'data-c':c},cellShort(c,r.values[c])))));
+      if(open)tb.append(el('tr',{class:'sla-editing'},el('td',{colspan:span},el('div',{class:'sla-detail'},memberForm(r)))));
     }
-    tableHost.replaceChildren(el('table',{class:'sla-table sla-roster'},el('thead',{},el('tr',{},el('th',{},'이름'),...cols.map(c=>el('th',{'data-c':c},c==='직분·역할'?'직분':c)),state.care?el('th',{},'돌봄'):null)),tb));
-  }
-  function followUps(){
-    if(!state.care)return null;
-    const byId=new Map(state.rows.map(r=>[r.values[state.ledger.idColumn],r]));
-    const list=state.care.records.filter(r=>isOpen(r)&&byId.has(r.교인번호)).sort((a,b)=>(a.예정일||'9999').localeCompare(b.예정일||'9999'));
-    if(!list.length)return null;
-    const now=today();
-    return el('details',{class:'sla-add',open:true},el('summary',{},`확인할 후속 ${list.length}건`),el('ul',{class:'sla-follow'},...list.map(r=>el('li',{},el('button',{type:'button',onclick:()=>{state.filter='';state.view='';state.openRow=byId.get(r.교인번호);state.tab='care';state.careEditing='';render();body.querySelector('.sla-member.on')?.scrollIntoView({block:'center'})}},
-      `${r.이름} · ${r.유형}${r['다음 행동']?` · ${r['다음 행동']}`:''} `,el('span',{class:'sla-badge','data-s':r.예정일&&r.예정일<now?'지남':r.상태},r.예정일?(r.예정일<now?`지남 ${r.예정일}`:r.예정일):r.상태))))));
+    tableHost.replaceChildren(el('table',{class:'sla-table sla-roster'},el('thead',{},el('tr',{},el('th',{},'이름'),...cols.map(c=>el('th',{'data-c':c},c==='직분·역할'?'직분':c)))),tb));
   }
   function renderChurch(){
     const L=state.ledger;
     if(state.openRow){const id=state.openRow.values[L.idColumn];state.openRow=state.rows.find(r=>id?r.values[L.idColumn]===id:sameMember(r,state.openRow))||null}
     const search=el('input',{type:'search',class:'sla-search',placeholder:'이름·연락처 검색',value:state.filter,'aria-label':'교인 검색'});
     search.addEventListener('input',()=>{state.filter=search.value;drawTable()});
-    const views=[['','전체'],state.care?['open','후속 있음']:null,L.readOnly?null:['need','통계 항목 미입력']].filter(Boolean);
+    const views=[['','전체'],L.readOnly?null:['need','통계 항목 미입력']].filter(Boolean);
     const view=el('select',{'aria-label':'보기'},...views.map(([v,t])=>el('option',{value:v,selected:v===state.view},t)));
     view.addEventListener('change',()=>{state.view=view.value;drawTable()});
     tableHost=el('div',{class:'sla-table-wrap'});
     const parts=[el('div',{class:'sla-head'},el('h2',{},`교인 ${state.rows.length}명`),el('div',{class:'sla-links'},L.sheetUrl?el('a',{href:L.sheetUrl,target:'_blank',rel:'noopener'},'원장 문서 열기'):null,el('button',{type:'button',onclick:load},'다시 불러오기'))),
-      followUps(),L.readOnly?null:el('details',{class:'sla-add'},el('summary',{},'+ 새 교인 등록'),memberForm(null)),
+      L.readOnly?null:el('details',{class:'sla-add'},el('summary',{},'+ 새 교인 등록'),memberForm(null)),
       el('div',{class:'sla-links sla-filter'},search,view),tableHost,
-      el('p',{class:'sla-note'},'이 명부는 비공개입니다. 주민등록번호·계좌번호와 상담 전문은 적지 않습니다.')].filter(Boolean);
+      el('p',{class:'sla-note'},'이 명부는 비공개입니다. 주민등록번호·계좌번호와 상담 내용은 적지 않습니다.')].filter(Boolean);
     body.replaceChildren(...parts);drawTable();
   }
   // 화면을 돌리거나 창 폭이 바뀌면 목록 모양도 바꾼다. 입력 중인 내용은 지우지 않는다.
