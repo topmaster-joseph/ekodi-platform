@@ -28,7 +28,7 @@ test('Reading & Dialogue is externally provided by Community', () => {
 test('Community admin projects the registered reading provider and preserves platform/local authority separation', () => {
   assert.match(communityAdmin, /PUBLIC PROVIDER/);
   assert.match(communityAdmin, /<strong>Community<\/strong>/);
-  assert.match(communityAdmin, /함께읽기/);
-  assert.match(communityAdmin, /\/community\/reading/);
+  assert.match(communityAdmin, /에코디독서/);
+  assert.match(communityAdmin, /ekodi\.kr\/reading/);
   assert.match(communityAdmin, /서비스 로컬 권한을 자동 승계하지 않음/);
 });

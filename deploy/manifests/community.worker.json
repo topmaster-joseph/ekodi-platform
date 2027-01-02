@@ -26,38 +26,13 @@
         ]
       },
       {
-        "url": "https://ekodi.kr/community/reading/",
+        "url": "https://ekodi.kr/community/reading?topic=plague",
         "statuses": [
-          200
+          301
         ],
         "redirect": "manual",
-        "expect": [
-          "함께읽기",
-          "/community/reading/app.js"
-        ],
-        "rollbackVerify": false
-      },
-      {
-        "url": "https://ekodi.kr/community/reading/app.js?rv=meeting-20261103-b",
-        "statuses": [
-          200
-        ],
-        "redirect": "manual",
-        "expect": [
-          "initializeMeetingUI",
-          "meetingStage"
-        ],
-        "rollbackVerify": false
-      },
-      {
-        "url": "https://ekodi.kr/community/reading/topics.js?rv=meeting-20261103-b",
-        "statuses": [
-          200
-        ],
-        "redirect": "manual",
-        "expect": [
-          "createMeetingState",
-          "formatMeetingClock"
+        "headerExpect": [
+          "location: https://ekodi.kr/reading/?topic=plague"
         ],
         "rollbackVerify": false
       },

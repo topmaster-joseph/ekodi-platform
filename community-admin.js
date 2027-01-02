@@ -19,7 +19,7 @@
     </div>
     <div class="community-admin-grid">
       <article><small>PUBLIC PROVIDER</small><strong>Community</strong><span>사람 · 모임 · 참여 · 대화를 연결하는 외부 제공 주체</span></article>
-      <article><small>REGISTERED SERVICE</small><strong>함께읽기</strong><span>등록 경로 · ekodi.kr/community/reading<br>내부 기능 · Reading &amp; Dialogue Engine</span></article>
+      <article><small>REGISTERED SERVICE</small><strong>에코디독서</strong><span>등록 경로 · ekodi.kr/reading<br>내부 기능 · Reading &amp; Dialogue Engine</span></article>
       <article><small>BOOK CONTRACT</small><strong>에코디서점</strong><span>책 메타데이터와 카탈로그는 Books의 명시적 서비스 계약으로 연결</span></article>
       <article><small>LOCAL OPERATIONS</small><strong>Service / Site Admin</strong><span>교회 · 상인회 · 기관 · 단체 등 개별 운영공간은 해당 관리자 역할과 권한 범위에서 자기 모임을 관리</span></article>
       <article><small>PLATFORM OVERSIGHT</small><strong>Super Administrator</strong><span>Core · 인증 · 보안 · 감사 · 관찰 · 공통 가드레일을 중앙 관리하며 서비스 로컬 권한을 자동 승계하지 않음</span></article>
@@ -31,7 +31,7 @@
   window.EKODICommunityAdmin = Object.freeze({
     panel: section,
     provider: 'Community',
-    services: Object.freeze([{ id: 'reading-dialogue', name: '함께읽기', canonicalPath: '/community/reading' }]),
+    services: Object.freeze([{ id: 'reading-dialogue', name: '에코디독서', canonicalPath: '/reading' }]),
     mount: () => section,
   });
   window.dispatchEvent(new CustomEvent('ekodi-feature-installed', { detail: { section: 'community' } }));
