@@ -409,3 +409,14 @@ html,body{max-width:100%;overflow-x:clip}
   .mission-footer-inner{row-gap:.3rem}
   .mission-footer-links{padding-top:.3rem}
 }
+
+/* MISSION-FOOTER-COMPACT-001 (2027-01-03 소유자 지시): 흩어진 링크·약관·통계를 줄여 한눈에. 아래 두 줄 = 저작권·약관·맨 위로 / 방문 통계. */
+.site-footer.mission-footer{padding-top:1rem;padding-bottom:1rem}
+.mission-footer-inner{row-gap:.35rem}
+.mission-footer-brand{display:flex;flex-wrap:wrap;align-items:baseline;gap:.1rem .7rem}.mission-footer-brand p{margin:0}
+.mission-footer-info,.mission-footer-note,.mission-footer-bottom{grid-column:1/-1;grid-row:auto}
+.mission-footer-bottom{align-items:center;justify-content:flex-start;gap:.2rem 1rem;margin-top:.25rem;padding-top:.5rem}
+.mission-footer-bottom .mission-footer-legal{grid-column:auto;grid-row:auto;padding:0;border:0;font-size:inherit}
+.mission-footer-bottom>a{margin-left:auto}
+.site-footer.mission-footer .ekodi-footer-traffic[data-ekodi-footer-traffic]{justify-content:flex-start!important;width:100%!important;margin:.15rem 0 0!important;padding:0!important;border:0!important;column-gap:14px!important;row-gap:0!important;font-size:.74rem!important;text-align:left!important}
+.site-footer.mission-footer .ekodi-footer-traffic[data-ekodi-footer-traffic] .ekodi-footer-traffic__note{flex-basis:auto!important;margin:0!important;text-align:left!important}

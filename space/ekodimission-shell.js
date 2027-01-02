@@ -280,8 +280,10 @@
     const note=church?null:el('p','mission-footer-note',christmasT('기부금영수증이 필요하시면 에코디교회로 후원해 주세요. 선교회 후원금은 영수증을 발급하지 않습니다.','Gifts to EKODI Mission are not eligible for donation receipts. For a receipt, please give through EKODI Church.'));
     const bottom=el('div','mission-footer-bottom');
     const top=anchor('#',christmasT('맨 위로 ↑','Back to top ↑'));top.addEventListener('click',event=>{event.preventDefault();window.scrollTo({top:0,behavior:'smooth'})});
-    bottom.append(el('span','',church?christmasT('© 2026 에코디교회','© 2026 EKODI Church'):christmasT('© 2026 에코디선교회','© 2026 EKODI Mission')),top);
-    inner.append(brand,info,links,legal,...(note?[note]:[]),bottom);
+    // MISSION-FOOTER-COMPACT-001 (2027-01-03 소유자 지시: 중복·배치 개선): 저작권·약관·맨 위로를 한 줄로, 방문 통계는 그 아래 한 줄로 잇는다.
+    const year=Math.max(2026,new Date().getFullYear()),copyright=(church?christmasT('© 2026 에코디교회','© 2026 EKODI Church'):christmasT('© 2026 에코디선교회','© 2026 EKODI Mission')).replace('2026',String(year));
+    bottom.append(el('span','',copyright),legal,top);
+    inner.append(brand,links,info,...(note?[note]:[]),bottom);
     // Keep the shared traffic evidence (user-ui-footer) and any service-owned nodes; replace only the old copy.
     for(const old of [...footer.children])if(!old.matches('[data-ekodi-copyright-credit],[data-ekodi-footer-traffic],[data-ekodi-user-footer-traffic]')&&!old.querySelector('[data-ekodi-footer-traffic]'))old.remove();
     footer.classList.add('mission-footer');

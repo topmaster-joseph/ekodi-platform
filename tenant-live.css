@@ -353,3 +353,13 @@ html:not(.slides-on) .studio-plain .studio-status-strip,.studio-plain .studio-ti
 .studio-embed #studioView#studioView.studio-plain .compact-panel>.broadcast-actions{order:2;position:static;margin:0 0 6px;padding:0;border:0;background:none;box-shadow:none}
 .studio-embed #studioView#studioView.studio-plain .compact-panel>:is(.status,.test-live-panel,.live-share,.studio-host-status,.studio-host-login){order:2}
 #studioView#studioView.studio-plain>.stage{position:relative;top:auto}
+
+/* LIVE-STUDIO-EMBED-COMPACT-001 (2027-01-03): 마이페이지 안에서는 바깥 배경을 그대로 쓰고(아래 회색 띠 제거), PC에서는 오른쪽 칸을 두 줄씩 묶어 왼쪽과 높이를 맞춘다. */
+html.studio-embed,.studio-embed body{background:transparent}
+@media(min-width:901px) and (not ((pointer:coarse) and (orientation:portrait))){
+  .studio-embed #studioView .compact-settings .video-layout-controls{grid-template-columns:1fr 1fr}.studio-embed #studioView .compact-settings .layout-buttons{grid-column:1/-1}
+  .studio-embed #studioView .source-manager .source-card:not(.source-card-wide){float:left;width:calc(50% - 3px);margin:0 0 6px}
+  .studio-embed #studioView .source-manager .source-card:not(.source-card-wide):nth-of-type(even){margin-left:6px}
+  .studio-embed #studioView .source-manager :is(.source-card-wide,.camera-connect){clear:both}
+  .studio-embed #studioView .source-manager .source-card-wide{margin-top:0}
+}
