@@ -14,6 +14,9 @@ select jsonb_build_object(
   'ministry_roles', exists(select 1 from pg_constraint where conname='staff_role_check' and pg_get_constraintdef(oid) like '%church_media%' and pg_get_constraintdef(oid) like '%church_education%' and pg_get_constraintdef(oid) like '%church_mission%'),
   'self_link', to_regprocedure('public.church_member_self_link(text,uuid,text,jsonb)') is not null
      and not has_function_privilege('authenticated','public.church_member_self_link(text,uuid,text,jsonb)','execute'),
+  'staff_manage', to_regprocedure('public.church_staff_manage(text,uuid,text,jsonb,uuid)') is not null
+     and not has_function_privilege('authenticated','public.church_staff_manage(text,uuid,text,jsonb,uuid)','execute')
+     and not has_function_privilege('anon','public.church_staff_manage(text,uuid,text,jsonb,uuid)','execute'),
   'merge_delete', to_regprocedure('public.church_registry_merge(text,uuid,uuid,uuid)') is not null and to_regprocedure('public.church_registry_delete(text,uuid,uuid)') is not null,
   'committee', to_regclass('church_private.worship_committee') is not null
      and coalesce((select relrowsecurity from pg_class where oid=to_regclass('church_private.worship_committee')),false)
