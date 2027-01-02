@@ -1,1 +1,1 @@
-{"taskId": "yt-3", "url": "https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DPNXf_ibPc7o", "deviceProfile": "desktop", "actions": [{"type": "assertText", "text": "author_name"}, {"type": "assertText", "text": "\\ud55c\\uad6d\\uace0\\uc804\\uc601\\ud654"}]}
+{"taskId": "yt-3", "url": "https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DPNXf_ibPc7o", "deviceProfile": "desktop", "actions": [{"type": "assertText", "text": "\"author_name\":\"\\ud55c\\uad6d\\uace0\\uc804\\uc601\\ud654"}]}

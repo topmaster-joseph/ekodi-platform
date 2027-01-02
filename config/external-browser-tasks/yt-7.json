@@ -1,1 +1,1 @@
-{"taskId": "yt-7", "url": "https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DaKp8S_ch-MM", "deviceProfile": "desktop", "actions": [{"type": "assertText", "text": "author_name"}, {"type": "assertText", "text": "Marine"}]}
+{"taskId": "yt-7", "url": "https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DaKp8S_ch-MM", "deviceProfile": "desktop", "actions": [{"type": "assertText", "text": "\"author_name\":\"United States Marine Band"}]}
