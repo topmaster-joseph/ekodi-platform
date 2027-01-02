@@ -20,7 +20,7 @@ test('모든 문화예술 화면의 메뉴에서 영화 바로 옆에 독서가 
 });
 test('탭과 화면이 짝을 이루고, 나눔 질문은 서버가 받는 질문과 같다',()=>{
   const tabs=[...html.matchAll(/data-tab="(\w+)"/g)].map(m=>m[1]);
-  assert.deepEqual(tabs,['meeting','talk','books','tools']);
+  assert.deepEqual(tabs,['meeting','talk','books','idea','tools']);
   for(const id of tabs){assert.ok(html.includes('data-static-panel="'+id+'"'));assert.ok(html.includes('aria-controls="reading-'+id+'"')&&html.includes('id="reading-'+id+'"'))}
   for(const page of ['cinema','reading']){
     const source=text('culture-studio/'+page+'/index.html'),key=source.match(/data-talk="([^"]+)"/)[1];

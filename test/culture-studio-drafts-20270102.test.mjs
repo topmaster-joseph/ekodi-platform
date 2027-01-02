@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 const text=p=>readFileSync(new URL('../culture-studio/'+p,import.meta.url),'utf8');
 test('영화 화면에는 창작 스튜디오와 초안 탭이 없고 모임 탭만 있다',()=>{
   const html=text('cinema/index.html');
-  assert.deepEqual([...html.matchAll(/data-tab="(\w+)"/g)].map(m=>m[1]),['meeting','talk','films']);
+  assert.deepEqual([...html.matchAll(/data-tab="(\w+)"/g)].map(m=>m[1]),['meeting','talk','films','idea']);
   assert.doesNotMatch(html,/창작 스튜디오|나의 초안|id="view"/);
 });
 test('초안은 이 기기에 저장하고, 예전 초안을 옮기고, 통신하지 않는다',()=>{
