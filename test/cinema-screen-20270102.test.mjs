@@ -16,7 +16,7 @@ test('누르기 전에는 유튜브를 부르지 않고, 채널이 공식이 아
   const js=text('screen.js');
   assert.match(js,/!OFFICIAL\.test\(about\.author\)/);assert.match(js,/event\.origin!==PLAYER/);assert.doesNotMatch(js,/innerHTML/);
 });
-test('영상 창 허용은 영화 화면에만 있다',()=>{
+test('영상 창 허용은 작품을 보여 주는 화면에만 있다',()=>{
   assert.match(CINEMA_CSP,/frame-src https:\/\/www\.youtube-nocookie\.com$/);
   assert.doesNotMatch(CULTURE_PREVIEW_CSP,/frame-src/);
 });

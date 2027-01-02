@@ -1,6 +1,6 @@
 import { cooperativeLocatorAvailability } from './cooperative-locator.js';
 import { publicMusicCatalog } from './music-catalog.js';
-export const MUSIC_PREVIEW_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; media-src blob:; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
+export const MUSIC_PREVIEW_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; media-src blob:; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src https://www.youtube-nocookie.com";
 const MUSIC_PATHS = new Set(['/music','/music/','/music/index.html','/music/api/catalog']);
 const locator = Object.freeze({slug:'__music_preview__',workspaceId:'__music_preview__',publicSlug:'music'});
 export async function routeMusicPreview(request,env){
