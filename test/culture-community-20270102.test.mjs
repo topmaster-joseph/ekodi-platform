@@ -41,3 +41,9 @@ test('아이디어 알림은 문자를 쓰지 않고, 준비가 안 되면 조�
   assert.equal(called,0);
   assert.match(text('culture-idea-notice.js'),/sms:false/);
 });
+test('출판 첫 화면: 탭 안의 구역을 공용 접기 장치가 다시 숨기지 않는다',()=>{
+  const html=text('publishing/index.html');
+  assert.match(html,/<html [^>]*data-ekodi-progressive-home="off"/);
+  assert.equal([...html.matchAll(/data-pub-tab="/g)].length,4);
+  assert.match(text('shell/shell.js'),/progressive-home|ekodiProgressiveHome/);
+});
