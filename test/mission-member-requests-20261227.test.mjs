@@ -51,9 +51,9 @@ test('관리 화면: 운영진만 목록을 보고, 다른 계정과 확인 실�
   }
 });
 
-test('사이트관리 「회원 · 권한」에 등록 신청이 있고, 명부 권한이 없는 역할에는 없다', () => {
+test('사이트관리 「회원명부」에 등록 신청이 있고, 명부 권한이 없는 역할에는 없다', () => {
   const hub = layoutSiteAdminHub(siteAdminHubMenuForSite('ekodimission', { platformAdmin: true, canManage: true }), 'ekodimission');
-  const item = hub.groups.find((g) => g.id === 'people').items.find((i) => i.key === 'member-requests');
+  const item = hub.groups.find((g) => g.id === 'roster').items.find((i) => i.key === 'member-requests');
   assert.equal(item.href, '/ekodimission/members/requests?embed=my'); assert.equal(item.set.label, '등록 신청');
   const keys = (role) => siteAdminHubMenu('ekodimission', { role }).groups.flatMap((g) => g.items).map((i) => i.key);
   assert.ok(keys('tenant_admin').includes('member-requests'));

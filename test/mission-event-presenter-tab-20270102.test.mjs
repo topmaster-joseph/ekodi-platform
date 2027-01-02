@@ -9,10 +9,11 @@ const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const hub = layoutSiteAdminHub(withLiveMenu(siteAdminHubMenuForSite('ekodimission', { platformAdmin: true, canManage: true }), 'ekodimission'), 'ekodimission');
 const all = hub.groups.flatMap((g) => g.items);
 
-test('「모임 · 행사」의 모든 대상은 마지막 탭이 진행화면이다', () => {
+test('토요모임은 첫 화면, 행사는 저마다 마지막 탭이 진행화면이다', () => {
   const events = hub.groups.find((g) => g.id === 'events').items, sets = new Map();
   for (const i of events) sets.set(i.set.id, [...(sets.get(i.set.id) || []), i]);
-  assert.ok(sets.size >= 4);
+  assert.ok(sets.size >= 3);
+  assert.equal(all[0].key, 'saturday-presenter');
   for (const [id, list] of sets) assert.deepEqual([list.at(-1).label, list.filter((i) => i.label === '진행화면').length], ['진행화면', 1], id);
   const sat = new URL(all.find((i) => i.key === 'saturday-presenter').href, 'https://ekodi.kr');
   assert.deepEqual([sat.pathname, sat.searchParams.get('mode'), sat.searchParams.get('embed'), sat.searchParams.get('activity')], ['/mission/live/', 'studio', 'my', 'saturday']);
@@ -42,7 +43,7 @@ test('지난 행사는 「종료」로 보이고 행사 이름 옆에 내부 키
   assert.match(js, /activityEnded\?'종료'/);
   assert.doesNotMatch(js, /ae\(a\.title\)\+' · '\+ae\(a\.activity_key\)/);
 });
-test('토요모임은 「모임자료」와 「진행화면」 두 탭이고, 옛 탭 주소는 모임자료로 이어진다 (2027-01-03)', () => {
-  assert.deepEqual(all.filter((i) => i.set?.id === 'saturday').map((i) => i.label), ['모임자료', '진행화면']);
+test('「모임」은 진행화면·모임자료 순서이고, 옛 탭 주소는 모임자료로 이어진다 (2027-01-03)', () => {
+  assert.deepEqual(hub.groups[0].items.slice(0, 2).map((i) => i.label), ['진행화면', '모임자료']);
   for (const key of ['saturday-edit', 'saturday-output']) assert.equal(hub.aliases[key], 'saturday', key);
 });

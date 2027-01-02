@@ -363,3 +363,42 @@ html.studio-embed,.studio-embed body{background:transparent}
   .studio-embed #studioView .source-manager :is(.source-card-wide,.camera-connect){clear:both}
   .studio-embed #studioView .source-manager .source-card-wide{margin-top:0}
 }
+
+/* MISSION-PRESENTER-001 (2027-01-03 소유자 지시): 선교회 진행화면을 에코디교회 진행화면과 같은 배치로(원고 · 방송화면 · 넘기기). */
+.mpz-on .studio-under,.mpz-on .mission-live-state{display:none!important}
+.mpz-on #studioView#studioView{display:block;padding:0}.mpz-on #studioView#studioView.hidden{display:none!important}
+.studio-embed.mpz-on body .live-shell{padding:0}
+.mpz-card{overflow:hidden;border:1px solid #d9e1d9;border-radius:14px;background:#0b2723}
+.mpz-cardbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;background:#fff;color:#1b2a24;font-size:14px}.mpz-cardbar a{color:#1d4836;font-weight:700}
+.mpz{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"top top" "talk show" "live live" "foot foot";gap:14px 18px;padding:14px 18px;color:#f6efe0}
+.mpz-top{grid-area:top;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.mpz-top h1{flex:1 1 auto;margin:0;color:#fff;font-size:20px;font-weight:800}.mpz-top h1 span{margin-left:10px;font-weight:500}
+.mpz-tools,.mpz-links{display:flex;flex-wrap:wrap;gap:8px}.mpz-links{padding-left:12px;border-left:1px solid #3d5f57}
+.mpz :is(.mpz-tools,.mpz-links,.mpz-bar)>:is(button,a),.mpz .mpz-upnext{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:0;min-height:50px;padding:6px 14px;border:0;border-radius:8px;background:#ffe4a6;color:#1b2a24;font:inherit;font-size:16px;font-weight:500;line-height:1.25;text-align:center;text-decoration:none;word-break:keep-all;cursor:pointer}
+.mpz :is(.mpz-tools,.mpz-links)>:is(button,a){min-height:44px;padding:4px 13px;white-space:nowrap}
+.mpz .mpz-links>:is(button,a){border:1px solid #ffe4a6;background:transparent;color:#ffe4a6}
+.mpz .mpz-tools>.mpz-strong,.mpz-top button[aria-pressed="true"],.mpz-show button[aria-pressed="true"]{background:#ffc54d!important;color:#1b2a24!important;font-weight:800!important}
+.mpz [hidden]{display:none!important}
+.mpz-nav button:disabled,.mpz .mpz-upnext:disabled{background:#6c7564!important;color:#1b2a24!important;cursor:default}
+.mpz :is(button,a,select):focus-visible{outline:3px solid #fff;outline-offset:2px}
+.mpz-talk,.mpz-show{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-content:start;min-width:0}.mpz-talk{grid-area:talk}.mpz-show{grid-area:show}
+.mpz-script{box-sizing:border-box;width:100%;aspect-ratio:16/9;overflow:auto;padding:22px 26px;border-radius:10px;background:#fff8ea;color:#1d1d1d;line-height:1.7;word-break:keep-all;overflow-wrap:anywhere}
+.mpz-script :is(p,h3){margin:0 0 .5em;font-size:1em}.mpz-script h3{font-weight:800}.mpz-script h3:not(:first-child){margin-top:1em}
+.mpz-preview{border-radius:10px;overflow:hidden;box-shadow:0 0 0 2px #ffc54d}
+.mpz-preview #programStage.stage{width:100%;height:auto;min-height:0;max-height:none;margin:0;border-radius:0;aspect-ratio:16/9}
+.mpz-preview #programStage.stage.portrait{width:auto;height:min(70dvh,640px);margin:0 auto;aspect-ratio:9/16}
+.mpz-prog{height:4px;margin:-6px 0 -8px;border-radius:4px;background:#2f4f48;overflow:hidden}.mpz-prog i{display:block;width:0;height:100%;background:#ffc54d;transition:width .25s}
+.mpz-bar{display:flex;gap:10px;align-items:center;min-width:0}.mpz-bar>:is(button,a){flex:1}
+.mpz .mpz-upnext{justify-content:flex-start;background:#17403a;color:#fff8ea}.mpz-upnext span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.mpz .program-layout>span{display:none}.mpz .program-layout-tabs{gap:6px;padding:0;background:none}
+.mpz .program-layout-tabs button{min-height:50px;padding:4px 2px;border-radius:8px;background:#ffe4a6;color:#1b2a24;font-size:15px;font-weight:500}
+.mpz-live{grid-area:live;color:#26352d}.mpz-live[hidden]{display:none}
+.mpz-live .compact-panel.compact-panel{position:static!important;width:100%;max-width:none;max-height:none!important;margin:0;overflow:visible}
+.mpz-foot{grid-area:foot;margin:0 -18px -14px;padding:10px 18px 0;border-top:1px solid #2f4f48}
+.mpz .mpz-nav>button{flex:0 0 22%;font-size:21px;font-weight:800}.mpz-count{flex:0 0 auto;color:#fff;font-size:18px}
+.mpz-nav select{flex:1 1 0;min-width:0;min-height:50px;padding:0 12px;border:0;border-radius:8px;background:#ffe4a6;color:#1b2a24;font:inherit;font-size:16px;text-overflow:ellipsis}
+.mpz-status{min-height:42px;margin:0;padding:8px 0;color:#ffe4a6;font-size:15px;line-height:1.35;text-align:right;word-break:keep-all}
+@media(max-width:900px),(pointer:coarse) and (orientation:portrait){.mpz{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "talk" "show" "live" "foot"}.mpz-top h1{flex-basis:100%;font-size:18px}.mpz-links{padding-left:0;border-left:0}}
+@media(max-width:560px){.mpz{gap:12px;padding:10px 8px}.mpz-tools,.mpz-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:6px}.mpz-links{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .mpz :is(.mpz-tools,.mpz-links,.mpz-bar)>:is(button,a){min-height:46px;padding:4px 2px;font-size:14px}.mpz-show>.mpz-bar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.mpz .program-layout-tabs{gap:4px}.mpz .program-layout-tabs button{min-height:46px;font-size:13px}
+ .mpz-nav{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px}.mpz .mpz-nav>button{font-size:19px}.mpz-nav select{grid-column:1/-1;width:100%}.mpz-foot{margin:0 -8px -10px;padding:8px 8px 0}.mpz-script{padding:14px 16px;line-height:1.6}.mpz-status{text-align:left}}
