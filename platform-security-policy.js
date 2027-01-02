@@ -188,6 +188,14 @@ export function isSiteMyPageDocument(url) {
   return /^\/(?!(?:admin|auth|api|workspace-api|shell|my|checkin)(?:\/|$))[a-z0-9][a-z0-9-]{0,60}(?:\/trade)?\/(?:my|mypage)\/?$/i.test(url.pathname)
     || (url.searchParams.get('view') === 'my' && /^\/(?!(?:admin|auth|api|workspace-api|shell|my|checkin)(?:\/|$))[a-z0-9][a-z0-9-]{0,60}(?:\/trade)?\/?$/i.test(url.pathname));
 }
+// MYPAGE-STUDIO-DEVICE-001 (2027-01-03): 바깥 문서가 카메라·마이크를 막으면 그 안 프레임의 방송 준비실(진행화면·방송설정)은
+// 브라우저에서 허용해도 켜지지 않는다. 방송 준비실이 등록된 사이트의 마이페이지 문서에만 같은 출처(self)로 허용한다.
+export const LIVE_STUDIO_DEVICE_POLICY='camera=(self), microphone=(self), display-capture=(self), geolocation=(), usb=()';
+export function isLiveSiteMyPageDocument(url) {
+  if (!isSiteMyPageDocument(url)) return false;
+  const root = url.pathname.replace(/\/(?:my|mypage)\/?$/i, '').replace(/\/$/, '');
+  return Boolean(realtimeTenantFromPath(`${root}/live/`));
+}
 /** 마이페이지가 자기 사이트 관리 화면(같은 출처)을 프레임으로 열 수 있게 frame-src 에 'self' 만 더한다. 다른 출처는 넓히지 않는다. */
 export function allowOwnFramesInCsp(csp = '') {
   const value = String(csp || '').trim();
@@ -264,9 +272,11 @@ export function applyPlatformSecurityHeaders(response,request){
   // EKODI-SECURITY-HEADERS-002: device APIs no EKODI page uses are switched off for every
   // page and every embedded frame (Topics ad tracking, Bluetooth, USB-serial, HID, MIDI,
   // magnetometer). Accelerometer/gyroscope stay untouched for YouTube 360 embeds.
+  if(isLiveSiteMyPageDocument(url)&&/^text\/html(?:;|$)/i.test(String(headers.get('Content-Type')||'')))
+    headers.set('Permissions-Policy',LIVE_STUDIO_DEVICE_POLICY+UNUSED_DEVICE_FEATURES);
   if(!headers.has('Permissions-Policy')){
     headers.set('Permissions-Policy',(info.live
-      ? 'camera=(self), microphone=(self), display-capture=(self), geolocation=(), usb=()'
+      ? LIVE_STUDIO_DEVICE_POLICY
       : 'camera=(), microphone=(), display-capture=(), geolocation=(), usb=()')+UNUSED_DEVICE_FEATURES);
   }
   // Every HTML document is isolated from cross-site openers (tabnabbing, XS-leaks).
