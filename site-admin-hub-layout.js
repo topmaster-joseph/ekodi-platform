@@ -129,6 +129,8 @@ export const SITE_ADMIN_HUB_LAYOUTS = Object.freeze({
       ...set('roster', '회원명부', [
         pane('roster', 'roster', '명부', ledger(LEDGER_LIST)),
         pane('roster', 'roster-new', '회원 등록', ledger(LEDGER_NEW)),
+        // MEMBER-CONSENT-001 (2027-01-03 소유자 지시)
+        pane('consents', 'consents', '온라인 동의'),
       ]),
       // 2026-12-27 소유자 지시: 첫 화면에 있던 회원 등록 신청 승인을 이곳으로 옮겼다.
       ...set('member-requests', '등록 신청', [

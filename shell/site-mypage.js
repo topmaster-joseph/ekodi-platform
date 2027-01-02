@@ -285,7 +285,9 @@ function accountLines(data,s){
   // 이름: 서버가 확인한 계정 이름 → 세션 정보 → 이메일 앞부분(실화면에서 '에코디 회원'으로만 보이던 문제 보완).
   const name=String(my.displayName||meta.display_name||meta.full_name||meta.name||meta.nickname||String(u.email||'').split('@')[0]||'').trim()||T('에코디 회원','EKODI member');
   const joined=day(u.created_at),recent=when(u.last_sign_in_at,false);
-  const info=lineRow('account',T('내 정보','My info'),[link(T('관리','Manage'),'/my/','ekodi-mypage__more')]);
+  // MEMBER-CONSENT-001: 교회·선교회는 본인이 명부에 등록된 연락처를 바로 고칠 수 있다.
+  const rosterPage={'ekodi-church':'/ekodichurch/consent',ekodimission:'/ekodimission/consent'}[subject];
+  const info=lineRow('account',T('내 정보','My info'),[...(rosterPage?[link(T('명부 연락처','Roster phone'),rosterPage,'ekodi-mypage__more')]:[]),link(T('관리','Manage'),'/my/','ekodi-mypage__more')]);
   // 등급은 서버가 답했을 때만 보인다(불러오지 못했는데 '회원'이라고 하지 않는다).
   info.set([{text:name,strong:true},{text:data?.myPage?String(my.roleLabel||T('회원','Member')):''},{text:String(u.email||''),minor:true},
     {text:joined?T('가입 ','Joined ')+joined:'',minor:true},{lead:T('최근 ','Last '),text:recent?T('로그인 ','sign-in ')+recent:''}]);

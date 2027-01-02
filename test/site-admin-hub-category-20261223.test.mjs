@@ -13,7 +13,7 @@ test('선교회 사이트관리 분류: 선교회 운영 · 소통 · 홍보 · 
   const comm = hub.groups.find((g) => g.label === '소통 · 홍보').items.map((i) => i.key);
   assert.deepEqual(comm, ['publishing', 'marketing', 'sosik', 'mail', 'languages']);
   const fin = hub.groups.find((g) => g.label === '재무 · 문서').items.map((i) => i.key);
-  assert.deepEqual(fin, ['ledger', 'roster', 'member-requests', 'finance', 'documents']);
+  assert.deepEqual(fin, ['ledger', 'roster', 'consents', 'member-requests', 'finance', 'documents']);
   assert.equal(hub.groups[0].items[0].key, 'saturday');
 });
 

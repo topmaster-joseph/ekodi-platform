@@ -622,6 +622,7 @@
       "kind": "external-storage-control-plane",
       "source": [
         "google-drive-storage-control.js",
+        "member-consent.js",
         "storage-worker.js",
         "storage-admin.js",
         "storage-admin.css",
