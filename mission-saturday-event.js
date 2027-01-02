@@ -163,6 +163,10 @@ const REGULAR_SQL=`SELECT meeting_date,starts_at,venue,title,status,'{}' AS publ
 // CINEMA-GATHERING-001 (대표 지시 2027-01-01): 에코디영화 첫 모임은 그 주가 되기 전부터 신청을 받는다.
 // 별도 명단을 만들지 않고 같은 토요모임 원장에 쌓이므로, 그 주가 되면 토요모임 화면에 그대로 이어진다.
 export const MISSION_EARLY_SATURDAYS=Object.freeze(['2027-01-30']);
+// CINEMA-MEMBER-SCREEN-001 (대표 지시 2027-01-02): 신청한 사람이 영화를 본다. 당일 모임 시작 뒤에 온 사람도 볼 수 있게 에코디영화 화면의 신청은 그날 자정까지 받는다.
+// 집에서 보는 사람은 식사·참석 인원에 들지 않도록 'maybe' 로 두고 이 표시를 남긴다.
+export const ONLINE_VIEWING='온라인 관람';
+const screeningOpen=(date,row,at=Date.now())=>MISSION_EARLY_SATURDAYS.includes(date)&&row.status==='scheduled'&&at<Date.parse(date+'T00:00:00+09:00')+86400000;
 // 일정 행은 매주 두 주 앞까지만 생긴다. 아직 없을 때만 매주 생기는 것과 같은 기본값으로 만든다.
 async function ensureEarlySaturday(env,boardId,date){
   await env.DB.prepare(`INSERT OR IGNORE INTO ekodi_mission_saturday_events (board_id,meeting_date,starts_at,venue,title,status,created_at)
@@ -223,7 +227,7 @@ export async function missionSaturdayRoster(env,boardId,date,{plannedJoin=0}={})
   const side=(rows,total)=>({total:Math.max(total,rows.length),unnamed:Math.max(0,total-rows.length),rows});
   return {join:side(join,Math.max(0,plannedJoin-nameless)),cancel:side(cancel,cancelTotal)};
 }
-const ownView=row=>row?{name:row.name,phone:row.phone||'',attendance:row.attendance,companions:Number(row.companions||0),mealNote:row.meal_note||'',linked:Boolean(row.person_id),updatedAt:row.updated_at}:null;
+const ownView=row=>row?{name:row.name,phone:row.phone||'',attendance:row.attendance,companions:Number(row.companions||0),mealNote:row.meal_note||'',online:row.attendance==='maybe'&&row.meal_note===ONLINE_VIEWING,linked:Boolean(row.person_id),updatedAt:row.updated_at}:null;
 const rowBy=(env,boardId,date,column,value)=>value?env.DB.prepare(`SELECT * FROM ekodi_mission_saturday_event_rsvps WHERE board_id=? AND meeting_date=? AND ${column}=? LIMIT 1`).bind(boardId,date,value).first():null;
 
 async function notifyOperator(env,event,summaryText){
@@ -261,7 +265,7 @@ export async function handleMissionSaturdayEvent(request,env,{sub,who,instance,a
   }
   if(sub===ROOT+'/admin')return eventAdmin(request,env,{method,who,instance,audit,date,row});
 
-  const event={...publicEvent(row),...(regular?{regular:true}:{}),shareOpen:Boolean((await readShare(env,boardId,date,row))?.open)},personId=who?.authenticated?who.personId:'';
+  const event={...publicEvent(row),...(regular?{regular:true}:{}),...(MISSION_EARLY_SATURDAYS.includes(date)?{screeningOpen:screeningOpen(date,row)}:{}),shareOpen:Boolean((await readShare(env,boardId,date,row))?.open)},personId=who?.authenticated?who.personId:'';
   const code=eventCode(request.headers.get('x-ekodi-rsvp-code'));
   const hash=code?await codeHash(date,code):'';
   const mine=await rowBy(env,boardId,date,'person_id',personId);
@@ -285,20 +289,23 @@ export async function handleMissionSaturdayEvent(request,env,{sub,who,instance,a
     return reply({ok:true,event,own:null});
   }
   if(method!=='POST')return fail('method_not_allowed',405);
-  if(!event.registrationOpen)return fail('registration_closed',409);
   const body=await readBody(request,4096);
+  if(!event.registrationOpen&&!(body?.screening===true&&event.screeningOpen))return fail('registration_closed',409);
   if(!body||body.website)return fail('invalid_request',400);
   const name=eventName(body.name);
   if(!name)return fail('invalid_name',400);
   const phone=eventPhone(body.phone);
   if(!phone)return fail('invalid_phone',400);
+  const online=body.online===true&&event.screeningOpen===true;
+  if(online)Object.assign(body,{attendance:'maybe',companions:0,mealNote:''});
   if(!['join','cancel','maybe'].includes(body.attendance))return fail('invalid_attendance',400);
   const companions=body.attendance==='cancel'?0:body.companions;
   if(!Number.isInteger(companions)||companions<0||companions>10)return fail('invalid_companions',400);
-  const mealNote=typeof body.mealNote==='string'?body.mealNote.normalize('NFC').trim():'';
-  if([...mealNote].length>200||CONTROL.test(mealNote)||/[<>]/.test(mealNote))return fail('invalid_meal_note',400);
+  const requestNote=typeof body.mealNote==='string'?body.mealNote.normalize('NFC').trim():'';
+  if([...requestNote].length>200||CONTROL.test(requestNote)||/[<>]/.test(requestNote))return fail('invalid_meal_note',400);
   if(body.privacyConsent!==true)return fail('privacy_consent_required',400);
-  if(mealNote&&body.mealConsent!==true)return fail('meal_consent_required',400);
+  if(requestNote&&body.mealConsent!==true)return fail('meal_consent_required',400);
+  const mealNote=online?ONLINE_VIEWING:requestNote;
   if(!personId&&!hash)return fail('confirmation_code_required',400);
   // 이미 있는 코드가 다른 계정의 것이면 새로 덮어쓰지 않는다.
   if(hash&&!byCode&&await rowBy(env,boardId,date,'code_hash',hash))return fail('login_required_for_application',409);
@@ -345,7 +352,7 @@ export async function handleMissionSaturdayEvent(request,env,{sub,who,instance,a
   const saved=personId?await rowBy(env,boardId,date,'person_id',personId):await rowBy(env,boardId,date,'code_hash',hash);
   if(!saved)return fail('save_not_confirmed',503);
   await audit(created?'saturday.event.apply':'saturday.event.update',date,{attendance:body.attendance,companions,member:Boolean(personId)});
-  if(created)await notifyOperator(env,event,({join:'참석',cancel:'불참',maybe:'미정'})[body.attendance]+(companions?' · 동반 '+companions+'명':''));
+  if(created)await notifyOperator(env,event,online?ONLINE_VIEWING:({join:'참석',cancel:'불참',maybe:'미정'})[body.attendance]+(companions?' · 동반 '+companions+'명':''));
   return reply({ok:true,created,event,own:ownView(saved)},created?201:200);
 }
 
