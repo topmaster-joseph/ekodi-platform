@@ -17,8 +17,8 @@ test('Reading & Dialogue is externally provided by Community', () => {
   const reading = policy.publicServiceOperators.readingDialogue;
   assert.equal(reading.providerKey, 'community');
   assert.equal(reading.providerName, 'Community');
-  assert.equal(reading.publicServiceName, '함께읽기');
-  assert.equal(reading.canonicalPath, 'https://ekodi.kr/community/reading');
+  assert.equal(reading.publicServiceName, '에코디독서');
+  assert.equal(reading.canonicalPath, 'https://ekodi.kr/reading');
   assert.equal(reading.operationalAdminOwner, 'community-service-admin');
   assert.equal(reading.groupAndParticipationOwner, 'community');
   assert.equal(reading.workspaceLocalAdministration, true);
