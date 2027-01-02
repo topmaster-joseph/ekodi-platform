@@ -19,7 +19,9 @@ test('담당자는 찬양설정만 있는 사이트관리를 받는다',()=>{
 test('관리자의 기존 메뉴는 그대로 두고 하나만 더한다',()=>{
   const base=layoutSiteAdminHub(siteAdminHubMenu('ekodimission',{platformAdmin:true}),'ekodimission');
   const hub=withPraiseMenu(base,'ekodimission');
-  assert.deepEqual(hub.groups.filter(g=>g.id!=='praise'),base.groups);assert.equal(hub.groups[1].label,'찬양설정');
+  // 2027-01-03 소유자 지시: 교회처럼 「모임」 묶음 안, 「모임자료」 다음.
+  assert.deepEqual(hub.groups.map(g=>({...g,items:g.items.filter(i=>i.key!=='praise')})),base.groups);
+  const keys=hub.groups[0].items.map(i=>i.key);assert.equal(keys.indexOf('praise'),keys.indexOf('saturday')+1);
 });
 test('데이터베이스가 허용한 계정에만, 마이페이지에서만 붙인다',()=>{
   const src=readFileSync(new URL('../site-chrome-runtime.js',import.meta.url),'utf8');

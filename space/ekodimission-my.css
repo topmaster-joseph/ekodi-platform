@@ -112,3 +112,24 @@ html[data-my-opening] .my-wrap>*{visibility:hidden!important;height:0!important;
 .my-notice-edit{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-size:.88rem;font-weight:800}
 
 .mission-site-header a[data-my-current]{color:var(--accent);font-weight:900;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
+
+/* SITE-ADMIN-LIKE-CHURCH-001 (2027-01-03 소유자 지시): 사이트관리 메뉴 모양을 에코디교회 마이페이지와 같게 — 윗줄 묶음 탭, 아랫줄 둥근 초록 버튼. */
+html[data-ekodi-mission-member-home] .ekodi-mypage__tabs{gap:6px;margin:0 0 8px;padding:0 0 6px;border-bottom:1px solid #e2e7df}
+html[data-ekodi-mission-member-home] .ekodi-mypage__tab{flex:0 0 auto;min-height:34px;padding:5px 14px;border-radius:999px;font-size:13px;font-weight:800}
+html[data-ekodi-mission-member-home] .ekodi-mypage__tab[aria-selected="true"]{border-color:#1f4a37;background:#1f4a37;color:#fff}
+[data-ekodi-site-admin-hub="ekodimission"] .ekodi-admin-hub__groups{gap:6px;padding:0 0 8px;border-bottom:1px solid #e2e7df}
+[data-ekodi-site-admin-hub="ekodimission"] .ekodi-admin-hub__group{flex:0 0 auto;min-height:34px;padding:5px 15px;border:0;border-radius:999px;background:transparent;color:#4b5d52;font-size:14px;font-weight:800}
+[data-ekodi-site-admin-hub="ekodimission"] .ekodi-admin-hub__group[aria-selected="true"]{background:#e6efe8;color:#1b4433;box-shadow:inset 0 0 0 1px #b9cdbd}
+[data-ekodi-site-admin-hub="ekodimission"] .ekodi-admin-hub__items{gap:8px;padding:0;border-radius:0;background:none}
+[data-ekodi-site-admin-hub="ekodimission"] .ekodi-admin-hub__item{flex:0 0 auto;min-height:34px;padding:5px 13px;border:1px solid #d6ddd5;border-radius:999px;background:linear-gradient(180deg,#fff,#f7f8f4);color:#1e3a2d;font-size:13px;font-weight:700;box-shadow:0 1px 2px rgba(22,44,33,.06)}
+[data-ekodi-site-admin-hub="ekodimission"] .ekodi-admin-hub__item:hover{border-color:#b9c9bc;box-shadow:0 4px 12px rgba(22,44,33,.1)}
+[data-ekodi-site-admin-hub="ekodimission"] .ekodi-admin-hub__item[aria-selected="true"]{border-color:#1b4433;background:linear-gradient(180deg,#285c45,#1b4433);color:#fff;box-shadow:0 4px 12px rgba(27,68,51,.22)}
+[data-ekodi-site-admin-hub="ekodimission"] .ekodi-admin-hub__subs{border-bottom-color:#e2e7df}
+[data-ekodi-site-admin-hub="ekodimission"] .ekodi-admin-hub__sub[aria-selected="true"]{border-bottom-color:#1b4433!important;color:#1b4433}
+@media(max-width:620px){
+ [data-ekodi-site-admin-hub="ekodimission"] .ekodi-admin-hub__groups{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px 4px;padding:0 0 6px}
+ [data-ekodi-site-admin-hub="ekodimission"] .ekodi-admin-hub__groups[hidden]{display:none}
+ [data-ekodi-site-admin-hub="ekodimission"] .ekodi-admin-hub__group{min-width:0;min-height:40px;padding:3px 2px;font-size:13px;line-height:1.2}
+ [data-ekodi-site-admin-hub="ekodimission"] .ekodi-admin-hub__items{gap:6px}
+ [data-ekodi-site-admin-hub="ekodimission"] .ekodi-admin-hub__item{min-height:40px}
+}

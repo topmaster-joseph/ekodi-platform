@@ -5,7 +5,7 @@
   //   account -> reads everything; may apply to become a registered member
   //   member  -> may write (Saturday replies, participation, posts, comments)
   //   manager -> reviews member applications, only on the management screen
-  // 2026-12-27 소유자 지시: 회원 등록 신청 관리는 첫 화면이 아니라 마이페이지 「사이트관리 › 회원 · 권한 › 등록 신청」에서만 연다.
+  // 2026-12-27 소유자 지시: 회원 등록 신청 관리는 첫 화면이 아니라 마이페이지 「사이트관리 › 회원명부 › 등록 신청」에서만 연다.
   // The server enforces every rule; this panel only explains and offers the next step.
   const panel=document.querySelector('[data-mission-member-tier]');
   if(!panel)return;

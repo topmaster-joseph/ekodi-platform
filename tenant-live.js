@@ -340,7 +340,7 @@ function drawWorshipLayout(ctx,w,h,camera,screen=null){
   ctx.restore();
 }
 function renderWorshipLayoutButton(){const b=$('worshipLayoutSource');if(!b)return;b.setAttribute('aria-pressed',String(Boolean(state.worshipLayout)));b.classList.toggle('active',Boolean(state.worshipLayout));const span=b.querySelector('span');if(span)span.textContent=state.worshipLayout?'켜짐 · 끄기':'켜기'}
-function drawProgram(){if(!state.ctx||!state.canvas)return;const ctx=state.ctx,w=state.canvas.width,h=state.canvas.height,camera=$('cameraSource'),screen=$('screenSource');if(worshipLayoutActive()){dropLayoutOwned();drawWorshipLayout(ctx,w,h,camera,state.screen&&screen?.videoWidth?screen:null);drawOverlays(ctx,w,h);syncOverlayHandles();scheduleDraw();return}ctx.fillStyle='#090b0a';ctx.fillRect(0,0,w,h);if(state.screen&&screen?.videoWidth){drawContained(ctx,screen,0,0,w,h);const presenter=ensureOverlay('presenter',{type:'video',label:'발표자',stream:state.local});presenter.visible=!state.presenterHidden}else{(state.cameraFit==='cover'?drawCovered:drawContained)(ctx,camera,0,0,w,h);const presenter=state.overlays.get('presenter');if(presenter)presenter.visible=false}drawOverlays(ctx,w,h);syncOverlayHandles();scheduleDraw()}
+function drawProgram(){if(!state.ctx||!state.canvas)return;const ctx=state.ctx,w=state.canvas.width,h=state.canvas.height,camera=$('cameraSource'),screen=$('screenSource');if(state.blackout){ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);scheduleDraw();return}if(worshipLayoutActive()){dropLayoutOwned();drawWorshipLayout(ctx,w,h,camera,state.screen&&screen?.videoWidth?screen:null);drawOverlays(ctx,w,h);syncOverlayHandles();scheduleDraw();return}ctx.fillStyle='#090b0a';ctx.fillRect(0,0,w,h);if(state.screen&&screen?.videoWidth){drawContained(ctx,screen,0,0,w,h);const presenter=ensureOverlay('presenter',{type:'video',label:'발표자',stream:state.local});presenter.visible=!state.presenterHidden}else{(state.cameraFit==='cover'?drawCovered:drawContained)(ctx,camera,0,0,w,h);const presenter=state.overlays.get('presenter');if(presenter)presenter.visible=false}drawOverlays(ctx,w,h);syncOverlayHandles();scheduleDraw()}
 // requestAnimationFrame stops while the studio tab is hidden, which froze the
 // published program for every viewer; fall back to a timer when hidden.
 function scheduleDraw(){cancelAnimationFrame(state.animationFrame);clearTimeout(state.drawTimer);if(document.hidden)state.drawTimer=setTimeout(drawProgram,100);else state.animationFrame=requestAnimationFrame(drawProgram)}
@@ -684,6 +684,7 @@ $('chatOverlaySource')?.addEventListener('click',()=>state.overlays.get('chat')?
 // LIVE-GUIDE-MISSION-001: PPT·순서지 겹치기 소스(교회·선교회 라이브). 안내 패널의 현재 장을 받아 그린다.
 for(const [id,el,label] of [['slides','slidesOverlaySource','PPT'],['order','orderOverlaySource','순서지']]){const card=$(el);if(!card)continue;card.addEventListener('dragstart',event=>event.dataTransfer?.setData('text/ekodi-overlay',id));card.addEventListener('click',()=>{if(state.overlays.get(id)?.visible)return removeOverlay(id);if(!state.guide)return note('공개된 순서지·PPT를 불러온 뒤 방송 화면에 추가할 수 있습니다.');ensureOverlay(id,{type:id,label});addOverlay(id)})}
 addEventListener('ekodi:live:guide',event=>{state.guide=event.detail||null});
+addEventListener('ekodi:live:blackout',event=>{state.blackout=Boolean(event.detail)}); // 진행화면 「화면 가리기」
 // LIVE-PROGRAM-001: 고른 방송 종류의 제목·날짜·배치를 방송 화면과 방 만들기에 쓴다.
 addEventListener('ekodi:live:program',event=>{const d=event.detail||{};state.programMeta=d.meta||null;state.programLayout=d.layout||'text';if($('programStage'))$('programStage').dataset.layout=state.programLayout;if(d.activity)params.set('activity',d.activity);if(d.meta?.title)params.set('title',d.meta.title);if($('roomTitle')&&d.meta?.title&&!state.room)$('roomTitle').textContent=d.meta.title;if(state.canvas)scheduleDraw()});
 // LIVE-TEST-001: 시험방송 — 비공개 방, 녹화 없음, 유튜브만(고른 경우), 5분 뒤 자동 종료.
@@ -751,7 +752,7 @@ function showLiveShare(on){const box=document.getElementById('liveShare');if(!bo
   if(root.dataset.churchStudioEmbed||root.dataset.siteStudioEmbed){
     root.classList.add('studio-embed');let host=null;try{host=window.frameElement}catch{}
     const main=document.querySelector('main');
-    if(host&&main&&'ResizeObserver' in window){const fit=()=>{const h=Math.ceil(main.getBoundingClientRect().bottom+window.scrollY);if(h>300&&!view.classList.contains('hidden'))host.style.setProperty('min-height',h+2+'px','important')};new ResizeObserver(fit).observe(main);addEventListener('resize',fit);fit()}
+    if(host&&main&&'ResizeObserver' in window){const fit=()=>{const h=Math.ceil(main.getBoundingClientRect().bottom+window.scrollY);if(h>300&&!view.classList.contains('hidden'))host.style.setProperty('min-height',h+2+'px','important')};new ResizeObserver(fit).observe(main);addEventListener('resize',fit);addEventListener('pagehide',()=>host.style.removeProperty('min-height'));fit()}
   }
   if(rehearsal&&test)test.append(rehearsal);if(check&&actions)actions.prepend(check);
 })();
@@ -1059,6 +1060,8 @@ function missionGuidePacket(row){
       hostStatus('토요모임 순서지는 선교회 모임준비실에서 「검토 완료 · 공개」를 누르면 여기와 시청 화면에 연결됩니다.');renderScript();render();
     }
   }
+  // MISSION-PRESENTER-001: 진행화면(아래)이 같은 순서지·원고·위치를 쓴다. 값을 읽고 장을 옮기는 일만 한다.
+  if(MISSION)window.EkodiLiveDeck=Object.freeze({read:()=>({slides,steps,script,index,date,activity,kicker:KICKER,busy:busy||Boolean(room&&role!=='host')}),go:n=>move(n-index,true)});
   const endpoint=()=>'/api/realtime/rooms/'+encodeURIComponent(room)+'/presentation';
   async function move(delta,asHost){
     if(busy)return;const next=Math.max(0,Math.min(count()-1,index+delta));if(index===next)return;
@@ -1281,4 +1284,117 @@ document.getElementById('liveShareSend')?.addEventListener('click',()=>{const ti
   addEventListener('ekodi:live:room',event=>{if(event.detail?.role==='host'){locked=true;picker.disabled=true}});
   addEventListener('ekodi:live:room-ended',()=>{locked=false;picker.disabled=false});
   if(params.get('mode')==='studio')void start();else $('hostButton')?.addEventListener('click',()=>void start());
+})();
+/* MISSION-PRESENTER-001 (2027-01-03 소유자 지시: 선교회 사이트관리를 에코디교회처럼)
+ * ?mode=studio&console=1 — 교회 진행화면(ekodi-church worship/presenter.js)과 같은 배치: 위 방송 버튼 / 왼쪽 원고 / 오른쪽 방송 화면 / 아래 넘기기.
+ * 방송 엔진·순서지·장비 설정은 위 준비실 것을 그대로 옮겨 쓴다(같은 기능을 새로 만들지 않는다). 「방송 시작」은 사람이 누른다. */
+(()=>{
+  'use strict';
+  const params=new URLSearchParams(location.search),api=window.EkodiLiveDeck,view=document.getElementById('studioView');
+  if(!api||!view||params.get('mode')!=='studio'||params.get('console')!=='1')return;
+  const $=id=>document.getElementById(id),stage=$('programStage'),panel=view.querySelector('.compact-panel'),layouts=view.querySelector('.program-layout');
+  if(!stage||!panel)return;
+  const saturday=(params.get('activity')||'saturday')==='saturday',name=saturday?'토요모임':(params.get('title')||'행사').slice(0,60);
+  const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
+  const button=(act,text,cls='')=>{const b=el('button',cls,text);b.type='button';b.dataset.act=act;return b};
+  const link=(href,text)=>{const a=el('a','',text);a.href=href;a.target='_blank';a.rel='noopener';return a};
+  document.documentElement.classList.add('mpz-on');
+  const card=el('div','mpz-card'),root=el('div','mpz'),heading=el('strong','',name+' 진행화면');
+  if(document.documentElement.dataset.siteStudioEmbed){
+    const bar=el('div','mpz-cardbar'),full=new URL(location.href);full.searchParams.delete('embed');full.hash='';
+    bar.append(heading,link(full.pathname+full.search,'새 창으로 열기'));card.append(bar);
+  }
+  const top=el('header','mpz-top'),title=el('h1','',name+' 진행'),when=el('span'),tools=el('div','mpz-tools'),links=el('nav','mpz-links');
+  title.append(when);tools.setAttribute('role','group');tools.setAttribute('aria-label','방송과 화면');links.setAttribute('aria-label','바로가기');
+  const liveButton=button('live','라이브방송 열기','mpz-strong'),scriptButton=button('script','나눔원고');scriptButton.hidden=true;scriptButton.setAttribute('aria-pressed','false');
+  tools.append(liveButton,button('stage','스크린 열기'),button('vertical','9:16 열기'),button('share','링크 보내기'));
+  links.append(scriptButton,...(saturday?[link('/mission/my/?tab=site&admin=saturday','순서지편집'),link('/mission/praise','찬양설정')]:[button('content','내용편집')]));
+  top.append(title,tools,links);
+  const talk=el('section','mpz-talk'),script=el('div','mpz-script'),sizes=el('div','mpz-bar'),upnext=button('next','','mpz-upnext'),upText=el('span');
+  talk.setAttribute('aria-label','원고');script.setAttribute('aria-live','polite');script.tabIndex=0;
+  const smaller=button('smaller','가 −'),bigger=button('bigger','가 +');smaller.setAttribute('aria-label','글자 작게');bigger.setAttribute('aria-label','글자 크게');
+  sizes.append(smaller,bigger);upnext.append(upText);talk.append(script,sizes,upnext);
+  const showBox=el('section','mpz-show'),preview=el('div','mpz-preview'),progress=el('div','mpz-prog'),progressBar=el('i'),bar=el('div','mpz-bar');
+  showBox.setAttribute('aria-label','방송 화면');progress.setAttribute('aria-hidden','true');progress.append(progressBar);preview.append(stage);
+  const black=button('blackout','화면 가리기'),printScript=button('print-script','원고 인쇄');black.setAttribute('aria-pressed','false');printScript.hidden=true;
+  bar.append(black,button('fullscreen','전체화면'),printScript,button('print-order','순서지 인쇄'));
+  showBox.append(preview,progress);if(layouts)showBox.append(layouts);showBox.append(bar);
+  const live=el('section','mpz-live');live.hidden=true;live.id='mpzLive';live.setAttribute('aria-label','방송 설정');live.append(panel);liveButton.setAttribute('aria-controls','mpzLive');liveButton.setAttribute('aria-expanded','false');
+  const foot=el('section','mpz-foot'),nav=el('div','mpz-bar mpz-nav'),prev=button('prev','이전'),next=button('next','다음'),count=el('span','mpz-count'),picker=el('select'),status=el('p','mpz-status');
+  foot.setAttribute('aria-label','순서 넘기기');picker.setAttribute('aria-label','순서 고르기');status.setAttribute('role','status');nav.append(prev,count,next,picker);foot.append(nav,status);
+  root.append(top,talk,showBox,live,foot);card.append(root);view.prepend(card);
+  const say=text=>{status.textContent=text};
+  const clean=value=>String(value||'').replace(/\s+/g,' ').trim();
+  let size=22;try{size=Number(localStorage.getItem('ekodi-presenter-size'))||22}catch{}
+  const resize=by=>{size=Math.min(44,Math.max(14,size+by));script.style.fontSize=size+'px';try{localStorage.setItem('ekodi-presenter-size',String(size))}catch{}};resize(0);
+  let whole=false,dark=false,screen=null,pickerKey='';
+  const pages=d=>d.slides.length?d.slides:d.steps.map(r=>({title:r[0],lines:[r[1]].filter(Boolean)}));
+  const openLive=on=>{live.hidden=!on;liveButton.textContent=on?'방송설정 닫기':'라이브방송 열기';liveButton.setAttribute('aria-expanded',String(on))};
+  function writeScript(box,sections){for(const s of sections){box.append(el('h3','',s.title));for(const t of s.paras)box.append(el('p','',t))}}
+  function sync(){
+    const d=api.read(),list=pages(d),page=list[d.index]||{},following=list[d.index+1];
+    when.textContent=saturday&&d.date?Number(d.date.slice(5,7))+'.'+d.date.slice(8)+' 11:00':'';
+    // 교회와 같이 날짜와 「다음 자료 준비 전」 표시는 위쪽 흰 줄에 둔다(한국 날짜 기준).
+    if(saturday&&d.date)heading.textContent=d.date.slice(5).replace('-','/')+' 토요모임 진행화면'+(d.date<new Date(Date.now()+324e5).toISOString().slice(0,10)?' (다음 모임 자료 공개 전)':'');
+    count.textContent=(d.index+1)+' / '+Math.max(1,list.length);prev.disabled=d.busy||d.index===0;next.disabled=upnext.disabled=d.busy||d.index>=list.length-1;picker.disabled=d.busy;
+    upText.textContent=following?'다음 화면 · '+clean(following.title):'마지막 화면입니다.';progressBar.style.width=(d.index+1)/Math.max(1,list.length)*100+'%';
+    const key=list.map(p=>clean(p.title)).join('\n');
+    if(key!==pickerKey){pickerKey=key;picker.replaceChildren(...list.map((p,i)=>{const o=el('option','',(i+1)+'. '+clean(p.title));o.value=String(i);return o}))}
+    picker.value=String(d.index);
+    scriptButton.hidden=printScript.hidden=!d.script.length;if(!d.script.length)whole=false;scriptButton.setAttribute('aria-pressed',String(whole));
+    script.replaceChildren();
+    if(whole)writeScript(script,d.script);
+    else{
+      script.append(el('h3','',clean(page.title)||'순서지를 확인하고 있습니다.'));for(const t of page.lines||[])script.append(el('p','',String(t)));
+      // 「하브루타 나눔」 첫 장에는 나눔원고를 함께 둔다(질문은 다음 장마다 하나씩 나온다).
+      if(clean(page.title)==='하브루타 나눔')writeScript(script,d.script.filter(s=>!/질문/.test(s.title)));
+    }
+    drawScreen();
+  }
+  // 스크린(프로젝터)·9:16 창: 지금 장의 글만 크게 보인다. 이 화면에서 넘기면 함께 바뀐다.
+  function drawScreen(){
+    if(!screen||screen.closed)return;
+    const d=api.read(),page=pages(d)[d.index]||{},doc=screen.document,body=doc.body;if(!body)return;
+    body.replaceChildren();body.style.cssText='margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4vmin;box-sizing:border-box;padding:6vmin;text-align:center;word-break:keep-all;font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;background:'+(dark?'#000':'#fffaf0')+';color:#173730';
+    if(dark)return;
+    const add=(text,style)=>{const n=doc.createElement('div');n.textContent=text;n.style.cssText=style;body.append(n)};
+    add(clean(page.kicker||d.kicker),'font-size:2.6vmin;font-weight:700;color:#8a6a1f');add(clean(page.title),'font-size:8vmin;font-weight:800;line-height:1.25');
+    for(const t of page.lines||[])add(String(t),'font-size:5vmin;line-height:1.5;white-space:pre-wrap');
+  }
+  function openScreen(vertical){
+    screen=window.open('','ekodi-mission-screen'+(vertical?'-9x16':''),vertical?'popup,width=450,height=800':'popup,width=1280,height=720');
+    if(!screen)return say('새 창이 막혀 있습니다. 주소창 오른쪽에서 팝업을 허용해 주세요.');
+    screen.document.title=name+' 스크린';screen.onkeydown=event=>{if(/^f$/i.test(event.key))void screen.document.documentElement.requestFullscreen?.();else if(['ArrowRight',' ','PageDown'].includes(event.key))step(1);else if(['ArrowLeft','PageUp'].includes(event.key))step(-1)};
+    drawScreen();say(vertical?'세로 9:16 화면을 열었습니다.':'스크린을 열었습니다. 프로젝터 화면으로 옮긴 뒤 F를 누르면 전체화면이 됩니다.');
+  }
+  function printOut(kind){
+    const d=api.read(),w=window.open('','ekodi-mission-print','popup,width=820,height=1000');if(!w)return say('새 창이 막혀 있습니다. 주소창 오른쪽에서 팝업을 허용해 주세요.');
+    const doc=w.document,body=doc.body,add=(tag,text)=>{const n=doc.createElement(tag);n.textContent=text;body.append(n)};
+    doc.title=(kind==='script'?'나눔원고':'순서지')+' '+d.date;body.replaceChildren();body.style.cssText='margin:24px;font:16px/1.7 "Malgun Gothic",sans-serif;color:#111;word-break:keep-all';
+    add('h1','에코디선교회 '+name+(kind==='script'?' 나눔원고':' 순서지'));if(d.date)add('p',d.date);
+    if(kind==='script')for(const s of d.script){add('h2',s.title);for(const t of s.paras)add('p',t)}else d.steps.forEach((r,i)=>add('p',(i+1)+'. '+r[0]+(r[1]?' — '+r[1]:'')));
+    w.focus();w.print();
+  }
+  const step=delta=>void api.go(api.read().index+delta);
+  const viewer=()=>$('liveShareUrl')?.value||$('shareLink')?.value||'https://ekodi.kr/mission/live/';
+  root.addEventListener('click',async event=>{
+    const act=event.target.closest('[data-act]')?.dataset.act;if(!act)return;
+    if(act==='prev')step(-1);else if(act==='next')step(1);
+    else if(act==='smaller')resize(-2);else if(act==='bigger')resize(2);
+    else if(act==='live')openLive(live.hidden);
+    else if(act==='content'){openLive(true);panel.querySelector('.studio-tab[data-tab="내용"]')?.click()}
+    else if(act==='script'){whole=!whole;sync();script.scrollTop=0}
+    else if(act==='stage')openScreen(false);else if(act==='vertical')openScreen(true);
+    else if(act==='blackout'){dark=!dark;black.textContent=dark?'화면 보이기':'화면 가리기';black.setAttribute('aria-pressed',String(dark));dispatchEvent(new CustomEvent('ekodi:live:blackout',{detail:dark}));drawScreen();say(dark?'방송 화면과 스크린을 가렸습니다. 소리는 그대로 나갑니다.':'')}
+    else if(act==='fullscreen')stage.requestFullscreen?.().catch(()=>say('이 브라우저에서는 전체화면을 열 수 없습니다.'));
+    else if(act==='print-script')printOut('script');else if(act==='print-order')printOut('order');
+    else if(act==='share'){const url=viewer();try{if(navigator.share){await navigator.share({title:'에코디선교회 '+name,url});return}}catch{return}try{await navigator.clipboard.writeText(url);say('시청 주소를 복사했습니다.')}catch{window.prompt('시청 주소',url)}}
+  });
+  picker.addEventListener('change',()=>void api.go(Number(picker.value)||0));
+  addEventListener('ekodi:live:guide',sync);
+  // 준비실의 안내(장비·권한·송출·자료)는 접어 둔 칸에 있어도 아래 한 줄에서 보인다.
+  for(const id of ['statusLog','churchHostGuideStatus']){const node=$(id);if(node)new MutationObserver(()=>{const text=clean(node.textContent);if(text&&text!=='준비')say(text)}).observe(node,{childList:true,characterData:true,subtree:true})}
+  // 로그인·권한 확인이 필요하면 그 버튼이 있는 칸을 펼친다.
+  const login=$('hostAccessLogin');if(login){const reveal=()=>{if(!login.classList.contains('hidden'))openLive(true)};new MutationObserver(reveal).observe(login,{attributes:true,attributeFilter:['class']});reveal()}
+  sync();
 })();

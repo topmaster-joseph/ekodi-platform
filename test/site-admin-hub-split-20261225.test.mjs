@@ -12,7 +12,7 @@ const items = (hub) => hub.groups.flatMap((g) => g.items);
 
 test('1차 메뉴는 기능 이름이고 2차 메뉴 키는 겹치지 않는다', () => {
   const hub = layoutSiteAdminHub(full(), 'ekodimission');
-  assert.deepEqual(hub.groups.map((g) => g.label), ['모임 · 행사', '방송 · 채널', '소식 · 메일', '재정', '회원 · 권한', '문서', '연혁관리', '설정']);
+  assert.deepEqual(hub.groups.map((g) => g.label), ['모임', '행사', '회원명부', '재정', '소통', '행정', '사용자 · 권한', '헤더 · 푸터', '사이트 디자인', '다국어']);
   const keys = items(hub).map((i) => i.key);
   assert.equal(new Set(keys).size, keys.length);
   assert.equal(new Set(hub.groups.map((g) => g.id)).size, hub.groups.length);
@@ -21,7 +21,7 @@ test('1차 메뉴는 기능 이름이고 2차 메뉴 키는 겹치지 않는다'
 test('SITE-ADMIN-HUB-3LEVEL-001: 1차는 기능, 행사 이름은 2차에만 있고 예전 주소 키는 그대로다', () => {
   const hub = layoutSiteAdminHub(full(), 'ekodimission');
   const events = hub.groups.find((g) => g.id === 'events');
-  assert.deepEqual([...new Set(events.items.map((i) => i.set.label))], ['토요모임', '송년모임', '성탄행사', '그 밖의 행사']);
+  assert.deepEqual([...new Set(events.items.map((i) => i.set.label))], ['송년모임', '성탄행사', '그 밖의 행사']);
   const keys = new Set(items(hub).map((i) => i.key));
   for (const k of ['saturday', 'yearend', 'yearend-share', 'christmas', 'activities', 'live-broadcast', 'publishing', 'publishing-live', 'finance', 'members']) assert.ok(keys.has(k), k);
   assert.equal(items(hub).filter((i) => i.label === '송출 채널 · 스트림 키').length, 1, '송출 채널은 한 곳에만');
@@ -48,7 +48,7 @@ test('배치는 권한을 넓히지 않는다: 없는 메뉴는 생기지 않고
   const only = { groups: [{ id: 'a', label: '재무', items: [{ key: 'ledger', label: '원장 (읽기)', href: '/l', readOnly: true }, { key: 'brand-new', label: '새 기능', href: '/n' }] }] };
   const hub = layoutSiteAdminHub(only, 'ekodimission');
   assert.deepEqual(items(hub).map((i) => i.key), ['ledger', 'brand-new']);
-  assert.equal(hub.groups[0].items[0].label, '수입지출 원장 (읽기)');
+  assert.equal(hub.groups[0].items[0].label, '원장 (읽기)');
   const hrefs = new Set(items(full({ role: 'marketing_manager', canManage: true })).map((i) => i.href));
   const bare = (h) => h.split('?')[0];
   const paths = new Set([...hrefs].map(bare));

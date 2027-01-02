@@ -173,6 +173,14 @@ export function withPraiseMenu(hub, subject) {
   const key = siteMemberSubject(subject);
   const item = { key: 'praise', label: '찬양설정', href: site.href, top: false };
   const groups = [...(hub?.groups || [])];
+  // 배치표가 있는 사이트(선교회)는 교회와 같이 「모임」 묶음의 「모임자료」 다음에 둔다.
+  const home = groups.findIndex((g) => g.id === 'gathering');
+  if (home >= 0) {
+    const items = [...groups[home].items];
+    items.splice(items.findIndex((i) => i.key === 'saturday') + 1 || items.length, 0, { ...item, set: { id: 'praise', label: item.label } });
+    groups[home] = { ...groups[home], items };
+    return Object.freeze({ ...hub, groups });
+  }
   groups.splice(Math.min(1, groups.length), 0, { id: 'praise', label: '찬양설정', items: [item] });
   return Object.freeze({ ...(hub || { version: SITE_MEMBER_MENU_VERSION, subject: key, label: SITE_ADMIN_HUB_MENUS[key].label, role: '', commonHref: null }), groups });
 }
