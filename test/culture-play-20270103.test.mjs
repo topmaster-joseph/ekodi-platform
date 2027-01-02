@@ -15,6 +15,7 @@ test('영상은 모두 정해 둔 기관의 것이고 주소 형식이 맞다',(
 test('재생 창은 작품 화면에만 열리고 문화예술 첫 화면과 출판의 다른 화면은 그대로다',async()=>{
   for(const csp of [CINEMA_CSP,MUSIC_PREVIEW_CSP,HOME_CSP])assert.match(csp,/frame-src https:\/\/www\.youtube-nocookie\.com/);
   assert.doesNotMatch(CULTURE_PREVIEW_CSP,/frame-src|wikimedia/);
+  assert.match(CINEMA_CSP,/img-src 'self' https:\/\/\*\.wikimedia\.org /); // 그림은 thumb.wikimedia.org 등 여러 주소에서 나온다
   const env={ASSETS:{fetch:async()=>new Response('{}',{headers:{'content-type':'application/json'}})}};
   assert.match((await publishing.fetch(new Request('https://ekodi.kr/'),env)).headers.get('content-security-policy'),/frame-src https:\/\/www\.youtube-nocookie\.com/);
   assert.doesNotMatch((await publishing.fetch(new Request('https://ekodi.kr/consultation/'),env)).headers.get('content-security-policy')||'',/youtube/);
