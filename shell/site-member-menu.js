@@ -70,7 +70,7 @@ async function participation(site,s){
   status.append(el('h3','ekodi-member-menu__group-title','참여현황'));
   const year=new Date().getFullYear();
   if(mine.status===200&&mine.data){
-    const a=(mine.data.attendances||[]).filter(x=>new Date(x.starts_at).getFullYear()===year).length;
+    const a=(mine.data.attendances||[]).filter(x=>new Date(x.starts_at).getTime()<=Date.now()&&new Date(x.starts_at).getFullYear()===year).length;
     const p=(mine.data.requests||[]).filter(x=>x.state==='pending').length;
     status.append(el('p','ekodi-member-menu__note',year+'년 참여 '+a+'회 · 승인 대기 '+p+'건'));
   }else status.append(el('p','ekodi-member-menu__note','QR로 출석하면 관리자 승인 후 참여현황에 반영됩니다.'));
