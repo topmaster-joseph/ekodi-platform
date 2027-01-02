@@ -1,0 +1,13 @@
+{
+  "amendmentId": "READING-SERVICE-PATH-20270102",
+  "constitutionVersion": "1.28.0",
+  "approvedAt": "2027-01-02",
+  "approvedBy": "topmaster-joseph",
+  "status": "approved",
+  "changeClass": "C1",
+  "taskId": "reading-registry-20270102b",
+  "summary": "독서 서비스의 등록 이름을 「에코디독서」로, 대표 주소를 https://ekodi.kr/reading 으로 맞춘다.",
+  "approvalBasis": "Owner instruction in chat 2027-01-02 07:54 KST: 'ekodi.kr/reading로 하위경로 수정'. Owner applied constitution-approved to #14243, which held the same two value changes without this record, at 2027-01-02 17:43 KST. Release of this record takes effect only with the owner's label on its own PR.",
+  "approvalScope": "publicServiceName and canonicalPath of readingDialogue in config/service-workspace-policy.json only. Provider (Community), administration owner, membership, permissions, data and constitution text are unchanged, so there is no version bump.",
+  "rollback": "Revert this PR. The public redirect from /community/reading is a separate change (#14242); no data migration included."
+}

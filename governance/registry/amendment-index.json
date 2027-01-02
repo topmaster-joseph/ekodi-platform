@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedFrom": "governance/amendments/*.json",
-  "count": 87,
+  "count": 88,
   "defects": 0,
   "entries": [
     {
@@ -1134,6 +1134,19 @@
       "summary": "청지기 승계(14), 개인정보 유출 대응(15), 아동·청소년 보호(16), 이의 제기와 사람의 재검토(17)를 신설한다.",
       "approvalBasis": "Draft requested by the owner 2027-01-01 01:21 KST ('네'). Owner approval 2027-01-01 20:42 KST in chat: '네', answering whether to approve amendment v1.28.0 (#14118) now and have Claude apply the constitution-approved label for this PR only and release it. Claude had stated that legal review was not confirmed and recommended it first.",
       "rollback": "Revert the amendment PR and restore constitution v1.27.15; no data migration included."
+    },
+    {
+      "file": "2027-01-02-reading-service-path-v1.28.0.json",
+      "id": "READING-SERVICE-PATH-20270102",
+      "version": "1.28.0",
+      "date": "2027-01-02",
+      "status": "approved",
+      "changeClass": "C1",
+      "approvedBy": "topmaster-joseph",
+      "taskId": "reading-registry-20270102b",
+      "summary": "독서 서비스의 등록 이름을 「에코디독서」로, 대표 주소를 https://ekodi.kr/reading 으로 맞춘다.",
+      "approvalBasis": "Owner instruction in chat 2027-01-02 07:54 KST: 'ekodi.kr/reading로 하위경로 수정'. Owner applied constitution-approved to #14243, which held the same two value changes without this record, at 2027-01-02 17:43 KST. Release of this record takes effect only with the owner's label on its own PR.",
+      "rollback": "Revert this PR. The public redirect from /community/reading is a separate change (#14242); no data migration included."
     }
   ]
 }

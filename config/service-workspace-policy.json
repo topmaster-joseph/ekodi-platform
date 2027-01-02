@@ -167,8 +167,8 @@
     "readingDialogue": {
       "providerKey": "community",
       "providerName": "Community",
-      "publicServiceName": "함께읽기",
-      "canonicalPath": "https://ekodi.kr/community/reading",
+      "publicServiceName": "에코디독서",
+      "canonicalPath": "https://ekodi.kr/reading",
       "operationalAdminOwner": "community-service-admin",
       "internalCapability": "EKODI Reading & Dialogue Engine",
       "bookCatalogDependency": "books-public-contract",
