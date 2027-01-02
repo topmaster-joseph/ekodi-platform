@@ -1,0 +1,21 @@
+name: Render approved book sample (one-off branch job)
+on:
+  push:
+    branches: ['ai/claude/book-sample-render-20270103']
+    paths: ['.github/workflows/render-book-sample-once.yml']
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.11' }
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          python -m pip install -q 'supertonic==1.3.1' soundfile
+          python scripts/ekodi-voice/render-book-sample.py culture-studio/reading/sample/ekodian-1.json
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add culture-studio/reading/sample && git commit -qm 'render: 맛보기 낭독' && git push
