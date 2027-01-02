@@ -1,15 +1,15 @@
-// CINEMA-SCREEN-001: 당일 온라인 상영은 공식 공개 영상만, 정한 시각에만 연다.
+// CINEMA-SCREEN-001: 당일 온라인 상영은 공식 공개 영상만, 신청한 사람에게만 연다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {FILM_TALKS} from '../cinema-talk.js';
 import {CINEMA_CSP,CULTURE_PREVIEW_CSP} from '../culture-preview-route.js';
 const text=p=>readFileSync(new URL('../culture-studio/cinema/'+p,import.meta.url),'utf8');
-test('상영 창은 1월 30일 오후 1시부터 그날 자정까지이고 처음에는 숨어 있다',()=>{
-  const tag=text('index.html').match(/<section class="screen"[^>]*>/)[0];
-  assert.match(tag,/ hidden>/);
-  const at=name=>new Date(tag.match(new RegExp('data-'+name+'="([^"]+)"'))[1]).toISOString();
-  assert.deepEqual([at('opens'),at('closes')],['2027-01-30T04:00:00.000Z','2027-01-30T15:00:00.000Z']);
+test('상영 창은 처음에 숨어 있고, 날짜가 아니라 신청 여부로 열린다',()=>{
+  assert.match(text('index.html').match(/<section class="screen"[^>]*>/)[0],/ hidden>/);
+  assert.match(text('screen.js'),/root\.hidden=!member\(\)/);
+  assert.doesNotMatch(text('screen.js'),/Date\.|location\.search/);
+  assert.match(text('meeting.js'),/if\(saved\)remember\(saved\.attendance!=='cancel'\)/);
 });
 test('누르기 전에는 유튜브를 부르지 않고, 채널이 공식이 아니면 멈춘다',()=>{
   assert.doesNotMatch(text('index.html'),/<iframe/);

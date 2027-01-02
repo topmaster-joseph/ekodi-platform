@@ -3,7 +3,9 @@
 // 사전 검토가 없으므로 연락처·링크는 막고, 선교회 게시판 운영자는 누구의 글이든 가릴 수 있다.
 const PATH='/api/film-talk';
 // 에코디독서(READING-HOME-001)도 같은 원장을 쓴다. 책 나눔은 book- 으로 시작한다.
-export const FILM_TALKS=Object.freeze({'mother-and-guest':Object.freeze(['memory','heart','step']),'the-way-home':Object.freeze(['memory','change','step']),'book-ai-progress-poverty':Object.freeze(['life','share','step'])});
+export const FILM_TALKS=Object.freeze({'mother-and-guest':Object.freeze(['memory','heart','step']),'the-way-home':Object.freeze(['memory','change','step']),'book-ai-progress-poverty':Object.freeze(['life','share','step']),
+  // 문화예술 분야별 추천·감상·토론·아이디어(CULTURE-COMMUNITY-001)
+  ...Object.fromEntries(['culture','art','photo','cinema','reading','stage','music','publishing'].map(id=>['field-'+id,Object.freeze(['pick','feel','debate','idea'])]))});
 const LIST_LIMIT=300,CACHE_MS=2000;
 const CONTROL=/[\x00-\x09\x0b-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/;
 const PRIVATE=/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|(?:\+?82[\s.-]?)?0?1[016789][\s.-]?\d{3,4}[\s.-]?\d{4}|https?:\/\/|www\./i;
@@ -54,7 +56,7 @@ async function rowsOf(env,film,fresh=false){
 }
 const view=(rows,hash)=>rows.map(r=>({id:r.id,question:r.question,nickname:r.nickname,message:r.message,createdAt:r.created_at,hearts:r.hearts.length,hearted:Boolean(hash)&&r.hearts.includes(hash),mine:Boolean(hash)&&r.code_hash===hash}));
 
-export async function handleFilmTalk(request,env,{actor,audit}){
+export async function handleFilmTalk(request,env,{actor,audit,notify}){
   const method=request.method.toUpperCase(),url=new URL(request.url),film=String(url.searchParams.get('film')||'');
   if(!['GET','POST','DELETE'].includes(method))return fail('method_not_allowed',405);
   if(!Object.hasOwn(FILM_TALKS,film))return fail('film_not_found',404);
@@ -104,5 +106,7 @@ export async function handleFilmTalk(request,env,{actor,audit}){
     .bind(crypto.randomUUID(),film,body.question,nickname,message,hash,now.toISOString(),film,recent,film,hash,recent,film,body.question,hash,message,recent).run();
   const items=view(await rowsOf(env,film,true),hash);
   if(result.meta?.changes!==1&&!items.some(i=>i.mine&&i.question===body.question&&i.message===message))return fail('submission_limit',429);
+  // 아이디어가 오면 운영자에게 알린다. 같은 분야는 10분에 한 번만 알려 알림이 쌓이지 않게 한다.
+  if(notify&&body.question==='idea'&&result.meta?.changes===1&&items.filter(i=>i.question==='idea'&&i.createdAt>=recent).length===1)await notify(film.replace('field-',''),message);
   return reply({ok:true,items},201);
 }

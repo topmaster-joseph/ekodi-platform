@@ -9,3 +9,5 @@ const musicPlayer=document.querySelector('.player');
 function reserveMusicPlayerSpace(){if(musicPlayer)document.body.style.setProperty('--music-player-inset',Math.ceil(musicPlayer.getBoundingClientRect().height+16)+'px')}
 reserveMusicPlayerSpace();window.addEventListener('resize',reserveMusicPlayerSpace,{passive:true});
 if(typeof ResizeObserver==='function'&&musicPlayer)new ResizeObserver(reserveMusicPlayerSpace).observe(musicPlayer);
+
+if(location.hash==='#community')document.querySelector('[data-tab="community"]')?.click();

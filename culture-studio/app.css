@@ -150,3 +150,6 @@ button:focus-visible,a:focus-visible{outline:3px solid #bd8d3f;outline-offset:2p
 .screen p{margin:8px 0 0;font-size:.9rem}
 .screen #screen-note:empty{display:none}
 .screen a{color:#f3dfac;text-decoration:underline;display:inline-block;padding:8px 0}
+.screen .screen-box .primary[hidden],#film-companions[hidden],#film-screen[hidden]{display:none}
+.tabs:has(>:nth-child(5)){grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:760px){.tabs:has(>:nth-child(5)) button{padding:7px 2px;font-size:.88rem;word-break:keep-all}.reading .tabs:has(>:nth-child(5)){grid-template-columns:repeat(5,minmax(0,1fr))}.cinema:not(.reading) .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.cinema:not(.reading) .tabs button{min-width:0;padding:7px 2px}}

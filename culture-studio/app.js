@@ -3,9 +3,9 @@
 // 서버로는 아무것도 보내지 않는다. 「보내기」는 이용자가 누를 때 휴대폰의 공유 창만 연다.
 const id=document.documentElement.dataset.ekodiCulturePreview;
 const defs={
-  art:{kinds:['회화','일러스트','디지털 예술','전시 기획'],title:'작품 탐색',label:'작품 이야기',hint:'무엇을, 왜 그리고 싶은지 적어 보세요',photo:true},
-  photo:{kinds:['인물','풍경','지역 기록','앨범','복원 기획'],title:'사진 탐색',label:'사진 이야기',hint:'언제, 어디서, 누구와의 순간인가요?',photo:true},
-  stage:{kinds:['음악회','연극','전시','축제','공연 기획'],title:'공연 탐색',label:'행사 계획',hint:'날짜, 장소, 출연, 준비할 것을 적어 보세요',photo:false}
+  art:{kinds:['회화','일러스트','디지털 예술','전시 기획'],label:'작품 이야기',hint:'무엇을, 왜 그리고 싶은지 적어 보세요',photo:true},
+  photo:{kinds:['인물','풍경','지역 기록','앨범','복원 기획'],label:'사진 이야기',hint:'언제, 어디서, 누구와의 순간인가요?',photo:true},
+  stage:{kinds:['음악회','연극','전시','축제','공연 기획'],label:'행사 계획',hint:'날짜, 장소, 출연, 준비할 것을 적어 보세요',photo:false}
 };
 const view=document.querySelector('#view'),def=defs[id],tabs=[...document.querySelectorAll('[data-tab]')],fixed=[...document.querySelectorAll('[data-static-panel]')];
 const KEY='ekodi-culture-drafts-v2:'+id,OPEN='ekodi-culture-writing-v2:'+id,OLD='ekodi-culture-local-v1:'+id,MAX=100;
@@ -37,18 +37,13 @@ function render(tab){
   const own=fixed.find(p=>p.dataset.staticPanel===tab);
   for(const p of fixed)p.hidden=p!==own;
   for(const b of tabs){const on=b.dataset.tab===tab;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1}
+  const note=document.querySelector('aside.note');if(note)note.hidden=Boolean(own);
   if(!view)return;
   view.hidden=Boolean(own);if(own)return;
   view.setAttribute('aria-labelledby','tab-'+tab);view.replaceChildren();
-  if(tab==='studio')studio();else if(tab==='drafts')list();else browse();
+  if(tab==='drafts')list();else studio();
 }
 const go=tab=>{render(tab);tabs.find(t=>t.dataset.tab===tab)?.focus({preventScroll:true})};
-function browse(){
-  const kinds=e('div',null,{class:'browse-tags','aria-label':'분야'}),start=e('button','새로 쓰기',{type:'button',class:'primary'});
-  for(const kind of def.kinds)kinds.append(e('span',kind));
-  start.addEventListener('click',()=>go('studio'));
-  view.append(e('h2',def.title),kinds,e('p','공개 작품은 준비 중입니다.'),start);
-}
 function studio(){
   const writing=parse(localStorage,OPEN),now=writing&&typeof writing==='object'?writing:{};
   const editing=typeof now.id==='string'&&drafts().some(d=>d.id===now.id)?now.id:'';
@@ -123,6 +118,6 @@ function keyboardTabs(buttons,activate){for(const b of buttons)b.addEventListene
 if(tabs.length&&(def&&view||fixed.length)){
   if(def){moveOld();count()}
   for(const b of tabs)b.addEventListener('click',()=>render(b.dataset.tab));keyboardTabs(tabs,b=>render(b.dataset.tab));
-  const asked=location.hash.slice(1);render(tabs.some(t=>t.dataset.tab===asked)?asked:fixed[0]?.dataset.staticPanel||'browse');
+  const asked=location.hash.slice(1);render(tabs.some(t=>t.dataset.tab===asked)?asked:fixed[0]?.dataset.staticPanel||'studio');
 }
 if(id==='culture'&&view){const buttons=[...document.querySelectorAll('[data-hub-tab]')],tiles=[...view.querySelectorAll('[data-group]')];function selectHub(b){for(const t of buttons){t.setAttribute('aria-selected',String(t===b));t.tabIndex=t===b?0:-1}view.setAttribute('aria-labelledby',b.id);for(const tile of tiles)tile.hidden=b.dataset.hubTab!=='all'&&tile.dataset.group!==b.dataset.hubTab}for(const b of buttons)b.addEventListener('click',()=>selectHub(b));keyboardTabs(buttons,selectHub)}
