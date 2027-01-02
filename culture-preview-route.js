@@ -2,7 +2,7 @@ import {cooperativeLocatorAvailability} from './cooperative-locator.js';
 // 통신은 에코디와 로그인 서버(이름 표시·로그아웃)로만 연다. 창작 초안은 app.js 가 통신을 쓰지 않아 계속 이 탭에만 남는다.
 export const CULTURE_PREVIEW_CSP="default-src 'none'; script-src 'self'; style-src 'self'; media-src blob:; img-src 'self' blob: data:; connect-src 'self' https://renzehysxirjilvdxacv.supabase.co; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
 // 작품을 보여 주는 화면만 유튜브 재생 창(공식 공개 영상)과 위키미디어 공용 그림을 연다. 문화예술 첫 화면은 열지 않는다.
-export const CINEMA_CSP=CULTURE_PREVIEW_CSP.replace("img-src 'self'","img-src 'self' https://commons.wikimedia.org https://upload.wikimedia.org")+"; frame-src https://www.youtube-nocookie.com";
+export const CINEMA_CSP=CULTURE_PREVIEW_CSP.replace("img-src 'self'","img-src 'self' https://*.wikimedia.org")+"; frame-src https://www.youtube-nocookie.com";
 // 에코디독서는 시범 화면이 아니라 이미 공개돼 검색되던 함께읽기를 이어받은 화면이다.
 const SEARCHABLE=new Set(['reading']);
 const FILM_ALIAS=new Set(['/film','/film/']);
