@@ -180,6 +180,16 @@ test('교세통계 page and menu belong to the church roster administrators', as
   assert.ok(keys('tenant_admin').includes('statistics') && !keys('care_staff').includes('statistics') && !keys('church_finance').includes('statistics'));
 });
 
+test('교인 이름을 누르면 교인정보만 열리고, 교세통계는 빈 안내를 글자로 찍지 않는다 (2027-01-03 소유자 지시)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = f => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  const roster = read('sheet-ledger-admin-ui.js'), stats = read('church-statistics-ui.js');
+  assert.match(roster, /class:'sla-detail'\},memberForm\(r\)/);
+  assert.doesNotMatch(roster, /돌봄·후속 기록|careHistory|이력 등록|후속 있음/);
+  assert.match(stats, /\]\.filter\(Boolean\)\);\n\}/);
+  assert.match(stats, /wireParts\(form\)/);
+});
+
 test('embedded ledger pages open as body only: the shared shell is not layered inside the My page frame', async () => {
   const { isEmbeddedLedgerPage } = await import('../site-shell-worker.js');
   const page = headers => new Response('', { headers });
