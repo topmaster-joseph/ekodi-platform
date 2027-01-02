@@ -39,8 +39,8 @@
 .publishing-hero[data-ekodi-visual-home=v2] .action-link{background:#f6ecd6;color:#2c241d;border-color:#f6ecd6}
 .publishing-hero[data-ekodi-visual-home=v2] .action-muted{color:white;border-color:#fff8}
 .pub-image-credit{position:absolute;right:12px;bottom:8px;font-size:.65rem;background:#211a15bb;color:white;padding:3px 6px;border-radius:4px}
-.publishing-home-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-block:12px 0}
-.publishing-home-tabs button{font:700 .9rem/1.3 Arial,"Malgun Gothic",sans-serif;min-height:44px;background:#fffdf8;border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:8px 4px;cursor:pointer}
+.publishing-home-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-block:12px 0}
+.publishing-home-tabs button{font:700 .9rem/1.3 Arial,"Malgun Gothic",sans-serif;word-break:keep-all;min-height:44px;background:#fffdf8;border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:8px 4px;cursor:pointer}
 .publishing-home-tabs button[aria-selected=true]{background:var(--navy);color:white;border-color:var(--navy)}
 .publishing-home-tabs button:focus-visible{outline:3px solid #b08b4c;outline-offset:2px}
 #pub-work[hidden],#pub-services[hidden],#pub-consult[hidden]{display:none!important}
