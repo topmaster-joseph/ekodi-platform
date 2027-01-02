@@ -11,7 +11,7 @@
 // database; the browser never sees another member's data.
 export const CHECKIN_ROUTE='checkin';
 const PREFIX='/checkin';
-export const CHECKIN_VERSION='2026-12-26.v10';
+export const CHECKIN_VERSION='2027-01-03.v11';
 export const CHECKIN_SUPABASE_URL='https://renzehysxirjilvdxacv.supabase.co';
 const PUBLISHABLE='sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 
@@ -236,6 +236,8 @@ const giving=!!site.worship;
 document.title=site.name+' '+(giving?'헌금·출석 현황':'참여 현황')+' · EKODI';
 $('ckSite').textContent=site.name;$('ckMyTitle').textContent=giving?'내 헌금·출석 현황':'내 출석/참여 현황';
 $('ckHomeLink').href=site.home;$('ckHomeLink').textContent=site.name+'로 돌아가기';
+// PARTICIPATION-UPCOMING-001: 시작 전인 모임은 「출석 예정」, 횟수에는 시작한 뒤부터 센다.
+const upcoming=x=>new Date(x.starts_at).getTime()>Date.now();
 const STATUS={present:'출석',late:'지각',excused:'공결',absent:'결석'};const STATE={pending:'승인 대기',linked:'승인됨',discarded:'반려'};
 const KIND={tithe:'십일조',sunday:'주일헌금',thanksgiving:'감사헌금',mission:'선교헌금',building:'건축헌금',designated:'지정헌금',other:'기타헌금'};
 const won=v=>new Intl.NumberFormat('ko-KR',{maximumFractionDigits:0}).format(Number(v||0))+'원';
@@ -256,8 +258,8 @@ async function loadGiving(year){const t=await token();
  $('ckState').textContent=site.name+' '+(giving?'헌금·출석 현황':'참여 현황')+'입니다.';
  if(r.status!==200){$('ckMyBody').hidden=false;$('ckSummary').textContent='출석 현황을 불러오지 못했습니다. (코드 '+(r.data.error||r.status)+')';return}
  const a=r.data.attendances||[],req=r.data.requests||[];$('ckMyBody').hidden=false;
- $('ckSummary').textContent=year+'년 출석 '+a.filter(x=>new Date(x.starts_at).getFullYear()===year).length+'회 · 승인 대기 '+req.filter(x=>x.state==='pending').length+'건';
- $('ckAttended').replaceChildren(...(a.length?a.map(x=>li(when(x.starts_at)+' · '+x.title+' · '+(STATUS[x.status]||x.status))):[li('아직 출석 기록이 없습니다')]));
+ $('ckSummary').textContent=year+'년 출석 '+a.filter(x=>!upcoming(x)&&new Date(x.starts_at).getFullYear()===year).length+'회 · 승인 대기 '+req.filter(x=>x.state==='pending').length+'건';
+ $('ckAttended').replaceChildren(...(a.length?a.map(x=>li(when(x.starts_at)+' · '+x.title+' · '+(upcoming(x)?'출석 예정':STATUS[x.status]||x.status))):[li('아직 출석 기록이 없습니다')]));
  $('ckRequests').replaceChildren(...(req.length?req.map(x=>li(when(x.at)+' · '+x.title+' · '+(STATE[x.state]||x.state))):[li('출석 요청 기록이 없습니다')]));
 })().catch(()=>{$('ckState').textContent='현황을 불러오지 못했습니다.'});`;
 

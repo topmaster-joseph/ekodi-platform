@@ -303,10 +303,13 @@ async function fillParticipation(line,part,token){
   if(mine.status!==200||!mine.data){line.set([{text:mine.status===401?T('로그인이 만료되었습니다. 다시 로그인해 주세요.','Session expired. Please sign in again.'):T('지금 불러오지 못했습니다.','Could not load right now.')}]);return;}
   const a=Array.isArray(mine.data.attendances)?mine.data.attendances:[];
   const pending=(Array.isArray(mine.data.requests)?mine.data.requests:[]).filter(x=>x?.state==='pending').length;
-  const year=new Date().getFullYear();const count=a.filter(x=>new Date(x.starts_at).getFullYear()===year).length;
+  // PARTICIPATION-UPCOMING-001 (2027-01-03 소유자 지시): 주보 QR 은 그 주일 00:01 부터 받으므로, 아직 시작하지 않은 모임은
+  // 「출석 예정」으로 보이고 참여 횟수에는 시작한 뒤부터 센다. 기록 자체는 바꾸지 않는다.
+  const upcoming=x=>new Date(x.starts_at).getTime()>Date.now();
+  const year=new Date().getFullYear();const count=a.filter(x=>!upcoming(x)&&new Date(x.starts_at).getFullYear()===year).length;
   const last=[...a].sort((x,y)=>new Date(y.starts_at)-new Date(x.starts_at))[0];
   line.set([{text:T(year+'년 참여 '+count+'회',year+': '+count+' attended'),strong:true},{lead:T('승인 ',''),text:T('대기 '+pending+'건',pending+' pending')},
-    last?{text:T('최근 ','Latest ')+[when(last.starts_at),last.title,ATTEND[last.status]||''].filter(Boolean).join(' '),minor:true}:null,
+    last?{text:(upcoming(last)?'':T('최근 ','Latest '))+[when(last.starts_at),last.title,upcoming(last)?T('출석 예정','Checked in early'):ATTEND[last.status]||''].filter(Boolean).join(' '),minor:true}:null,
     // 상인회 총회 등 행사 출석은 로그인 없는 별도 명부(/cgma/checkin)라 이 숫자에 들어오지 않는다.
     part.site==='cgma'?{text:T('총회 등 행사 출석은 따로 기록','Event check-ins are recorded separately'),minor:true}:null]);
 }
