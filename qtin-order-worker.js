@@ -68,7 +68,7 @@ function securityHeaders(extra = {}) {
     ...extra,
   };
 }
-function html(body, { status = 200, method = 'GET', scriptNonce = '', env, googleIdentity = false } = {}) {
+function html(body, { status = 200, method = 'GET', scriptNonce = '', env, googleIdentity = false, sameOriginFrame = false } = {}) {
   // 신청 화면은 공통 로그인(/auth/)을 쓰므로 구글 장치를 싣지 않는다. 관리자 화면만 허용한다(헌법 3A-1).
   const google = path => googleIdentity ? ` https://accounts.google.com/gsi/${path}` : '';
   const csp = [
@@ -78,11 +78,11 @@ function html(body, { status = 200, method = 'GET', scriptNonce = '', env, googl
     `script-src 'self' ${scriptNonce ? `'nonce-${scriptNonce}'` : ''} https://js.tosspayments.com${google('client')}`,
     `connect-src 'self' https://*.tosspayments.com https://*.toss.im ${CENTRAL_SUPABASE_URL}${google('')}`,
     `frame-src https://*.tosspayments.com https://*.toss.im${google('')}`,
-    "frame-ancestors 'none'",
+    `frame-ancestors ${sameOriginFrame ? "'self'" : "'none'"}`,
     "base-uri 'self'",
     "form-action 'self' https://*.tosspayments.com https://*.toss.im",
   ].join('; ');
-  const headers = securityHeaders({ 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': csp });
+  const headers = securityHeaders({ 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': csp, ...(sameOriginFrame ? { 'x-frame-options': 'SAMEORIGIN' } : {}) });
   if (isStaging(env)) headers['x-ekodi-data-mode'] = 'isolated-staging';
   return new Response(method === 'HEAD' ? null : body, { status, headers });
 }
@@ -748,7 +748,14 @@ function shell(title, body, scriptNonce = '', extraHead = '') {
 <title>${escapeHtml(title)}</title><meta name="robots" content="noindex"><style>${BRAND_CSS}</style>${extraHead}</head><body>${body}</body></html>`;
 }
 
-export function renderOrderPage(data, { org = '', scriptNonce = '' } = {}) {
+// QTIN-MYPAGE-EMBED-001 (2027-01-03 소유자 지시): 교회 마이페이지 「큐티인 신청」 탭 안에서 도서·배송을 고른다.
+// 같은 출처(ekodi.kr) 화면만 이 신청 화면을 품을 수 있다. 결제·결과·내역 화면은 품을 수 없고(DENY), 결제 단계는 전체 화면으로 옮긴다.
+const QTIN_EMBED_CSS = `
+.qtin-site-footer,[data-ekodi-footer-traffic],header.top .eyebrow,header.top .lead{display:none!important}
+header.top{padding:14px 0 6px!important}header.top h1{font-size:20px!important;margin:0 0 6px!important}
+.wrap{width:calc(100% - 24px)!important}.qtin-steps{top:0!important}body[data-qtin-step="1"] .qtin-catalog-tabs{top:64px!important}
+`;
+export function renderOrderPage(data, { org = '', scriptNonce = '', embed = false } = {}) {
   const { campaign, products, payment } = data;
   const state = campaign.state;
   const open = state === 'open';
@@ -774,7 +781,7 @@ export function renderOrderPage(data, { org = '', scriptNonce = '' } = {}) {
   const catalogTabs = audienceTabs.map(tab => `<button type="button" role="tab" id="qtin-tab-${tab.key}" data-qtin-tab="${tab.key}" aria-controls="qtinBookGrid" aria-selected="${tab.key==='all'}" tabindex="${tab.key==='all'?'0':'-1'}">${tab.label} <span>${tab.count}</span></button>`).join('');
   const orgChoices = Object.values(ORGS).map(o => `<label class="choice"><input type="radio" name="org" value="${o.id}"${org === o.id ? ' checked' : ''}><span><strong>${o.label}</strong><small>${o.id === 'church' ? '교회 성도·부서' : o.id === 'mission' ? '선교회 회원·사역자' : '다른 교회·단체·개인'}</small></span></label>`).join('');
   const paymentNote = payment.ready ? '' : `<p class="note">온라인 결제 연결을 준비하고 있습니다. 결제가 열리면 바로 신청하실 수 있습니다.</p>${payment.testMode ? '<p class="note" id="testNote" hidden><strong>테스트 결제 모드(관리자 전용)</strong> · 실제 금액이 청구되지 않으며, 이 신청은 집계·발주에 포함되지 않습니다.</p>' : ''}`;
-  const body = `${qtinPortalHeader(org)}<header class="top"><div class="wrap">
+  const body = `${embed ? '' : qtinPortalHeader(org)}<header class="top"><div class="wrap">
   <div class="eyebrow">EKODI · 큐티인 함께 구입</div>
   <h1>${escapeHtml(issue)} 큐티인 신청</h1>
   <p class="lead">날마다 같은 말씀 앞에 서는 기쁨을 함께 나눕니다. 에코디교회와 에코디선교회가 매월 다음달 큐티인을 한 번에 모아 구입합니다. 가격은 QTM 온라인 판매가격 그대로이며, 결제가 확인된 신청만 완료됩니다.</p>
@@ -837,12 +844,12 @@ export function renderOrderPage(data, { org = '', scriptNonce = '' } = {}) {
 </form></dialog>
 <div class="bar"><div class="wrap"><div class="total">합계 <b id="total">0원</b> · <span id="count">0권</span></div>
   <div class="pay"><button class="btn" id="stepNext" type="button">배송 선택 →</button><button class="btn" id="loginCta" type="button" disabled>로그인하고 신청</button><button class="btn" id="payCard" type="button" hidden disabled>카드로 결제</button><button class="btn alt" id="payTransfer" type="button" hidden disabled>계좌이체</button></div></div></div>
-${qtinPortalFooter(org)}
-<script nonce="${scriptNonce}">window.__QTIN__=${JSON.stringify({ campaignId: campaign.id, open, paymentReady: Boolean(payment.ready), testMode: Boolean(payment.testMode), widget: Boolean(payment.widget), org, shippingFee: SHIPPING_FEE }).replace(/</g, '\\u003c')};</script>
+${embed ? '' : qtinPortalFooter(org)}
+<script nonce="${scriptNonce}">window.__QTIN__=${JSON.stringify({ campaignId: campaign.id, open, paymentReady: Boolean(payment.ready), testMode: Boolean(payment.testMode), widget: Boolean(payment.widget), org, embed, shippingFee: SHIPPING_FEE }).replace(/</g, '\\u003c')};</script>
 <script src="https://js.tosspayments.com/v2/standard"></script>
 <script nonce="${scriptNonce}">${clientScript(orderClient)}</script>
 ${products.length ? `<script nonce="${scriptNonce}">${clientScript(qtinStepsClient)}</script>` : ''}`;
-  return shell(`${issue} 큐티인 신청 · EKODI`, body, scriptNonce, `<style>${QTIN_PORTAL_CSS}${QTIN_FOOTER_CSS}${products.length ? QTIN_STEPS_CSS : ''}</style>`);
+  return shell(`${issue} 큐티인 신청 · EKODI`, body, scriptNonce, `<style>${QTIN_PORTAL_CSS}${QTIN_FOOTER_CSS}${products.length ? QTIN_STEPS_CSS : ''}${embed ? QTIN_EMBED_CSS : ''}</style>${embed ? '<base target="_top">' : ''}`);
 }
 
 // Wrangler bundles with esbuild keepNames, which inserts __name(fn, "name") calls into
@@ -1086,7 +1093,7 @@ function orderClient() {
     try {
       sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ at: Date.now(), campaignId: cfg.campaignId, path: location.pathname, org, prior: sessionMark(),
         step: Number(document.body?.dataset?.qtinStep) || 1, parcel: deliveryMethod() === 'parcel',
-        items: items().map(i => [i.productId, i.quantity]), fields: DRAFT_FIELDS.map(id => [id, $(id)?.value || '']) }));
+        items: items().map(i => [i.productId, i.quantity]), fields: DRAFT_FIELDS.map(id => [id, $(id)?.value || '']), consent: Boolean(cfg.embed && $('consent')?.checked), guest: Boolean(cfg.embed && guestMode) }));
     } catch {}
   }
   function takeDraft() {
@@ -1100,6 +1107,9 @@ function orderClient() {
     for (const [id, value] of d.fields || []) if (DRAFT_FIELDS.includes(id) && $(id) && value) $(id).value = String(value);
     if (d.parcel && $('delParcel')) $('delParcel').checked = true;
     if (!cfg.org && d.org) chooseOrg(d.org);
+    // 마이페이지 안에서 방금 체크한 동의와 비회원 선택은 전체 화면 결제 단계로 이어진다.
+    if (d.consent && $('consent')) $('consent').checked = true;
+    if (d.guest && !session) document.querySelector('[data-qtin-mode="guest"]')?.click();
     refresh();
     window.__qtinGo?.(d.step);
   }
@@ -1111,9 +1121,9 @@ function orderClient() {
     // 여기서 로그아웃한 뒤 다시 로그인할 때는 다른 계정도 고를 수 있어야 한다.
     target.searchParams.set('site', signedOutHere ? 'portal' : 'qtin');
     if (signedOutHere) target.searchParams.set('select_account', '1');
-    target.searchParams.set('return_to', location.origin + location.pathname + location.search);
+    target.searchParams.set('return_to', cfg.embed ? location.origin + '/ekodichurch/my/?tab=qtin' : location.origin + location.pathname + location.search);
     setStatus('로그인 화면으로 이동합니다.');
-    location.assign(target.href);
+    (cfg.embed ? window.top : window).location.assign(target.href);
   }
   // 공통 로그인은 같은 출처에 세션을 저장하고 돌아온다. 일회용 토큰이 붙어 오면 주소에서 바로 지우고, 세션이 없을 때만 쓴다.
   async function consumeReturn() {
@@ -1219,6 +1229,7 @@ function orderClient() {
   $('ekodiLogin').addEventListener('click', startLogin);
   $('logout').addEventListener('click', () => {
     forget(); session = null;
+    if (cfg.embed) { location.reload(); return; }
     location.replace(org === 'mission' ? '/ekodimission/' : '/ekodichurch/');
   });
   // ---- Toss 결제위젯 (결제위젯 연동 키 gck/gsk). 결제 UI(=정산 MID)는 서버가 주는 variantKey(기본 'qtin')를 따른다. ----
@@ -1262,6 +1273,8 @@ function orderClient() {
     if (org === 'other' && $('department').value.trim().length < 2) { $('msg').textContent = '기타 소속을 선택하셨다면 소속 교회·단체 이름을 입력해 주세요.'; $('department').focus(); return; }
     if (deliveryMethod() === 'parcel' && (!/^[0-9]{5}$/.test($('postalCode').value.trim()) || $('address1').value.trim().length < 5)) { $('msg').textContent = '택배로 받으시려면 우편번호 5자리와 주소를 입력해 주세요.'; $('postalCode').focus(); return; }
     if (!$('consent').checked) { $('msg').textContent = '개인정보 수집·이용에 동의해 주세요.'; return; }
+    // 결제창은 다른 화면 안에서 열지 않는다. 고른 내용을 그대로 들고 전체 화면 결제 단계로 옮긴다(신청은 아직 만들지 않았다).
+    if (cfg.embed) { saveDraft(); window.top.location.assign(location.pathname); return; }
     busy = true; refresh();
     try {
       if (session) session = (await validSession()) || session;
@@ -1919,7 +1932,8 @@ export async function handleRequest(request, env, now = new Date()) {
   if (path === BASE || path === `${BASE}/church` || path === `${BASE}/mission`) {
     const org = path.endsWith('/church') ? 'church' : path.endsWith('/mission') ? 'mission' : (ORGS[url.searchParams.get('org')] ? url.searchParams.get('org') : '');
     const scriptNonce = nonce();
-    return html(renderOrderPage(await catalog(env, now), { org, scriptNonce }), { method, scriptNonce, env });
+    const embed = path === `${BASE}/church` && url.searchParams.get('embed') === 'church-mypage';
+    return html(renderOrderPage(await catalog(env, now), { org, scriptNonce, embed }), { method, scriptNonce, env, sameOriginFrame: embed });
   }
   return json({ error: 'not_found' }, 404, env, method);
 }
