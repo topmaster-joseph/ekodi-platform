@@ -304,7 +304,7 @@
           <div class="ai-evolution-head"><div><h3>중요 운영보고</h3></div><span id="aiOwnerReportMeta">EKODI Orchestrator</span></div>
           <div class="ai-evolution-cards" id="aiOwnerReportCards"></div>
         </section>
-        <section class="ai-ops-block ai-evolution-block" aria-live="polite" data-release-marker="EVOLUTION INTELLIGENCE">
+        <section class="ai-ops-block ai-evolution-block" aria-live="polite" aria-label="플랫폼 진화 제안" data-release-marker="EVOLUTION INTELLIGENCE">
           <div class="ai-evolution-head"><div><h3>개선 제안</h3></div><span id="aiEvolutionMeta">검증된 근거 기반 분석</span></div>
           <div class="ai-evolution-cards" id="aiEvolutionCards"></div>
         </section>
