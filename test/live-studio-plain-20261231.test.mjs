@@ -10,7 +10,7 @@ test('방송 종류·배치 탭은 영상 바로 아래에 한 번만 나온다'
     const html = await tenantLivePage({ ...realtimeTenant(id), ...(id === 'ekodichurch' ? { path: '/live/church/' } : {}) }).text();
     for (const mark of ['id="programPicker"', 'id="programSelect"', 'id="programLayoutSelect"', 'id="studioPager"']) assert.equal(html.split(mark).length - 1, 1, mark);
     const at = m => html.indexOf(m); assert.ok(at('id="programStage"') < at('class="studio-under"') && at('class="studio-under"') < at('class="panel compact-panel"'));
-    for (const layout of ['text', 'half', 'video']) assert.match(html, new RegExp(`<button type="button" data-layout="${layout}"`));
+    for (const layout of ['text-full', 'text', 'half', 'video', 'video-full']) assert.match(html, new RegExp(`<button type="button" data-layout="${layout}"`));
   }
 });
 test('비슷한 탭은 묶고, 예배 진행화면 안의 방송 칸은 예전 구성을 지킨다', () => {

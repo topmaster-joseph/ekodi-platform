@@ -25,6 +25,7 @@ export function tenantLivePage(tenant){
   // LIVE-PROGRAM-BIZ-001 (2026-12-31 소유자 지시): 에코디비즈도 교회처럼 방송 종류·화면 배치·내용·진행을 사업용으로 고른다.
   const bizShell=tenant.id==='ekodi-biz';
   const programShell=guideShell||bizShell;
+  const layoutWord=bizShell?'내용':'말씀',programLayouts=[['text-full',`${layoutWord} 전부`],['text',`${layoutWord} 크게`],['half','반반'],['video','영상 크게'],['video-full','영상 전부']];
   const guideOrg=churchShell?'에코디교회':'에코디선교회';
   const assetVersion='20261231-plain';
   const shellHead=churchShell?'<link rel="stylesheet" href="/tenant-live-church.css">':missionShell?'<link rel="stylesheet" href="/ekodimission/assets/shell.css"><link rel="stylesheet" href="/tenant-live-church.css">':'';
@@ -80,7 +81,7 @@ export function tenantLivePage(tenant){
     <a href="${churchShell?'/ekodichurch/mypage/':'/ekodimission/my/?tab=site&admin=saturday'}">${churchShell?'교회 마이페이지 · 예배자료 검토·공개':'선교회 모임준비실 · 순서지 검토·공개'}</a>
   </details>`:'';
   const shellScript=churchShell?'<script src="/tenant-live-church.js" defer></script>':missionShell?'<script src="/ekodimission/assets/shell.js" defer></script>':'';
-  const body=`<!doctype html><html lang="ko-KR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="${robots}"><title>${title}</title><meta name="description" content="${name} 실시간 방송"><link rel="stylesheet" href="/tenant-live.css?v=${assetVersion}-stack1-chrome3-biz1"><link rel="stylesheet" href="/live-interpretation.css?v=20261231-plain">${shellHead}</head>
+  const body=`<!doctype html><html lang="ko-KR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="${robots}"><title>${title}</title><meta name="description" content="${name} 실시간 방송"><link rel="stylesheet" href="/tenant-live.css?v=${assetVersion}-stack1-chrome3-layout5"><link rel="stylesheet" href="/live-interpretation.css?v=20261231-plain">${shellHead}</head>
 <body data-tenant="${esc(tenant.apiTenant)}" data-room-mode="${esc(tenant.mode)}" data-live-path="${path}" data-channel-admin="${esc(realtimeChannelAdminPath(tenant))}" data-auth-site="${esc(tenant.authSite)}" data-name="${name}" data-default-title="${title}">
 ${header}
 <main class="live-shell">
@@ -89,8 +90,8 @@ ${header}
 <section id="studioView" class="studio${programShell?' studio-plain':''} hidden">
   <div class="stage" id="programStage"><video id="mainVideo" autoplay playsinline muted></video><video id="cameraSource" class="source-video" autoplay playsinline muted aria-hidden="true"></video><video id="screenSource" class="source-video" autoplay playsinline muted aria-hidden="true"></video><div id="programOverlayLayer" class="program-overlay-layer" aria-label="방송 화면 추가 소스"></div><div id="programPlaceholder" class="placeholder">카메라를 켜 주세요.</div><span id="programBadge">대기</span></div>
   ${programShell?`<div class="studio-under"><section id="programPicker" class="program-picker" aria-label="방송 종류와 화면 배치"><label>방송 종류<select id="programSelect"><option value="">일정 확인 중</option></select></label>
-    <div class="program-layout"><span id="programLayoutLabel">화면 배치</span><div class="program-layout-tabs" role="group" aria-labelledby="programLayoutLabel"><button type="button" data-layout="text" aria-pressed="false">${bizShell?'내용 크게':'말씀 크게'}</button><button type="button" data-layout="half" aria-pressed="false">반반</button><button type="button" data-layout="video" aria-pressed="false">영상 크게</button></div></div>
-    <select id="programLayoutSelect" hidden aria-hidden="true" tabindex="-1"><option value="text">${bizShell?'내용 크게':'말씀·순서 크게'}</option><option value="half">반반</option><option value="video">영상 크게</option></select></section><div id="studioPager" class="studio-pager" role="group" aria-label="왼쪽 화면 넘기기"></div></div>`:''}
+    <div class="program-layout"><span id="programLayoutLabel">화면 배치</span><div class="program-layout-tabs" role="group" aria-labelledby="programLayoutLabel">${programLayouts.map(([id,label])=>`<button type="button" data-layout="${id}" aria-pressed="false">${label}</button>`).join('')}</div></div>
+    <select id="programLayoutSelect" hidden aria-hidden="true" tabindex="-1">${programLayouts.map(([id,label])=>`<option value="${id}">${label}</option>`).join('')}</select></section><div id="studioPager" class="studio-pager" role="group" aria-label="왼쪽 화면 넘기기"></div></div>`:''}
   <aside class="panel compact-panel">
     <div class="studio-title"><div><small>LIVE STUDIO</small><h2 id="roomTitle">${title}</h2></div><div class="studio-live-meta"><span id="connectionState">대기</span><span id="liveElapsed" class="live-elapsed">00:00</span></div></div>
     <div class="studio-status-strip" aria-label="장비 상태"><span id="cameraControlState">카메라 꺼짐</span><span id="micControlState">마이크 꺼짐</span><span id="screenControlState">화면공유 꺼짐</span></div>
@@ -106,8 +107,8 @@ ${header}
       <button id="chatOverlaySource" class="source-card" type="button" draggable="true"><b>채팅</b><span>화면에 추가</span></button>${guideShell?`
       <button id="slidesOverlaySource" class="source-card" type="button" draggable="true"><b>PPT</b><span>화면에 추가</span></button>
       <button id="orderOverlaySource" class="source-card" type="button" draggable="true"><b>순서지</b><span>화면에 추가</span></button>
-      <button id="worshipLayoutSource" class="source-card source-card-wide" type="button" aria-pressed="true" title="왼쪽 3분의 2: 순서·말씀·악보 / 오른쪽 위: 방송 제목 / 오른쪽 아래: 인도자 카메라"><b>예배 배치</b><span>켜짐 · 끄기</span></button>`:bizShell?`
-      <button id="worshipLayoutSource" class="source-card source-card-wide" type="button" aria-pressed="true" title="왼쪽: 안내 내용 / 오른쪽 위: 방송 제목 / 오른쪽 아래: 발표자 카메라"><b>안내 배치</b><span>켜짐 · 끄기</span></button>`:''}
+      <button id="worshipLayoutSource" class="source-card source-card-wide" type="button" aria-pressed="true" title="왼쪽: PPT·악보·화면공유 / 오른쪽 위: 방송 제목·지금 순서 / 오른쪽 아래: 진행자 카메라"><b>예배 배치</b><span>켜짐 · 끄기</span></button>`:bizShell?`
+      <button id="worshipLayoutSource" class="source-card source-card-wide" type="button" aria-pressed="true" title="왼쪽: 안내 내용·화면공유 / 오른쪽 위: 방송 제목·지금 순서 / 오른쪽 아래: 발표자 카메라"><b>안내 배치</b><span>켜짐 · 끄기</span></button>`:''}
       <div class="camera-connect"><select id="extraCameraSelect" aria-label="이 기기 추가 카메라"><option value="">이 기기 카메라</option></select><button id="connectExtraCameraButton" type="button">연결</button></div>
       <div id="extraCameraSources" class="source-list"></div>
     </details>
@@ -163,7 +164,7 @@ ${header}
 ${churchShell?"<footer class=\"church-live-site-footer site-footer church-footer\" data-ekodi-service-footer>\n  <div class=\"church-live-site-footer-inner church-footer-inner\">\n    <strong>EKODI CHURCH</strong>\n    <div class=\"church-live-site-footer-info\"><span>전남광주통합특별시 무안군 청계면 백련동1길 17-4, 1층</span><span>에코디교회 정찬균</span><span>고유번호 307-82-82097</span><a href=\"mailto:ekodichurch@gmail.com\">ekodichurch@gmail.com</a></div>\n    <nav aria-label=\"법적 고지\"><a href=\"/privacy\">개인정보처리방침</a><a href=\"/terms\">이용약관</a><a href=\"mailto:ekodibiz@gmail.com\">문의</a></nav>\n    <div class=\"church-live-site-footer-bottom\"><span>© 2026 EKODI CHURCH</span><a href=\"#top\">맨 위로 ↑</a></div>\n  </div>\n</footer>":missionShell?'':liveFooter(tenant)}
 
 <dialog id="managementCameraDialog" class="camera-pair-dialog"><form method="dialog"><button class="dialog-close" aria-label="닫기">×</button></form><p class="eyebrow">QR CAMERA</p><h2>관리카메라 추가</h2><canvas id="managementCameraQr" width="196" height="196" aria-label="관리카메라 연결 QR"></canvas><p class="pair-copy">QR을 찍고 승인합니다.</p><input id="managementCameraUrl" readonly aria-label="관리카메라 연결 주소"><div class="pair-actions"><button id="copyManagementCameraUrlButton" type="button">링크 복사</button><button id="newManagementCameraPairButton" type="button">새 QR</button></div><div id="managementCameraPairs" class="pair-list"></div></dialog>
-${shellScript}<script src="/tenant-live.js?v=${assetVersion}-biz5" defer></script><script src="/live-interpretation.js?v=20261231-plain" defer></script></body></html>`;
+${shellScript}<script src="/tenant-live.js?v=${assetVersion}-layout5" defer></script><script src="/live-interpretation.js?v=20261231-plain" defer></script></body></html>`;
   const headers={'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'};
   // Only the requested public viewer mode can opt into same-origin framing.
   // Studio and every other tenant remain DENY via the platform edge policy.

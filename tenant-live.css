@@ -282,7 +282,7 @@ body[data-tenant="ekodichurch"] .church-rehearsal-playback{
 
 /* LIVE-PROGRAM-001 (2026-12-31): 방송 종류·화면 배치·왼쪽 화면 내용·시험방송 */
 .program-picker{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px;margin:8px 0}
-#programStage[data-layout="video"]>#programBadge{top:14px;bottom:auto}
+#programStage[data-layout="video-full"]>#programBadge{top:14px;bottom:auto}
 .program-picker label,.program-content label{display:grid;gap:4px;font-size:12px;font-weight:700;color:#455a4f}
 .program-picker select,.program-content input,.program-content textarea{width:100%;min-width:0;box-sizing:border-box;min-height:40px;padding:8px 10px;border:1px solid #c7d6cc;border-radius:10px;background:#fff;color:#173730;font:inherit;font-size:14px;font-weight:500}
 .program-content textarea{line-height:1.6;resize:vertical}
@@ -313,10 +313,10 @@ body[data-tenant="ekodi-biz"] #programStage>#mainVideo{position:absolute;inset:0
 
 /* LIVE-STUDIO-PLAIN-001 (2026-12-31): 영상 아래 = 방송 종류·배치·넘기기, 오른쪽 = 장비·탭·방송 시작. 중복 문구는 숨긴다. */
 .studio-under{display:grid;gap:10px;min-width:0;padding:14px;border:1px solid #dce5de;border-radius:14px;background:#fff}
-.studio-under .program-picker{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:0;align-items:end}
+.studio-under .program-picker{grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:12px;margin:0;align-items:end}
 .program-layout{display:grid;gap:4px;min-width:0}.program-layout>span{font-size:12px;font-weight:700;color:#455a4f}
-.program-layout-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;border-radius:10px;background:#eef3ef}
-.program-layout-tabs button{min-height:36px;padding:4px 2px;border:0;border-radius:8px;background:transparent;color:#4f6357;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.program-layout-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:3px;border-radius:10px;background:#eef3ef}
+.program-layout-tabs button{min-height:36px;padding:4px 1px;border:0;border-radius:8px;background:transparent;color:#4f6357;font:inherit;font-size:13px;letter-spacing:-.03em;white-space:nowrap;font-weight:700;cursor:pointer}
 .program-layout-tabs button[aria-pressed="true"]{background:#1c3a2e;color:#fff}.program-layout-tabs button:focus-visible{outline:2px solid #315b45;outline-offset:1px}
 .studio-pager:empty{display:none}.studio-pager>*{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin:0}
 .studio-pager button{min-height:44px;border:1px solid #1c3a2e;border-radius:12px;background:#1c3a2e;color:#fff;font:inherit;font-size:14px;font-weight:700}
