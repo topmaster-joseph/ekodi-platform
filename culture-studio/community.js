@@ -2,7 +2,7 @@
 // 이 파일은 분야별 글감만 그린다. 글을 올리고 읽는 일은 cinema/talk.js 가 모든 분야에서 함께 맡는다(이 파일 다음에 불러온다).
 // CULTURE-PLAY-001 (대표 지시 2027-01-02): 추천작은 카드 안에서 바로 보고 듣는다. 파일을 올리지 않고 권리를 가진 기관이 유튜브에 공개한 영상만 재생하며,
 // 영상의 채널이 정한 이름과 다르면 멈춘다. 누르기 전에는 유튜브를 부르지 않는다. 그림과 사진은 저작권이 끝난 작품만 위키미디어 공용에서 보여 준다.
-// 영상 주소 확인 2027-01-03: 유네스코 등재 페이지, 영상자료원 안내 영상, 각 기관 채널 검색 결과.
+// 영상 확인 2027-01-03: 유튜브 oEmbed 로 채널 이름과 외부 재생 허용을 하나씩 대조했다. 국립중앙박물관 영상은 외부 재생을 막아 두어 그림을 보여 주고 영상은 링크로만 잇는다.
 // 추천작 사실 확인 2027-01-02: 한국민족문화대백과(세한도·인왕제색도), 국가지표체계(판소리·강강술래·아리랑·난중일기 등재 연도).
 'use strict';
 (()=>{
@@ -10,8 +10,8 @@
     art:{
       title:'함께 보고 싶은 그림',
       picks:[
-        ['세한도','김정희 · 1844년','유배지까지 책을 보내 준 제자에게 답으로 그린 겨울 나무들','https://encykorea.aks.ac.kr/Article/E0038956',{video:'lpfJr0kbUQY',by:'museum'}],
-        ['인왕제색도','정선 · 1751년','비 갠 뒤의 인왕산. 늘 보던 산이 새로 보입니다','https://encykorea.aks.ac.kr/Article/E0046984',{video:'So64DjPS-os',by:'museum'}],
+        ['세한도','김정희 · 1844년','유배지까지 책을 보내 준 제자에게 답으로 그린 겨울 나무들','https://encykorea.aks.ac.kr/Article/E0038956',{image:'Sehando.jpg',watch:'lpfJr0kbUQY'}],
+        ['인왕제색도','정선 · 1751년','비 갠 뒤의 인왕산. 늘 보던 산이 새로 보입니다','https://encykorea.aks.ac.kr/Article/E0046984',{image:'Inwangjesaekdo.jpg',watch:'So64DjPS-os'}],
         ['탕자의 귀환','렘브란트 · 1660년대','돌아온 아들의 등을 감싼 아버지의 두 손','',{image:'Rembrandt Harmensz van Rijn - Return of the Prodigal Son - Google Art Project.jpg'}]],
       pick:'작품 제목과 작가, 추천하는 이유',
       feel:'마음에 오래 남은 그림은 무엇인가요?',
@@ -21,7 +21,7 @@
       title:'함께 보고 싶은 사진',
       picks:[
         ['이주민 어머니','도로시아 랭 · 1936년','대공황 시절, 아이들을 품은 한 어머니의 얼굴','',{image:'Lange-MigrantMother02.jpg'}],
-        ['지구돋이','아폴로 8호 · 1968년','달 곁에서 바라본 푸른 지구','https://svs.gsfc.nasa.gov/4129/',{image:'NASA-Apollo8-Dec24-Earthrise.jpg'}]],
+        ['지구돋이','아폴로 8호 · 1968년','달 곁에서 바라본 푸른 지구','',{image:'NASA-Apollo8-Dec24-Earthrise.jpg',video:'dE-vOscpiNc',by:'nasa'}]],
       pick:'사진이나 사진집 제목, 추천하는 이유',
       feel:'다시 꺼내 보고 싶은 사진 한 장에는 무엇이 담겨 있나요?',
       debate:'남이 나온 사진, 어디까지 올려도 괜찮을까요?',
@@ -36,7 +36,8 @@
     reading:{
       title:'다음에는 무엇을 읽을까요?',
       picks:[
-        ['안네의 일기','안네 프랑크 · 1947년','숨어 지낸 소녀가 끝까지 놓지 않은 기록','',{video:'4dFE_ay_WxM',by:'anne'}],
+        ['안네의 일기','안네 프랑크 · 1947년','숨어 지낸 소녀가 끝까지 놓지 않은 기록','https://www.annefrank.org/en/anne-frank/anne-frank-video-series/','','공식 영상 보기'],
+        ['성경','에코디성경읽기','하루 분량을 소리로 듣고 함께 읽습니다','/bible/','','낭독 들으러 가기'],
         ['에코디언을 찾아서','정찬균','교회는 건물일까, 사람일까?','/books/ekodian/'],
         ['페스트','알베르 카뮈 · 1947년','재난 앞에서 서로를 지키는 사람들','/reading/?topic=plague','','진행안 보기']],
       pick:'책 제목과 지은이, 추천하는 이유',
@@ -64,7 +65,7 @@
       title:'기록이 책이 된 이야기',
       picks:[
         ['난중일기','이순신','전쟁 가운데 날마다 쓴 기록. 2013년 유네스코 세계기록유산'],
-        ['안네의 일기','안네 프랑크 · 1947년','숨어 지낸 소녀의 일기가 세계가 읽는 책으로','',{video:'4dFE_ay_WxM',by:'anne'}],
+        ['안네의 일기','안네 프랑크 · 1947년','숨어 지낸 소녀의 일기가 세계가 읽는 책으로','https://www.annefrank.org/en/anne-frank/anne-frank-video-series/','','공식 영상 보기'],
         ['열하일기','박지원 · 1780년 여행','낯선 길에서 보고 듣고 물은 것을 적은 여행기']],
       pick:'책 제목과 지은이, 추천하는 이유',
       feel:'마음에 오래 남은 책은 무엇인가요?',
@@ -76,8 +77,8 @@
   let serial=0;
   const PLAYER='https://www.youtube-nocookie.com',COMMONS='https://commons.wikimedia.org/wiki/';
   // 채널 이름과 화면에 적을 기관 이름
-  const SOURCES={museum:[/국립중앙박물관|National Museum of Korea/i,'국립중앙박물관'],film:[/한국고전영화|Korean Classic Film|한국영상자료원|Korean Film Archive/i,'한국영상자료원'],
-    gugak:[/국립국악원|National Gugak Center/i,'국립국악원'],unesco:[/UNESCO/i,'유네스코'],marine:[/Marine Band/i,'미국 해병대 군악대'],bach:[/Netherlands Bach Society|Bachvereniging/i,'네덜란드 바흐 협회'],anne:[/Anne Frank/i,'안네 프랑크의 집']};
+  const SOURCES={film:[/한국고전영화|Korean Classic Film|한국영상자료원|Korean Film Archive/i,'한국영상자료원'],
+    gugak:[/국립국악원|National Gugak Center/i,'국립국악원'],unesco:[/UNESCO/i,'유네스코'],marine:[/Marine Band/i,'미국 해병대 군악대'],bach:[/Netherlands Bach Society|Bachvereniging/i,'네덜란드 바흐 협회'],nasa:[/NASA/,'미국 항공우주국(NASA)']};
   let live=null;
   function stop(text=''){
     if(!live)return;
@@ -138,6 +139,7 @@
       if(media?.image)picture(title,by,media.image,li);
       li.append(row);
       if(media?.by)player(title,media,row,li);
+      if(media?.watch)row.append(el('a','박물관 해설 영상',{href:'https://www.youtube.com/watch?v='+media.watch,target:'_blank',rel:'noopener noreferrer','aria-label':'「'+title+'」 국립중앙박물관 해설 영상'}));
       if(link)row.append(el('a',linkName||(link.startsWith('/')?'책 보기':'작품 알아보기'),{href:link,...(link.startsWith('/')?{}:{target:'_blank',rel:'noopener noreferrer'}),'aria-label':'「'+title+'」 '+(linkName||'알아보기')}));
       if(field.feel)row.append(talk);
       list.append(li);

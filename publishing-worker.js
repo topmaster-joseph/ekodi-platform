@@ -9,8 +9,6 @@ const SECURITY_HEADERS={
   'referrer-policy':'strict-origin-when-cross-origin',
   'permissions-policy':'camera=(), microphone=(), geolocation=()',
 };
-// 공용 머리말 장치의 기본값에 영상 창 하나만 더한다.
-export const HOME_CSP="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: https:; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; base-uri 'self'";
 function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...SECURITY_HEADERS}})}
 function withHeaders(response){const headers=new Headers(response.headers);for(const [key,value] of Object.entries(SECURITY_HEADERS))headers.set(key,value);return new Response(response.body,{status:response.status,statusText:response.statusText,headers})}
 
@@ -61,10 +59,7 @@ export default {
     if(url.pathname==='/publishing/'||url.pathname==='/publishing')return Response.redirect('https://ekodi.kr/publishing/',308);
     if(url.pathname.startsWith('/publishing/studio'))return Response.redirect('https://ekodi.kr/publishing/studio/',308);
     if(url.pathname.startsWith('/publishing/upaper'))return Response.redirect('https://ekodi.kr/publishing/upaper/',308);
-    const page=withHeaders(await env.ASSETS.fetch(request));
-    // CULTURE-PLAY-001: 첫 화면의 추천 도서만 유튜브 공식 영상을 화면 안에서 재생한다. 나머지는 공용 기본값 그대로다.
-    if(url.pathname==='/'&&!page.headers.has('content-security-policy'))page.headers.set('content-security-policy',HOME_CSP);
-    return injectEkodiShell(page,'publishing');
+    return injectEkodiShell(withHeaders(await env.ASSETS.fetch(request)),'publishing');
   },
   // Intentionally inert until an owner-reviewed separate Worker binding and
   // cron configuration explicitly enable the private publishing release lane.
