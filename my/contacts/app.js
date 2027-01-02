@@ -1,7 +1,8 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { findDuplicates, mergeEntries, normPhone, normEmail, DUP_CRITERIA } from '/my/contacts/dupes.js?v=20261213-contacts-mobile-18';
-import { mountCommand } from '/my/contacts/command.js?v=20261228-contacts-card-1';
-import { mountCard } from '/my/contacts/card.js?v=20261228-contacts-greet-1';
+import { mountCommand } from '/my/contacts/command.js?v=20270103-contacts-roster-1';
+import { mountCard } from '/my/contacts/card.js?v=20270103-contacts-roster-1';
+import { mountRoster } from '/my/contacts/roster.js?v=20270103-contacts-roster-1';
 import { blessingDraft, smsHref, addressee, SIGNATURE_SUGGESTIONS, FOOTER_SUGGESTIONS } from '/my/contacts/blessing.js?v=20261213-contacts-mobile-18';
 
 // EKODI-CONTACTS-BOOK-001 · 에코디 주소록 화면. 읽기·쓰기는 본인 로그인 세션으로 /api/contacts 만 호출한다.
@@ -40,15 +41,20 @@ async function api(path,init={}){
   return data;
 }
 
+function openGoogle(open){$('google').hidden=!open;$('googleToggle').setAttribute('aria-expanded',String(open))}
+// 「구글 연동」은 「구글주소록」 탭 안의 설정 상자다. 예전 주소(#google)로 오면 그 탭에서 상자를 펼친다.
 function selectTab(name){
+  if(name==='google'){name='list';openGoogle(true)}
   document.querySelectorAll('#tabs [data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===name)));
   document.querySelectorAll('[data-panel]').forEach(p=>{p.hidden=p.dataset.panel!==name});
   if(location.hash!=='#'+name)history.replaceState(null,'','#'+name);
   if(name==='command')commandTab().open();
   if(name==='card')cardTab().open();
+  if(name==='church'||name==='mission')rosterTab(name).open();
 }
 // EKODI-CMD-AUTH-12485: 「에코디 명령」 탭 — 등록 규칙과 명령 등록(/api/ekodi/*)
-let cardTabObj=null;function cardTab(){return cardTabObj||(cardTabObj=mountCard({sb,entries:()=>state.entries||[],toCommand:v=>{selectTab('command');commandTab().prefill(v)}}))}
+const rosterTabs={};function rosterTab(id){return rosterTabs[id]||(rosterTabs[id]=mountRoster({sb,id,panel:$(id)}))}
+let cardTabObj=null;function cardTab(){return cardTabObj||(cardTabObj=mountCard({sb,me:()=>state.me||'',entries:()=>state.entries||[],toCommand:v=>{selectTab('command');commandTab().prefill(v)}}))}
 let cmdTab=null;function commandTab(){return cmdTab||(cmdTab=mountCommand({sb,onSaved:()=>load().catch(()=>{})}))}
 const dday=n=>n===0?'오늘':n<0?`D+${-n}`:`D-${n}`;
 const fmtDate=iso=>{const [y,m,d]=iso.split('-').map(Number);return `${m}월 ${d}일`+(new Date(Date.UTC(y,m-1,d)).getUTCDay()===0?'(일)':'')};
@@ -88,7 +94,7 @@ function renderList(){
   const rows=all.slice(0,LIST_LIMIT);
   $('listMore').hidden=all.length<=LIST_LIMIT;$('listMore').textContent=`${all.length}명 중 ${LIST_LIMIT}명만 보여 드립니다. 검색이나 분류로 좁혀 보세요.`;
   $('countBadge').textContent=`(${state.entries.length})`;
-  $('entryList').innerHTML=rows.length?rows.map(e=>`<li data-entry="${esc(e.id)}">${selectMode?`<input type="checkbox" class="ct-pick" data-pick="${esc(e.id)}"${selected.has(e.id)?' checked':''} aria-label="선택">`:''}<div><strong>${esc(e.name)}${careSet().has(e.id)?'<span class="ct-chip">돌봄</span>':''}${e.lastContact?`<span class="ct-last">최근 ${esc(shortDay(e.lastContact.on))}(${esc(e.lastContact.label)})</span>`:''}${e.google.pending?'<span class="ct-chip">동기화 대기</span>':''}</strong><small>${esc([[e.organization,e.title].filter(Boolean).join(' · '),e.events.map(eventText).join(', ')].filter(Boolean).join(' · '))}</small></div><span class="ct-row">${e.phones[0]?`<a class="tel" href="tel:${esc(e.phones[0].value.replace(/[^0-9+]/g,''))}">${esc(e.phones[0].value)}</a>`:''}<button type="button" class="ghost" data-edit="${esc(e.id)}">편집</button></span></li>`).join(''):'<li><div><strong>연락처가 없습니다</strong><small>「+ 새 연락처」 또는 구글 연동으로 가져오세요.</small></div></li>';
+  $('entryList').innerHTML=rows.length?rows.map(e=>`<li data-entry="${esc(e.id)}">${selectMode?`<input type="checkbox" class="ct-pick" data-pick="${esc(e.id)}"${selected.has(e.id)?' checked':''} aria-label="선택">`:''}<div><strong>${esc(e.name)}${careSet().has(e.id)?'<span class="ct-chip">돌봄</span>':''}${e.lastContact?`<span class="ct-last">최근 ${esc(shortDay(e.lastContact.on))}(${esc(e.lastContact.label)})</span>`:''}${e.google.pending?'<span class="ct-chip">동기화 대기</span>':''}</strong><small>${esc([[e.organization,e.title].filter(Boolean).join(' · '),e.events.map(eventText).join(', ')].filter(Boolean).join(' · '))}</small></div><span class="ct-row">${e.phones[0]?`<a class="tel" href="tel:${esc(e.phones[0].value.replace(/[^0-9+]/g,''))}">${esc(e.phones[0].value)}</a>`:''}<button type="button" class="ghost" data-edit="${esc(e.id)}">편집</button></span></li>`).join(''):'<li><div><strong>연락처가 없습니다</strong><small>「+ 새 연락처」 또는 「구글 연동 설정」에서 가져오세요.</small></div></li>';
 }
 function renderGoogle(){
   const g=state.google,sel=$('googleAccount');
@@ -105,6 +111,8 @@ function renderGoogle(){
   $('unlinkGoogle').hidden=!links.length;
   const when=t=>t?new Intl.DateTimeFormat('ko-KR',{dateStyle:'short',timeStyle:'short'}).format(new Date(t)):'아직 없음';
   $('linkList').innerHTML=links.length?links.map(l=>`<li><span><b>${esc(l.email)}</b>${l.isDefault?' <span class="ct-chip">기본</span>':''} · 연락처 ${l.contacts}명 · 마지막 ${when(l.lastSyncAt)}${l.pulling?' · 가져오는 중':''}${l.error?` · <span class="danger">${esc(ERR[l.error]||l.error)}</span>`:''}</span><span class="ct-row">${l.isDefault?'':`<button type="button" class="ghost" data-default="${l.accountId}">기본으로</button>`}<button type="button" class="ghost danger" data-unlink="${l.accountId}">해제</button></span></li>`).join(''):'<li><span class="ct-muted">아직 동기화 중인 계정이 없습니다. 아래에서 계정을 고르고 권한을 연결하세요.</span></li>';
+  const lastAt=Math.max(0,...links.map(l=>Date.parse(l.lastSyncAt||0)||0));
+  $('googleSummary').textContent=links.length?`${links.length}개 계정 · 마지막 동기화 ${when(lastAt||null)}`:'연결된 계정이 없습니다';
   if(!$('googleStatus').dataset.sticky)status('googleStatus',g.lastError?`확인 필요: ${ERR[g.lastError]||g.lastError}`:'',g.lastError?'err':'');
 }
 async function loadSetup(){
@@ -130,7 +138,7 @@ $('gSave').addEventListener('click',async()=>{
   const v=$('gSecret').value.trim();
   if(!/^GOCSPX-[A-Za-z0-9_-]{20,64}$/.test(v)){status('gSetupState','GOCSPX-로 시작하는 값을 그대로 붙여넣어 주세요.','err');return}
   $('gSave').disabled=true;
-  try{await api('/api/mail/control/google-oauth-setup',{method:'POST',body:JSON.stringify({secret:v})});$('gSecret').value='';await loadSetup();status('googleStatus','연결 열쇠를 등록했습니다. 이제 「구글 주소록 권한 연결」을 눌러 주세요.','ok')}
+  try{await api('/api/mail/control/google-oauth-setup',{method:'POST',body:JSON.stringify({secret:v})});$('gSecret').value='';await loadSetup();status('googleStatus','연결 열쇠를 등록했습니다. 이제 「주소록 권한 연결」을 눌러 주세요.','ok')}
   catch(error){status('gSetupState',error.message,'err')}finally{$('gSave').disabled=false}
 });
 let pendingTimer=0,pendingTries=0,openSynced=false;
@@ -388,7 +396,7 @@ $('linkList').addEventListener('click',async ev=>{
 $('addGmail').addEventListener('click',async()=>{
   const email=$('newGmail').value.trim().toLowerCase();
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){status('googleStatus','Google 계정 메일 주소를 입력해 주세요(Gmail 또는 joseph@ekodi.kr 같은 회사 메일).','err');return}
-  try{await api('/api/mail/control/accounts',{method:'POST',body:JSON.stringify({emailAddress:email,scope:'person',provider:'gmail',displayName:email})});$('newGmail').value='';await load();status('googleStatus','계정을 추가했습니다. 「구글 주소록 권한 연결」을 눌러 주세요.','ok')}
+  try{await api('/api/mail/control/accounts',{method:'POST',body:JSON.stringify({emailAddress:email,scope:'person',provider:'gmail',displayName:email})});$('newGmail').value='';await load();status('googleStatus','계정을 추가했습니다. 「주소록 권한 연결」을 눌러 주세요.','ok')}
   catch(error){status('googleStatus',error.message,'err')}
 });
 $('connectGoogle').addEventListener('click',async()=>{
@@ -417,6 +425,7 @@ async function syncAll(){
 }
 $('mhubLogout').addEventListener('click',async e=>{e.preventDefault();if(!confirm('에코디에서 로그아웃할까요?'))return;try{await sb.auth.signOut({scope:'local'})}catch{}location.reload()});
 $('syncGoogle').addEventListener('click',syncAll);
+$('googleToggle').addEventListener('click',()=>openGoogle($('google').hidden));
 $('autoSync').addEventListener('change',()=>{const id=state.google.linkedAccountId;if(id)api('/api/contacts/google/link',{method:'POST',body:JSON.stringify({accountId:id,makeDefault:true,autoSync:$('autoSync').checked})}).catch(e=>status('googleStatus',e.message,'err'))});
 $('unlinkGoogle').addEventListener('click',async()=>{if(!confirm('구글 연동을 끊을까요? 에코디 주소록 내용은 그대로 남습니다.'))return;await api('/api/contacts/google/link',{method:'POST',body:JSON.stringify({accountId:null})});await load()});
 
@@ -437,7 +446,7 @@ async function start(){
     document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=true);return}
   const q=new URLSearchParams(location.search);
   try{await load();status('notice','');loadSetup()}catch(error){status('notice',error.message,'err');if(error.code==='SUPER_ADMIN_ONLY'){status('notice','에코디 주소록은 최고관리자 전용 페이지입니다. 최고관리자 계정으로 바꿔 주세요.','err');$('tabs').hidden=true;$('loginLink').href=switchUrl();$('loginLink').textContent='최고관리자 계정으로 바꾸기';$('loginLink').hidden=false;document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=true)}return}
-  const initial=['upcoming','list','google','card','command'].includes(location.hash.slice(1))?location.hash.slice(1):'upcoming';
+  const initial=['upcoming','list','church','mission','google','card','command'].includes(location.hash.slice(1))?location.hash.slice(1):'upcoming';
   if(q.get('google')==='connected'){selectTab('google');status('notice','구글 주소록 권한이 연결되었습니다. 첫 동기화를 시작합니다.','ok');history.replaceState(null,'',location.pathname+'#google');await syncAll()}
   else if(q.get('contacts_error')){selectTab('google');status('notice',q.get('contacts_error'),'err');history.replaceState(null,'',location.pathname+'#google')}
   else selectTab(initial);

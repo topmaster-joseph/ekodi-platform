@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="/my/user-ui.css?v=20260822-user-ai-1">
   <link rel="stylesheet" href="/my/comfort-ui.css?v=20260906-context-home-v1">
   <link rel="stylesheet" href="/my/hub-shell.css?v=20261114-unified-my-width-v1">
-  <link rel="stylesheet" href="/my/contacts/styles.css?v=20261231-contacts-login-2">
+  <link rel="stylesheet" href="/my/contacts/styles.css?v=20270103-contacts-roster-1">
 </head>
 <body data-ekodi-ui="USER" data-auth-state="member" data-active-tab="activity" class="my-subpage" data-ekodi-feature="contacts-book">
   <header class="topbar my-comfort-header">
@@ -28,8 +28,9 @@
 
     <nav id="tabs" class="ct-tabs" role="tablist" aria-label="주소록 메뉴" hidden>
       <button type="button" role="tab" data-tab="upcoming" aria-selected="true">기념일</button>
-      <button type="button" role="tab" data-tab="list" aria-selected="false">주소록 <span id="countBadge"></span></button>
-      <button type="button" role="tab" data-tab="google" aria-selected="false">구글 연동</button>
+      <button type="button" role="tab" data-tab="list" aria-selected="false">구글주소록 <span id="countBadge"></span></button>
+      <button type="button" role="tab" data-tab="church" aria-selected="false">교인명부</button>
+      <button type="button" role="tab" data-tab="mission" aria-selected="false">회원명부</button>
       <button type="button" role="tab" data-tab="card" aria-selected="false">명함</button>
       <button type="button" role="tab" data-tab="command" aria-selected="false">에코디 명령</button>
     </nav>
@@ -47,6 +48,32 @@
     </section>
 
     <section id="list" class="ct-panel mhub-scroll" data-panel="list" hidden>
+      <div class="ct-gbar"><button id="googleToggle" type="button" class="ghost" aria-expanded="false" aria-controls="google">구글 연동 설정</button><span id="googleSummary" class="ct-muted"></span><span class="ct-spacer"></span><button id="syncGoogle" type="button" class="ghost">지금 동기화</button></div>
+      <p id="googleStatus" class="ct-status" role="status" aria-live="polite"></p>
+      <div id="google" class="ct-setup ct-google" hidden>
+        <p class="ct-muted">Google 주소록의 이름·전화·이메일·소속·메모·생일·기념일을 양방향으로 맞춥니다. 음력 기념일은 Google에 「음력 생일」처럼 이름표를 붙여 저장합니다. 자동 동기화는 약 10분마다 합니다.</p>
+        <div id="gSetup" class="ct-setup" hidden>
+          <strong>처음 한 번만: Google 연결 열쇠 등록(최고관리자)</strong>
+          <ol>
+            <li><a id="gClientLink" target="_blank" rel="noopener" href="https://console.cloud.google.com/auth/clients?project=ekodi-platform">Google Cloud 클라이언트 화면 열기</a> → 「보안 비밀번호 추가」를 누르고 새로 보이는 <b>GOCSPX-</b>로 시작하는 값을 복사</li>
+            <li>아래 칸에 붙여넣고 「등록」 (암호화해서 보관, 화면에는 다시 표시하지 않음)</li>
+            <li><a target="_blank" rel="noopener" href="https://console.cloud.google.com/apis/library/people.googleapis.com?project=ekodi-platform">People API 화면 열기</a> → 「사용」</li>
+          </ol>
+          <div class="ct-row"><input id="gSecret" type="password" autocomplete="off" placeholder="GOCSPX-..." aria-label="Google 클라이언트 보안 비밀번호"><button id="gSave" type="button" class="primary">등록</button></div>
+          <p id="gSetupState" class="ct-status"></p>
+        </div>
+        <strong>동기화 중인 Google 계정</strong>
+        <ul id="linkList" class="ct-notes"></ul>
+        <p class="ct-muted">계정마다 따로 맞춥니다 — 각 연락처는 가져온 계정으로만 돌아가고, 새로 만든 연락처는 「기본」 계정에 저장됩니다.</p>
+        <div class="ct-row"><label>계정 고르기 <select id="googleAccount"></select></label>
+          <button id="connectGoogle" type="button" class="primary">주소록 권한 연결</button>
+          <button id="linkGoogle" type="button" class="ghost">동기화에 추가</button></div>
+        <div class="ct-row"><input id="newGmail" name="ekodi-new-google-account" type="text" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="다른 Google 계정 추가 (Gmail 또는 joseph@ekodi.kr 같은 회사 메일)" aria-label="Google 계정 주소"><button id="addGmail" type="button" class="ghost">계정 추가</button></div>
+        <div class="ct-row">
+          <label class="ct-check"><input id="autoSync" type="checkbox" checked> 자동 동기화</label>
+        </div>
+        <button id="unlinkGoogle" type="button" class="ghost danger">모든 구글 연동 끊기(주소록은 남김)</button>
+      </div>
       <div class="ct-bar">
         <input id="search" type="search" placeholder="이름·전화·분류 검색" aria-label="검색">
         <button id="addButton" type="button" class="primary">+ 새 연락처</button>
@@ -85,80 +112,76 @@
       <p id="listMore" class="ct-muted" hidden></p>
     </section>
 
-    <section id="google" class="ct-panel mhub-scroll" data-panel="google" hidden>
-      <p class="ct-muted">Google 주소록의 이름·전화·이메일·소속·메모·생일·기념일을 양방향으로 맞춥니다. 음력 기념일은 Google에 「음력 생일」처럼 이름표를 붙여 저장합니다. 자동 동기화는 매시간 1회입니다.</p>
-      <div id="gSetup" class="ct-setup" hidden>
-        <strong>처음 한 번만: Google 연결 열쇠 등록(최고관리자)</strong>
-        <ol>
-          <li><a id="gClientLink" target="_blank" rel="noopener" href="https://console.cloud.google.com/auth/clients?project=ekodi-platform">Google Cloud 클라이언트 화면 열기</a> → 「보안 비밀번호 추가」를 누르고 새로 보이는 <b>GOCSPX-</b>로 시작하는 값을 복사</li>
-          <li>아래 칸에 붙여넣고 「등록」 (암호화해서 보관, 화면에는 다시 표시하지 않음)</li>
-          <li><a target="_blank" rel="noopener" href="https://console.cloud.google.com/apis/library/people.googleapis.com?project=ekodi-platform">People API 화면 열기</a> → 「사용」</li>
-        </ol>
-        <div class="ct-row"><input id="gSecret" type="password" autocomplete="off" placeholder="GOCSPX-..." aria-label="Google 클라이언트 보안 비밀번호"><button id="gSave" type="button" class="primary">등록</button></div>
-        <p id="gSetupState" class="ct-status"></p>
-      </div>
-      <strong>동기화 중인 Google 계정</strong>
-      <ul id="linkList" class="ct-notes"></ul>
-      <p class="ct-muted">계정마다 따로 맞춥니다 — 각 연락처는 가져온 계정으로만 돌아가고, 새로 만든 연락처는 「기본」 계정에 저장됩니다.</p>
-      <div class="ct-row"><label>계정 고르기 <select id="googleAccount"></select></label>
-        <button id="connectGoogle" type="button" class="primary">주소록 권한 연결</button>
-        <button id="linkGoogle" type="button" class="ghost">동기화에 추가</button></div>
-      <div class="ct-row"><input id="newGmail" name="ekodi-new-google-account" type="text" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="다른 Google 계정 추가 (Gmail 또는 joseph@ekodi.kr 같은 회사 메일)" aria-label="Google 계정 주소"><button id="addGmail" type="button" class="ghost">계정 추가</button></div>
-      <div class="ct-row">
-        <button id="syncGoogle" type="button" class="ghost">지금 동기화(모든 계정)</button>
-        <label class="ct-check"><input id="autoSync" type="checkbox" checked> 자동 동기화</label>
-      </div>
-      <p id="googleStatus" class="ct-status"></p>
-      <button id="unlinkGoogle" type="button" class="ghost danger">모든 구글 연동 끊기(주소록은 남김)</button>
-    </section>
+    <section id="church" class="ct-panel mhub-scroll" data-panel="church" aria-label="에코디교회 교인명부" hidden></section>
+    <section id="mission" class="ct-panel mhub-scroll" data-panel="mission" aria-label="에코디선교회 회원명부" hidden></section>
 
     <section id="card" class="ct-panel mhub-scroll" data-panel="card" hidden>
-      <div class="ct-bar"><span id="cardMine" class="ct-cardmine"></span><button id="cardShare" type="button" class="primary" hidden>공유</button><a id="cardQr" class="ghost ct-btnlink" hidden target="_blank" rel="noreferrer">QR</a><a class="ghost ct-btnlink" href="/my/#account">명함 관리</a></div>
-      <details class="ct-setup"><summary><strong>인사 문구</strong></summary><textarea id="cardGreeting" rows="2" maxlength="300" spellcheck="false"></textarea><small class="ct-muted">{이름}·{명함}은 자동으로 바뀝니다. 문자·메일 앱에 초안만 채우고, 보내기는 직접 누릅니다.</small></details>
-      <strong>받은 연락처</strong>
-      <ul id="cardInbox" class="ct-list"></ul>
+      <div class="ct-two">
+        <div class="ct-box"><strong>내 명함</strong>
+          <div id="cardMine" class="ct-cardmine"></div>
+          <div class="ct-row"><button id="cardShare" type="button" class="primary" hidden>공유</button><button id="cardCopy" type="button" class="ghost" hidden>주소 복사</button><a id="cardQr" class="ghost ct-btnlink" hidden target="_blank" rel="noreferrer">QR 보기</a><a class="ghost ct-btnlink" href="/my/#account">명함 관리</a></div>
+        </div>
+        <div class="ct-box"><strong>명함 보내기</strong>
+          <div class="ct-grid2"><label>받는 분<input id="cardTo" maxlength="80" autocomplete="off" placeholder="이름 (주소록에서 찾기)"></label><label>휴대폰 또는 이메일<input id="cardToAddr" maxlength="120" autocomplete="off"></label></div>
+          <ul id="cardFound" class="ct-found" aria-label="주소록에서 찾은 분"></ul>
+          <label>인사 문구<textarea id="cardGreeting" rows="2" maxlength="300" spellcheck="false"></textarea></label>
+          <p id="cardPreview" class="ct-preview" aria-live="polite"></p>
+          <div class="ct-row"><a id="cardSendSms" class="primary ct-btnlink" hidden>문자로 보내기</a><a id="cardSendMail" class="ghost ct-btnlink" hidden>메일로 보내기</a><button id="cardSendCopy" type="button" class="ghost">문구 복사</button><button id="cardGreetingReset" type="button" class="ghost">기본 문구로</button></div>
+          <small class="ct-muted">{이름}·{명함}은 자동으로 바뀝니다. 초안만 채워지고, 보내기는 직접 누릅니다.</small>
+        </div>
+      </div>
       <p id="cardState" class="ct-status" role="status" aria-live="polite"></p>
+      <div class="ct-row"><strong>받은 명함</strong><div id="cardFilter" class="ct-chips" role="group" aria-label="받은 명함 보기"></div><span class="ct-spacer"></span><button id="cardReload" type="button" class="ghost">새로 고침</button></div>
+      <ul id="cardInbox" class="ct-list"></ul>
     </section>
 
     <section id="command" class="ct-panel mhub-scroll" data-panel="command" hidden>
-      <div class="ct-setup"><strong>내 등록 규칙</strong>
-        <p id="cmdRule" class="ct-muted">…</p>
-        <div class="ct-row"><button id="cmdRuleOn" type="button" class="primary" hidden>규칙 켜기 (국가명.이름.참고사항)</button><button id="cmdRuleOff" type="button" class="ghost" hidden>규칙 끄기</button></div>
+      <div class="ct-box"><label for="cmdQuick"><strong>붙여넣어 자동 입력</strong></label>
+        <textarea id="cmdQuick" rows="3" spellcheck="false" autocomplete="off" placeholder="명함·문자·메일 서명 내용을 그대로 붙여넣으세요. 이름·소속·직책·전화·이메일·주소를 찾아 아래 칸을 채웁니다."></textarea>
+        <div class="ct-row"><button id="cmdQuickGo" type="button" class="primary" disabled>칸 채우기</button><span id="cmdQuickState" class="ct-muted" role="status" aria-live="polite"></span></div>
       </div>
+      <div class="ct-two ct-cmd">
       <form id="cmdForm" autocomplete="off">
         <label>분류<select name="category" required><option value="" disabled>분류 선택</option><option value="business" selected>업체</option><option value="organization">국내 기관·단체</option><option value="foreigner">외국인</option></select></label>
         <div id="cmdFields" class="ct-grid2" data-rule="plain" data-category="business">
+          <label>이름 *<input name="name" maxlength="40" required></label>
+          <label>본인 전화번호<input name="phone" inputmode="tel" maxlength="40" placeholder="본인 번호만 (소개자 번호 X)"></label>
           <label data-for="business organization">업체명·소속명<input name="org" maxlength="40" placeholder="예: 더에이치세무회계"></label>
           <label data-for="foreigner">국가명<input name="country" maxlength="20" placeholder="예: 우즈베키스탄"></label>
-          <label>이름 *<input name="name" maxlength="40" required></label>
           <label data-for="business organization">직책<input name="title" maxlength="30" placeholder="예: 대표"></label>
           <label data-for="foreigner">참고사항<input name="note" maxlength="30" placeholder="예: 유학생"></label>
-          <label>본인 전화번호<input name="phone" inputmode="tel" maxlength="40" placeholder="본인 번호만 (소개자 번호 X)"></label>
           <label data-for="business organization">사업장·기관 주소<input name="businessAddress" maxlength="200" placeholder="청계면이면 자동으로 「상인.」"></label>
           <label>이메일<input name="email" type="email" maxlength="120"></label>
           <label data-for="business organization">팩스<input name="fax" inputmode="tel" maxlength="40"></label>
+          <label>인물 정보<input name="profile" maxlength="300"></label>
         </div>
         <p id="cmdAddrHint" class="ct-muted" hidden>주소가 없으면 「상인.」을 붙이지 않습니다.</p>
-        <label>인물 정보<input name="profile" maxlength="300"></label>
         <div class="ct-row"><label>기록 날짜<input name="logDate" inputmode="numeric" maxlength="6" pattern="\d{6}" placeholder="YYMMDD" aria-describedby="cmdDateHint"></label>
           <label>종류<select name="logKind"><option value="received">정보접수</option><option value="meeting">만남</option><option value="contact">연락</option></select></label></div>
         <label>기록 내용<input name="logText" maxlength="300"></label>
         <p id="cmdDateHint" class="ct-status err" hidden>날짜는 YYMMDD 6자리로 적어 주세요.</p>
-        <pre id="cmdPreview" class="ct-preview" aria-live="polite"></pre>
-        <div class="ct-row ct-actions"><span class="ct-spacer"></span><button id="cmdSubmit" type="submit" class="primary">주소록에 등록</button></div>
       </form>
-      <details id="cmdPaste" class="ct-setup">
-        <summary><strong>AI 정리본 붙여넣기</strong></summary>
-        <textarea id="cmdPasteText" rows="6" spellcheck="false" autocomplete="off" placeholder='{"contacts":[...]}'></textarea>
+      <div class="ct-side">
+        <div class="ct-box"><strong>저장될 모습</strong>
+          <pre id="cmdPreview" class="ct-preview" aria-live="polite"></pre>
+          <div class="ct-row ct-actions"><button id="cmdSubmit" type="submit" form="cmdForm" class="primary">주소록에 등록</button><button id="cmdClear" type="button" class="ghost">모두 지우기</button></div>
+          <p id="cmdState" class="ct-status" role="status" aria-live="polite"></p>
+          <div id="cmdGate" class="ct-setup" hidden><ul id="cmdGateList" class="ct-notes"></ul><button id="cmdGateNew" type="button" class="ghost">다른 분 — 새로 등록</button></div>
+        </div>
+        <div class="ct-box"><strong>이름 짓기 규칙</strong>
+          <p id="cmdRule" class="ct-muted">…</p>
+          <div class="ct-row"><button id="cmdRuleOn" type="button" class="primary" hidden>규칙 켜기</button><button id="cmdRuleOff" type="button" class="ghost" hidden>규칙 끄기</button></div>
+        </div>
+      </div>
+      </div>
+      <details id="cmdPaste" class="ct-box">
+        <summary><strong>여러 명 한 번에 등록</strong> <span class="ct-muted">Claude 등 AI가 정리해 준 글 붙여넣기</span></summary>
+        <textarea id="cmdPasteText" rows="6" spellcheck="false" autocomplete="off" aria-label="AI 정리본" placeholder='{"contacts":[...]}'></textarea>
         <ul id="cmdPasteList" class="ct-notes"></ul>
         <div class="ct-row ct-actions"><span class="ct-spacer"></span><button id="cmdPasteSubmit" type="button" class="primary" disabled>한 번에 등록</button></div>
       </details>
-      <div id="cmdGate" class="ct-setup" hidden><ul id="cmdGateList" class="ct-notes"></ul><button id="cmdGateNew" type="button" class="ghost">다른 분 — 새로 등록</button></div>
-      <p id="cmdState" class="ct-status" role="status" aria-live="polite"></p>
-      <strong>최근 명령</strong>
-      <ul id="cmdHistory" class="ct-notes"></ul>
-      <strong>외부 AI에 맡긴 권한</strong>
-      <ul id="cmdDelegations" class="ct-notes"></ul>
+      <details class="ct-box"><summary><strong>최근 등록 기록</strong> <span id="cmdHistoryLast" class="ct-muted"></span></summary><ul id="cmdHistory" class="ct-notes"></ul></details>
+      <details class="ct-box"><summary><strong>외부 AI에 맡긴 권한</strong> <span id="cmdDelegationCount" class="ct-muted"></span></summary><ul id="cmdDelegations" class="ct-notes"></ul></details>
     </section>
 
     <dialog id="blessing" class="ct-editor" aria-labelledby="blessingTitle">
@@ -218,6 +241,6 @@
   </main>
   <footer class="mhub-foot" data-ekodi-service-footer="true" aria-label="사이트 운영 및 법적 고지"><div class="mhub-foot-in"><span>© 2026 EKODIBIZ. All rights reserved.</span><nav aria-label="법적 고지"><a href="https://ekodi.kr/privacy" target="_top">개인정보처리방침</a><a href="https://ekodi.kr/terms" target="_top">이용약관</a><a href="https://ekodi.kr/ekodibiz/refund" target="_top">환불정책</a><a href="mailto:ekodibiz@gmail.com">문의</a></nav></div></footer>
   <script src="/my/config.js"></script>
-  <script type="module" src="/my/contacts/app.js?v=20261231-contacts-login-1"></script>
+  <script type="module" src="/my/contacts/app.js?v=20270103-contacts-roster-1"></script>
 </body>
 </html>
