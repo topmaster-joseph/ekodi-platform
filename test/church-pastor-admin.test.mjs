@@ -123,7 +123,7 @@ test('church admin home prioritizes today, newcomers, care and worship follow-up
   assert.match(source, /교회 현황/);
   assert.match(source, /status=eq\.newcomer/);
   assert.match(source, /새가족 보기/);
-  assert.match(source, /교인명부 · 돌봄/);
+  assert.match(source, /care:\['교인명부'/);
   assert.match(source, /예배 준비/);
 });
 
