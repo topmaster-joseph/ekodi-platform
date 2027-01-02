@@ -18,7 +18,6 @@ const presenter = (needs, query) => ({ ...pane('live-broadcast', `${needs}-prese
 // 1차 = 기능(모임·방송·재정…), 2차 = 대상(토요모임·송년모임, 방송·채널 연결…), 3차 = 그 대상에서 하는 일. 새 행사는 1차가 아니라 「모임 · 행사」의 2차로 넣는다.
 const set = (id, label, panes) => panes.map((p) => ({ ...p, set: { id, label } }));
 
-const PREP_TAB = (id) => `.panel-tabs [data-panel="${id}"]`;
 const prep = (view) => ({ ...view, hide: ['.panel-tabs', '#reviewCard .preview-head', '.output-card>p', '.status-card>small', ...(view.hide || [])] });
 // 성탄·송년 토요모임 신청 관리: 구역(section) 하나씩만 보인다.
 const YEAREND_SECTIONS = ['sa-list', 'sa-notice', 'sa-share', 'sa-edit', 'sa-photo'];
@@ -57,9 +56,8 @@ export const SITE_ADMIN_HUB_LAYOUTS = Object.freeze({
   ekodimission: [
     main('events', '모임 · 행사', [
       ...set('saturday', '토요모임', [
-        pane('saturday', 'saturday', '모임 목록', prep({ off: '.panel-tabs [aria-expanded="true"]' })),
-        pane('saturday', 'saturday-edit', '모임 정보 입력', prep({ click: PREP_TAB('panelService'), hide: ['#reviewCard'] })),
-        pane('saturday', 'saturday-output', '자료 만들기', prep({ click: PREP_TAB('panelOutputs'), hide: ['#reviewCard'] })),
+        // 2027-01-03 소유자 지시: 「모임 목록」·「자료 만들기」를 「모임자료」 하나로 합치고 「모임 정보 입력」 탭은 없앤다(각 줄의 「고치기」에서 바로 고친다).
+        pane('saturday', 'saturday', '모임자료', prep({ off: '.panel-tabs [aria-expanded="true"]' })),
         presenter('saturday', { activity: 'saturday' }),
       ]),
       ...set('yearend', '송년모임', [
@@ -174,6 +172,8 @@ export const SITE_ADMIN_HUB_LAYOUTS = Object.freeze({
 // 2026-12-25 화면 전수 확인: 스스로 하는 일이 없는 메뉴는 뺀다. 업무(안내 한 줄만 있는 빈 화면), 운영 홈·운영 상태·변경 기록(다른 메뉴로 가는 링크 모음),
 // 마케팅 AI(채널관리와 같은 화면). 예전 주소(?admin=marketing)는 채널관리로 이어진다.
 export const SITE_ADMIN_HUB_DROPPED = Object.freeze({ ekodimission: Object.freeze({ work: '', overview: '', status: '', records: '', marketing: 'publishing' }) });
+// 다른 탭으로 합쳐진 2차 메뉴의 예전 주소(?admin=키)는 합쳐진 탭으로 이어진다.
+const MERGED = Object.freeze({ ekodimission: Object.freeze({ 'saturday-edit': 'saturday', 'saturday-output': 'saturday' }) });
 
 // 같은 화면을 다른 값으로 여는 메뉴. 경로는 바꾸지 않고 정해 둔 값만 더한다.
 function withQuery(href, query) {
@@ -212,6 +212,6 @@ export function layoutSiteAdminHub(adminHub, subject = '') {
     const rest = (g.items || []).filter((i) => !placed.has(i.key));
     if (rest.length) groups.push({ ...g, id: `more-${g.id}`, items: rest });
   }
-  const aliases = Object.fromEntries(Object.entries(dropped).filter(([, to]) => to && groups.some((g) => g.items.some((i) => i.key === to))));
+  const aliases = Object.fromEntries(Object.entries({ ...dropped, ...(MERGED[subject] || {}) }).filter(([, to]) => to && groups.some((g) => g.items.some((i) => i.key === to))));
   return Object.freeze({ ...adminHub, groups, aliases });
 }
