@@ -35,3 +35,17 @@
 .community .talk,.community .community-picks{scroll-margin-top:140px}
 /* 어두운 바탕의 뮤직에서도 글이 잘 보이게 밝은 판을 쓴다. */
 #music-community{background:#fffdf8;color:#252a25}
+
+/* CULTURE-PLAY-001: 추천작을 카드 안에서 보고 듣는다 */
+.community .community-row button.primary{background:#304c3c;border-color:#304c3c;color:#fff}
+.community .community-screen:empty,.community .community-note:empty{display:none}
+.community .community-screen{margin-top:10px;aspect-ratio:16/9;max-width:860px;border-radius:10px;overflow:hidden;background:#000}
+.community .community-screen iframe{display:block;width:100%;height:100%;border:0}
+.community .community-picks .community-note{color:#a12a1c;margin:8px 0 0}
+.community .community-picks .community-credit{display:block;margin-top:8px;font-size:.8rem}
+.community .community-image{display:inline-flex;align-items:center;min-height:44px;color:#304c3c;font-weight:600}
+.community .community-image img{display:block;max-width:100%;max-height:460px;width:auto;height:auto;border-radius:8px}
+.community .community-picks .community-credit+.community-row{margin-top:8px}
+.community .talk-actions a{display:inline-flex;align-items:center;min-height:44px;padding:0 8px;font-size:.86rem;color:#4b4e46;text-decoration:underline}
+.panel.community .community-row .primary{margin-top:0}
+.community>.book-links:first-child{margin-top:0}

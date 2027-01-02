@@ -58,6 +58,11 @@
         const answer=el('button','답하기');answer.type='button';answer.dataset.key='r'+item.id;
         answer.addEventListener('click',()=>{const box=card.querySelector('textarea');if(!box.value.trim())box.value=item.nickname+' 님께, ';box.focus();box.setSelectionRange(box.value.length,box.value.length)});
         actions.append(heart,answer);
+        // 이웃이 추천한 작품은 누를 때만 유튜브에서 찾아 준다(글의 첫 줄, 40자까지).
+        if(card.dataset.question==='pick'){
+          const find=el('a','유튜브에서 찾기');find.href='https://www.youtube.com/results?search_query='+encodeURIComponent([...item.message.split('\n')[0]].slice(0,40).join(''));
+          find.target='_blank';find.rel='noopener noreferrer';find.dataset.key='f'+item.id;actions.append(find);
+        }
         if(item.mine||canHide){
           const del=el('button',item.mine?'삭제':'가리기');del.type='button';del.dataset.key='d'+item.id;
           del.addEventListener('click',()=>{if(confirm(item.mine?'이 글을 삭제할까요?':'이 글을 모두에게서 가릴까요?'))act(card,del,()=>call('DELETE',{query:'&id='+encodeURIComponent(item.id),signed:!item.mine}))});
