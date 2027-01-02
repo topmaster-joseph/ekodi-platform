@@ -101,3 +101,11 @@ test('received cards are sorted into mine, registered and new; people search off
   assert.deepEqual(findPeople(entries, '김하나'), [{ name: '교회.김하나.집사', to: '010-1111-2222' }]);
   assert.deepEqual(findPeople(entries, '김'), []);
 });
+
+test('roster rows show the phone and offer edit and delete against the full, unchanged row', () => {
+  const src = read('my/contacts/roster.js');
+  assert.match(src, /class="ct-phone"/); assert.match(src, /data-full=/); assert.match(src, /data-del=/);
+  assert.match(src, /method:'DELETE',body:JSON\.stringify\(\{expect:now\.values\}\)/);
+  assert.match(src, /method:'PUT',body:JSON\.stringify\(\{values,expect:full\.values\}\)/);
+  assert.match(src, /confirm\(/);
+});
