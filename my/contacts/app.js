@@ -1,8 +1,8 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { findDuplicates, mergeEntries, normPhone, normEmail, DUP_CRITERIA } from '/my/contacts/dupes.js?v=20261213-contacts-mobile-18';
-import { mountCommand } from '/my/contacts/command.js?v=20270103-contacts-roster-1';
-import { mountCard } from '/my/contacts/card.js?v=20270103-contacts-roster-1';
-import { mountRoster } from '/my/contacts/roster.js?v=20270103-contacts-roster-1';
+import { mountCommand } from '/my/contacts/command.js?v=20270103-contacts-roster-2';
+import { mountCard } from '/my/contacts/card.js?v=20270103-contacts-roster-2';
+import { mountRoster } from '/my/contacts/roster.js?v=20270103-contacts-roster-2';
 import { blessingDraft, smsHref, addressee, SIGNATURE_SUGGESTIONS, FOOTER_SUGGESTIONS } from '/my/contacts/blessing.js?v=20261213-contacts-mobile-18';
 
 // EKODI-CONTACTS-BOOK-001 · 에코디 주소록 화면. 읽기·쓰기는 본인 로그인 세션으로 /api/contacts 만 호출한다.
@@ -53,7 +53,7 @@ function selectTab(name){
   if(name==='church'||name==='mission')rosterTab(name).open();
 }
 // EKODI-CMD-AUTH-12485: 「에코디 명령」 탭 — 등록 규칙과 명령 등록(/api/ekodi/*)
-const rosterTabs={};function rosterTab(id){return rosterTabs[id]||(rosterTabs[id]=mountRoster({sb,id,panel:$(id)}))}
+const rosterTabs={};function rosterTab(id){return rosterTabs[id]||(rosterTabs[id]=mountRoster({sb,id,panel:$(id),onSaved:()=>loadRosterUpcoming(true)}))}
 let cardTabObj=null;function cardTab(){return cardTabObj||(cardTabObj=mountCard({sb,me:()=>state.me||'',entries:()=>state.entries||[],toCommand:v=>{selectTab('command');commandTab().prefill(v)}}))}
 let cmdTab=null;function commandTab(){return cmdTab||(cmdTab=mountCommand({sb,onSaved:()=>load().catch(()=>{})}))}
 const dday=n=>n===0?'오늘':n<0?`D+${-n}`:`D-${n}`;
@@ -61,10 +61,21 @@ const fmtDate=iso=>{const [y,m,d]=iso.split('-').map(Number);return `${m}월 ${d
 function eventText(e){const base=e.label||KIND[e.kind]||'기념일';return `${base} ${e.calendar==='lunar'?'음력 ':''}${e.leap?'윤':''}${e.month}/${e.day}${e.year?` (${e.year})`:''}`}
 
 let upWhen='today';
+// CONTACTS-ROSTER-BIRTHDAY-002: 교인·회원 생일은 명부 원장에서 따로 불러와 함께 보인다(주소록에 저장하지 않음).
+let rosterUp={days:'',at:0,items:[],failed:[]};
+async function loadRosterUpcoming(force=false){
+  const days=$('upcomingDays').value;if(!force&&rosterUp.days===days&&Date.now()-rosterUp.at<300000)return;
+  try{const r=await api(`/api/contacts/roster-birthdays?days=${encodeURIComponent(days)}`);if(days!==$('upcomingDays').value)return;rosterUp={days,at:Date.now(),items:r.upcoming||[],failed:r.failed||[]}}
+  catch{rosterUp={...rosterUp,at:0,failed:['church','mission']}}
+  renderUpcoming();
+}
+const flatName=v=>String(v||'').replace(/\s+/g,'');
+// 주소록에 같은 날 생일로 이미 있는 분은 명부 쪽을 뺀다(서버 알림과 같은 기준).
+function allUpcoming(){const own=state.upcoming||[];return [...own,...rosterUp.items.filter(r=>!own.some(u=>u.kind==='birthday'&&u.date===r.date&&flatName(u.name).includes(flatName(r.name))))].sort((a,b)=>a.daysLeft-b.daysLeft)}
 const nearestHint=all=>{const n=all.filter(i=>i.daysLeft>0).sort((a,b)=>a.daysLeft-b.daysLeft)[0];return n?`가장 가까운 기념일: ${esc(n.name)} · ${esc(n.title)} (${dday(n.daysLeft)}, ${fmtDate(n.date)}) — 「이후」 탭에서 보세요.`:'위의 「이전」·「이후」 탭에서 가까운 기념일을 볼 수 있습니다.'};
 const WHEN_EMPTY={past:'지난 6일 동안의 기념일이 없습니다',today:'오늘은 기념일이 없습니다',next:'다가오는 기념일이 없습니다'};
 function renderUpcoming(){
-  const all=state.upcoming;
+  const all=allUpcoming();
   const pick={past:i=>i.daysLeft<0,today:i=>i.daysLeft===0,next:i=>i.daysLeft>0};
   $('cntPast').textContent=all.filter(pick.past).length||'';$('cntToday').textContent=all.filter(pick.today).length||'';$('cntNext').textContent=all.filter(pick.next).length||'';
   document.querySelectorAll('.ct-subtabs [data-when]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.when===upWhen)));
@@ -73,8 +84,9 @@ function renderUpcoming(){
   const list=all.filter(pick[upWhen]);
   if(upWhen==='past')list.sort((a,b)=>b.daysLeft-a.daysLeft);
   const sentText=x=>x?`<span class="ct-sent">보냄 ${esc(shortDay(x.at.slice(0,10)))}(${esc(CH[x.channel]||x.channel)})${x.count>1?` ×${x.count}`:''}</span>`:'<span class="ct-unsent">아직 안 보냄</span>';
-  $('upcomingList').innerHTML=list.length?list.map(i=>`<li class="${i.daysLeft===0?'today':''}${i.daysLeft<0?' past':''}"><span class="ct-dday">${dday(i.daysLeft)}</span><strong>${esc(i.name)} · ${esc(i.title)}${i.years?` ${i.years}${i.kind==='birthday'?'세(만)':'주년'}`:''}</strong><small>${fmtDate(i.date)}${i.calendar==='lunar'?' · 음력 환산':''}</small><span class="ct-bless-side"><button type="button" class="ghost" data-bless="${esc(i.eventId)}">${i.kind==='memorial'?'위로 문자':'축복 문자'}</button>${sentText(i.sent)}</span></li>`).join(''):`<li class="ct-empty"><span class="ct-dday">–</span><strong>${WHEN_EMPTY[upWhen]}</strong><small>${upWhen==='today'?nearestHint(all):'주소록에서 기념일을 추가해 보세요.'}</small></li>`;
-  $('reminderInfo').textContent=state.reminders.push?`휴대폰 알림: ${state.reminders.time} (당일·설정한 며칠 전)`:'휴대폰 알림은 최고관리자 계정에만 켜져 있습니다.';
+  $('upcomingList').innerHTML=list.length?list.map(i=>`<li class="${i.daysLeft===0?'today':''}${i.daysLeft<0?' past':''}"><span class="ct-dday">${dday(i.daysLeft)}</span><strong>${esc(i.name)}${i.roster?`<span class="ct-chip">${esc(i.roster)}</span>`:''} · ${esc(i.title)}${i.years?` ${i.years}${i.kind==='birthday'?'세(만)':'주년'}`:''}</strong><small>${fmtDate(i.date)}${i.calendar==='lunar'?' · 음력 환산':''}</small><span class="ct-bless-side"><button type="button" class="ghost" data-bless="${esc(i.eventId)}">${i.kind==='memorial'?'위로 문자':'축복 문자'}</button>${sentText(i.sent)}</span></li>`).join(''):`<li class="ct-empty"><span class="ct-dday">–</span><strong>${WHEN_EMPTY[upWhen]}</strong><small>${upWhen==='today'?nearestHint(all):'주소록에서 기념일을 추가해 보세요.'}</small></li>`;
+  $('reminderInfo').textContent=state.reminders.push?`휴대폰 알림: ${state.reminders.time} (당일·설정한 며칠 전, 교인·회원 생일 포함)`:'휴대폰 알림은 최고관리자 계정에만 켜져 있습니다.';
+  if(rosterUp.failed.length)$('reminderInfo').textContent+=` · ${rosterUp.failed.map(s=>s==='church'?'교인':'회원').join('·')} 생일은 지금 불러오지 못했습니다.`;
 }
 function renderList(){
   const q=$('search').value.trim().toLowerCase(),g=$('groupFilter').value;
@@ -155,7 +167,7 @@ async function load(){
   state=await api(`/api/contacts?days=${encodeURIComponent(days)}`);
   // EKODI-MAIL-HUB-UI-002: 로그인 계정은 공통 머리글 한 곳에만 보인다.
   if(state.me){$('mhubMe').textContent=state.me;$('mhubMe').title=state.me+' · 마이페이지';$('mhubMe').setAttribute('aria-label',$('mhubMe').title)}
-  renderUpcoming();renderList();renderGoogle();
+  renderUpcoming();renderList();renderGoogle();loadRosterUpcoming();
   // EKODI-CMD-AUTH-12485: 저장 직후 서버가 바로 Google 로 보내므로, 「동기화 대기」가 있으면 잠시 뒤 한 번씩(최대 3회) 다시 불러온다.
   clearTimeout(pendingTimer);
   if((state.entries||[]).some(e=>e.google?.pending)&&pendingTries<3){pendingTries++;pendingTimer=setTimeout(()=>load().catch(()=>{}),pendingTries*6000)}else if(!(state.entries||[]).some(e=>e.google?.pending))pendingTries=0;
@@ -312,12 +324,12 @@ const chips=(list,cur)=>list.map(t=>`<button type="button" data-chip="${esc(t)}"
 function renderChips(){$('signChips').innerHTML=chips(SIGNATURE_SUGGESTIONS,$('blessingSign').value.trim());$('footerChips').innerHTML=chips(FOOTER_SUGGESTIONS,$('blessingFooter').value.trim())}
 $('upcomingList').addEventListener('click',ev=>{
   const id=ev.target?.dataset?.bless;if(!id)return;
-  const item=state.upcoming.find(i=>i.eventId===id);if(item)openBlessing(item);
+  const item=allUpcoming().find(i=>i.eventId===id);if(item)openBlessing(item);
 });
-function blessingQueue(){const pick={past:i=>i.daysLeft<0,today:i=>i.daysLeft===0,next:i=>i.daysLeft>0}[upWhen];return state.upcoming.filter(pick)}
+function blessingQueue(){const pick={past:i=>i.daysLeft<0,today:i=>i.daysLeft===0,next:i=>i.daysLeft>0}[upWhen];return allUpcoming().filter(pick)}
 function openBlessing(item){
   const entry=state.entries.find(e=>e.id===item.entryId);
-  blessing={item,entryId:item.entryId,phone:entry?.phones?.[0]?.value||'',variant:new Date().getDate()};
+  blessing={item,entryId:item.entryId,phone:entry?.phones?.[0]?.value||item.phone||'',variant:new Date().getDate()};
   $('blessingTitle').textContent=item.kind==='memorial'?'위로 문자':'축복 문자';
   $('blessingWho').textContent=`${addressee(item.name)} · ${item.title} · ${fmtDate(item.date)}${blessing.phone?` · ${blessing.phone}`:''}`;
   $('blessingSign').value=prefs().signature;$('blessingFooter').value=prefs().footer;renderChips();renderBlessing();

@@ -19,7 +19,7 @@ test('mail admin has three primary business tabs, keeps account and help as disc
   assert.match(html,/foldPanel\('panel-help','panel-setup'/);
   assert.match(html,/\['add','agent','help'\]\.includes\(requested\)/);
   assert.match(html,/showTab\('add'\)/);
-  assert.match(html,/\['add','help','docs','setup'\]\.includes\(location\.hash\.slice\(1\)\)/);
+  assert.match(html,/\['add','google','agent','help','docs','setup'\]\.includes\(location\.hash\.slice\(1\)\)/);
   assert.equal(response.headers.get('cache-control'),'no-store');
 });
 

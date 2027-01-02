@@ -310,3 +310,15 @@ html[data-ekodi-church-unified-admin] #mainPanel .registry-stats strong{color:#1
 /* Embedded in the church My Page (?embed=my): the My Page header already frames it. */
 html[data-ekodi-admin-embed="my"] [data-ekodi-admin-topbar]{display:none!important}
 html[data-ekodi-admin-embed="my"] body{background:transparent}
+
+/* CHURCH-STAFF-MANAGE-001: 담당자 목록 수정·삭제. 휴대폰에서는 한 사람씩 쌓아 버튼이 바로 보이게 한다. */
+html[data-ekodi-church-unified-admin] #mainPanel .staff-table :is(input,select){width:100%;min-width:0;min-height:38px;box-sizing:border-box}
+html[data-ekodi-church-unified-admin] #mainPanel .staff-table .staff-actions{white-space:nowrap}
+@media(max-width:640px){
+  html[data-ekodi-church-unified-admin] #mainPanel .staff-table{display:block;min-width:0;width:100%}
+  html[data-ekodi-church-unified-admin] #mainPanel .staff-table thead{display:none}
+  html[data-ekodi-church-unified-admin] #mainPanel .staff-table tbody{display:block}
+  html[data-ekodi-church-unified-admin] #mainPanel .staff-table tr{display:block;padding:10px 0;border-bottom:1px solid #e4e7ec}
+  html[data-ekodi-church-unified-admin] #mainPanel .staff-table td{display:block;padding:3px 0;border:0;overflow-wrap:anywhere}
+  html[data-ekodi-church-unified-admin] #mainPanel .staff-table .staff-actions{padding-top:8px}
+}

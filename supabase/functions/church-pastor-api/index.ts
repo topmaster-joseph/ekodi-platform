@@ -37,6 +37,7 @@ const FINANCE_ACCESS_ROLES=new Set(['senior_pastor','church_treasurer','church_f
 // church_worship_materials. A church_staff role alone does not grant edits.
 // Keep this read-only capability projection exactly aligned with that policy.
 const WRITE_ROLES={
+  church_staff:['senior_pastor'],
   church_members:['senior_pastor','pastor','staff'],
   church_services:['senior_pastor','pastor','staff'],
   church_care_tasks:['senior_pastor','pastor','care_staff'],
@@ -316,6 +317,23 @@ Deno.serve(async req=>{
     return json(rows,200,origin);
   }
   if(!allowed(staff.role,WRITE_ROLES[table]))return json({error:'ROLE_NOT_ALLOWED'},403,origin);
+  // CHURCH-STAFF-MANAGE-001 (2027-01-03): 담당자 목록 수정·삭제. 담임목회자만. 본인·시스템 계정 보호와 감사기록은 DB 함수가 지킨다.
+  if(table==='church_staff'){
+    if(staff.role!=='senior_pastor')return json({error:'ROLE_NOT_ALLOWED'},403,origin);
+    if(req.method!=='PATCH'&&req.method!=='DELETE')return json({error:'METHOD_NOT_ALLOWED'},405,origin);
+    const id=uuidOrNull(url.searchParams.get('id'));if(!id)return json({error:'STAFF_ID_REQUIRED'},400,origin);
+    const change={};
+    if(req.method==='PATCH'){
+      let input={};try{input=await req.json();}catch{return json({error:'INVALID_JSON'},400,origin);}
+      if(typeof input?.display_name==='string')change.display_name=input.display_name.trim();
+      if(typeof input?.role==='string')change.role=input.role;
+      if(typeof input?.active==='boolean')change.active=input.active;
+    }
+    let managed;try{managed=await rpc('church_staff_manage',{p_church_slug:CHURCH_SLUG,p_id:id,p_action:req.method==='PATCH'?'update':'delete',p_payload:change,p_actor:identity.id});}catch(error){return json({error:String(error?.message||error)},503,origin);}
+    const out=await managed.json().catch(()=>null);
+    if(!managed.ok){const code=String(out?.message||'');return json({error:/^staff_[a-z_]+$/.test(code)?code.toUpperCase():'STAFF_MANAGE_FAILED'},409,origin);}
+    return json(req.method==='PATCH'?[out]:out,200,origin);
+  }
   // 교회 일정만 수정·삭제를 허용한다(id는 쿼리 ?id=<uuid>).
   if(req.method==='DELETE'&&table==='church_registry'){
     // 헌금·출결 등 기록이 있는 교적은 지우지 않고(합치기로 정리) 기록 없는 교적만 삭제한다.
