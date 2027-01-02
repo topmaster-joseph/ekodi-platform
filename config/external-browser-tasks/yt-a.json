@@ -1,0 +1,1 @@
+{"taskId": "wiki-a", "url": "https://ko.wikipedia.org/wiki/%EC%84%B8%ED%95%9C%EB%8F%84", "deviceProfile": "desktop", "actions": [{"type": "waitFor", "selector": "#mw-content-text a.mw-file-description"}, {"type": "snapshot"}, {"type": "click", "selector": "#mw-content-text a.mw-file-description >> nth=0"}, {"type": "snapshot"}]}

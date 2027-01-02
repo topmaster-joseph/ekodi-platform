@@ -1,1 +1,1 @@
-{"taskId": "yt-9", "url": "https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D4dFE_ay_WxM", "deviceProfile": "desktop", "actions": [{"type": "screenshot", "name": "oembed-9"}, {"type": "assertText", "text": "author_name"}]}
+{"taskId": "yt-9", "url": "https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D4dFE_ay_WxM", "deviceProfile": "desktop", "actions": [{"type": "assertText", "text": "author_name"}, {"type": "assertText", "text": "Anne Frank"}]}

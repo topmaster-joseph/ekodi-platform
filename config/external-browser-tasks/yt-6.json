@@ -1,1 +1,1 @@
-{"taskId": "yt-6", "url": "https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DYrz49xxOC24", "deviceProfile": "desktop", "actions": [{"type": "screenshot", "name": "oembed-6"}, {"type": "assertText", "text": "author_name"}]}
+{"taskId": "yt-6", "url": "https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DYrz49xxOC24", "deviceProfile": "desktop", "actions": [{"type": "assertText", "text": "author_name"}, {"type": "assertText", "text": "UNESCO"}]}
