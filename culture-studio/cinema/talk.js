@@ -1,9 +1,9 @@
-// CINEMA-TALK-001 (에코디영화·에코디독서 공용, 나눔 이름은 화면의 data-talk): 나눔 질문마다 답을 적으면 모두의 화면에 몇 초 안에 함께 보인다.
+// CINEMA-TALK-001·CULTURE-COMMUNITY-001 (문화예술 모든 분야 공용, 나눔 이름은 화면의 data-talk, 한 화면에 여러 판을 둘 수 있다): 나눔 질문마다 답을 적으면 모두의 화면에 몇 초 안에 함께 보인다.
 'use strict';
 (()=>{
   const CODE='ekodi-film-talk-code',NAME='ekodi-film-talk-name';
-  const panel=document.querySelector('[data-static-panel="talk"]'),nameBox=document.getElementById('talk-name');
-  if(!panel?.dataset.talk||!nameBox)return;
+  for(const panel of document.querySelectorAll('[data-talk]')){const nameBox=panel.querySelector('.talk-name input');if(nameBox)mount(panel,nameBox)}
+  function mount(panel,nameBox){
   const API='/mission/board/api/film-talk?film='+encodeURIComponent(panel.dataset.talk);
   const cards=[...panel.querySelectorAll('[data-question]')];
   const MESSAGES={invalid_nickname:'이름을 확인해 주세요.',invalid_message:'500자 안에서 적어 주세요. 꺾쇠(< >)는 쓸 수 없습니다.',
@@ -46,13 +46,18 @@
     painted=key;minute=now;
     for(const card of cards){
       const list=card.querySelector('.talk-list'),focus=list.contains(document.activeElement)?document.activeElement.dataset.key:'';
-      list.replaceChildren(...items.filter(item=>item.question===card.dataset.question).map(item=>{
+      const own=items.filter(item=>item.question===card.dataset.question);
+      // 추천과 아이디어는 공감이 많은 글부터 보인다.
+      if(card.dataset.sort==='hearts')own.sort((a,b)=>b.hearts-a.hearts);
+      list.replaceChildren(...own.map(item=>{
         const li=el('li',null,item.mine?'mine':''),head=el('div',null,'talk-head'),time=el('time',when(item.createdAt)),actions=el('div',null,'talk-actions');
         time.dateTime=item.createdAt;head.append(el('strong',item.nickname),time);
         const heart=el('button','공감'+(item.hearts?' '+item.hearts:''));
         heart.type='button';heart.dataset.key='h'+item.id;heart.setAttribute('aria-pressed',String(item.hearted));
         heart.addEventListener('click',()=>act(card,heart,()=>call('POST',{body:{heart:item.id,on:!item.hearted}})));
-        actions.append(heart);
+        const answer=el('button','답하기');answer.type='button';answer.dataset.key='r'+item.id;
+        answer.addEventListener('click',()=>{const box=card.querySelector('textarea');if(!box.value.trim())box.value=item.nickname+' 님께, ';box.focus();box.setSelectionRange(box.value.length,box.value.length)});
+        actions.append(heart,answer);
         if(item.mine||canHide){
           const del=el('button',item.mine?'삭제':'가리기');del.type='button';del.dataset.key='d'+item.id;
           del.addEventListener('click',()=>{if(confirm(item.mine?'이 글을 삭제할까요?':'이 글을 모두에게서 가릴까요?'))act(card,del,()=>call('DELETE',{query:'&id='+encodeURIComponent(item.id),signed:!item.mine}))});
@@ -76,7 +81,7 @@
     form.addEventListener('submit',async event=>{
       event.preventDefault();
       const error=card.querySelector('.talk-error'),nickname=nameBox.value.trim(),message=box.value.trim();
-      if(!nickname){error.textContent='맨 위에 이름이나 별명을 먼저 적어 주세요.';nameBox.setAttribute('aria-invalid','true');nameBox.focus();return}
+      if(!nickname){error.textContent='위 칸에 이름이나 별명을 먼저 적어 주세요.';nameBox.setAttribute('aria-invalid','true');nameBox.focus();return}
       nameBox.removeAttribute('aria-invalid');
       if(!message){box.focus();return}
       write(NAME,nickname);
@@ -84,17 +89,20 @@
     });
   }
   // 나눔 탭이 보일 때만 4초마다 새 글을 읽고, 한동안 조용하면 12초로 늦춘다.
+  const inView=()=>{const r=panel.getBoundingClientRect();return r.height>0&&r.bottom>0&&r.top<innerHeight};
   async function tick(){
     clearTimeout(timer);
-    if(!panel.hidden&&!document.hidden){
+    if(!nameBox.value)nameBox.value=read(NAME);
+    if(inView()&&!document.hidden){
       const first=!asked;asked=true;
       try{await call('GET',first&&token()?{query:'&manage=1',signed:true}:{})}
       catch{quiet++;if(!painted)cards[0].querySelector('.talk-error').textContent='글을 불러오지 못했습니다. 잠시 뒤 다시 불러옵니다.'}
       if(painted&&cards[0].querySelector('.talk-error').textContent.startsWith('글을 불러오지'))cards[0].querySelector('.talk-error').textContent='';
     }
-    clearTimeout(timer);timer=setTimeout(tick,quiet>30?12000:4000);
+    clearTimeout(timer);timer=setTimeout(tick,asked?quiet>30?12000:4000:1000);
   }
   new MutationObserver(()=>{if(!panel.hidden){quiet=0;void tick()}}).observe(panel,{attributes:true,attributeFilter:['hidden']});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){quiet=0;void tick()}});
   void tick();
+  }
 })();

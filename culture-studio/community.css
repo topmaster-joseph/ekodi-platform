@@ -1,0 +1,37 @@
+/* CULTURE-COMMUNITY-001: 분야별 추천·감상·토론·아이디어. 여러 사이트가 함께 쓰므로 .community 안에서만 적용한다. */
+.community{color:#252a25;word-break:keep-all;overflow-wrap:anywhere}
+.community,.community *{box-sizing:border-box}
+.community [hidden]{display:none}
+.community .community-title{font-size:1.2rem;line-height:1.35;margin:0 0 10px;color:inherit}
+.community .community-picks,.community .talk-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.community .community-picks li{border:1px solid #d8d5cb;border-radius:10px;background:#fff;padding:12px 14px}
+.community .community-picks b{font-size:1.05rem;margin-right:8px}
+.community .community-picks small{color:#5b5e55;font-size:.86rem}
+.community .community-picks p{margin:4px 0 8px;color:#3f433b;line-height:1.5}
+.community .community-row{display:flex;flex-wrap:wrap;gap:8px}
+.community .community-row button,.community .community-row a{display:inline-flex;align-items:center;min-height:44px;padding:6px 14px;border:1px solid #c9c5b8;border-radius:8px;background:#fff;color:#252a25;font:inherit;font-size:.92rem;font-weight:600;text-decoration:none;cursor:pointer}
+.community .talk-name{display:flex;align-items:center;gap:10px;margin:14px 0 0;font-size:.92rem;font-weight:600;white-space:nowrap;color:inherit}
+.community .talk-name input{flex:1;min-width:0;max-width:320px;min-height:44px;margin:0;padding:8px 10px;border:1px solid #c9c5b8;border-radius:8px;background:#fff;color:#252a25;font:inherit;font-size:16px;font-weight:400}
+.community .talk-name input[aria-invalid=true]{border:2px solid #a12a1c}
+.community .talk{border:0;border-top:1px solid #d8d5cb;margin:14px 0 0;padding:14px 0 0;background:none}
+.community .talk h2{font-size:1.08rem;line-height:1.4;margin:0;color:inherit}
+.community .talk h2 small{display:block;font-size:.84rem;color:#7a5418}
+.community .talk form{display:flex;gap:8px;align-items:flex-end;margin:8px 0 0}
+.community .talk textarea{flex:1;width:100%;min-height:64px;margin:0;padding:10px;border:1px solid #c9c5b8;border-radius:8px;background:#fff;color:#252a25;font:inherit;font-size:16px;resize:vertical}
+.community .talk form .primary{flex:none;min-height:58px;margin:0;padding:0 16px;border:0;border-radius:8px;background:#304c3c;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.community .talk button:disabled{opacity:.55}
+.community .talk-error{color:#a12a1c;margin:4px 0 0;font-size:.9rem}
+.community .talk-error:empty,.community .talk-list:empty{display:none}
+.community .talk-list{max-height:420px;overflow-y:auto}
+.community .talk-list li{background:#f1ede3;border-radius:10px;padding:9px 12px}
+.community .talk-list li.mine{background:#e5e8f1}
+.community .talk-head{display:flex;gap:8px;align-items:baseline;font-size:.86rem}
+.community .talk-head time{color:#5b5e55}
+.community .talk-list p{margin:2px 0 0;white-space:pre-wrap;color:#252a25}
+.community .talk-actions{display:flex;gap:4px;margin:0 0 -6px -8px}
+.community .talk-actions button{border:0;background:none;min-height:44px;padding:0 8px;font:inherit;font-size:.86rem;color:#4b4e46;cursor:pointer}
+.community .talk-actions button[aria-pressed=true]{color:#a3281c;font-weight:700}
+@media(max-width:760px){.community .talk form{flex-direction:column;align-items:stretch}.community .talk form .primary{align-self:flex-start;min-height:46px;min-width:120px}}
+.community .talk,.community .community-picks{scroll-margin-top:140px}
+/* 어두운 바탕의 뮤직에서도 글이 잘 보이게 밝은 판을 쓴다. */
+#music-community{background:#fffdf8;color:#252a25}
