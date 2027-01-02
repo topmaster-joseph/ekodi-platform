@@ -48,6 +48,57 @@ export function parsePaste(text){
   if(bad>=0)return {error:`${bad+1}번째 사람의 이름이 없습니다.`};
   return {contacts};
 }
+// 명함·문자·메일 서명 글에서 한 사람의 항목을 찾는다. 이 브라우저 안에서만 읽고 어디로도 보내지 않는다.
+// 분류(업체·기관·외국인)는 추정하지 않는다. 찾은 값은 입력칸에만 채우고, 등록은 사용자가 확인한 뒤 누른다.
+const TITLES='대표이사|공동대표|부대표|대표|이사장|상임이사|전무이사|상무이사|전무|상무|본부장|부사장|사장|부회장|회장|사무국장|사무총장|사무장|국장|센터장|지점장|지사장|점장|원장|소장|실장|팀장|부장|차장|과장|계장|대리|주임|사원|총무|이사|감사|매니저|주무관|사무관|부목사|목사|전도사|장로|안수집사|권사|집사|선교사|간사|교수|박사|강사|교사|작가|세무사|회계사|변호사|법무사|노무사|설계사|컨설턴트|면장|군수|시장|이장|통장';
+const T_ONLY=new RegExp(`^(?:${TITLES})$`),T_END=new RegExp(`^([가-힣]{2,4})\\s*(${TITLES})님?$`),T_START=new RegExp(`^(${TITLES})\\s+([가-힣](?:\\s?[가-힣]){1,3})$`);
+const ORG=/(주식회사|\(주\)|㈜|유한회사|재단|법인|협회|조합|교회|선교회|대학교?|학교|학원|연구소|연구원|센터|은행|보험|병원|의원|약국|상회|상사|회계|법률|사무소|군청|시청|도청|면사무소|공사|공단|방송|신문|건설|산업|전자|식당|카페|마트|부동산|그룹|컴퍼니|Inc\.?|Corp\.?|Co\.|Ltd)/i;
+const ADDR=/(?:특별시|광역시|특별자치[시도]|[가-힣]{1,4}(?:도|시|군|구))\s?.*?(?:[가-힣0-9]+(?:읍|면|동|리|로|길))/;
+const LABEL=/^(이름|성명|name|회사|상호|업체명?|소속|기관|직책|직함|직위|주소|address|add|a|휴대폰|휴대전화|핸드폰|mobile|m|h\.?p|c\.?p|전화|연락처|tel|t|office|팩스|fax|f|이메일|메일|e-?mail|e)\s*[.:：)\]]\s*/i;
+const PHONE=/\+?\d[\d\s().-]{6,17}\d/g;
+export function parseQuick(text){
+  const out={};const left=[];const mobiles=[],lands=[];
+  const lines=String(text||'').replace(/\r/g,'').split(/\n|\s[|/│]\s/).map(l=>l.trim()).filter(Boolean).slice(0,40);
+  for(let line of lines){
+    const label=(LABEL.exec(line)?.[1]||'').toLowerCase().replace(/\./g,'');if(label)line=line.replace(LABEL,'').trim();
+    const mail=/[^\s@<>(),;:]+@[^\s@<>(),;:]+\.[A-Za-z]{2,}/.exec(line);if(mail){out.email||=mail[0];line=line.replace(mail[0],' ').replace(/(e-?mail|이메일|메일)\s*[.:：]?/i,' ').trim()}
+    line=line.replace(/(?:https?:\/\/|www\.)\S+/gi,' ').trim();
+    if(/^(주소|address|add|a)$/.test(label)||ADDR.test(line)){if(line)out.businessAddress||=line.replace(/^\[?\(?\d{5}\)?\]?\s*/,'').slice(0,200);continue}
+    const faxLine=/^(팩스|fax|f)$/.test(label);
+    line=line.replace(PHONE,(raw,at,all)=>{const n=raw.replace(/\D/g,'');if(n.length<8||n.length>15||/^(19|20)\d{6}$/.test(n))return raw;const before=all.slice(Math.max(0,at-6),at);
+      if(faxLine||/(팩스|fax|f)\s*[.:：]?\s*$/i.test(before))out.fax||=raw.trim();else if(/^(82)?0?1[016789]\d{7,8}$/.test(n))mobiles.push(raw.trim());else lands.push(raw.trim());return ' '});
+    line=line.replace(/(?:^|\s)(휴대폰|휴대전화|핸드폰|mobile|전화|연락처|tel|팩스|fax|h\.?p|[mtfe])\s*[.:：]?(?=\s|$)/gi,' ').replace(/\s+/g,' ').replace(/^[\s,·|/-]+|[\s,·|/-]+$/g,'');
+    if(!line)continue;
+    if(/^(이름|성명|name)$/.test(label)){const m=T_END.exec(line);out.name||=m?m[1]:line;if(m)out.title||=m[2];continue}
+    if(/^(회사|상호|업체명?|소속|기관)$/.test(label)){out.org||=line;continue}
+    if(/^(직책|직함|직위)$/.test(label)){out.title||=line;continue}
+    left.push(line);
+  }
+  // 「가나상회 대표 홍길동」·「홍길동 대표」·「대표 홍길동」
+  const rest=[];
+  for(const line of left){
+    if(!out.name){
+      const words=line.split(' ');let hit=false;
+      for(let cut=0;cut<words.length&&!hit;cut++){const tail=words.slice(cut).join(' '),head=words.slice(0,cut).join(' ');
+        const a=T_END.exec(tail),b=T_START.exec(tail);
+        if(a&&!ORG.test(a[1])){out.name=a[1];out.title||=a[2];hit=true}else if(b){out.name=b[2].replace(/\s/g,'');out.title||=b[1];hit=true}
+        if(hit&&head)out.org||=head}
+      if(hit)continue;
+    }
+    if(T_ONLY.test(line)){out.title||=line;continue}
+    rest.push(line);
+  }
+  const extra=[];
+  for(const line of rest){
+    const plain=line.replace(/\s/g,'');
+    if(ORG.test(line)&&!out.org)out.org=line;
+    else if(!out.name&&/^[가-힣]{2,4}$/.test(plain)&&!ORG.test(line))out.name=plain;
+    else extra.push(line);
+  }
+  out.phone=mobiles[0]||lands[0]||'';if(!out.phone)delete out.phone;
+  return {fields:out,extra,morePhones:[...mobiles,...lands].filter(p=>p!==out.phone)};
+}
+export function kstWhen(iso){const t=Date.parse(iso||'');if(!Number.isFinite(t))return '';const d=new Date(t+9*3600e3);return `${d.getUTCFullYear()}.${d.getUTCMonth()+1}.${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2,'0')}:${String(d.getUTCMinutes()).padStart(2,'0')}`}
 export function mountCommand({sb,onSaved=()=>{}}){
   let preset='plain';let pendingKey='';let lastInput=null;
   const say=(text,kind='')=>{const el=$('cmdState');el.textContent=text;el.className='ct-status'+(kind?' '+kind:'')};
@@ -61,7 +112,7 @@ export function mountCommand({sb,onSaved=()=>{}}){
   const form=()=>{const f=$('cmdForm');const g=n=>f.elements[n]?.value||'';return {category:g('category'),country:g('country'),org:g('org'),title:g('title'),businessAddress:g('businessAddress'),email:g('email'),fax:g('fax'),name:g('name'),note:g('note'),profile:g('profile'),phone:g('phone'),logDate:g('logDate').trim(),logKind:g('logKind'),logText:g('logText')}};
   const logs=f=>f.logText.trim()?[{date:f.logDate,kind:f.logKind||'received',text:f.logText.trim()}]:[];
   function renderRule(){
-    $('cmdRule').textContent=preset===RULE?'켜짐 · 소속.이름.직책 / 외국인 국가.이름.참고':'꺼짐 · 입력한 이름 그대로';
+    $('cmdRule').textContent=preset===RULE?'켜짐 · 업체·기관은 「소속.이름.직책」, 외국인은 「국가.이름.참고」로 저장합니다.':'꺼짐 · 입력한 이름 그대로 저장합니다.';
     $('cmdRuleOn').hidden=preset===RULE;$('cmdRuleOff').hidden=preset!==RULE;
     $('cmdFields').dataset.rule=preset;renderPreview();
   }
@@ -104,12 +155,15 @@ export function mountCommand({sb,onSaved=()=>{}}){
   async function setRule(p){try{const r=await call('/api/ekodi/contact-rules',{method:'POST',body:JSON.stringify({preset:p})});preset=r.preset;renderRule();say(p===RULE?'등록 규칙을 켰습니다. 이제부터 새로 등록하는 연락처에만 적용됩니다(기존 연락처는 바꾸지 않음).':'등록 규칙을 껐습니다.','ok')}catch(e){say(e.message,'err')}}
   async function loadHistory(){
     const r=await call('/api/ekodi/commands');const L={'contacts.create':'등록','contacts.append':'기록 추가','contacts.search':'검색','contacts.list':'목록'};
-    const S={verified:'확인 완료',human_gate:'확인 필요',failed:'실패',running:'처리 중'};
-    $('cmdHistory').innerHTML=(r.commands||[]).slice(0,10).map(c=>`<li><b>${esc(L[c.intent]||c.intent)}</b> · ${esc(S[c.state]||c.state)} · <span class="ct-muted">${esc(String(c.createdAt||'').slice(0,16).replace('T',' '))} UTC${c.principal==='delegated'?' · 외부 AI':''}</span></li>`).join('')||'<li class="ct-muted">아직 기록이 없습니다.</li>';
+    const S={verified:'확인 완료',human_gate:'확인 필요',failed:'실패',partial:'일부 완료',running:'처리 중'};
+    const rows=(r.commands||[]).slice(0,10);
+    $('cmdHistoryLast').textContent=rows.length?`마지막 ${kstWhen(rows[0].createdAt)}`:'아직 없음';
+    $('cmdHistory').innerHTML=rows.map(c=>`<li><span><b>${esc(L[c.intent]||c.intent)}</b> · ${esc(S[c.state]||c.state)}${c.principal==='delegated'?' · 외부 AI':''}</span><span class="ct-muted">${esc(kstWhen(c.createdAt))}</span></li>`).join('')||'<li class="ct-muted">아직 기록이 없습니다.</li>';
   }
   async function loadDelegations(){
     const r=await call('/api/ekodi/delegations');const active=(r.delegations||[]).filter(d=>d.active);
-    $('cmdDelegations').innerHTML=active.map(d=>`<li><b>${esc(d.clientId)}</b> · ${esc(d.capabilities.join(', '))} · ${esc(String(d.expiresAt).slice(0,10))}까지 <button type="button" class="ghost danger" data-revoke="${esc(d.id)}">철회</button></li>`).join('')||'<li class="ct-muted">외부 AI에 맡긴 권한이 없습니다.</li>';
+    const CAP={'contacts:read':'보기','contacts:create':'등록','contacts:update':'기록 추가'};$('cmdDelegationCount').textContent=active.length?`${active.length}건`:'없음';
+    $('cmdDelegations').innerHTML=active.map(d=>`<li><span><b>${esc(d.clientId)}</b> · ${esc(d.capabilities.map(c=>CAP[c]||c).join('·'))} · ${esc(kstWhen(d.expiresAt).split(' ')[0])}까지</span> <button type="button" class="ghost danger" data-revoke="${esc(d.id)}">철회</button></li>`).join('')||'<li class="ct-muted">외부 AI에 맡긴 권한이 없습니다.</li>';
   }
   $('cmdForm').elements.logDate.value=todayYYMMDD();
   const SUGGEST={received:'명함 정보 접수.',meeting:'만남.',contact:'연락.'};
@@ -147,9 +201,24 @@ export function mountCommand({sb,onSaved=()=>{}}){
       loadHistory().catch(()=>{});
     }catch(e){say(e.message,'err');$('cmdPasteSubmit').disabled=false}
   });
+  // 붙여넣어 자동 입력: 찾은 항목만 채우고, 이미 적어 둔 다른 칸은 그대로 둔다.
+  const FIELD={name:'이름',org:'소속',title:'직책',phone:'전화',email:'이메일',businessAddress:'주소',fax:'팩스'};
+  $('cmdQuick').addEventListener('input',()=>{$('cmdQuickGo').disabled=!$('cmdQuick').value.trim();$('cmdQuickState').textContent=''});
+  $('cmdQuickGo').addEventListener('click',()=>{
+    const text=$('cmdQuick').value.trim();
+    if(/^[\[{]/.test(text)&&parsePaste(text).contacts){$('cmdPaste').open=true;$('cmdPasteText').value=text;$('cmdQuick').value='';$('cmdQuickGo').disabled=true;pasteRender();$('cmdQuickState').textContent='여러 명 정리본이라 아래 「여러 명 한 번에 등록」에 넣었습니다.';$('cmdPaste').scrollIntoView({block:'nearest'});return}
+    const {fields,extra,morePhones}=parseQuick(text),f=$('cmdForm');const keys=Object.keys(FIELD).filter(k=>fields[k]);
+    if(!keys.length){$('cmdQuickState').textContent='찾은 항목이 없습니다. 아래 칸에 직접 적어 주세요.';return}
+    for(const k of keys)f.elements[k].value=fields[k].slice(0,f.elements[k].maxLength>0?f.elements[k].maxLength:300);
+    if(!f.elements.logText.value.trim())f.elements.logText.value=SUGGEST[f.elements.logKind.value]||'';
+    pendingKey='';renderPreview();
+    $('cmdQuickState').textContent=`채운 칸: ${keys.map(k=>FIELD[k]).join('·')}. 맞는지 확인해 주세요.${morePhones.length?` 넣지 않은 번호: ${morePhones.join(', ')}.`:''}${extra.length?` 넣지 않은 내용: ${extra.slice(0,3).join(' / ')}`:''}`;
+    if(!fields.name)f.elements.name.focus();
+  });
+  $('cmdClear').addEventListener('click',()=>{$('cmdForm').reset();$('cmdForm').elements.logDate.value=todayYYMMDD();$('cmdQuick').value='';$('cmdQuickGo').disabled=true;$('cmdQuickState').textContent='';$('cmdGate').hidden=true;pendingKey='';say('');renderPreview()});
   // 다른 탭(명함)에서 받은 값으로 입력칸을 채운다. 분류는 사용자가 고르도록 비워 둔다.
   function prefill(v={}){const f=$('cmdForm');f.reset();for(const [k,val] of Object.entries(v)){if(f.elements[k]&&val!=null)f.elements[k].value=val}
     if(!f.elements.logDate.value)f.elements.logDate.value=todayYYMMDD();f.elements.category.value='';pendingKey='';renderPreview();
-    say('분류(업체·기관·외국인)를 고른 뒤 「주소록에 등록」을 눌러 주세요.');f.elements.category.focus()}
+    say('분류(업체·기관·외국인)를 고른 뒤 「주소록에 등록」을 눌러 주세요.');f.elements.category.focus();f.scrollIntoView({block:'nearest'})}
   return {prefill,async open(){try{await Promise.all([loadRule(),loadHistory(),loadDelegations()])}catch(e){say(e.message,'err')}}};
 }
