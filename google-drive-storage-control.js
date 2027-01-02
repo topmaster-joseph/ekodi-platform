@@ -3,6 +3,7 @@ import {chapelDocs} from './chapel-261224-docs.js';
 import {CHRISTMAS_LIVE_PATH,pushChapelRoom} from './chapel-261224-room.js';
 import {christmasSources,christmasWorship} from './christmas-261225-api.js';
 import { handleSheetLedgerAdmin, SHEET_LEDGER_PATH } from './sheet-ledger-admin.js';
+import { listRosterBirthdays } from './roster-birthdays.js';
 import { superviseConnection } from './integration-connection-supervisor.js';
 import { marketingYouTubeOAuthErrorCode } from './marketing-youtube-oauth-error.js';
 import { handleAdminSessionFastPath } from './admin-session-fastpath.js';
@@ -473,6 +474,7 @@ async function cheonggyeAccess(env) {
     return { row:fresh, access };
   }
 }
+export async function rosterBirthdays(env) { return listRosterBirthdays((await cheonggyeAccess(env)).access); }
 // 청계면상인회 정회원 명단: 원본은 총무가 관리하는 연도 탭(예: '26년', 회비납부순 · 연번/일자/상호/이름/금액/비고, 5~124행).
 // 관리자 화면은 이 원본 탭을 직접 읽고 쓴다. '웹관리' 탭은 업종을 더한 동기 사본(연번·가입일·업종·상호·성명·비고)으로,
 // 원본이 바뀌면 다음 조회 때 자동으로 맞춘다. 연번(A열)과 소계 수식(4행)은 건드리지 않는다.

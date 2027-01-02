@@ -1,5 +1,5 @@
 import { WorkerEntrypoint } from 'cloudflare:workers';
-import { handleGoogleDriveStorageControl, startMarketingYouTubeOAuth, finishMarketingYouTubeOAuth, consumeMarketingYouTubeTicket, refreshGoogleAccessToken } from './google-drive-storage-control.js';
+import { handleGoogleDriveStorageControl, startMarketingYouTubeOAuth, finishMarketingYouTubeOAuth, consumeMarketingYouTubeTicket, refreshGoogleAccessToken, rosterBirthdays } from './google-drive-storage-control.js';
 import { handleR2StorageControl } from './r2-storage-control.js';
 import { handleStorageGateway } from './storage-gateway.js';
 import { LIVE_ROOMS, connectChapelRoom } from './chapel-261224-room.js';
@@ -56,4 +56,8 @@ export class GoogleOAuthBroker extends WorkerEntrypoint {
   async finishYouTubeOAuth(input={}) { return finishMarketingYouTubeOAuth(this.env,input); }
   async consumeYouTubeTicket(input={}) { return consumeMarketingYouTubeTicket(this.env,input); }
   async refreshAccessToken(input={}) { return refreshGoogleAccessToken(this.env,input); }
+}
+// 주소록 기념일·아침 알림용 교인·회원 생일(서비스 바인딩 전용).
+export class RosterBirthdays extends WorkerEntrypoint {
+  async list() { return rosterBirthdays(this.env); }
 }
