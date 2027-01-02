@@ -676,6 +676,7 @@ const churchMemberRegistrySchemaTouched=changedFiles.some(file=>
   file==='supabase/migrations/20261207010000_church_site_ai_auditor_role.sql'||
   file==='supabase/migrations/20261208150000_church_ministry_area_roles.sql'||
   file==='supabase/migrations/20261220010000_church_member_self_link.sql'||
+  file==='supabase/migrations/20270103030000_church_staff_manage.sql'||
   file==='scripts/deploy-church-member-registry-schema.sh'||
   file==='scripts/sql/church-member-registry-postflight.sql'||
   file==='.github/workflows/deploy-church-member-registry-schema.yml'
