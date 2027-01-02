@@ -1,0 +1,1 @@
+{"taskId": "yt-8", "url": "https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DZry9dpM1_n4", "deviceProfile": "desktop", "actions": [{"type": "screenshot", "name": "oembed-8"}, {"type": "assertText", "text": "author_name"}]}
