@@ -7,7 +7,7 @@ body.my-subpage main{width:var(--my-content-width);max-width:none;padding-inline
 .ct-status.ok{color:#2da44e}.ct-status.err{color:#e5484d}
 .ct-muted{opacity:.75;font-size:.88rem;line-height:1.45;margin:0}
 .ct-login{justify-self:start}
-.ct-tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;position:sticky;top:var(--my-header-height,56px);z-index:2;background:Canvas;padding-block:4px}
+.ct-tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;position:sticky;top:var(--my-header-height,56px);z-index:2;background:Canvas;padding-block:4px}
 .ct-tabs[hidden]{display:none!important}
 .ct-tabs button{border:1px solid rgba(127,127,127,.4);background:transparent;color:inherit;border-radius:10px;padding:9px 4px;font-weight:600;cursor:pointer;white-space:nowrap;font-size:.92rem}
 .ct-tabs button[aria-selected="true"]{background:#1f3c88;border-color:#1f3c88;color:#fff}
@@ -227,3 +227,34 @@ body.my-subpage[data-ekodi-feature="contacts-book"] #entryList button[data-edit]
 #cardInbox .ct-row{gap:6px;flex-wrap:nowrap}
 /* 로그아웃 상태: 머리글 공통 서식(display:inline-flex!important)이 hidden 을 덮어쓰지 않게 */
 .mhub-account a[hidden]{display:none!important}
+/* CONTACTS-ROSTER-BIRTHDAY-001 (2027-01-03): 구글주소록 통합 · 교인/회원명부 · 명함 · 에코디 명령 */
+.ct-gbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.ct-google[hidden],.ct-btnlink[hidden],.ct-main [hidden]{display:none!important}
+.ct-two{display:grid;gap:10px;min-width:0}
+.ct-two>*,.ct-side{min-width:0}
+.ct-side{display:grid;gap:10px;align-content:start}
+.ct-box{display:grid;gap:8px;align-content:start;min-width:0;border:1px solid #e3e8f0;border-radius:12px;padding:10px 12px;background:#fff}
+.ct-box summary{cursor:pointer}
+.ct-box label{display:grid;gap:4px;font-size:.9rem;min-width:0}
+.ct-box :is(input,textarea){width:100%;min-width:0;box-sizing:border-box;padding:9px 11px;border-radius:10px;font:inherit}
+.ct-box .ct-preview{margin:0}
+.ct-main .ct-btnlink.primary{border:1px solid #1f3c88}
+body.my-subpage[data-ekodi-feature="contacts-book"] .ct-cardmine{display:grid;gap:2px;white-space:normal;overflow-wrap:anywhere;padding:12px 14px;border-radius:12px;background:#eef3fc;color:#172033}
+.ct-cardmine b{font-size:1.15rem}
+.ct-found{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0}.ct-found:empty{display:none}
+#cardInbox li,.ct-roster li{cursor:default}
+.ct-birth{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ct-roster li{flex-wrap:wrap;gap:2px 8px;padding:5px 10px}.ct-roster li>div{flex:1 1 84px;gap:0}.ct-roster .ct-row{flex:0 0 auto;gap:6px;margin:0 0 0 auto}
+.ct-roster button{min-height:32px;padding:4px 10px;white-space:nowrap}
+.ct-rbar input{flex:1 1 auto;width:auto;min-width:0;padding:9px 12px;border-radius:10px;font:inherit}.ct-rbar select{flex:0 1 auto;width:auto;min-width:0;max-width:48%;padding:9px 8px;border-radius:10px;font:inherit}
+.ct-google :is(input[type=text],input[type=password],select){padding:8px 10px;border-radius:10px;font:inherit;max-width:100%;box-sizing:border-box}
+#unlinkGoogle{justify-self:start}
+.ct-roster input[type=date]{padding:7px 8px;border-radius:8px;font:inherit}
+.ct-soon{background:#fde8c8}
+#cmdQuick{resize:vertical}
+#cmdForm{display:grid;gap:8px;align-content:start}
+@media(min-width:900px){.ct-two{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}.ct-two.ct-cmd{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}}
+#cardInbox li{flex-wrap:wrap}#cardInbox li>div{flex:1 1 180px}#cardInbox li>.ct-row{flex:0 0 auto;margin-left:auto}#cardInbox button{white-space:nowrap;width:auto}
+@media(max-width:640px){.ct-gbar #googleSummary{order:3;flex-basis:100%}}
+/* 탭 여섯 개: 휴대폰에서는 세 개씩 두 줄(가로로 밀거나 글자를 자르지 않는다) */
+@media(max-width:640px){body.my-subpage[data-ekodi-feature="contacts-book"] .ct-tabs{flex-wrap:wrap!important}body.my-subpage[data-ekodi-feature="contacts-book"] .ct-tabs button{flex:1 1 30%!important}}
