@@ -17,13 +17,13 @@ test('예배 배치에서는 순서지·PPT 창을 켜지 않고 이미 나온�
   assert.deepEqual([...s.state.overlays.values()].map(o => o.visible), [false, false, true, true]);
   assert.equal(s.notes.length, 2);
 });
-test('화면공유 중이거나 예배 배치를 끄면 예전처럼 겹칠 수 있고, 배치로 돌아오면 정리된다', () => {
-  for (const s of [studio({ worship: false }), studio({ sharing: true })]) {
+test('예배 배치를 끄면 예전처럼 겹칠 수 있고, 배치로 돌아오면 정리된다', () => {
+  for (const s of [studio({ worship: false }), studio({ worship: false, sharing: true })]) {
     s.addOverlay('slides'); s.addOverlay('chat'); assert.equal(s.state.overlays.get('slides').visible, true);
     s.dropLayoutOwned(); assert.equal(s.state.overlays.get('slides').visible, false); assert.equal(s.state.overlays.get('chat').visible, true);
   }
 });
 test('추가 카메라·채팅은 예배 배치 위에도 실제 방송 화면에 그리고, 방송이 끝나면 첫 순서로 돌아간다', () => {
-  assert.match(live, /dropLayoutOwned\(\);drawWorshipLayout\(ctx,w,h,camera\);drawOverlays\(ctx,w,h\)/);
+  assert.match(live, /dropLayoutOwned\(\);drawWorshipLayout\(ctx,w,h,camera,state\.screen&&screen\?\.videoWidth\?screen:null\);drawOverlays\(ctx,w,h\)/);
   assert.match(live, /role='';room='';revision=0;index=0;render\(\);/);
 });

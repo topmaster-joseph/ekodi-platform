@@ -88,10 +88,10 @@ test('worship layout composes left two-thirds guide, right-top title and right-b
   const {readFile} = await import('node:fs/promises');
   const js = await readFile(new URL('../tenant-live.js', import.meta.url), 'utf8');
   const page = await readFile(new URL('../tenant-live-page.js', import.meta.url), 'utf8');
-  assert.match(js, /function drawWorshipLayout\(ctx,w,h,camera\)/);
-  assert.match(js, /share=mode==='half'\?1\/2:2\/3/);
+  assert.match(js, /function drawWorshipLayout\(ctx,w,h,camera,screen=null\)/);
+  assert.match(js, /LAYOUT_SHARE=\{text:2\/3,half:1\/2,video:1\/3\}/);
   assert.match(js, /drawCameraCard\(ctx,camera,rightX,cy,rightW,ch,unit\)/);
-  assert.match(js, /if\(state\.worshipLayout&&!\(state\.screen&&screen\?\.videoWidth\)&&/);
+  assert.match(js, /if\(worshipLayoutActive\(\)\)\{dropLayoutOwned/);
   assert.match(js, /image:typeof slide\?\.image==='string'\?slide\.image:''/);
   assert.match(js, /if\(\$\('worshipLayoutSource'\)\)\{state\.worshipLayout=true;/);
   assert.match(page, /id="worshipLayoutSource"[^>]*><b>예배 배치<\/b>/);
