@@ -123,8 +123,9 @@ test('Church Pages keep QTIN reachable (함께하기 · 마이페이지 바로�
  assert.match(w,/--html church\/index\.html --subnav church\/church-section-nav\.js --expect-qtin/);
  assert.match(w,/--subpage "church\/\$page\/index\.html" --kind "\$page" --expect-qtin/);
  assert.match(w,/grep -Fq 'href="\/qtin\/church"' church\/index\.html/);
- assert.match(w,/grep -Fq "qtin\.href = '\/qtin\/church'" church\/church-account-header\.js/);
- assert.match(w,/grep -Fq 'class="member-tab-link" href="\/qtin\/church"' church\/my\/index\.html/);
+ // 2027-01-03: 마이페이지 「큐티인 신청」은 탭 안에서 열고, 전체 화면 링크도 남긴다.
+ assert.match(w,/grep -Fq 'data-qtin-src="\/qtin\/church\?embed=church-mypage"' church\/my\/index\.html/);
+ assert.match(w,/grep -Fq 'href="\/qtin\/church"' church\/my\/index\.html/);
  assert.match(verifier,/const FIVE=QTIN\.slice\(0,5\)/);
  assert.match(w,/name\.href = '\/ekodichurch\/my\/'/);
  assert.match(w,/assert\.equal\(initial\.member,false/);
