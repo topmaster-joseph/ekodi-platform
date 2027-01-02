@@ -111,7 +111,9 @@ const newsletterHubGroup = (subject, label = '소식') => group('newsletter', la
 // SITE-LEDGER-HUB-001 (2026-12-20 소유자 지시): 수입지출 원장·교인/회원명부(원본 구글시트)는 헤더가 아니라
 // 마이페이지 「사이트관리」 안에 둔다. 화면은 같은 출처 프레임(?embed=my)으로 본문만 연다.
 const ledgerHubItems = (home, rosterLabel, rosterAlso = '') => [hubItem('ledger', '수입지출 원장', 'financeManage', '', `${home}/ledger?embed=my`),
-  Object.freeze({ ...hubItem('roster', rosterLabel, 'memberRoster', '', `${home}/roster?embed=my`), also: rosterAlso })];
+  Object.freeze({ ...hubItem('roster', rosterLabel, 'memberRoster', '', `${home}/roster?embed=my`), also: rosterAlso }),
+  // MEMBER-CONSENT-001 (2027-01-03 소유자 지시): 명부를 기준으로 받는 온라인 동의.
+  hubItem('consents', '온라인 동의', 'memberRoster', '', `${home}/roster/consents?embed=my`)];
 // CHURCH-MY-ADMIN-CLEANUP-001 (2026-12-20 소유자 지시): 「예배 · 말씀」은 교회 마이페이지 사이트관리의 「예배설정」 탭과 같은 화면이므로
 // 사이트관리 버튼 줄에는 넣지 않는다(교회 관리자 화면 탐색에는 그대로 남는다).
 const CHURCH_HUB_DUPLICATES = new Set(['worship', 'care']);

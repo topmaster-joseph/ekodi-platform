@@ -4,6 +4,7 @@ import {CHRISTMAS_LIVE_PATH,pushChapelRoom} from './chapel-261224-room.js';
 import {christmasSources,christmasWorship} from './christmas-261225-api.js';
 import { handleSheetLedgerAdmin, SHEET_LEDGER_PATH } from './sheet-ledger-admin.js';
 import { listRosterBirthdays } from './roster-birthdays.js';
+import { handleMemberConsent, MEMBER_CONSENT_PATH } from './member-consent.js';
 import { superviseConnection } from './integration-connection-supervisor.js';
 import { marketingYouTubeOAuthErrorCode } from './marketing-youtube-oauth-error.js';
 import { handleAdminSessionFastPath } from './admin-session-fastpath.js';
@@ -871,6 +872,15 @@ export async function handleGoogleDriveStorageControl(request, env) {
       supabaseJson:(path, token, init) => cheonggyeSupabaseJson(path, token, env, init),
       sheetsAccess:async () => (await cheonggyeAccess(env)).access,
       evidence:{ db:env.DB, bucket:env.R2_BUCKET },
+    });
+    if (handled) return handled;
+  }
+  // 교회·선교회 온라인 동의(전화번호 확인 + 자필서명)와 본인 명부 연락처 수정(MEMBER-CONSENT-001).
+  if (url.pathname.startsWith(`${BASE}${MEMBER_CONSENT_PATH}/`)) {
+    const handled = await handleMemberConsent(request, url.pathname.slice(BASE.length), {
+      db:env.DB,
+      supabaseJson:(path, token, init) => cheonggyeSupabaseJson(path, token, env, init),
+      sheetsAccess:async () => (await cheonggyeAccess(env)).access,
     });
     if (handled) return handled;
   }
