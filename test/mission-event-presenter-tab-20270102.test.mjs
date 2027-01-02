@@ -42,3 +42,7 @@ test('지난 행사는 「종료」로 보이고 행사 이름 옆에 내부 키
   assert.match(js, /activityEnded\?'종료'/);
   assert.doesNotMatch(js, /ae\(a\.title\)\+' · '\+ae\(a\.activity_key\)/);
 });
+test('토요모임은 「모임자료」와 「진행화면」 두 탭이고, 옛 탭 주소는 모임자료로 이어진다 (2027-01-03)', () => {
+  assert.deepEqual(all.filter((i) => i.set?.id === 'saturday').map((i) => i.label), ['모임자료', '진행화면']);
+  for (const key of ['saturday-edit', 'saturday-output']) assert.equal(hub.aliases[key], 'saturday', key);
+});
