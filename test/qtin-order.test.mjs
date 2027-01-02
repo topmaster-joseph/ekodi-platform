@@ -1314,3 +1314,18 @@ test('QTIN footer gathers 신청 안내·문의·판매자·운영 info and repl
   assert.ok(renderOrderPage(data, { org: 'church' }).includes('에코디교회 정찬균'));
   assert.ok(renderOrderPage(data, { org: 'mission' }).includes('에코디선교회 홈'));
 });
+
+test('QTIN-MYPAGE-EMBED-001: 교회 마이페이지 안에서는 같은 출처만 품고, 결제는 전체 화면에서만 한다', async () => {
+  const env = await openEnvWithProducts(), get = p => handleRequest(new Request('https://ekodi.kr' + p), env, OPEN_NOW);
+  const embed = await get('/qtin/church?embed=church-mypage'), body = await embed.text();
+  assert.equal(embed.headers.get('x-frame-options'), 'SAMEORIGIN');
+  assert.match(embed.headers.get('content-security-policy'), /frame-ancestors 'self'/);
+  assert.doesNotMatch(body, /<header class="qtin-site-header|<footer class="qtin-site-footer/);
+  assert.match(body, /<base target="_top">/); assert.match(body, /"embed":true/);
+  for (const p of ['/qtin/church', '/qtin/church?embed=other', '/qtin/mission?embed=church-mypage', '/qtin/payment/fail?embed=church-mypage', '/qtin/admin?embed=church-mypage']) {
+    const r = await get(p);
+    assert.equal(r.headers.get('x-frame-options'), 'DENY', p); assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'none'/, p);
+  }
+  const jump = body.indexOf('window.top.location.assign(location.pathname); return;');
+  assert.ok(jump > 0 && jump < body.indexOf("bounded('/qtin/api/orders'"), '주문을 만들기 전에 전체 화면으로 옮긴다');
+});
