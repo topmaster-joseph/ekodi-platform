@@ -258,3 +258,12 @@ body.my-subpage[data-ekodi-feature="contacts-book"] .ct-cardmine{display:grid;ga
 @media(max-width:640px){.ct-gbar #googleSummary{order:3;flex-basis:100%}}
 /* 탭 여섯 개: 휴대폰에서는 세 개씩 두 줄(가로로 밀거나 글자를 자르지 않는다) */
 @media(max-width:640px){body.my-subpage[data-ekodi-feature="contacts-book"] .ct-tabs{flex-wrap:wrap!important}body.my-subpage[data-ekodi-feature="contacts-book"] .ct-tabs button{flex:1 1 30%!important}}
+/* CONTACTS-ROSTER-EDIT-001: 이름 · 연락처 · 생일 · 수정/삭제 */
+.ct-roster .ct-phone{flex:0 0 auto;white-space:nowrap;font-size:.92rem}
+.ct-birthadd{font-weight:600}
+.ct-rform{flex:1 1 100%;display:grid;gap:8px;padding:8px 0 4px;border-top:1px dashed #cfd8e6}
+.ct-rform label{display:grid;gap:3px;font-size:.88rem;min-width:0}
+.ct-rform :is(input,select){width:100%;min-width:0;box-sizing:border-box;padding:8px 10px;border-radius:9px;font:inherit}
+.ct-roster .ct-rform .ct-row{margin:0}
+@media(max-width:640px){.ct-rform .ct-grid2{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px}}
+@media(min-width:900px){.ct-roster li:has(.ct-rform){grid-column:1/-1}}

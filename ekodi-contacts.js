@@ -4,7 +4,7 @@
 // 'contacts' 권한만 추가로 받는다. 비밀값·토큰 원문은 이 모듈에 남기지 않는다.
 // 알림: 매일 08:00(KST) 다가오는 기념일을 최고관리자 휴대폰 푸시로 알린다(운영자 푸시 대상 계정만).
 import { mailActor, personKeysOf, googleAccessForAccount } from './mail-control.js';
-import { mailHubDenied, MAIL_HUB_DENIED_CODE, MAIL_HUB_DENIED_MESSAGE } from './mail-hub-access.js';
+import { mailHubDenied, isMailHubSuperAdmin, MAIL_HUB_DENIED_CODE, MAIL_HUB_DENIED_MESSAGE } from './mail-hub-access.js';
 import { hasGoogleContactsScope } from './mail-google-adapter.js';
 import { sendOperatorPush, operatorPushEmails } from './operator-push.js';
 import { bearerTokenClaims, delegatedClientFromClaims } from './ekodi-authorization.js';
@@ -462,6 +462,31 @@ export function reminderStages(item) {
   if (item.remindDays > 0 && item.daysLeft === item.remindDays) stages.push(`d-${item.remindDays}`);
   return stages;
 }
+// ---------- 교인·회원 생일(CONTACTS-ROSTER-BIRTHDAY-002) ----------
+// 원본은 각 기관 명부 원장이며 주소록 DB·Google 로 복사하지 않는다. 읽을 때마다 내부 RPC 로 가져온다.
+const ROSTER_ID = /^roster:(church|mission):[0-9a-f]{24}$/;
+export async function rosterPeople(env) {
+  if (!env?.ROSTER_BIRTHDAYS?.list) return { people: [], failed: ['church', 'mission'] };
+  const r = await env.ROSTER_BIRTHDAYS.list();
+  return { people: Array.isArray(r?.people) ? r.people : [], failed: Array.isArray(r?.failed) ? r.failed : [] };
+}
+export function rosterUpcoming(people, options = {}) {
+  const merged = new Map();
+  for (const p of people) {
+    const [year, month, day] = String(p.birth).split('-').map(Number), key = `${p.name}|${p.birth}`;
+    // 두 명부에 모두 있는 분은 한 번만(교인·회원으로 표시).
+    if (merged.has(key)) { const m = merged.get(key); if (!m.unit.includes(p.unit)) m.unit += `·${p.unit}`; m.phone ||= p.phone; continue; }
+    merged.set(key, { id: p.id, name: p.name, unit: p.unit, phone: p.phone, events: [{ id: p.id, kind: 'birthday', calendar: 'solar', month, day, year, label: '', remindDays: 3 }] });
+  }
+  const by = new Map([...merged.values()].map(m => [m.id, m]));
+  return upcomingEvents([...merged.values()], options).map(i => ({ ...i, roster: by.get(i.entryId).unit, phone: by.get(i.entryId).phone || '' }));
+}
+// 주소록에 같은 날 생일로 이미 있는 분(이름이 「교회.홍길동.집사」처럼 들어 있는 경우)은 명부 쪽을 뺀다.
+export function withoutKnown(rosterItems, upcoming) {
+  const flat = v => String(v || '').replace(/\s+/g, '');
+  return rosterItems.filter(r => !upcoming.some(u => u.kind === 'birthday' && u.date === r.date && flat(u.name).includes(flat(r.name))));
+}
+
 export async function runContactsSchedule(env, { now = new Date(), push = sendOperatorPush } = {}) {
   if (!env?.DB) return { ok: false, code: 'DB_UNAVAILABLE' };
   await ensureContactsSchema(env.DB);
@@ -501,6 +526,9 @@ export async function runContactsSchedule(env, { now = new Date(), push = sendOp
     }
   }
   const today = kstToday(now);
+  // 명부를 못 읽어도 주소록 기념일 알림은 그대로 나간다.
+  const roster = await rosterPeople(env).catch(error => { console.error('Roster birthdays failed', error?.message || 'error'); return { people: [] }; });
+  const rosterItems = rosterUpcoming(roster.people, { days: 30, today });
   const seen = new Set();
   for (const owner of owners) {
     if (!allowed.has(String(owner.email).toLowerCase())) continue;
@@ -508,14 +536,17 @@ export async function runContactsSchedule(env, { now = new Date(), push = sendOp
     const groupKey = [...keys].sort().join('|'); if (seen.has(groupKey)) continue; seen.add(groupKey);
     const entries = await loadEntries(env.DB, keys);
     const due = [];
-    for (const item of upcomingEvents(entries, { days: 30, today })) {
+    const own = upcomingEvents(entries, { days: 30, today });
+    // 명부 생일은 알림 받는 사람마다 따로 기록한다(한 사람에게 보냈다고 다른 사람 알림이 빠지지 않게).
+    const mine = withoutKnown(rosterItems, own).map(i => ({ ...i, eventId: `${i.eventId}|${groupKey}`.slice(0, 300) }));
+    for (const item of [...own, ...mine].sort((a, b) => a.daysLeft - b.daysLeft)) {
       for (const stage of reminderStages(item)) {
         const inserted = await env.DB.prepare('INSERT OR IGNORE INTO contacts_book_reminder_log (event_id,occurrence,stage,sent_at) VALUES (?,?,?,?)').bind(item.eventId, item.date, stage, now.toISOString()).run();
         if (inserted?.meta?.changes !== 0) due.push(item);
       }
     }
     if (!due.length) continue;
-    const text = due.slice(0, 6).map(i => `${i.name} ${i.title}${i.years ? ` ${i.years}주년` : ''} ${i.daysLeft === 0 ? '오늘' : `D-${i.daysLeft}`}`).join(' · ');
+    const text = due.slice(0, 6).map(i => `${i.name}${i.roster ? `(${i.roster})` : ''} ${i.title}${i.years ? (i.kind === 'birthday' ? ` 만 ${i.years}세` : ` ${i.years}주년`) : ''} ${i.daysLeft === 0 ? '오늘' : `D-${i.daysLeft}`}`).join(' · ');
     const r = await push(env, { title: `기념일 알림 ${due.length}건`, body: text, targetPath: '/mail/contacts/#upcoming', operatorEmail: String(owner.email).toLowerCase() });
     if (r?.ok) report.reminders += due.length;
   }
@@ -715,13 +746,25 @@ export async function handleContacts(request, env) {
       .bind(actor.userId, clean(body?.signature, 60), clean(body?.footer, 200), new Date().toISOString()).run();
     return json({ ok: true, prefs: await loadPrefs(env.DB, keys) });
   }
+  if (request.method === 'GET' && path === '/roster-birthdays') {
+    // 명부는 기관 자료라, 주소록 공개 범위 설정과 상관없이 언제나 최고관리자에게만 보낸다.
+    if (!isMailHubSuperAdmin(actor, env)) return json({ error: MAIL_HUB_DENIED_MESSAGE, code: MAIL_HUB_DENIED_CODE }, 403);
+    const days = Math.min(366, Math.max(1, Number(url.searchParams.get('days')) || 60));
+    let roster; try { roster = await rosterPeople(env); } catch (error) { console.error('Roster birthdays failed', error?.message || 'error'); roster = { people: [], failed: ['church', 'mission'] }; }
+    const upcoming = rosterUpcoming(roster.people, { days, pastDays: 6 });
+    const sent = await greetingsIndex(env.DB, keys, upcoming);
+    for (const u of upcoming) u.sent = sent.get(greetingKey(u.entryId, u.kind, u.date)) || null;
+    return json({ ok: true, upcoming, failed: roster.failed });
+  }
   if (request.method === 'GET' && path === '/greetings') {
     const rows = (await env.DB.prepare(`SELECT g.id,g.entry_id,g.kind,g.occurrence,g.channel,g.message,g.sent_at,c.name FROM contacts_book_greetings g LEFT JOIN contacts_book_entries c ON c.id=g.entry_id WHERE g.owner_key IN (${inList(keys)}) ORDER BY g.sent_at DESC LIMIT 200`).bind(...keys).all()).results || [];
-    return json({ ok: true, history: rows.map(r => ({ id: r.id, entryId: r.entry_id, name: r.name || '(삭제된 연락처)', kind: r.kind, kindLabel: EVENT_KINDS[r.kind] || r.kind, occurrence: r.occurrence, channel: r.channel, channelLabel: GREETING_CHANNELS[r.channel] || r.channel, message: r.message, sentAt: r.sent_at })) });
+    const names = rows.some(r => ROSTER_ID.test(r.entry_id)) && isMailHubSuperAdmin(actor, env) ? new Map((await rosterPeople(env).catch(() => ({ people: [] }))).people.map(p => [p.id, p.name])) : new Map();
+    return json({ ok: true, history: rows.map(r => ({ id: r.id, entryId: r.entry_id, name: r.name || names.get(r.entry_id) || '(삭제된 연락처)', kind: r.kind, kindLabel: EVENT_KINDS[r.kind] || r.kind, occurrence: r.occurrence, channel: r.channel, channelLabel: GREETING_CHANNELS[r.channel] || r.channel, message: r.message, sentAt: r.sent_at })) });
   }
   if (request.method === 'POST' && path === '/greetings') {
     const body = await readJson(request);
-    const row = await env.DB.prepare(`SELECT id FROM contacts_book_entries WHERE id=? AND owner_key IN (${inList(keys)})`).bind(String(body?.entryId || ''), ...keys).first();
+    const rosterId = ROSTER_ID.test(String(body?.entryId || '')) && isMailHubSuperAdmin(actor, env) ? String(body.entryId) : '';
+    const row = rosterId ? { id: rosterId } : await env.DB.prepare(`SELECT id FROM contacts_book_entries WHERE id=? AND owner_key IN (${inList(keys)})`).bind(String(body?.entryId || ''), ...keys).first();
     if (!row) return json({ error: '연락처를 찾을 수 없습니다.', code: 'NOT_FOUND' }, 404);
     const kind = Object.hasOwn(EVENT_KINDS, body?.kind) ? body.kind : 'other';
     const occurrence = isoDay(body?.occurrence);
@@ -731,8 +774,8 @@ export async function handleContacts(request, env) {
     const now = new Date().toISOString();
     await env.DB.batch([
       env.DB.prepare('INSERT INTO contacts_book_greetings (id,owner_key,entry_id,kind,occurrence,channel,message,sent_at) VALUES (?,?,?,?,?,?,?,?)').bind(id, actor.userId, row.id, kind, occurrence, channel, clean(body?.message, 1000), now),
-      // 돌봄 기록에도 '문자'로 남긴다(명단의 최근 연락일과 같은 기준).
-      env.DB.prepare('INSERT INTO contacts_book_care_notes (id,entry_id,owner_key,kind,note,happened_on,created_at) VALUES (?,?,?,?,?,?,?)').bind(crypto.randomUUID(), row.id, actor.userId, 'text', `${EVENT_KINDS[kind] || '기념일'} 축복 문자(${GREETING_CHANNELS[channel]})`, todayIso(), now),
+      // 돌봄 기록에도 '문자'로 남긴다(명단의 최근 연락일과 같은 기준). 명부의 분은 주소록 연락처가 아니라 남기지 않는다.
+      ...(rosterId ? [] : [env.DB.prepare('INSERT INTO contacts_book_care_notes (id,entry_id,owner_key,kind,note,happened_on,created_at) VALUES (?,?,?,?,?,?,?)').bind(crypto.randomUUID(), row.id, actor.userId, 'text', `${EVENT_KINDS[kind] || '기념일'} 축복 문자(${GREETING_CHANNELS[channel]})`, todayIso(), now)]),
     ]);
     return json({ ok: true, id, sent: { at: now, channel } }, 201);
   }

@@ -8,8 +8,21 @@ export const MAIL_HUB_LINKS = Object.freeze([
   { key: 'contacts', label: '주소록', href: '/mail/contacts/' },
   { key: 'docs', label: '문서 관리', href: '/mail/admin#docs' },
   { key: 'alerts', label: '휴대폰 알림', href: '/mail/admin#setup' },
-  { key: 'admin', label: '메일 관리', href: '/mail/admin#accounts' },
 ]);
+
+// MAIL-INBOX-MANAGE-001 (2027-01-03 소유자 지시): 「메일 관리」는 머리글에서 빼고 「메일함」 안의 탭으로 합친다.
+// 받은 메일(/mail/)과 계정 관리(/mail/admin) 화면이 같은 자리에 같은 탭 줄을 보인다. 주소와 권한은 그대로다.
+export const MAIL_BOX_TABS = Object.freeze([
+  { key: 'inbox', label: '받은 메일', href: '/mail/' },
+  { key: 'accounts', label: '메일 계정', href: '/mail/admin#accounts' },
+  { key: 'add', label: '계정 등록', href: '/mail/admin#add' },
+  { key: 'google', label: '연결 설정', href: '/mail/admin#google' },
+  { key: 'agent', label: 'AI 사용 승인', href: '/mail/admin#agent' },
+]);
+export const MAIL_BOX_CSS = `.mbox-tabs{display:flex;flex-wrap:wrap;gap:4px;background:#e7edf8;border-radius:12px;padding:4px;font-family:Inter,Pretendard,"Noto Sans KR",system-ui,sans-serif}.mbox-tabs[hidden]{display:none!important}.mbox-tabs a{flex:1 1 auto;text-align:center;text-decoration:none;white-space:nowrap;color:#334155!important;font-size:14px;font-weight:700;line-height:1.3;padding:8px 10px;border-radius:9px}.mbox-tabs a[aria-current="page"]{background:#fff;color:#14306e!important;box-shadow:0 1px 3px rgba(20,48,110,.14)}.mbox-tabs a:focus-visible{outline:3px solid #6386d9;outline-offset:2px}@media(max-width:640px){.mbox-tabs a{font-size:13px;padding:8px 7px}}`;
+export function mailBoxTabs(active) {
+  return `<nav class="mbox-tabs mhub-page" id="mailBoxTabs" aria-label="메일함 메뉴" data-mhub-content data-ekodi-mypage-content data-ekodi-keep-links>${MAIL_BOX_TABS.map((t) => `<a href="${t.href}" target="_top" data-mbox="${t.key}"${t.key === active ? ' aria-current="page"' : ''}>${t.label}</a>`).join('')}</nav>`;
+}
 
 // EKODI-MAIL-HUB-UI-002 (2026-12-23 소유자 지시): 네 화면의 가운데 폭을 같게(--mhub-width), 로그인 표시는 이 머리글 한 곳에만,
 // 메뉴도 이 줄 하나로(메일 관리 안의 같은 이름 탭 줄은 숨김). 휴대폰에서는 메뉴가 둘째 줄로 내려간다.
@@ -51,7 +64,7 @@ const LOGOUT_URL = 'https://renzehysxirjilvdxacv.supabase.co/auth/v1/logout?scop
 const PUBLISHABLE_KEY = 'sb_publishable_0QjB0WzZbjrd-FJ5D5cR7A_xUkXyOY_';
 
 /** 페이지 안 스크립트에서 쓰는 공통 함수(문자열로 삽입). 백슬래시를 쓰지 않는다(템플릿 문자열 안전). */
-export const MAIL_HUB_CLIENT_JS = `function mhubSyncActive(){const bar=document.querySelector?.('.mhub');if(!bar||bar.dataset.mhubActive==='inbox'||bar.dataset.mhubActive==='contacts')return;const key=location.hash==='#setup'||location.hash==='#help'?'alerts':location.hash==='#docs'?'docs':'admin';bar.querySelectorAll('[data-mhub]').forEach(a=>{if(a.dataset.mhub===key)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
+export const MAIL_HUB_CLIENT_JS = `function mhubSyncActive(){const bar=document.querySelector?.('.mhub');if(!bar||bar.dataset.mhubActive==='inbox'||bar.dataset.mhubActive==='contacts')return;const key=location.hash==='#setup'||location.hash==='#help'?'alerts':location.hash==='#docs'?'docs':'inbox';bar.querySelectorAll('[data-mhub]').forEach(a=>{if(a.dataset.mhub===key)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
 if(typeof addEventListener==='function')addEventListener('hashchange',mhubSyncActive);try{mhubSyncActive()}catch{}
 async function mhubLogout(token){try{await fetch('${LOGOUT_URL}',{method:'POST',headers:{apikey:'${PUBLISHABLE_KEY}',authorization:'Bearer '+token},keepalive:true})}catch{}try{for(const store of [localStorage,sessionStorage])for(const key of Object.keys(store))if(key.startsWith('sb-')&&key.includes('-auth-token'))store.removeItem(key)}catch{}location.reload()}
 function mhubBindLogout(getToken){const b=document.getElementById('mhubLogout');if(b)b.onclick=e=>{e.preventDefault();if(confirm('에코디에서 로그아웃할까요?'))mhubLogout(getToken())}}

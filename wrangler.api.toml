@@ -142,6 +142,12 @@ binding = "MARKETING_GROWTH"
 service = "ekodi-marketing-growth"
 entrypoint = "MarketingGrowthPublisher"
 
+# CONTACTS-ROSTER-BIRTHDAY-002: 교인·회원 생일(이름·연락처·생년월일만) — 주소록 기념일·아침 알림용 RPC.
+[[services]]
+binding = "ROSTER_BIRTHDAYS"
+service = "ekodi-storage-control"
+entrypoint = "RosterBirthdays"
+
 [observability.logs]
 enabled = true
 invocation_logs = true
