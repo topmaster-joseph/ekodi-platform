@@ -3,6 +3,8 @@
 Task: `reading-dialogue-workshop-20261103-01`
 Reference: [Community Reading & Dialogue provider decision](../governance/proposals/reading-service-operator-20260910.md), issue #6416
 
+> **2027-01-02 변경 (READING-HOME-001, 대표 지시)**: 공개 주소는 `https://ekodi.kr/reading`, 이름은 「에코디독서」다. 화면은 문화예술(`culture-studio/reading/`)에 있고 `/community/reading` 은 301 로 넘긴다. 모임 개설·회원은 계속 Community 가 맡는다. 나눔 질문은 에코디영화와 같은 `cinema-talk.js` 원장을 책별(`book-…`)로 쓴다. 아래는 옮기기 전 설계 기록이다.
+
 ## 소유권과 라우팅
 - 공개 진입점: `https://ekodi.kr/community/reading` (Community 소관)
 - 실제 모임 개설·가입·로그인: 기존 `/community/` Circle 기능을 재사용

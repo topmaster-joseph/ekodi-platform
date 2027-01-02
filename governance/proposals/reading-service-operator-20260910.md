@@ -3,6 +3,8 @@
 Status: owner-approved; guarded rollout
 Date: 2026-09-10
 
+Update 2027-01-02 (owner instruction): the public entry moved to https://ekodi.kr/reading under the label 에코디독서. Community remains the group and membership owner.
+
 ## Decision
 External-facing EKODI services are operated through the administrator surface of the service/site that provides them. The EKODI Platform Super Administrator centrally governs EKODI Core, internal control services, constitutional policy, cross-service security, observability and platform-wide guardrails.
 
